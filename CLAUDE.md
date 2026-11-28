@@ -16,7 +16,7 @@ dotnet build
 dotnet test UnitTests
 
 # One unit test class
-dotnet test UnitTests --filter "FullyQualifiedName~CardSignatureTest"
+dotnet test UnitTests --filter "FullyQualifiedName~CardSignatureConstructionTest"
 
 # Pull-request tier: every gdUnit suite except the Daily ones, as CI runs on pull requests and pushes to master.
 # Run it while working on merging a pull request, not during development (Windows PowerShell 5.1 or PowerShell 7)
@@ -148,7 +148,7 @@ when a scene's `ext_resource` UID does not match its target.
 - Review remains read-only until the user explicitly accepts the findings or requests remediation.
 - `/complete-pr` owns the ready-to-merge check, merge, linked-issue confirmation, and remote branch deletion.
 
-Behavior is specified in `openspec/specs/`, which is tracked and grows as archived changes merge their specs into it.
+`openspec/` holds no tracked specs: git tracks only `openspec/config.yaml` and `openspec/.gdignore`.
 Change folders under `openspec/changes/` (archives included) are ignored local scratch and never a source of truth; the
 GitHub issue owns the plan. How-to and workflow guidance goes into the matching `docs/` file (see Where Notes Go),
 not into `openspec/`.

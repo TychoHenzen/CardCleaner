@@ -54,8 +54,8 @@ missing or malformed baseline fails with its path whether the switch is set or n
 baseline is created by committing the file, and so is a number the file lacks: add it by hand at the value that
 the failing run's `gated:` line prints, then run the switch once to record its lists (#484). CI prints the report
 lines (`Show the dependency gate report` step and
-the job summary) on every run, pull requests included. Every step of plan v4 (#239) ends with this test green and
-the baseline re-recorded to what the step achieved. The fixture suites beside it
+the job summary) on every run, pull requests included. A change that lowers a gated number commits the
+baseline re-recorded with the switch, so the test stays green on `master`. The fixture suites beside it
 (`LayerAnchorsTest`, `LouvainClusteringTest`, `ModuleOrderTest`, `SeamRaterTest`, `GateMetricsTest`,
 `ClassGraphExtractorTest`, `SceneLinkReaderTest`, `DependencyBaselineTest`, `UiModulesTest`) pin each rule on
 small graphs.
