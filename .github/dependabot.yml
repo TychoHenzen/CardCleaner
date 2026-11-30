@@ -1,9 +1,30 @@
 version: 2
+
+# Dependabot's nuget updater clones this repository with --recurse-submodules, so it
+# must reach the private Assets submodule TychoHenzen/cardcleaner-assets, which its
+# own token cannot read. This git credential lets it in. ASSETS_READ_TOKEN is a
+# Dependabot secret, a fine-grained token with Contents read-only on CardCleaner and
+# cardcleaner-assets. See docs/ASSETS.md.
+registries:
+  github-assets:
+    type: git
+    url: https://github.com
+    username: x-access-token
+    password: ${{secrets.ASSETS_READ_TOKEN}}
+
 updates:
   - package-ecosystem: nuget
     directory: /
+    registries:
+      - github-assets
     schedule:
       interval: weekly
+    # These must match the Godot editor version CI downloads, so they move only
+    # with an editor upgrade. The ignore applies to security updates too.
+    ignore:
+      - dependency-name: Godot.NET.Sdk
+      - dependency-name: GodotSharp
+      - dependency-name: Godot.SourceGenerators
 
   - package-ecosystem: github-actions
     directory: /
