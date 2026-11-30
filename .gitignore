@@ -122,8 +122,9 @@ fabric.properties
 # Installed skills stay on the machine that installed them (Archon's setup put its archon-cli skill in both).
 /.claude/skills/
 /.agents/
-# Archon writes its project config here
-/.archon/
+# Archon's repo config (.archon/config.yaml) is committed, so every run's worktree has it.
+# Per-operator config layers (archon --config .archon/config.<name>.yaml) stay local.
+/.archon/config.*.yaml
 # Test artifacts
 /build.log
 /CardCleaner.csproj.old*
