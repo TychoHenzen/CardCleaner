@@ -14,8 +14,13 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
     private const float DefaultInteractionRange = 4.5f;
     private const uint InteractableLayerBit = 4; // Layer 3, in the InteractionSystem mask
 
-    private IShopSignPresenter? _model;
     private IServiceResolver? _services;
+
+    public ShopSign()
+    {
+        Model = ShopDayScreens.Sign();
+        Model.Changed += ShowState;
+    }
 
     /// <summary>The lit board that shows whether the shop is open.</summary>
     [Export]
@@ -28,13 +33,13 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
     public float InteractionRange { get; set; } = DefaultInteractionRange;
 
     /// <summary>The sign's state and the day it follows; tests assign the day here.</summary>
-    public IShopSignPresenter Model => _model ??= CreateModel();
+    public IShopSignPresenter Model { get; }
 
     public bool CanInteract => true;
 
     public Node3D InteractionBody => this;
 
-    public string Prompt => Model.Prompt;
+    public string Prompt => Model.Face.Prompt;
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -73,18 +78,12 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
             HighlightMesh.Visible = false;
     }
 
-    private IShopSignPresenter CreateModel()
-    {
-        var model = ShopDayScreens.Sign();
-        model.Changed += ShowState;
-        return model;
-    }
-
     private void ShowState()
     {
         if (Board == null)
             return;
-        Board.Text = Model.BoardText;
-        Board.TextColor = Model.BoardColour;
+        var face = Model.Face;
+        Board.Text = face.Board;
+        Board.TextColor = face.Colour;
     }
 }

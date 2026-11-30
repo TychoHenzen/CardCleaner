@@ -11,15 +11,20 @@ namespace CardCleaner.Scripts.Features.Shop.Day;
 public partial class BillsApp : Control, IDependent
 {
     private IServiceResolver? _services;
-    private IBillsPresenter? _model;
     private VBoxContainer _rows = null!;
     private Label _dayLabel = null!;
     private Label _emptyLabel = null!;
     private Label _totalLabel = null!;
     private bool _layoutBuilt;
 
+    public BillsApp()
+    {
+        Model = ShopDayScreens.Bills();
+        Model.Changed += ShowPage;
+    }
+
     /// <summary>The page and the services it reads.</summary>
-    public IBillsPresenter Model => _model ??= CreateModel();
+    public IBillsPresenter Model { get; }
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -59,13 +64,6 @@ public partial class BillsApp : Control, IDependent
             EnsureLayout();
             return _dayLabel.Text;
         }
-    }
-
-    private IBillsPresenter CreateModel()
-    {
-        var model = ShopDayScreens.Bills();
-        model.Changed += ShowPage;
-        return model;
     }
 
     private void OnVisibilityChanged()

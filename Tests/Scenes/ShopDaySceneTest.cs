@@ -109,8 +109,8 @@ public class ShopDaySceneTest
         _sign.Interact();
 
         AssertBool(_service.IsOpen).IsTrue();
-        AssertThat(_sign.Board!.Text).IsEqual(ShopSignRules.OpenText);
-        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignRules.OpenColour);
+        AssertThat(_sign.Board!.Text).IsEqual(ShopSignFace.Open.Board);
+        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignFace.Open.Colour);
         AssertThat(hud.MoneyLabel!.Text).IsEqual("Money: 500");
         AssertThat(hud.TimeLabel!.Text).IsEqual(ShopHudSheet.Time(_service.OpeningMinute));
 
@@ -121,8 +121,8 @@ public class ShopDaySceneTest
         AssertThat(_money.Balance).IsEqual(460);
         AssertBool(_reportPanel.Visible).IsTrue();
         AssertThat(save.Calls).IsEqual(1);
-        AssertThat(_sign.Board.Text).IsEqual(ShopSignRules.ClosedText);
-        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignRules.ClosedColour);
+        AssertThat(_sign.Board.Text).IsEqual(ShopSignFace.Closed.Board);
+        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignFace.Closed.Colour);
         AssertThat(hud.DayLabel!.Text).IsEqual("Day 2");
         AssertThat(hud.MoneyLabel.Text).IsEqual("Money: 460");
         AssertThat(_reportPanel.TitleLabel!.Text).IsEqual("Day 1 closed");

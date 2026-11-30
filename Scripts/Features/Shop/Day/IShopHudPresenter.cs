@@ -4,9 +4,8 @@ using CardCleaner.Scripts.Core.Interfaces;
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
 /// <summary>
-///     The corner HUD's lines, kept current from the day and the money. The HUD node builds its labels, applies these
-///     lines on <see cref="Changed" />, and attaches the presenter while it is in the tree. ShopDayScreens.Hud builds
-///     one.
+///     The corner HUD's lines, kept current from the day and the money. The HUD node copies them onto its labels on
+///     <see cref="Changed" />.
 /// </summary>
 public interface IShopHudPresenter
 {

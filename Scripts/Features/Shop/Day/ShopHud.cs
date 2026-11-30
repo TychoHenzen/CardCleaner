@@ -15,8 +15,13 @@ public partial class ShopHud : Control, IDependent
     private const int BackingCorner = 6;
     private static readonly Color BackingColour = new(0.05f, 0.06f, 0.08f, 0.6f);
 
-    private IShopHudPresenter? _model;
     private IServiceResolver? _services;
+
+    public ShopHud()
+    {
+        Model = ShopDayScreens.Hud();
+        Model.Changed += ShowLines;
+    }
 
     public Label? MoneyLabel { get; private set; }
 
@@ -27,7 +32,7 @@ public partial class ShopHud : Control, IDependent
     public LevelBar? LevelBar { get; private set; }
 
     /// <summary>The lines and the services they follow; tests assign the services here.</summary>
-    public IShopHudPresenter Model => _model ??= CreateModel();
+    public IShopHudPresenter Model { get; }
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -74,13 +79,6 @@ public partial class ShopHud : Control, IDependent
     }
 
     public override void _ExitTree() => Model.Detach();
-
-    private IShopHudPresenter CreateModel()
-    {
-        var model = ShopDayScreens.Hud();
-        model.Changed += ShowLines;
-        return model;
-    }
 
     private static StyleBoxFlat BackingStyle()
     {

@@ -6,25 +6,25 @@ namespace CardCleaner.Tests.Features.Shop.Day;
 public class ShopSignRulesTest
 {
     [TestCase]
-    public static void TheBoardShowsTheState()
+    public static void TheFaceFollowsTheDay()
     {
-        AssertThat(ShopSignRules.Board(open: true)).IsEqual("OPEN");
-        AssertThat(ShopSignRules.Board(open: false)).IsEqual("CLOSED");
+        var day = ShopDayTest.NewDay(500);
+
+        AssertBool(ReferenceEquals(ShopSignRules.Face(null), ShopSignFace.Closed)).IsTrue();
+        AssertBool(ReferenceEquals(ShopSignRules.Face(day), ShopSignFace.Closed)).IsTrue();
+        day.OpenShop();
+        AssertBool(ReferenceEquals(ShopSignRules.Face(day), ShopSignFace.Open)).IsTrue();
     }
 
+    // The board shows the state; the prompt says what a click does.
     [TestCase]
-    public static void TheBoardLightsInTheColourOfTheState()
+    public static void EachFaceShowsTheStateAndOffersTheOtherOne()
     {
-        AssertThat(ShopSignRules.Colour(open: true)).IsEqual(ShopSignRules.OpenColour);
-        AssertThat(ShopSignRules.Colour(open: false)).IsEqual(ShopSignRules.ClosedColour);
-        AssertThat(ShopSignRules.OpenColour).IsNotEqual(ShopSignRules.ClosedColour);
-    }
-
-    [TestCase]
-    public static void ThePromptSaysWhatAClickDoes()
-    {
-        AssertThat(ShopSignRules.Prompt(open: true)).IsEqual("Close the shop");
-        AssertThat(ShopSignRules.Prompt(open: false)).IsEqual("Open the shop");
+        AssertThat(ShopSignFace.Open.Board).IsEqual("OPEN");
+        AssertThat(ShopSignFace.Open.Prompt).IsEqual("Close the shop");
+        AssertThat(ShopSignFace.Closed.Board).IsEqual("CLOSED");
+        AssertThat(ShopSignFace.Closed.Prompt).IsEqual("Open the shop");
+        AssertThat(ShopSignFace.Open.Colour).IsNotEqual(ShopSignFace.Closed.Colour);
     }
 
     [TestCase]

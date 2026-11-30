@@ -1,6 +1,5 @@
 using System;
 using CardCleaner.Scripts.Core.Interfaces;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
@@ -18,12 +17,8 @@ public interface IShopSignPresenter
     /// <summary>True while the shop is open; false with no day.</summary>
     bool IsOpen { get; }
 
-    string BoardText { get; }
-
-    /// <summary>The colour the board lights in (<see cref="ShopSignRules.Colour" />).</summary>
-    Color BoardColour { get; }
-
-    string Prompt { get; }
+    /// <summary>The board and the click prompt for the day's state (<see cref="ShopSignRules.Face" />).</summary>
+    ShopSignFace Face { get; }
 
     /// <summary>Raised when the shop opens, closes or is restored.</summary>
     event Action? Changed;

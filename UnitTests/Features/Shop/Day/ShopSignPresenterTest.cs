@@ -15,20 +15,20 @@ public class ShopSignPresenterTest
         sign.Changed += () => changes++;
 
         AssertBool(sign.IsOpen).IsFalse();
-        AssertThat(sign.BoardText).IsEqual("CLOSED");
-        AssertThat(sign.Prompt).IsEqual("Open the shop");
+        AssertThat(sign.Face.Board).IsEqual("CLOSED");
+        AssertThat(sign.Face.Prompt).IsEqual("Open the shop");
 
         day.OpenShop();
         AssertThat(changes).IsEqual(1);
         AssertBool(sign.IsOpen).IsTrue();
-        AssertThat(sign.BoardText).IsEqual("OPEN");
-        AssertThat(sign.BoardColour).IsEqual(ShopSignRules.OpenColour);
-        AssertThat(sign.Prompt).IsEqual("Close the shop");
+        AssertThat(sign.Face.Board).IsEqual("OPEN");
+        AssertThat(sign.Face.Colour).IsEqual(ShopSignFace.Open.Colour);
+        AssertThat(sign.Face.Prompt).IsEqual("Close the shop");
 
         day.CloseShop();
         AssertThat(changes).IsEqual(2);
-        AssertThat(sign.BoardText).IsEqual("CLOSED");
-        AssertThat(sign.BoardColour).IsEqual(ShopSignRules.ClosedColour);
+        AssertThat(sign.Face.Board).IsEqual("CLOSED");
+        AssertThat(sign.Face.Colour).IsEqual(ShopSignFace.Closed.Colour);
 
         day.Restore(3, 0);
         AssertThat(changes).IsEqual(3);
@@ -70,7 +70,7 @@ public class ShopSignPresenterTest
         sign.Interact();
 
         AssertBool(sign.IsOpen).IsFalse();
-        AssertThat(sign.BoardText).IsEqual("CLOSED");
+        AssertThat(sign.Face.Board).IsEqual("CLOSED");
     }
 
     [TestCase]

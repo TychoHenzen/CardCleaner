@@ -3,10 +3,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
-/// <summary>
-///     Keeps the corner HUD's lines current. It listens to every day event and to the balance while attached, and the
-///     lines are read from <see cref="ShopHudSheet" /> on demand, so they are never stale.
-/// </summary>
+/// <summary>Follows the day and the balance while attached; the lines come from <see cref="ShopHudSheet" />.</summary>
 public sealed class ShopHudPresenter : IShopHudPresenter
 {
     private IShopDayService? _dayService;
@@ -16,25 +13,13 @@ public sealed class ShopHudPresenter : IShopHudPresenter
     public IShopDayService? DayService
     {
         get => _dayService;
-        set
-        {
-            Unsubscribe();
-            _dayService = value;
-            Subscribe();
-            Changed?.Invoke();
-        }
+        set => Swap(() => _dayService = value);
     }
 
     public IMoneyService? Money
     {
         get => _money;
-        set
-        {
-            Unsubscribe();
-            _money = value;
-            Subscribe();
-            Changed?.Invoke();
-        }
+        set => Swap(() => _money = value);
     }
 
     public string MoneyText => ShopHudSheet.Money(_money?.Balance);
@@ -62,6 +47,14 @@ public sealed class ShopHudPresenter : IShopHudPresenter
     {
         Unsubscribe();
         _attached = false;
+    }
+
+    private void Swap(Action assign)
+    {
+        Unsubscribe();
+        assign();
+        Subscribe();
+        Changed?.Invoke();
     }
 
     private void Subscribe()

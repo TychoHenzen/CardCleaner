@@ -7,15 +7,17 @@ namespace CardCleaner.Scripts.Features.Shop.Day;
 ///     The shop's money balance. <see cref="MoneyService" /> is the node that saves it and registers it for the scene;
 ///     it holds it as an <see cref="IMoneyAccount" />.
 /// </summary>
-public sealed class MoneyAccount(int startingBalance) : IMoneyAccount
+public sealed class MoneyAccount : IMoneyAccount
 {
     private const string BalanceKey = "balance";
+
+    public MoneyAccount(int startingBalance) => Balance = startingBalance;
 
     public MoneyAccount() : this(IMoneyAccount.DefaultStartingBalance)
     {
     }
 
-    public int Balance { get; private set; } = startingBalance;
+    public int Balance { get; private set; }
 
     public event Action<int>? BalanceChanged;
 

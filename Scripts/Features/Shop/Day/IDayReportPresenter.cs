@@ -6,9 +6,8 @@ using CardCleaner.Scripts.Features.Pause.Models;
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
 /// <summary>
-///     The end-of-day report: shown when the shop closes, holding the cursor until the player continues. The panel
-///     node fills its rows and takes the player's controls on <see cref="Showing" />, gives them back on
-///     <see cref="Released" />, and attaches the presenter while it is in the tree. ShopDayScreens.Report builds one.
+///     The end-of-day report, holding the cursor until the player continues. The panel node takes the player's
+///     controls on <see cref="Showing" /> and gives them back on <see cref="Released" />.
 /// </summary>
 public interface IDayReportPresenter
 {

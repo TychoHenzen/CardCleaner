@@ -24,9 +24,10 @@ closed state. Time moves only while the shop is open, and reaching closing time 
 - Arrivals: `ArrivalSchedule.Build` cuts the day from opening to half an hour before closing into one equal slice per customer and draws each arrival inside its own slice, so the first customer comes soon after opening and arrivals never bunch up.
 - Load: a saved `shop_day` (day and debt) restores the clock closed at opening time, so a load never reopens the shop or shows the report again. A save with no `shop_day` entry loads as day 1 with no debt. Missing or malformed values log an error and fall back to day 1 with no debt. Out-of-range values are clamped and logged as a warning. `DayState` does the parsing.
 - Godot-free models: `ShopDay`, `MoneyAccount`, `ShopClock`, `DailyBills`, `DayReport`, `DayState`, `DailyBillBook`,
-  `RentBillSource`, the sheets (`DayReportSheet`, `ShopHudSheet`, `BillsSheet`, `ShopSignRules`), the presenters
-  (`ShopHudPresenter`, `ShopSignPresenter`, `BillsPresenter`, `DayReportPresenter`, built by `ShopDayScreens`) and
-  the interfaces name no Godot or Node type except the `Color` value type, and their tests are in `UnitTests/`.
+  `RentBillSource`, the sheets (`DayReportSheet`, `ShopHudSheet`, `BillsSheet`, `ShopSignRules` with its
+  `ShopSignFace`), the presenters (`ShopHudPresenter`, `ShopSignPresenter`, `BillsPresenter`, `DayReportPresenter`,
+  built by `ShopDayScreens`) and the interfaces name no Godot or Node type except the `Color` value type, and their
+  tests are in `UnitTests/`.
   `ShopDayService`, `MoneyService`, `ShopSign`, `ShopHud`, `BillsApp` and `DayReportPanel` are the Godot-facing
   parts (see Node and plain model in `docs/ARCHITECTURE.md`).
 

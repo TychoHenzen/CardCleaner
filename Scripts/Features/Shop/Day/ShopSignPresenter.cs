@@ -1,6 +1,5 @@
 using System;
 using CardCleaner.Scripts.Core.Interfaces;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
@@ -27,11 +26,7 @@ public sealed class ShopSignPresenter : IShopSignPresenter
 
     public bool IsOpen => _dayService is { IsOpen: true };
 
-    public string BoardText => ShopSignRules.Board(IsOpen);
-
-    public Color BoardColour => ShopSignRules.Colour(IsOpen);
-
-    public string Prompt => ShopSignRules.Prompt(IsOpen);
+    public ShopSignFace Face => ShopSignRules.Face(_dayService);
 
     public event Action? Changed;
 

@@ -40,8 +40,12 @@ public partial class ShopDayService : Node, IServiceProvider, IDependent, ISavea
     {
         AddToGroup("service_providers");
         if (_services != null)
+        {
             Model.Resolve(_services);
-        else if (!Model.CanSettle)
+            return;
+        }
+
+        if (!Model.CanSettle)
             ILog.Error($"{Name} was not injected");
     }
 

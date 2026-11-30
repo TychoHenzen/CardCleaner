@@ -6,8 +6,7 @@ namespace CardCleaner.Scripts.Features.Shop.Day;
 
 /// <summary>
 ///     The Bills app's page: the current day's bill lines and their total. The app node rebuilds its rows on
-///     <see cref="Changed" />, refreshes when it is shown, and attaches the presenter while it is in the tree.
-///     ShopDayScreens.Bills builds one.
+///     <see cref="Changed" /> and asks for a refresh when it is shown.
 /// </summary>
 public interface IBillsPresenter
 {

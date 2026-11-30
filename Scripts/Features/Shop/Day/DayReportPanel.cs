@@ -20,9 +20,15 @@ public partial class DayReportPanel : Control, IDependent
     private const int ColumnGap = 32;
     private const int TitleFontSize = 28;
 
-    private IDayReportPresenter? _model;
     private IServiceResolver? _services;
     private PlayerController? _player;
+
+    public DayReportPanel()
+    {
+        Model = ShopDayScreens.Report();
+        Model.Showing += OnShowing;
+        Model.Released += OnReleased;
+    }
 
     public Label? TitleLabel { get; private set; }
 
@@ -35,7 +41,7 @@ public partial class DayReportPanel : Control, IDependent
     public Button? ContinueButton { get; private set; }
 
     /// <summary>The report shown, the day it follows and the cursor it holds; tests assign the services here.</summary>
-    public IDayReportPresenter Model => _model ??= CreateModel();
+    public IDayReportPresenter Model { get; }
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -53,14 +59,6 @@ public partial class DayReportPanel : Control, IDependent
     public override void _EnterTree() => Model.Attach();
 
     public override void _ExitTree() => Model.Detach();
-
-    private IDayReportPresenter CreateModel()
-    {
-        var model = ShopDayScreens.Report();
-        model.Showing += OnShowing;
-        model.Released += OnReleased;
-        return model;
-    }
 
     // Raised before the report takes the cursor. Closing time can come while the PC or the payment screen is open:
     // the PC overlay draws above this report and takes every click, and each screen gives the player's controls back
