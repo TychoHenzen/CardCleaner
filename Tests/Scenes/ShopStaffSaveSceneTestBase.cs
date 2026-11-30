@@ -63,7 +63,7 @@ public abstract class ShopStaffSaveSceneTestBase
     }
 
     // Opens the day and registers it, as the shop root does, so the staff see the day service.
-    private protected ShopDayService OpenRegisteredDay()
+    private protected IShopDay OpenRegisteredDay()
     {
         var day = OpenDay();
         TestServices.Container.RegisterSingleton<IShopDayService>(day);
@@ -72,7 +72,7 @@ public abstract class ShopStaffSaveSceneTestBase
     }
 
     // The scene's day service gets the bill book a root would build and a save command that writes no file.
-    private protected ShopDayService OpenDay()
+    private protected IShopDay OpenDay()
     {
         var day = _rig.Day;
         day.Money = _rig.Money;

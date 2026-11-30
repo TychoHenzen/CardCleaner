@@ -25,7 +25,7 @@ public class CashierWorkerTest
     // 300 steps is 30 seconds: enough for a whole sale (claim, two scans, payment) with room to spare.
     private const int StepLimit = 300;
 
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private CheckoutCounter _counter = null!;
     private OpenProgression _progression = null!;
     private FakeStaffService _staff = null!;

@@ -45,7 +45,7 @@ public class ShopOpenBoxStockingSceneTest
     private PlayerController _player = null!;
     private InteractionSystem _interaction = null!;
     private IHand _holder = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private CardShelf _productShelf = null!;
     private Action<MouseActionArgs>? _leftClick;
@@ -64,7 +64,7 @@ public class ShopOpenBoxStockingSceneTest
         _player = _shop.GetNode<PlayerController>("Player");
         _interaction = _player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
         _holder = _player.GetNode<IHand>("CardInteraction/Hand");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
         _productShelf = _shop.GetNode<CardShelf>(ProductShelfPath);
 

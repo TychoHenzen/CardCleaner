@@ -25,7 +25,7 @@ public class StaffAppTest
     private const int StartingBalance = 1000;
 
     private Node3D _world = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private StaffService _staff = null!;
 
     [AfterTest]
@@ -123,8 +123,7 @@ public class StaffAppTest
         _world = new Node3D();
         AddNode(_world);
 
-        _money = new MoneyService { StartingBalance = balance };
-        _world.AddChild(_money);
+        _money = new MoneyAccount(balance);
         _staff = AutoFree(new StaffService
         {
             Catalog = CashierCatalog(),

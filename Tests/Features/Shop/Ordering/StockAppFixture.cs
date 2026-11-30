@@ -22,7 +22,7 @@ internal sealed class StockAppFixture
     public StockAppFixture()
     {
         World = new Node();
-        Money = new MoneyService { StartingBalance = StartingBalance };
+        Money = new MoneyAccount(StartingBalance);
         Progression = new StockProgression { Level = ShopLevel };
         Ordering = new RecordingOrdering(Money);
         App = new StockApp
@@ -36,12 +36,11 @@ internal sealed class StockAppFixture
         TestServices.Container.RegisterSingleton<IShopProgression>(Progression);
 
         TestServices.Inject(App);
-        World.AddChild(Money);
         World.AddChild(App);
     }
 
     public Node World { get; }
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public StockProgression Progression { get; }
     public RecordingOrdering Ordering { get; }
     public StockApp App { get; }

@@ -14,7 +14,7 @@ public class ShopExpansionServiceTest
     private const string ShippedLotsPath = "res://Data/Shop/ExpansionLots.tres";
 
     private Node3D _world = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private ShopExpansionService _expansion = null!;
 
     [BeforeTest]
@@ -23,7 +23,7 @@ public class ShopExpansionServiceTest
         _world = new Node3D();
         AddNode(_world);
 
-        _money = new MoneyService { StartingBalance = StartingBalance };
+        _money = new MoneyAccount(StartingBalance);
         _expansion = new ShopExpansionService
         {
             Catalog = new ExpansionLotCatalog
@@ -45,7 +45,6 @@ public class ShopExpansionServiceTest
             Money = _money,
             Progression = new OpenProgression(),
         };
-        _world.AddChild(_money);
         _world.AddChild(_expansion);
     }
 
