@@ -2,8 +2,8 @@ name: Check out private assets
 description: >
   Initialises the private Assets submodule (TychoHenzen/cardcleaner-assets) over SSH with a read-only deploy key.
   Run it after actions/checkout. The project cannot load without Assets/ (scenes, tile sets and card resources
-  live there), so a missing key fails the step for every event. Pull requests from forks and Dependabot cannot
-  read repository secrets and therefore fail here until the key is also stored as a Dependabot secret.
+  live there), so a missing key fails the step for every event. Fork pull requests cannot read secrets and fail
+  here; Dependabot pull requests read the copy of the key stored as a Dependabot secret.
 
 inputs:
   key:
@@ -21,7 +21,7 @@ runs:
       run: |
         set -euo pipefail
         if [ -z "$ASSETS_KEY" ]; then
-          echo "::error::ASSETS_DEPLOY_KEY is empty (forks and Dependabot cannot read secrets); cannot fetch the private Assets submodule."
+          echo "::error::ASSETS_DEPLOY_KEY is empty (fork pull requests cannot read secrets; Dependabot runs need the copy stored as a Dependabot secret); cannot fetch the private Assets submodule."
           exit 1
         fi
 

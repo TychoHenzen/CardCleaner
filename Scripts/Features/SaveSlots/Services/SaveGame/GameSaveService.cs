@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using Godot;
 using Saveable;
@@ -124,7 +126,7 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     public void Save(NodeSave save)
     {
         SavedContainers.FinishOpenings(GetTree());
-        var cardData = SavedCards.Capture(GetTree());
+        var cardData = CaptureCards();
         save.SetOrAddProperty("cards", cardData);
         ILog.Print($"Saved {cardData.Count} cards to persistence data");
 
@@ -143,113 +145,162 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         }
     }
 
-    // One read step and one restore step per saved part, as docs/PERSISTENCE.md describes.
+    // A held card is saved with the hand, in hand order, so the card list leaves it out.
+    private List<Dictionary<string, object?>> CaptureCards()
+    {
+        return GetTree().GetNodesInGroup("Cards").OfType<CardController>()
+            .Where(card => card.GetParent() is not Camera3D)
+            .Select(card => new Dictionary<string, object?>
+            {
+                ["signature_elements"] = card.HasSignature ? card.Signature.Elements : null,
+                ["look_seed"] = card.LookSeed,
+                ["price"] = card.ShopPrice,
+                ["position"] = card.GlobalPosition,
+                ["rotation"] = card.GlobalRotation,
+                ["parentPath"] = card.GetParent()?.GetPath().ToString() ?? ""
+            })
+            .ToList();
+    }
+
     public void Load(NodeSave save)
     {
         ILog.Print("GameSaveService Load() called");
 
-        // Every container, deck, pile and hand record is checked before the first node is freed, so a malformed
-        // record leaves the scene as it was.
-        var containers = ReadContainers(save);
-        var bundles = ReadBundles(save);
-        var hand = ReadHand(save);
-
-        ScheduleHandRestore(hand);
-        RestoreContainers(containers);
-        RestoreBundles(bundles);
-        ReplaceCards(save);
-    }
-
-    private static List<SavedContainers.Saved>? ReadContainers(NodeSave save) =>
-        save.TryGetProperty<List<object>>("containers", out var raw)
-            ? SavedContainers.Parse(raw ?? new List<object>())
+        // Every container, deck and pile record is checked before the first node is freed, so a malformed record of
+        // either list leaves the scene as it was.
+        var containers = save.TryGetProperty<List<object>>("containers", out var containerDataRaw)
+            ? SavedContainers.Parse(containerDataRaw ?? new List<object>())
+            : null;
+        var bundles = save.TryGetProperty<List<object>>("bundles", out var bundleDataRaw)
+            ? SavedBundles.Parse(bundleDataRaw ?? new List<object>())
+            : null;
+        var hand = save.TryGetProperty<object>("hand", out var handDataRaw) && handDataRaw != null
+            ? SavedHand.Parse(handDataRaw)
             : null;
 
-    private static List<SavedBundles.Saved>? ReadBundles(NodeSave save) =>
-        save.TryGetProperty<List<object>>("bundles", out var raw)
-            ? SavedBundles.Parse(raw ?? new List<object>())
-            : null;
+        // Deferred like the cards below: the hand first lets go of what it holds now, then takes the saved items.
+        if (hand != null)
+        {
+            _pendingHand = hand;
+            CallDeferred(MethodName.RestoreHand);
+        }
 
-    private static SavedHand.Saved? ReadHand(NodeSave save) =>
-        save.TryGetProperty<object>("hand", out var raw) && raw != null ? SavedHand.Parse(raw) : null;
+        if (containers != null || bundles != null)
+        {
+            if (GetTree().CurrentScene is not Node3D world)
+            {
+                ILog.Error("CurrentScene is not a Node3D, cannot restore containers, decks and piles");
+            }
+            else
+            {
+                if (containers != null)
+                    SavedContainers.Restore(GetTree(), containers, world);
+                if (bundles != null)
+                    SavedBundles.Restore(GetTree(), bundles, world);
+            }
+        }
 
-    // Deferred like the cards below: the hand first lets go of what it holds now, then takes the saved items.
-    private void ScheduleHandRestore(SavedHand.Saved? hand)
-    {
-        if (hand == null)
+        if (!save.TryGetProperty<List<object>>("cards", out var cardDataRaw))
+        {
+            ILog.Print("No 'cards' property found in save data");
             return;
+        }
+        
+        if (_cardSpawningService == null)
+        {
+            ILog.Print("CardSpawningService not available");
+            return;
+        }
+        
+        ILog.Print($"Found {cardDataRaw?.Count ?? 0} cards in save data");
+        
+        // Clear existing cards first
+        var existingCards = GetTree().GetNodesInGroup("Cards").OfType<CardController>().ToList();
+        ILog.Print($"Clearing {existingCards.Count} existing cards");
+        foreach (var card in existingCards)
+        {
+            // RemoveChild leaves the tree at once, so a slot holding the card frees its seat now, before the saved
+            // cards respawn into it, not when Godot frees the card.
+            card.GetParent()?.RemoveChild(card);
+            card.QueueFree();
+        }
+        
+        // Store data in field and defer recreation
+        _pendingCardData = cardDataRaw;
+        CallDeferred(MethodName.RecreateCards);
+    }
+    
+    private void RecreateCards()
+    {
+        ILog.Print("RecreateCards() called");
 
-        _pendingHand = hand;
-        CallDeferred(MethodName.RestoreHand);
+        if (_cardSpawningService == null)
+        {
+            ILog.Print("CardSpawningService is null");
+            return;
+        }
+
+        if (_pendingCardData == null)
+        {
+            ILog.Print("PendingCardData is null");
+            return;
+        }
+
+        ILog.Print($"Processing {_pendingCardData.Count} card entries");
+
+        var worldNode = GetTree().CurrentScene as Node3D;
+        if (worldNode == null)
+        {
+            ILog.Error("CurrentScene is not a Node3D, cannot recreate cards");
+            return;
+        }
+
+        var respawner = new SavedCardRespawner(GetTree(), _cardSpawningService, worldNode);
+
+        var recreatedCount = 0;
+        foreach (var cardDataObj in _pendingCardData)
+        {
+            if (TryRecreateCard(respawner, cardDataObj))
+                recreatedCount++;
+        }
+
+        // Clear the pending data
+        _pendingCardData = null;
+        ILog.Print($"Recreated {recreatedCount} cards from save data");
     }
 
     private void RestoreHand()
     {
         var hand = _pendingHand;
         _pendingHand = null;
-        if (hand == null || WorldFor("the hand") is not { } world)
+        if (hand == null)
             return;
+
+        if (GetTree().CurrentScene is not Node3D world)
+        {
+            ILog.Error("CurrentScene is not a Node3D, cannot restore the hand");
+            return;
+        }
 
         SavedHand.Restore(GetTree(), hand, world, _cardSpawningService);
     }
 
-    private void RestoreContainers(List<SavedContainers.Saved>? containers)
+    private static bool TryRecreateCard(SavedCardRespawner respawner, object cardDataObj)
     {
-        if (containers != null && WorldFor("containers") is { } world)
-            SavedContainers.Restore(GetTree(), containers, world);
-    }
-
-    private void RestoreBundles(List<SavedBundles.Saved>? bundles)
-    {
-        if (bundles != null && WorldFor("decks and piles") is { } world)
-            SavedBundles.Restore(GetTree(), bundles, world);
-    }
-
-    // The cards are replaced in two steps: the scene's own are freed now, so a slot gives up its seat, and the saved
-    // ones respawn deferred, like the hand.
-    private void ReplaceCards(NodeSave save)
-    {
-        if (!save.TryGetProperty<List<object>>("cards", out var raw))
+        try
         {
-            ILog.Print("No 'cards' property found in save data");
-            return;
-        }
+            var saved = SavedCardReader.Read(cardDataObj);
+            if (saved == null)
+                return false;
 
-        if (_cardSpawningService == null)
+            respawner.Respawn(saved);
+            return true;
+        }
+        catch (Exception ex)
         {
-            ILog.Print("CardSpawningService not available");
-            return;
+            ILog.Error($"Failed to recreate card: {ex.Message}");
+            return false;
         }
-
-        ILog.Print($"Found {raw?.Count ?? 0} cards in save data");
-        SavedCards.Clear(GetTree());
-        _pendingCardData = raw;
-        CallDeferred(MethodName.RecreateCards);
-    }
-
-    private void RecreateCards()
-    {
-        ILog.Print("RecreateCards() called");
-        var raw = _pendingCardData;
-        _pendingCardData = null;
-        if (raw == null || _cardSpawningService == null)
-        {
-            ILog.Print("No pending card data or no CardSpawningService");
-            return;
-        }
-
-        if (WorldFor("cards") is { } world)
-            SavedCards.Respawn(new SavedCardRespawner(GetTree(), _cardSpawningService, world), raw);
-    }
-
-    // The scene the saved nodes go back under. Logs what could not be restored when it is not a Node3D.
-    private Node3D? WorldFor(string restoring)
-    {
-        if (GetTree().CurrentScene is Node3D world)
-            return world;
-
-        ILog.Error($"CurrentScene is not a Node3D, cannot restore {restoring}");
-        return null;
     }
 
     // The autosave timer's Timeout handler; the bool result is for ManualSave only.

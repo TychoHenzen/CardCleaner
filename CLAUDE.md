@@ -89,6 +89,9 @@ The file named after a rule explains it.
   because the game is not released. `docs/PERSISTENCE.md`.
 - Art lives in the private `Assets/` submodule; an empty `Assets/` means it is not initialised (`git submodule update
   --init`). Changing an asset is two commits: inside `Assets/` first, then the `Assets` pointer here. `docs/ASSETS.md`.
+- NuGet versions live only in `Directory.Packages.props`: a `PackageReference` names its package without a `Version`
+  (restore fails with NU1008). Dependabot bumps them weekly, except the Godot and Roslyn packages.
+  `docs/DEPENDENCIES.md`.
 
 ## Code Style
 
@@ -176,6 +179,7 @@ Read a file when your change touches what its line names.
 - `docs/DEPENDENCY_GATE.md`: `Tests/Architecture/DependencyGateTest.cs` and its fixtures, the baseline file, a failing
   gate.
 - `docs/quality-gates.md`: the CI gates, `quality-guard`, `.quality-guard.json`, `.github/quality-gate-*.mjs`.
+- `docs/DEPENDENCIES.md`: NuGet versions in `Directory.Packages.props`, `.github/dependabot.yml` and its ignores.
 - `docs/CARDS.md`: `CardSignature`, the card mesh and `CardFace`, rarity and flavor text, card art effects.
 - `docs/CONTAINERS_AND_HAND.md`: boxes, booster boxes and boosters (`Scripts/Features/Packs`) and opening them, the
   hand (`Scripts/Features/Hand`), `ItemTransfer` and `IItemStore`, cardboard box storage.
