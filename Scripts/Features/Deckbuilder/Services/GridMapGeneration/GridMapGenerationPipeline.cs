@@ -53,10 +53,9 @@ internal sealed class GridMapGenerationPipeline
     {
         var variants = SelectVariants();
         var biomeMap = BuildBiomeMap(size);
-        var twoPhaseResult = GenerateTwoPhaseWfc(size, biomeMap, cancellationToken);
+        var twoPhaseResult = GenerateTwoPhaseWfc(size, cancellationToken);
         var passableTiles = CollectPassableTiles(size, twoPhaseResult.MergedGrid);
         var finalTileIds = CopyGrid(twoPhaseResult.MergedGrid);
-        var contextualVariants = new Dictionary<Vector2I, int>();
         var map = new SimpleMapData
         {
             TileIds = finalTileIds,
@@ -66,16 +65,10 @@ internal sealed class GridMapGenerationPipeline
             Size = size,
             PassableTiles = passableTiles,
             PerGenerationVariants = variants.PerGenerationVariants,
-            PerGenerationGroupVariants = variants.PerGenerationGroupVariants,
-            ContextualVariants = contextualVariants
+            PerGenerationGroupVariants = variants.PerGenerationGroupVariants
         };
 
-        // The start and the enemies come from the rule both map kinds share, drawn after the terrain from the same
-        // RNG, so the terrain of a seed does not change.
-        var grid = new RegularGridMapData(map);
-        var placement = MapPopulation.Place(grid, _context.Rng);
-        map.PlayerStart = grid.CellIdToPosition(placement.PlayerStartCell);
-        map.EnemyPositions = placement.EnemyCells.Select(grid.CellIdToPosition).ToList();
+        PlacePopulation(map);
 
         ILog.Print(
             $"Map generated: {size.X}x{size.Y}, {passableTiles.Count} passable tiles, player at {map.PlayerStart}, " +
@@ -108,10 +101,7 @@ internal sealed class GridMapGenerationPipeline
         }
     }
 
-    private TwoPhaseWfcResult GenerateTwoPhaseWfc(
-        Vector2I size,
-        string[,] biomeMap,
-        CancellationToken cancellationToken)
+    private TwoPhaseWfcResult GenerateTwoPhaseWfc(Vector2I size, CancellationToken cancellationToken)
     {
         using (_context.Profiler.BeginScope(TwoPhaseWfcScope))
             return _wfcGenerator.Generate(size, cancellationToken);
@@ -122,13 +112,11 @@ internal sealed class GridMapGenerationPipeline
         using (_context.Profiler.BeginScope(PassableTilesScope))
         {
             var passableTiles = new List<Vector2I>();
-            var placedTiles = new Dictionary<Vector2I, string>();
             for (var y = 0; y < size.Y; y++)
             for (var x = 0; x < size.X; x++)
             {
                 var position = new Vector2I(x, y);
                 var tileId = terrainGrid[y, x];
-                placedTiles[position] = tileId;
                 if (IsPassableTile(tileId))
                     passableTiles.Add(position);
             }
@@ -148,6 +136,16 @@ internal sealed class GridMapGenerationPipeline
     {
         var tile = _context.Tiles.GetTile(tileId);
         return tile?.IsPassable ?? false;
+    }
+
+    // The start and the enemies come from the rule both map kinds share, drawn after the terrain from the same
+    // RNG, so the terrain of a seed does not change.
+    private void PlacePopulation(SimpleMapData map)
+    {
+        var grid = new RegularGridMapData(map);
+        var placement = MapPopulation.Place(grid, _context.Rng);
+        map.PlayerStart = grid.CellIdToPosition(placement.PlayerStartCell);
+        map.EnemyPositions = placement.EnemyCells.Select(grid.CellIdToPosition).ToList();
     }
 
     private Dictionary<string, int> SelectPerGenerationVariants()
