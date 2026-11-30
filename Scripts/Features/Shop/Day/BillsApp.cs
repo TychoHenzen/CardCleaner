@@ -10,8 +10,6 @@ namespace CardCleaner.Scripts.Features.Shop.Day;
 /// </summary>
 public partial class BillsApp : Control, IDependent
 {
-    private const string EmptyMessage = "No bills today.";
-
     private IServiceResolver? _services;
     private IDailyBillBook? _bills;
     private IShopDayService? _days;
@@ -60,16 +58,15 @@ public partial class BillsApp : Control, IDependent
 
         var day = _days.Day;
         var lines = _bills.LinesFor(day);
-        _dayLabel.Text = $"Day {day}";
+        _dayLabel.Text = BillsSheet.Title(day);
         ClearRows();
-        foreach (var line in lines)
-            _rows.AddChild(BuildRow(line));
+        foreach (var (name, amount) in BillsSheet.Rows(lines))
+            _rows.AddChild(BuildRow(name, amount));
 
-        var hasLines = lines.Count > 0;
-        _emptyLabel.Text = hasLines ? "" : EmptyMessage;
-        _emptyLabel.Visible = !hasLines;
-        _totalLabel.Text = hasLines ? $"Total: {_bills.TotalFor(day)}" : "";
-        _totalLabel.Visible = hasLines;
+        _emptyLabel.Text = BillsSheet.Empty(lines);
+        _emptyLabel.Visible = _emptyLabel.Text.Length > 0;
+        _totalLabel.Text = BillsSheet.Total(lines, _bills.TotalFor(day));
+        _totalLabel.Visible = _totalLabel.Text.Length > 0;
     }
 
     internal int RowCount
@@ -87,15 +84,6 @@ public partial class BillsApp : Control, IDependent
         {
             EnsureLayout();
             return _totalLabel.Text;
-        }
-    }
-
-    internal string EmptyText
-    {
-        get
-        {
-            EnsureLayout();
-            return _emptyLabel.Text;
         }
     }
 
@@ -145,11 +133,11 @@ public partial class BillsApp : Control, IDependent
             child.Free();
     }
 
-    private static HBoxContainer BuildRow(BillLine line)
+    private static HBoxContainer BuildRow(string name, string amount)
     {
         var row = new HBoxContainer();
-        row.AddChild(new Label { Text = line.Name, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        row.AddChild(new Label { Text = line.Amount.ToString() });
+        row.AddChild(new Label { Text = name, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        row.AddChild(new Label { Text = amount });
         return row;
     }
 

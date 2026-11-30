@@ -12,8 +12,6 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
 {
     private const float DefaultInteractionRange = 4.5f;
     private const uint InteractableLayerBit = 4; // Layer 3, in the InteractionSystem mask
-    private const string OpenText = "OPEN";
-    private const string ClosedText = "CLOSED";
     private static readonly Color OpenColour = new(0.35f, 0.95f, 0.45f);
     private static readonly Color ClosedColour = new(1f, 0.38f, 0.32f);
 
@@ -47,7 +45,7 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
 
     public Node3D InteractionBody => this;
 
-    public string Prompt => DayService?.IsOpen == true ? "Close the shop" : "Open the shop";
+    public string Prompt => ShopSignRules.Prompt(DayService?.IsOpen == true);
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -80,13 +78,8 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
 
     public void Interact()
     {
-        if (DayService == null)
-            return;
-
-        if (DayService.IsOpen)
-            DayService.CloseShop();
-        else
-            DayService.OpenShop();
+        if (DayService != null)
+            ShopSignRules.Toggle(DayService);
     }
 
     public void Highlight()
@@ -127,9 +120,8 @@ public partial class ShopSign : StaticBody3D, IInteractable, IDependent
     {
         if (Board == null)
             return;
-        // The click prompt under the crosshair says what a click does, so the sign only shows the state.
         var open = _dayService is { IsOpen: true };
-        Board.Text = open ? OpenText : ClosedText;
+        Board.Text = ShopSignRules.Board(open);
         Board.TextColor = open ? OpenColour : ClosedColour;
     }
 }

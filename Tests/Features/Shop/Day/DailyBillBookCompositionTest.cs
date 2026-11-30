@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Shop.Expansion;
@@ -8,66 +7,15 @@ using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Features.Shop.Day;
 
+/// <summary>
+///     The bill book the game's [Service] scan builds: which bill sources it finds. The book's own sums are unit tests
+///     (UnitTests DailyBillBookTest); the scan runs here because it reaches the composition root, a node.
+/// </summary>
 [TestSuite]
 [RequireGodotRuntime]
-public class DailyBillBookTest
+public class DailyBillBookCompositionTest
 {
     private const int RentAmount = 40;
-    private const int WageAmount = 25;
-
-    [TestCase]
-    public static void LinesFollowConstructorOrderAndTotalSums()
-    {
-        var book = new DailyBillBook(new IDailyBillSource[]
-        {
-            new FakeSource(new BillLine("Rent", RentAmount)),
-            new FakeSource(new BillLine("Wage", WageAmount)),
-        });
-
-        var names = book.LinesFor(1).Select(line => line.Name).ToArray();
-
-        AssertThat(string.Join(",", names)).IsEqual("Rent,Wage");
-        AssertThat(book.TotalFor(1)).IsEqual(RentAmount + WageAmount);
-    }
-
-    [TestCase]
-    public static void EmptySourceContributesNothing()
-    {
-        var book = new DailyBillBook(
-            new IDailyBillSource[] { new FakeSource() });
-
-        AssertThat(book.LinesFor(1).Count).IsEqual(0);
-        AssertThat(book.TotalFor(1)).IsEqual(0);
-    }
-
-    [TestCase]
-    public static void NonPositiveLinesAreDropped()
-    {
-        var book = new DailyBillBook(new IDailyBillSource[]
-        {
-            new FakeSource(
-                new BillLine("Rent", RentAmount),
-                new BillLine("Zero", 0),
-                new BillLine("Credit", -5)),
-        });
-
-        var names = book.LinesFor(1).Select(line => line.Name).ToArray();
-
-        AssertThat(string.Join(",", names)).IsEqual("Rent");
-        AssertThat(book.TotalFor(1)).IsEqual(RentAmount);
-    }
-
-    [TestCase]
-    public static void PassesTheDayToEachSource()
-    {
-        var source = new FakeSource(new BillLine("Rent", RentAmount));
-        var book = new DailyBillBook(new IDailyBillSource[] { source });
-
-        book.LinesFor(3);
-
-        AssertThat(source.Days.Count).IsEqual(1);
-        AssertThat(source.Days[0]).IsEqual(3);
-    }
 
     [TestCase]
     public static void ScanBuildsTheBookWithRent()
@@ -126,24 +74,6 @@ public class DailyBillBookTest
         {
             BuyRequests.Add(lotId);
             return PurchaseOutcome.Unknown;
-        }
-    }
-
-    private sealed class FakeSource : IDailyBillSource
-    {
-        private readonly IReadOnlyList<BillLine> _lines;
-
-        public FakeSource(params BillLine[] lines)
-        {
-            _lines = lines;
-        }
-
-        public List<int> Days { get; } = new();
-
-        public IEnumerable<BillLine> GetBillLines(int day)
-        {
-            Days.Add(day);
-            return _lines;
         }
     }
 }

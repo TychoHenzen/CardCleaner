@@ -154,24 +154,15 @@ public partial class ShopHud : Control, IDependent
 
     private void RefreshMoney()
     {
-        if (MoneyLabel == null)
-            return;
-        MoneyLabel.Text = _money == null ? "Money: -" : $"Money: {_money.Balance}";
+        if (MoneyLabel != null)
+            MoneyLabel.Text = ShopHudSheet.Money(_money?.Balance);
     }
 
     private void RefreshDay()
     {
         if (DayLabel == null || TimeLabel == null)
             return;
-        if (_dayService == null)
-        {
-            DayLabel.Text = "Day -";
-            TimeLabel.Text = "--:--";
-            return;
-        }
-
-        DayLabel.Text = $"Day {_dayService.Day}";
-        var minutes = _dayService.MinutesOfDay;
-        TimeLabel.Text = $"{minutes / 60:D2}:{minutes % 60:D2}";
+        DayLabel.Text = ShopHudSheet.Day(_dayService?.Day);
+        TimeLabel.Text = ShopHudSheet.Time(_dayService?.MinutesOfDay);
     }
 }

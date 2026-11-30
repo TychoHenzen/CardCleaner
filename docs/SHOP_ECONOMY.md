@@ -9,7 +9,12 @@ XP comes from completed customer checkouts: `CheckoutXp.For` gives max(1, paid /
 
 ## Day Cycle
 
-`ShopDayService` (`Scripts/Features/Shop/Day/ShopDayService.cs`) runs the shop's day. It implements `IShopDayService` and `IComplaintLog` (complaints are counted for the day and reported at close), and it is saved as the `ISaveable` with UniqueID `shop_day`. `ShopClock` owns the day counter and the open or closed state. Time moves only while the shop is open, and reaching closing time closes it once through the service.
+`ShopDay` (`Scripts/Features/Shop/Day/ShopDay.cs`), a plain class, runs the shop's day. Through `IShopDay` it
+implements `IShopDayService` and `IComplaintLog` (complaints are counted for the day and reported at close). The
+`ShopDayService` node builds it from its exports, ticks it each frame, registers it for the scene and saves it as the
+`ISaveable` with UniqueID `shop_day`. The balance is split the same way: `MoneyAccount` is the plain `IMoneyService`,
+and the `MoneyService` node registers and saves it (UniqueID `money`). `ShopClock` owns the day counter and the open or
+closed state. Time moves only while the shop is open, and reaching closing time closes it once through the day.
 
 - Settlement: `DailyBills.Settle` is the settlement rule. The carried debt is charged first, then the day's lines. Lines with a non-positive amount are dropped, and only what the balance covers is paid.
 - Sources: `DailyBillBook` is the one aggregate of bill sources. Its constructor takes `RentBillSource`, `ExpansionRentBillSource` (one "Rent: [lot]" line per owned expansion lot, the only path that charges lot rent) and `StaffWageBillSource` (one "[Role] wage" line per hired role, the only path that charges wages). A later source is one more constructor parameter there, and nothing enumerates `IDailyBillSource`.
@@ -18,7 +23,11 @@ XP comes from completed customer checkouts: `CheckoutXp.For` gives max(1, paid /
 - Report: `DayReport` is the plain record of a close. `DayReportSheet` turns it into the lines a reader sees: the title, a column of signed figures (takings with a plus; the carried debt and each bill with a minus; the unpaid debt only when there is some; the day's net) and one line per complaint reason. `DayReportPanel` shows that sheet when `Closed` is raised, claims the cursor and holds player control until Continue is pressed, then releases both. Before it shows, it closes every open `IModalScreen` (`Scripts/Features/Shop/Screens`, group `modal_screens`): the shop and workshop PCs (`ScreenTerminal`) and the payment screen (`CheckoutPaymentUi`). The PC overlay draws above the report and takes every click, and each screen gives the player's controls back as it closes, so they must close before the report freezes the player. A new screen that claims the cursor and freezes the player implements `IModalScreen` and joins the group in `_EnterTree`.
 - Arrivals: `ArrivalSchedule.Build` cuts the day from opening to half an hour before closing into one equal slice per customer and draws each arrival inside its own slice, so the first customer comes soon after opening and arrivals never bunch up.
 - Load: a saved `shop_day` (day and debt) restores the clock closed at opening time, so a load never reopens the shop or shows the report again. A save with no `shop_day` entry loads as day 1 with no debt. Missing or malformed values log an error and fall back to day 1 with no debt. Out-of-range values are clamped and logged as a warning. `DayState` does the parsing.
-- Godot-free models: `ShopClock`, `DailyBills`, `DayReport`, `DayState`, `DailyBillBook`, `RentBillSource` and the interfaces name no Godot or Node type. `ShopDayService`, `ShopSign`, `ShopHud` and `DayReportPanel` are the Godot-facing parts.
+- Godot-free models: `ShopDay`, `MoneyAccount`, `ShopClock`, `DailyBills`, `DayReport`, `DayState`, `DailyBillBook`,
+  `RentBillSource`, the sheets (`DayReportSheet`, `ShopHudSheet`, `BillsSheet`, `ShopSignRules`) and the interfaces
+  name no Godot or Node type, and their tests are in `UnitTests/`. `ShopDayService`, `MoneyService`, `ShopSign`,
+  `ShopHud`, `BillsApp` and `DayReportPanel` are the Godot-facing parts (see Node and plain model in
+  `docs/ARCHITECTURE.md`).
 
 ## Storefront Expansion
 

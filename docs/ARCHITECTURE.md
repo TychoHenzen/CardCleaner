@@ -50,7 +50,20 @@ The project uses a custom DI container with no static service state: an instance
 - **Session factories**: `GameSessionService` is an `IDependent` that builds its per-session parts from two stateless
   registered factories, `ISessionFactory` (world and exploration session) and `ICombatSystemFactory` (one fight), found
   by the `[Service]` scan. UI code names the contracts `ISessionWorld`, `IExplorationSession` and `ICombatSystem`, never
-  the concrete classes. The gate counts a static factory class as a concrete crossing, so none is used.
+  the concrete classes.
+- **Node and plain model** (#585): a node keeps its exports, its lifecycle, the tree and its save forwarding; the
+  logic lives in plain code that `UnitTests/` reaches without the engine. It takes one of two forms.
+  - State that lives across frames or events (`ShopDay`, `MoneyAccount`) is a plain class behind a module interface
+    (`IShopDay`, `IMoneyAccount`). The node builds it with a pure static factory class (`ShopDays.Create`,
+    `MoneyAccounts.Create`), holds it as the interface, exposes it as `Model` and never names the class. The gate
+    counts a node that names a plain concrete class as a leaky seam, and counts an interface or a static class with no
+    writable static state (the function role) as a contract. The factory is a class of its own: a static `Create` on
+    the interface would name the class from its own interface, a two-class loop. A node that registers its model for
+    the scene implements `IServiceProvider` and joins `service_providers` in `_Ready`; per-scene state is never a
+    `[Service]`, which would make it app-wide.
+  - Text and decisions with no state of their own (`DayReportSheet`, `ShopHudSheet`, `BillsSheet`, `ShopSignRules`)
+    are a pure static class that takes plain values: the node passes its figures in and shows what comes back. Its
+    subscribing and refreshing stay in the node, checked by a thin gdUnit suite.
 - **Tile catalog**: the map generators take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `GridMapGenerator` and `MeshMapGenerator` are `[Service]`

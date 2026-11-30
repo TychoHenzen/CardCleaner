@@ -29,28 +29,6 @@ public class ShopSignTest
     }
 
     [TestCase]
-    public void InteractOpensClosedShop()
-    {
-        _days.IsOpen = false;
-
-        _sign.Interact();
-
-        AssertThat(_days.OpenCalls).IsEqual(1);
-        AssertThat(_days.CloseCalls).IsEqual(0);
-    }
-
-    [TestCase]
-    public void InteractClosesOpenShop()
-    {
-        _days.IsOpen = true;
-
-        _sign.Interact();
-
-        AssertThat(_days.CloseCalls).IsEqual(1);
-        AssertThat(_days.OpenCalls).IsEqual(0);
-    }
-
-    [TestCase]
     public void LabelFollowsState()
     {
         AssertThat(_board.Text).IsEqual(ClosedText);
@@ -91,8 +69,6 @@ public class ShopSignTest
         public int MinutesOfDay { get; set; } = 480;
         public int OpeningMinute { get; set; } = 480;
         public int ClosingMinute { get; set; } = 1080;
-        public int OpenCalls { get; private set; }
-        public int CloseCalls { get; private set; }
 
         public event Action? Opened;
         public event Action<DayReport>? Closed;
@@ -100,9 +76,14 @@ public class ShopSignTest
         // The sign never listens for the time, so the fake has nothing to raise.
         public event Action<int, int>? TimeChanged { add { } remove { } }
 
-        public void OpenShop() => OpenCalls++;
+        // What a click does is ShopSignRules.Toggle, a unit test; here the sign only follows the events.
+        public void OpenShop()
+        {
+        }
 
-        public void CloseShop() => CloseCalls++;
+        public void CloseShop()
+        {
+        }
 
         public void RaiseOpened() => Opened?.Invoke();
 

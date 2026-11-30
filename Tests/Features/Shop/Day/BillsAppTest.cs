@@ -8,7 +8,8 @@ using Godot;
 namespace CardCleaner.Tests.Features.Shop.Day;
 
 /// <summary>
-/// The Bills app's rows, total and empty state, and when it refreshes: on the shop's day events and when it is shown.
+/// When the Bills app refreshes: on the shop's day events and when it is shown. What the page says for a day is
+/// BillsSheetTest, a unit test.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -37,29 +38,6 @@ public class BillsAppTest
     public static void Teardown()
     {
         TestServices.Reset();
-    }
-
-    [TestCase]
-    public void ListsEachCostLineWithTotal()
-    {
-        _book.Set(1, new BillLine("Rent", 40), new BillLine("Power", 12));
-
-        _app.Refresh();
-
-        AssertThat(_app.DayText).IsEqual("Day 1");
-        AssertThat(_app.RowCount).IsEqual(2);
-        AssertThat(_app.TotalText).IsEqual("Total: 52");
-        AssertThat(_app.EmptyText).IsEqual("");
-    }
-
-    [TestCase]
-    public void EmptyStateWhenNoLines()
-    {
-        _app.Refresh();
-
-        AssertThat(_app.RowCount).IsEqual(0);
-        AssertThat(_app.EmptyText).IsEqual("No bills today.");
-        AssertThat(_app.TotalText).IsEqual("");
     }
 
     [TestCase]
