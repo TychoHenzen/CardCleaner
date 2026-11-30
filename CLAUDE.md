@@ -89,6 +89,9 @@ The file named after a rule explains it.
   because the game is not released. `docs/PERSISTENCE.md`.
 - Art lives in the private `Assets/` submodule; an empty `Assets/` means it is not initialised (`git submodule update
   --init`). Changing an asset is two commits: inside `Assets/` first, then the `Assets` pointer here. `docs/ASSETS.md`.
+- Dependabot updates NuGet packages and GitHub Actions weekly; its nuget runs reach `Assets/` through the
+  `ASSETS_READ_TOKEN` Dependabot secret and fail when that token expires; it never bumps `Godot.NET.Sdk`, `GodotSharp`
+  or `Godot.SourceGenerators`, which follow the editor version. `docs/ASSETS.md`.
 
 ## Code Style
 
