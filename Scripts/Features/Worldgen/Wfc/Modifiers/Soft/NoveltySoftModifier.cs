@@ -18,29 +18,7 @@ public class NoveltySoftModifier : IWfcConstraint
     /// <inheritdoc />
     public float GetProbabilityModifier(WfcConstraintContext context)
     {
-        // Use precomputed neighbor info if available (optimization)
-        var sameTypeNeighborCount = context.NeighborInfo.HasValue
-            ? context.NeighborInfo.Value.SameTypeCount
-            : CountSameTypeNeighbors(context);
-
         // Only boost tiles that would start a new isolated blob
-        return sameTypeNeighborCount == 0 ? NoveltyBoost : 1.0f;
-    }
-
-    private static int CountSameTypeNeighbors(WfcConstraintContext context)
-    {
-        var count = 0;
-
-        // Use topology-agnostic neighbor iteration
-        foreach (var neighborId in context.Topology.GetNeighbors(context.CellId))
-        {
-            var neighborCell = context.Topology.GetCell(neighborId);
-            if (neighborCell.IsCollapsed() && neighborCell.GetCollapsedTile() == context.TileId)
-            {
-                count++;
-            }
-        }
-
-        return count;
+        return context.CountSameTypeNeighbors() == 0 ? NoveltyBoost : 1.0f;
     }
 }
