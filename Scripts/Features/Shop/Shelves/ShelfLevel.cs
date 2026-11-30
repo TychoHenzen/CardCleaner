@@ -85,7 +85,10 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
 
     public void Inject(IServiceResolver services) => _services = services;
 
-    // Subscribed on every entry, not in _Ready, so a level whose shelf is reparented keeps hearing its seats.
+    // Subscribed on every entry, not in _Ready, so a level whose shelf is
+    // reparented keeps hearing its seats. A seat trigger is connected with no
+    // disconnect first: _ExitTree removed the handler of the last entry, and
+    // Godot logs an ERROR for removing one that is not connected.
     public override void _EnterTree()
     {
         foreach (var seat in Seats)
@@ -94,7 +97,6 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
             seat.CardsChanged += OnSeatChanged;
             if (seat.Area is not { } area)
                 continue;
-            area.BodyEntered -= OnBodyEntered;
             area.BodyEntered += OnBodyEntered;
         }
 
