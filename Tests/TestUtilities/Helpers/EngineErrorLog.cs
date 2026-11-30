@@ -1,51 +1,75 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using Godot;
 
 namespace CardCleaner.Tests.TestUtilities.Helpers;
 
 /// <summary>
-///     Records the errors and warnings the engine logs while it is alive, so a test can fail on one that raises nothing
-///     in managed code (a signal disconnected that was never connected). Godot calls a registered logger on the thread
-///     that logs, so the list sits behind a lock. Dispose unregisters it.
+///     Reads the engine's own log file, so a test can fail on an error that
+///     managed code never sees. Godot flushes that file on each error.
 /// </summary>
-public sealed partial class EngineErrorLog : Logger
+public sealed class EngineErrorLog : IDisposable
 {
-    private readonly object _gate = new();
-    private readonly List<string> _messages = [];
-    private bool _registered;
+    private const string LogPathSetting = "debug/file_logging/log_path";
 
-    /// <summary>Starts recording. Wrap the result in <c>using</c> so the logger is unregistered again.</summary>
+    private readonly string _path;
+    private readonly long _start;
+    private long? _end;
+
+    private EngineErrorLog(string path)
+    {
+        _path = path;
+        _start = Length(path);
+    }
+
+    /// <summary>
+    ///     Starts reading at the log's current end. Wrap the result in
+    ///     <c>using</c> so it stops reading when the test is done.
+    /// </summary>
     public static EngineErrorLog Capture()
     {
-        var log = new EngineErrorLog { _registered = true };
-        OS.AddLogger(log);
-        return log;
+        var setting = ProjectSettings.GetSettingWithOverride(LogPathSetting);
+        var path = ProjectSettings.GlobalizePath(setting.AsString());
+        if (!File.Exists(path))
+            throw new InvalidOperationException($"No engine log at {path}");
+        return new EngineErrorLog(path);
     }
 
-    /// <summary>The recorded messages containing <paramref name="fragment" />, in the order they were logged.</summary>
-    public IReadOnlyList<string> Matching(string fragment)
+    /// <summary>
+    ///     The log lines containing <paramref name="fragment" />, in the
+    ///     order the engine wrote them.
+    /// </summary>
+    public IReadOnlyList<string> Matching(string fragment) =>
+        Lines()
+            .Where(line => line.Contains(fragment, StringComparison.Ordinal))
+            .ToList();
+
+    public void Dispose() => _end ??= Length(_path);
+
+    private string[] Lines()
     {
-        lock (_gate)
-            return _messages.Where(message => message.Contains(fragment, StringComparison.Ordinal)).ToList();
+        using var stream = Open(_path);
+        var end = Math.Min(_end ?? stream.Length, stream.Length);
+        var bytes = new byte[Math.Max(0L, end - _start)];
+        stream.Position = _start;
+        stream.ReadExactly(bytes);
+        return Encoding.UTF8.GetString(bytes).Split('\n');
     }
 
-    public override void _LogError(string function, string file, int line, string code, string rationale,
-        bool editorNotify, int errorType, Godot.Collections.Array<ScriptBacktrace> scriptBacktraces)
+    // The open stream's length, not FileInfo.Length, which can lag while
+    // Godot writes.
+    private static long Length(string path)
     {
-        lock (_gate)
-            _messages.Add($"{rationale} | {code} | {file}:{line}");
+        using var stream = Open(path);
+        return stream.Length;
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && _registered)
-        {
-            _registered = false;
-            OS.RemoveLogger(this);
-        }
-
-        base.Dispose(disposing);
-    }
+    // The engine keeps the file open for writing, so share it both ways.
+    // Godot has a FileAccess of its own, hence the full name.
+    private static FileStream Open(string path) =>
+        new(path, FileMode.Open, System.IO.FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
 }

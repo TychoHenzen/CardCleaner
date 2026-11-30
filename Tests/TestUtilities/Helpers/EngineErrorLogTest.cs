@@ -6,25 +6,35 @@ namespace CardCleaner.Tests.TestUtilities.Helpers;
 [RequireGodotRuntime]
 public class EngineErrorLogTest
 {
-    // Pins the engine behaviour the log rests on: a warning pushed while a logger is registered reaches its _LogError.
+    // Each case pushes its own error, which the engine writes to its log.
     [TestCase]
-    public static void ARegisteredLogRecordsAWarningPushedWhileItIsAlive()
+    public static void ALogReadsAnErrorPushedAfterItsCapture()
     {
         using var log = EngineErrorLog.Capture();
 
-        GD.PushWarning("engine error log probe");
+        GD.PushError("engine error log probe: alive");
 
-        AssertThat(log.Matching("engine error log probe").Count).IsEqual(1);
+        AssertThat(log.Matching("probe: alive").Count).IsEqual(1);
     }
 
     [TestCase]
-    public static void ADisposedLogRecordsNothingMore()
+    public static void ALogSkipsAnErrorPushedBeforeItsCapture()
+    {
+        GD.PushError("engine error log probe: before capture");
+
+        using var log = EngineErrorLog.Capture();
+
+        AssertThat(log.Matching("probe: before capture").Count).IsEqual(0);
+    }
+
+    [TestCase]
+    public static void ADisposedLogReadsNothingMore()
     {
         var log = EngineErrorLog.Capture();
         log.Dispose();
 
-        GD.PushWarning("engine error log probe after dispose");
+        GD.PushError("engine error log probe: after dispose");
 
-        AssertThat(log.Matching("after dispose").Count).IsEqual(0);
+        AssertThat(log.Matching("probe: after dispose").Count).IsEqual(0);
     }
 }
