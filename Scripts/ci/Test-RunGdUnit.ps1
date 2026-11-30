@@ -135,6 +135,11 @@ internal static class FakeGodot
     private static int RunGodot(string[] args, string self, string state, string plan)
     {
         Log(state, Path.GetFileName(self), args);
+        File.AppendAllText(Path.Combine(state, "env.log"),
+            (Array.IndexOf(args, "--import") >= 0 ? "import" : "test") +
+            " APPDATA=" + Environment.GetEnvironmentVariable("APPDATA") +
+            " VAR=" + Environment.GetEnvironmentVariable("CARDCLEANER_GDUNIT_USERDATA") +
+            Environment.NewLine);
         if (Array.IndexOf(args, "--import") >= 0)
         {
             RecordAttemptLogsBeforeRun(state);
@@ -162,6 +167,12 @@ internal static class FakeGodot
             {
                 string[] parts = line.Split(' ');
                 WriteReport(ReportRootFor(args), parts[1], int.Parse(parts[2]), int.Parse(parts[3]));
+            }
+            else if (line.StartsWith("write-user ", StringComparison.Ordinal))
+            {
+                string target = Path.Combine(Environment.GetEnvironmentVariable("APPDATA"), line.Substring(11));
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.WriteAllText(target, "written by a fake test");
             }
             else if (line == "stall")
             {
@@ -580,6 +591,16 @@ function Get-FakeCalls {
     return @([IO.File]::ReadAllLines($path))
 }
 
+function Get-FakeEnvRecords {
+    param($Context)
+
+    $path = Join-Path $Context.State 'env.log'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        return @()
+    }
+    return @([IO.File]::ReadAllLines($path))
+}
+
 function Get-FakeProcessRecords {
     param($Context)
 
@@ -624,7 +645,7 @@ function Get-FlatRunnerOutput {
 function Invoke-Runner {
     param(
         $Context, [switch]$SkipDaily, [int]$MaxResumes = 3, [string[]]$Suite = @(), [string]$ReportDirectory = '',
-        [switch]$ForceImport
+        [switch]$ForceImport, [string]$AppData = ''
     )
 
     $runnerArguments = @(
@@ -651,6 +672,7 @@ function Invoke-Runner {
     $savedPath = $env:PATH
     $savedPlan = $env:FAKE_GODOT_PLAN
     $savedState = $env:FAKE_GODOT_STATE
+    $savedAppData = $env:APPDATA
     try {
         # The runner takes the first dotnet on PATH, so the fake comes first, and every folder holding a real
         # dotnet.exe is left off the PATH it sees: no real SDK can be reached.
@@ -660,6 +682,7 @@ function Invoke-Runner {
         $env:PATH = (@($Context.Bin) + $entries) -join ';'
         $env:FAKE_GODOT_PLAN = $Context.Plan
         $env:FAKE_GODOT_STATE = $Context.State
+        if ($AppData) { $env:APPDATA = $AppData }
         $startArguments = @{
             FilePath = $RunnerShell
             ArgumentList = $argumentLine
@@ -681,6 +704,7 @@ function Invoke-Runner {
         $env:PATH = $savedPath
         $env:FAKE_GODOT_PLAN = $savedPlan
         $env:FAKE_GODOT_STATE = $savedState
+        $env:APPDATA = $savedAppData
     }
     return [pscustomobject]@{
         ExitCode = $exitCode
@@ -1501,6 +1525,73 @@ function Test-PatternLockstep {
     }
 }
 
+# The stand-in for the player's user folder holds a default slot with a known text and a write time long ago. The fake
+# test writes a save under its own APPDATA, as a gdUnit suite that composes the shop does, so a runner without the
+# sandbox fails the first assertions: the fake test overwrote the player's save.
+function Test-UserDataSandbox {
+    param($Context)
+
+    $playerAppData = Join-Path $Context.Root 'player-appdata'
+    $saveRelative = 'Godot\app_userdata\Octarine Codex\saves\default\save.json'
+    $playerSave = Join-Path $playerAppData $saveRelative
+    $playerText = 'the player save'
+    $playerTime = [datetime]::SpecifyKind([datetime]'2020-01-01 00:00:00', [DateTimeKind]::Utc)
+    Write-FileText -Path $playerSave -Text $playerText
+    (Get-Item -LiteralPath $playerSave).LastWriteTimeUtc = $playerTime
+    $sandbox = Join-Path $Context.Repo 'reports\ci\userdata'
+    $stale = Join-Path $sandbox 'stale.txt'
+    Write-FileText -Path $stale -Text 'left by an earlier run'
+    # The first attempt stalls and the second finishes, so the resume shows that every test attempt gets the sandbox.
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo),
+        "write-user $saveRelative",
+        'stall')
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        "write-user $saveRelative",
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context -AppData $playerAppData
+    Assert-ExitCode -Result $result -Expected 0 -Message 'a run that stalls once and resumes exits 0'
+    Assert-Equal $playerText ([IO.File]::ReadAllText($playerSave)) 'the player save keeps its text'
+    Assert-Equal $playerTime.Ticks (Get-Item -LiteralPath $playerSave).LastWriteTimeUtc.Ticks `
+        'the player save keeps its write time'
+    $records = @(Get-FakeEnvRecords -Context $Context)
+    Assert-Equal 3 $records.Count 'one import and two test attempts started Godot'
+    Assert-Equal "import APPDATA=$playerAppData VAR=" $records[0] `
+        'the import keeps the real APPDATA and sets no variable'
+    $inSandbox = "test APPDATA=$sandbox VAR=$sandbox"
+    Assert-Equal $inSandbox $records[1] 'the first test attempt runs in the sandbox'
+    Assert-Equal $inSandbox $records[2] 'the resume runs in the sandbox too'
+    Assert-That (Test-Path -LiteralPath (Join-Path $sandbox $saveRelative) -PathType Leaf) `
+        'the fake test wrote its save into the sandbox'
+    Assert-That (-not (Test-Path -LiteralPath $stale)) 'the folder an earlier run left is emptied first'
+    Assert-Contains $result.Stdout "Godot user data for the tests: $sandbox" `
+        'the runner says where the test attempts keep user://'
+    Assert-ProcessesGone -Context $Context
+}
+
+function Test-UserDataSandboxLink {
+    param($Context)
+
+    $outside = Join-Path $Context.Root 'outside'
+    Write-FileText -Path (Join-Path $outside 'sentinel.txt') -Text 'keep'
+    $sandbox = Join-Path $Context.Repo 'reports\ci\userdata'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $sandbox) -Force | Out-Null
+    New-Item -ItemType Junction -Path $sandbox -Target $outside | Out-Null
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats), 'report r1 0 0', 'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 1 -Message 'a user data folder that is a link fails the run'
+    Assert-Contains $result.Stderr 'Refusing to remove the user data folder' 'the error names the refusal'
+    Assert-That (Test-Path -LiteralPath (Join-Path $outside 'sentinel.txt') -PathType Leaf) `
+        'the link target keeps its file'
+    $started = @(Get-FakeEnvRecords -Context $Context | Where-Object { $_ -like 'test *' })
+    Assert-Equal 0 $started.Count 'no test attempt started'
+}
+
 # Every check in run order. -Only must name one of them (letter case does not matter) and then runs alone.
 $AllChecks = @(
     'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'ImportStamp', 'ImportInputs', 'ImportFails',
@@ -1509,7 +1600,7 @@ $AllChecks = @(
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
     'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'ReportAggregation', 'GateAndSummary',
     'PatternLockstep', 'SingleSuite', 'OldReportFoldersPruned', 'CommaSuiteList', 'InvalidSuiteParameters',
-    'SingleSuiteStall')
+    'SingleSuiteStall', 'UserDataSandbox', 'UserDataSandboxLink')
 if ([string]::IsNullOrWhiteSpace($Only)) {
     $checks = $AllChecks
 }

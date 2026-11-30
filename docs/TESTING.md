@@ -49,7 +49,8 @@ never removes a report of the current run. A run without `-rd` uses gdUnit's abs
 
 ```bash
 # One suite, the same arguments as Run-GdUnit.ps1 uses for a single suite (reports/<dir> is relative; gdUnit keeps its newest 20 report folders, see above)
-node -e "const r=require('child_process').spawnSync('<godot console exe>',['--headless','--path','.','-s','res://addons/gdUnit4/bin/GdUnitCmdTool.gd','-c','--ignoreHeadlessMode','-rd','reports/<dir>','-a','res://Tests/<path>Test.cs'],{stdio:'inherit',windowsHide:true});process.exit(r.status??1)"
+# Godot gets a fresh temp user data folder (APPDATA and CARDCLEANER_GDUNIT_USERDATA), removed afterwards
+node -e "const fs=require('fs'),os=require('os'),path=require('path');const u=path.join(os.tmpdir(),'cardcleaner-gdunit-userdata-'+Date.now());const r=require('child_process').spawnSync('<godot console exe>',['--headless','--path','.','-s','res://addons/gdUnit4/bin/GdUnitCmdTool.gd','-c','--ignoreHeadlessMode','-rd','reports/<dir>','-a','res://Tests/<path>Test.cs'],{stdio:'inherit',windowsHide:true,env:{...process.env,APPDATA:u,CARDCLEANER_GDUNIT_USERDATA:u}});fs.rmSync(u,{recursive:true,force:true});process.exit(r.status??1)"
 
 # The .uid import (writes only the sidecars, see Godot .uid Sidecars in CLAUDE.md)
 node -e "const r=require('child_process').spawnSync('<godot console exe>',['--headless','--path','.','--import'],{stdio:'inherit',windowsHide:true});process.exit(r.status??1)"
@@ -58,6 +59,17 @@ node -e "const r=require('child_process').spawnSync('<godot console exe>',['--he
 These give one suite and the .uid import when powershell.exe cannot start. The one-liners exit with Godot's own status,
 and non-zero (1) when Godot cannot start, so a missing exe fails the command. They have no watchdog, no resume and no suite
 aggregation, so Run-GdUnit.ps1 stays the supported path for a full or -SkipDaily run.
+
+## The Test User Folder
+
+**Tests never touch the player's user folder.** Godot's `user://` is `%APPDATA%\Godot\app_userdata\Octarine Codex`,
+where the game saves, and the shop suites that compose the real services read its default slot and `settings.cfg`.
+`Run-GdUnit.ps1` points `APPDATA` and `CARDCLEANER_GDUNIT_USERDATA` at `<report folder>/userdata` (`reports/ci/userdata`
+by default) for every test attempt and every resume. It empties that folder at the start of each run and keeps it
+afterwards; the build and the import keep the real `APPDATA`. `Tests/UserDataSandboxTest.cs` fails when `user://` is
+anywhere else. The one-suite one-liner above sets both variables. Other direct starts of Godot (the gdUnit panel in
+the editor, the regeneration commands in other docs) are not isolated. A new suite needs nothing for this. The
+`Test-RunGdUnit.ps1` checks `UserDataSandbox` and `UserDataSandboxLink` prove the redirect.
 
 ## CI
 
