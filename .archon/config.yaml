@@ -1,0 +1,16 @@
+# Project-scoped Archon config
+# Inherits defaults from ~/.archon/config.yaml.
+# Reference: https://archon.diy/reference/configuration/
+#
+# Examples:
+#   assistants:
+#     claude:
+#       model: sonnet
+#   docs:
+#     path: docs
+
+# ASSUMPTION: CardCleaner's default branch stays master. Pinning it here means
+# a run no longer asks GitHub for it at launch (git ls-remote), which failed
+# 4 runs in 3 days in November 2026 on transient network errors.
+worktree:
+  baseBranch: master
