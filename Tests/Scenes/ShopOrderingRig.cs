@@ -54,7 +54,7 @@ public static class ShopOrderingRig
         container.RegisterSingleton<IGameSettings>(
             Service<GameSettings>(shop, "GameSettings"));
         container.RegisterSingleton<IMoneyService>(
-            Service<MoneyService>(shop, "MoneyService"));
+            Service<MoneyService>(shop, "MoneyService").Model);
         container.RegisterSingleton<IShopProgression>(
             Service<ShopProgression>(shop, "ShopProgression"));
         container.RegisterSingleton<IShopExpansion>(

@@ -26,7 +26,7 @@ public class ShopProgressionSceneTest
     private ScreenTerminal _terminal = null!;
     private StockApp _stock = null!;
     private StockApp _furniture = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private ShopProgression _progression = null!;
     private OrderingService _ordering = null!;
     private StockPresses _stockPresses = null!;
@@ -38,7 +38,7 @@ public class ShopProgressionSceneTest
         _shop = ShopOrderingRig.LoadShopWithServices();
         _terminal = _shop.GetNode<ScreenTerminal>("World/Markers/PcLocation/PcTerminal");
         _stock = _shop.GetNode<StockApp>("PcDesktopViewport/StockApp");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _progression = _shop.GetNode<ShopProgression>("Services/ShopProgression");
         _furniture = _shop.GetNode<StockApp>("PcDesktopViewport/FurnitureApp");
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");

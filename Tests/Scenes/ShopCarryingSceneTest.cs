@@ -46,7 +46,7 @@ public class ShopCarryingSceneTest
     private InteractionSystem _interaction = null!;
     private IHand _hand = null!;
     private CardController _card = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private Action<MouseActionArgs>? _leftClick;
     private Action<MouseActionArgs>? _rightPress;
@@ -64,7 +64,7 @@ public class ShopCarryingSceneTest
         _player = _shop.GetNode<PlayerController>("Player");
         _interaction = _player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
         _hand = _player.GetNode<IHand>("CardInteraction/Hand");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
 
         // The test scene is not the current scene, so hand the scene-owned services over directly.

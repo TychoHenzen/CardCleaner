@@ -22,7 +22,7 @@ public sealed class ShopCheckoutRig
     {
         Shop = shop;
         Counter = shop.GetNode<CheckoutCounter>("World/Storefront/CheckoutCounter");
-        Money = shop.GetNode<MoneyService>("Services/MoneyService");
+        Money = shop.GetNode<MoneyService>("Services/MoneyService").Model;
         Cursor = shop.GetNode<CursorOwner>("Services/CursorOwner");
         Ui = shop.GetNode<CheckoutPaymentUi>("CheckoutUi");
         Progression = shop.GetNode<ShopProgression>("Services/ShopProgression");
@@ -33,7 +33,7 @@ public sealed class ShopCheckoutRig
     public ShopProgression Progression { get; }
     public ShopHud Hud { get; }
     public CheckoutCounter Counter { get; }
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public CursorOwner Cursor { get; }
     public CheckoutPaymentUi Ui { get; }
 

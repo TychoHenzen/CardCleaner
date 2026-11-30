@@ -45,8 +45,8 @@ public abstract class RestockerTestBase
     private protected Node? _previousScene;
     private protected Restocker _restocker = null!;
     private protected StaffService _staff = null!;
-    private protected ShopDayService _day = null!;
-    private protected MoneyService _money = null!;
+    private protected IShopDay _day = null!;
+    private protected IMoneyAccount _money = null!;
     private protected ShopProgression _progression = null!;
     private protected CardShelf _rack = null!;
     private protected CardShelf _product = null!;
@@ -61,8 +61,8 @@ public abstract class RestockerTestBase
         _shop = ShopOrderingRig.LoadShopWithServices();
         _restocker = _shop.GetNode<Restocker>("World/RightStorage/Restocker");
         _staff = _shop.GetNode<StaffService>("Services/Staff");
-        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _progression = _shop.GetNode<ShopProgression>("Services/ShopProgression");
         _rack = _shop.GetNode<CardShelf>("World/Furniture/StorageRack/Content");
         _product = _shop.GetNode<CardShelf>("World/Furniture/ProductShelf/Content");
@@ -77,7 +77,7 @@ public abstract class RestockerTestBase
         _day.SaveCommand = new NoOpSaveGame();
         _day.Money = _money;
         _day.Bills = bills;
-        TestServices.Inject(_day);
+        TestServices.Inject(_shop.GetNode<ShopDayService>("Services/ShopDayService"));
         TestServices.Inject(_restocker);
 
         uint before = NavigationServer3D.RegionGetIterationId(region.GetRid());

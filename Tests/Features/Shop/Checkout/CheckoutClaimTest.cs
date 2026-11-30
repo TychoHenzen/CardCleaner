@@ -17,7 +17,7 @@ public class CheckoutClaimTest
     private const int StartingBalance = CheckoutCounterRig.StartingBalance;
     private const int BasketTotal = 7;
 
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private CheckoutCounter _counter = null!;
     private OpenProgression _progression = null!;
 

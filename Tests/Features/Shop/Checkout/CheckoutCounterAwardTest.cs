@@ -15,7 +15,7 @@ public class CheckoutCounterAwardTest
 {
     private const int StartingBalance = CheckoutCounterRig.StartingBalance;
 
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private CheckoutCounter _counter = null!;
     private OpenProgression _progression = null!;
 

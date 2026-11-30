@@ -11,7 +11,7 @@ public class ShopHudTest
     public static void ShowsMoneyDayAndTime()
     {
         var days = new FakeShopDayService { Day = 4, MinutesOfDay = 480 };
-        var money = AutoFree(new MoneyService { StartingBalance = 500 });
+        var money = new MoneyAccount(500);
         var hud = new ShopHud { DayService = days, Money = money };
         AddNode(hud);
 

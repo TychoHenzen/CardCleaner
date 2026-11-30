@@ -28,17 +28,17 @@ public class ShopDaySceneTest
     private const double PastClosingTimeSeconds = 100000.0;
 
     private Node3D _shop = null!;
-    private ShopDayService _service = null!;
+    private IShopDay _service = null!;
     private ShopSign _sign = null!;
     private InteractionSystem _interaction = null!;
     private DayReportPanel _reportPanel = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
 
     [BeforeTest]
     public async Task Setup()
     {
         _shop = ShopOrderingRig.LoadShopWithServices();
-        _service = _shop.GetNode<ShopDayService>("Services/ShopDayService");
+        _service = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         TestServices.Container.RegisterSingleton<IShopDayService>(_service);
         TestServices.Container.RegisterSingleton<IComplaintLog>(_service);
         TestServices.Container.RegisterSingleton<IDailyBillBook>(
@@ -48,7 +48,7 @@ public class ShopDaySceneTest
         _sign = _shop.GetNode<ShopSign>("World/Storefront/ShopSign");
         _interaction = _shop.GetNode<InteractionSystem>("Player/Head/Camera3D/InteractionSystem");
         _reportPanel = _shop.GetNode<DayReportPanel>("DayUi/ReportPanel");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;

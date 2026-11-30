@@ -30,7 +30,7 @@ public class FurnitureAppSceneTest
     private StockApp _furnitureApp = null!;
     private Button _furnitureIcon = null!;
     private PcScreen _screen = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private Window _root = null!;
     private FurniturePlacementController _controller = null!;
     private TreeInjection _injection = null!;
@@ -44,7 +44,7 @@ public class FurnitureAppSceneTest
         _furnitureApp = _shop.GetNode<StockApp>($"{DesktopViewportPath}/FurnitureApp");
         _furnitureIcon = _shop.GetNode<Button>($"{DesktopViewportPath}/PcDesktop/Icons/FurnitureIcon");
         _screen = PcScreen.From(_shop);
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         // In the game the autoload injects the controller and registers it as the placement service.
         _controller = _shop.GetNode<FurniturePlacementController>("Services/FurniturePlacement");
         TestServices.Inject(_controller);
