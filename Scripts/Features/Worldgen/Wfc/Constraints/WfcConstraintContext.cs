@@ -37,6 +37,13 @@ public readonly struct WfcConstraintContext
     /// </summary>
     public CollapsedNeighborInfo? NeighborInfo { get; init; }
 
+    /// <summary>
+    /// The number of collapsed neighbors holding <see cref="TileId"/>: precomputed by <see cref="Create"/>, else
+    /// counted on <see cref="Topology"/>, so every constraint counts neighbors the same way.
+    /// </summary>
+    public int CountSameTypeNeighbors() =>
+        NeighborInfo?.SameTypeCount ?? Topology.CountNeighborsCollapsedTo(CellId, TileId);
+
     // Backward compatibility properties for grid-based constraints
 
     /// <summary>
