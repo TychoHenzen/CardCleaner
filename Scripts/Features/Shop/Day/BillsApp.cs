@@ -5,19 +5,21 @@ namespace CardCleaner.Scripts.Features.Shop.Day;
 
 /// <summary>
 ///     The Bills app on the backoffice PC. It lists the bill lines of the current day from
-///     <see cref="IDailyBillBook" />, with their total. It refreshes when it is shown and when the shop opens,
-///     restores or closes.
+///     <see cref="IDailyBillBook" />, with their total. Its <see cref="Model" /> builds the page and refreshes it when
+///     the shop opens, restores or closes; the app refreshes it when it is shown, and rebuilds its rows each time.
 /// </summary>
 public partial class BillsApp : Control, IDependent
 {
     private IServiceResolver? _services;
-    private IDailyBillBook? _bills;
-    private IShopDayService? _days;
+    private IBillsPresenter? _model;
     private VBoxContainer _rows = null!;
     private Label _dayLabel = null!;
     private Label _emptyLabel = null!;
     private Label _totalLabel = null!;
     private bool _layoutBuilt;
+
+    /// <summary>The page and the services it reads.</summary>
+    public IBillsPresenter Model => _model ??= CreateModel();
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -27,47 +29,19 @@ public partial class BillsApp : Control, IDependent
         EnsureLayout();
         VisibilityChanged += OnVisibilityChanged;
 
-        var services = _services;
-        if (services == null)
+        if (_services == null)
         {
             ILog.Error($"{Name} was not injected");
             return;
         }
 
-        services.Get<IDailyBillBook>(bills => _bills = bills);
-        services.Get<IShopDayService>(days =>
-        {
-            _days = days;
-            Subscribe();
-        });
+        Model.Resolve(_services);
     }
 
-    // Subscriptions follow the tree: restored on every entry, dropped on every exit (see StockApp).
-    public override void _EnterTree() => Subscribe();
+    // The page listens only while the app is in the tree (see StockApp).
+    public override void _EnterTree() => Model.Attach();
 
-    public override void _ExitTree() => Unsubscribe();
-
-    /// <summary>
-    ///     Shows the bill lines and total of the day the shop reports now. An empty day shows the empty message.
-    /// </summary>
-    public void Refresh()
-    {
-        EnsureLayout();
-        if (_bills == null || _days == null)
-            return;
-
-        var day = _days.Day;
-        var lines = _bills.LinesFor(day);
-        _dayLabel.Text = BillsSheet.Title(day);
-        ClearRows();
-        foreach (var (name, amount) in BillsSheet.Rows(lines))
-            _rows.AddChild(BuildRow(name, amount));
-
-        _emptyLabel.Text = BillsSheet.Empty(lines);
-        _emptyLabel.Visible = _emptyLabel.Text.Length > 0;
-        _totalLabel.Text = BillsSheet.Total(lines, _bills.TotalFor(day));
-        _totalLabel.Visible = _totalLabel.Text.Length > 0;
-    }
+    public override void _ExitTree() => Model.Detach();
 
     internal int RowCount
     {
@@ -75,15 +49,6 @@ public partial class BillsApp : Control, IDependent
         {
             EnsureLayout();
             return _rows.GetChildCount();
-        }
-    }
-
-    internal string TotalText
-    {
-        get
-        {
-            EnsureLayout();
-            return _totalLabel.Text;
         }
     }
 
@@ -96,33 +61,31 @@ public partial class BillsApp : Control, IDependent
         }
     }
 
+    private IBillsPresenter CreateModel()
+    {
+        var model = ShopDayScreens.Bills();
+        model.Changed += ShowPage;
+        return model;
+    }
+
     private void OnVisibilityChanged()
     {
         if (Visible)
-            Refresh();
+            Model.Refresh();
     }
 
-    private void OnClosed(DayReport report) => Refresh();
-
-    private void Subscribe()
+    private void ShowPage()
     {
-        if (!IsInsideTree() || _days == null)
-            return;
+        EnsureLayout();
+        _dayLabel.Text = Model.Title;
+        ClearRows();
+        foreach (var (name, amount) in Model.Rows)
+            _rows.AddChild(BuildRow(name, amount));
 
-        Unsubscribe();
-        _days.Opened += Refresh;
-        _days.Restored += Refresh;
-        _days.Closed += OnClosed;
-    }
-
-    private void Unsubscribe()
-    {
-        if (_days == null)
-            return;
-
-        _days.Opened -= Refresh;
-        _days.Restored -= Refresh;
-        _days.Closed -= OnClosed;
+        _emptyLabel.Text = Model.EmptyText;
+        _emptyLabel.Visible = _emptyLabel.Text.Length > 0;
+        _totalLabel.Text = Model.TotalText;
+        _totalLabel.Visible = _totalLabel.Text.Length > 0;
     }
 
     private void ClearRows()

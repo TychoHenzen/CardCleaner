@@ -13,6 +13,14 @@ public class ShopSignRulesTest
     }
 
     [TestCase]
+    public static void TheBoardLightsInTheColourOfTheState()
+    {
+        AssertThat(ShopSignRules.Colour(open: true)).IsEqual(ShopSignRules.OpenColour);
+        AssertThat(ShopSignRules.Colour(open: false)).IsEqual(ShopSignRules.ClosedColour);
+        AssertThat(ShopSignRules.OpenColour).IsNotEqual(ShopSignRules.ClosedColour);
+    }
+
+    [TestCase]
     public static void ThePromptSaysWhatAClickDoes()
     {
         AssertThat(ShopSignRules.Prompt(open: true)).IsEqual("Close the shop");
