@@ -17,7 +17,7 @@ public class CheckoutCounterTest
     private const float XzTolerance = 0.01f;
     private const int MaxProcessFrames = 10;
 
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private CheckoutCounter _counter = null!;
     private Marker3D[] _slots = null!;
     private Marker3D[] _itemSpots = null!;

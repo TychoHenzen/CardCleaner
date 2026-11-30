@@ -30,7 +30,7 @@ public class ShopPackOpeningSceneTest
 
     private Node3D _shop = null!;
     private PlayerController _player = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
 
     private FastClock? _clock;
@@ -41,7 +41,7 @@ public class ShopPackOpeningSceneTest
         _clock = FastClock.Start();
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _player = _shop.GetNode<PlayerController>("Player");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
 
         // The test scene is not the current scene, so hand the scene-owned services over directly.

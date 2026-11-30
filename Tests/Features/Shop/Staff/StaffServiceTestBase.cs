@@ -17,7 +17,7 @@ public abstract class StaffServiceTestBase
     private protected const int CashierFee = 200;
 
     private protected Node3D _world = null!;
-    private protected MoneyService _money = null!;
+    private protected IMoneyAccount _money = null!;
     private protected StaffService _staff = null!;
 
     [BeforeTest]
@@ -26,8 +26,7 @@ public abstract class StaffServiceTestBase
         _world = new Node3D();
         AddNode(_world);
 
-        _money = new MoneyService { StartingBalance = StartingBalance };
-        _world.AddChild(_money);
+        _money = new MoneyAccount(StartingBalance);
 
         _staff = NewStaffService();
     }

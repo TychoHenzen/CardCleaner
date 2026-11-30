@@ -1,83 +1,32 @@
-using System;
-using CardCleaner.Scripts.Core.DependencyInjection;
+using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 using Saveable;
+using IServiceProvider = CardCleaner.Scripts.Core.Interfaces.IServiceProvider;
 
 namespace CardCleaner.Scripts.Features.Shop.Day;
 
 /// <summary>
-///     Minimal money balance for the shop. Place it in a scene under an AutoServiceProvider.
+///     The scene's money node. It builds the money balance (<see cref="IMoneyAccount" />) from its export,
+///     registers it for the scene as <see cref="IMoneyService" /> and saves it.
 /// </summary>
-[Service(typeof(IMoneyService))]
-public partial class MoneyService : Node, IMoneyService, ISaveable
+public partial class MoneyService : Node, IServiceProvider, ISaveable
 {
-    private const int DefaultStartingBalance = 500;
-    private const string BalanceKey = "balance";
-
-    private bool _initialized;
-    private int _balance;
+    private IMoneyAccount? _model;
 
     [Export]
-    public int StartingBalance { get; set; } = DefaultStartingBalance;
+    public int StartingBalance { get; set; } = IMoneyAccount.DefaultStartingBalance;
+
+    // ASSUMPTION (Low): built from the export on first use, so the scene's value and a test's object initializer are
+    // both set by then. Changing the export later has no effect.
+    public IMoneyAccount Model => _model ??= MoneyAccounts.Create(StartingBalance);
 
     public StringName UniqueID => "money";
 
-    public void Save(NodeSave save)
-    {
-        EnsureInitialized();
-        save.SetOrAddProperty(BalanceKey, _balance);
-    }
+    public override void _Ready() => AddToGroup("service_providers");
 
-    // JSON numbers come back as long, so the balance is read as long and clamped into the int range.
-    public void Load(NodeSave save)
-    {
-        if (!save.TryGetProperty<long>(BalanceKey, out var saved))
-            return;
+    public void RegisterServices(IServiceContainer container) => container.RegisterSingleton<IMoneyService>(Model);
 
-        _initialized = true;
-        _balance = (int)Math.Clamp(saved, 0, int.MaxValue);
-        BalanceChanged?.Invoke(_balance);
-    }
+    public void Save(NodeSave save) => Model.Save(save);
 
-    public int Balance
-    {
-        get
-        {
-            EnsureInitialized();
-            return _balance;
-        }
-    }
-
-    public event Action<int>? BalanceChanged;
-
-    public bool CanAfford(int amount) => amount >= 0 && Balance >= amount;
-
-    public bool TrySpend(int amount)
-    {
-        if (amount <= 0 || !CanAfford(amount))
-            return false;
-
-        _balance -= amount;
-        BalanceChanged?.Invoke(_balance);
-        return true;
-    }
-
-    public void Add(int amount)
-    {
-        if (amount <= 0)
-            return;
-
-        EnsureInitialized();
-        _balance += amount;
-        BalanceChanged?.Invoke(_balance);
-    }
-
-    // The balance starts from the exported value the first time anyone reads or changes it.
-    private void EnsureInitialized()
-    {
-        if (_initialized)
-            return;
-        _initialized = true;
-        _balance = StartingBalance;
-    }
+    public void Load(NodeSave save) => Model.Load(save);
 }

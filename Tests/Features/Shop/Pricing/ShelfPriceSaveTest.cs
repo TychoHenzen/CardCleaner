@@ -43,7 +43,7 @@ public class ShelfPriceSaveTest
     private GameSaveService _saves = null!;
     private CardShelf _product = null!;
     private CardShelf _cards = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private InMemorySlotFileSystem _files = null!;
     private SaveSlotName _slot;
 
@@ -71,7 +71,7 @@ public class ShelfPriceSaveTest
 
         _product = _shop.GetNode<CardShelf>("World/Furniture/ProductShelf/Content");
         _cards = _shop.GetNode<CardShelf>("World/Furniture/CardShelf/Content");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop, autoFree: false);
         _tree.CurrentScene = _shop;
@@ -138,7 +138,7 @@ public class ShelfPriceSaveTest
         money.SetOrAddProperty("balance", 321);
         var tree = new TreeSave();
         tree.SetOrAddCollection($"slot_price:{pricing.GetPath()}", oldTag);
-        tree.SetOrAddCollection(_money.UniqueID.ToString(), money);
+        tree.SetOrAddCollection(_shop.GetNode<MoneyService>("Services/MoneyService").UniqueID.ToString(), money);
 
         SaveSystem.LoadTreeFromJson(SaveExtension.SerializeObject(tree), _shop);
 

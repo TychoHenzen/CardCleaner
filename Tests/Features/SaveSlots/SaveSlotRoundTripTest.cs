@@ -78,7 +78,7 @@ public class SaveSlotRoundTripTest
     private static void SaveSlotA(SaveWorld scene, ActiveSaveSlot slots, Parts parts)
     {
         parts.Player.GlobalPosition = PositionA;
-        parts.Money.TrySpend(parts.Money.StartingBalance - BalanceA);
+        parts.Money.Model.TrySpend(parts.Money.StartingBalance - BalanceA);
         SaveWorld.Activate(slots, "a");
         scene.Service!.SaveGame();
     }
@@ -86,7 +86,7 @@ public class SaveSlotRoundTripTest
     // Slot B: balance 700, the player at PositionB, no card and no container.
     private static void SaveSlotB(SaveWorld scene, ActiveSaveSlot slots, Parts parts)
     {
-        parts.Money.Add(BalanceB - BalanceA);
+        parts.Money.Model.Add(BalanceB - BalanceA);
         parts.Player.GlobalPosition = PositionB;
         scene.World.RemoveChild(parts.Card);
         parts.Card.Free();
@@ -99,7 +99,7 @@ public class SaveSlotRoundTripTest
     private static async Task LoadAndAssertSlotA(SaveWorld scene, ActiveSaveSlot slots, Parts parts)
     {
         await Load(scene, slots, parts, "a");
-        AssertThat(parts.Money.Balance).IsEqual(BalanceA);
+        AssertThat(parts.Money.Model.Balance).IsEqual(BalanceA);
         AssertThat(parts.Player.GlobalPosition).IsEqual(PositionA);
         AssertThat(CardsIn(scene.World)).HasSize(1);
         AssertThat(ContainersIn(scene.Tree).Single().ContentSeed).IsEqual(ContainerSeed);
@@ -108,7 +108,7 @@ public class SaveSlotRoundTripTest
     private static async Task LoadAndAssertSlotB(SaveWorld scene, ActiveSaveSlot slots, Parts parts)
     {
         await Load(scene, slots, parts, "b");
-        AssertThat(parts.Money.Balance).IsEqual(BalanceB);
+        AssertThat(parts.Money.Model.Balance).IsEqual(BalanceB);
         AssertThat(parts.Player.GlobalPosition).IsEqual(PositionB);
         AssertThat(CardsIn(scene.World)).HasSize(0);
         AssertThat(ContainersIn(scene.Tree)).HasSize(0);
