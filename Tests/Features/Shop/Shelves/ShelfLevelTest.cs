@@ -13,10 +13,12 @@ using Godot;
 namespace CardCleaner.Tests.Features.Shop.Shelves;
 
 /// <summary>
-///     One shelf board as a store, in a bare world: it holds one kind of stock at a time and takes a new kind once
-///     emptied, fills its seats in order whichever seat an item is aimed at, gives back the last item put on, closes up
-///     the gap a body taken from the middle leaves, and prices by its shelf: every item on a product-shelf level asks the
-///     first item's price, while each card on a card-shelf level keeps its own.
+///     One shelf board as a store, in a bare world: it holds one kind of stock
+///     at a time and takes a new kind once emptied, fills its seats in order
+///     whichever seat an item is aimed at, gives back the last item put on,
+///     closes up the gap a body taken from the middle leaves, and prices by its
+///     shelf: every item on a product-shelf level asks the first item's price,
+///     while each card on a card-shelf level keeps its own.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
