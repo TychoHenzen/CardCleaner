@@ -125,7 +125,7 @@ public class ShopDayNodesTest
         AssertThat(secondMoney.Model.Balance).IsEqual(55);
     }
 
-    private static (Node Root, ShopDayService Day, MoneyService Money) NewTree(int startingBalance)
+    private static DayTree NewTree(int startingBalance)
     {
         var root = AutoFree(new Node())!;
         var money = new MoneyService { StartingBalance = startingBalance };
@@ -134,6 +134,9 @@ public class ShopDayNodesTest
         day.Model.Bills = new DailyBillBook(new IDailyBillSource[] { new RentBillSource() });
         root.AddChild(money);
         root.AddChild(day);
-        return (root, day, money);
+        return new DayTree(root, day, money);
     }
+
+    // A saved tree: the day and money nodes under one root, as SaveSystem walks them.
+    private sealed record DayTree(Node Root, ShopDayService Day, MoneyService Money);
 }

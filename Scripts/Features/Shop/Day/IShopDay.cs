@@ -26,7 +26,9 @@ public interface IShopDay : IShopDayService, IComplaintLog
     /// <summary>True once the money and the bills are known, so the day can close.</summary>
     bool CanSettle { get; }
 
-    /// <summary>Asks the resolver for every service not yet assigned; each arrives when its scope is composed.</summary>
+    /// <summary>
+    ///     Asks the resolver for every service not yet assigned; each arrives when its scope is composed.
+    /// </summary>
     void Resolve(IServiceResolver services);
 
     /// <summary>Moves the clock while open. Closes the shop when closing time is reached.</summary>

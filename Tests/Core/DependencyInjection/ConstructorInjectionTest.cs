@@ -114,7 +114,8 @@ public class ConstructorInjectionTest
     [TestCase]
     public static void ScanSkipsNodeServiceClasses()
     {
-        // CardSpawningService is a [Service] Node: AutoServiceProvider registers the live node, the container never builds it.
+        // CardSpawningService is a [Service] Node: AutoServiceProvider registers the live node, and the container
+        // never builds it.
         var found = ServiceClassScan.PlainServiceClassesIn(typeof(ILog).Assembly, "CardCleaner.Scripts").ToList();
 
         Assertions.AssertBool(found.Contains(typeof(CardSpawningService))).IsFalse();

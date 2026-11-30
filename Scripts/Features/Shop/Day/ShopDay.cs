@@ -80,7 +80,9 @@ public sealed class ShopDay : IShopDay
 
     public event Action<int, int>? TimeChanged;
 
-    /// <summary>Asks the resolver for every service not yet assigned; each arrives when its scope is composed.</summary>
+    /// <summary>
+    ///     Asks the resolver for every service not yet assigned; each arrives when its scope is composed.
+    /// </summary>
     public void Resolve(IServiceResolver services)
     {
         if (Money == null)

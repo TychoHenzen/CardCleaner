@@ -21,7 +21,8 @@ public static class ShopSceneServices
     {
         TestServices.Reset();
         TestServices.Container.RegisterSingleton<IGameSettings>(shop.GetNode<GameSettings>("Services/GameSettings"));
-        TestServices.Container.RegisterSingleton<IMoneyService>(shop.GetNode<MoneyService>("Services/MoneyService").Model);
+        TestServices.Container.RegisterSingleton<IMoneyService>(
+            shop.GetNode<MoneyService>("Services/MoneyService").Model);
         TestServices.Container.RegisterSingleton<IShopProgression>(
             shop.GetNode<ShopProgression>("Services/ShopProgression"));
         TestServices.Container.RegisterSingleton<IOrderingService>(
