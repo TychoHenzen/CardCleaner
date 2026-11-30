@@ -200,6 +200,13 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
             }
         }
 
+        ReplaceCards(save);
+    }
+
+    // The scene's cards are freed now, so a slot gives up its seat before the saved ones respawn into it, deferred
+    // after the hand (RecreateCards).
+    private void ReplaceCards(NodeSave save)
+    {
         if (!save.TryGetProperty<List<object>>("cards", out var cardDataRaw))
         {
             ILog.Print("No 'cards' property found in save data");
@@ -214,7 +221,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         
         ILog.Print($"Found {cardDataRaw?.Count ?? 0} cards in save data");
         
-        // Clear existing cards first
         var existingCards = GetTree().GetNodesInGroup("Cards").OfType<CardController>().ToList();
         ILog.Print($"Clearing {existingCards.Count} existing cards");
         foreach (var card in existingCards)
@@ -225,7 +231,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
             card.QueueFree();
         }
         
-        // Store data in field and defer recreation
         _pendingCardData = cardDataRaw;
         CallDeferred(MethodName.RecreateCards);
     }
