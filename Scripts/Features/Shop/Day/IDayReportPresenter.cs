@@ -50,6 +50,9 @@ public interface IDayReportPresenter
     /// <summary>Listens for the day closing again. A new presenter listens from the start.</summary>
     void Attach();
 
-    /// <summary>Stops listening, and releases the cursor when a report is shown.</summary>
+    /// <summary>
+    ///     Stops listening. A report shown at that moment ends as <see cref="Dismiss" /> ends it, so the panel never
+    ///     shows a report without holding the cursor.
+    /// </summary>
     void Detach();
 }

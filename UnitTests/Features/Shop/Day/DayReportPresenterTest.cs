@@ -84,7 +84,7 @@ public class DayReportPresenterTest
     }
 
     [TestCase]
-    public static void DetachWhileShownReleasesTheCursorAndStopsListening()
+    public static void DetachWhileShownEndsTheReportAndStopsListening()
     {
         var day = ShopDayTest.NewDay(500);
         var cursor = new FakeCursor();
@@ -94,9 +94,12 @@ public class DayReportPresenterTest
         panel.Show(ReportFor(1));
 
         panel.Detach();
+        AssertBool(panel.IsShown).IsFalse();
         day.OpenShop();
         day.CloseShop();
+        panel.Dismiss();
 
+        AssertBool(panel.IsShown).IsFalse();
         AssertThat(released).IsEqual(1);
         AssertThat(cursor.Log).ContainsExactly("claim", "release");
         AssertThat(panel.Title).IsEqual("Day 1 closed");

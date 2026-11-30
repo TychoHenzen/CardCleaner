@@ -74,8 +74,7 @@ public sealed class DayReportPresenter : IDayReportPresenter
     {
         Unsubscribe();
         _attached = false;
-        if (IsShown)
-            Release();
+        Dismiss();
     }
 
     private void Release()

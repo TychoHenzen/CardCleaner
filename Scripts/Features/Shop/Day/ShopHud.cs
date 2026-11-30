@@ -66,7 +66,12 @@ public partial class ShopHud : Control, IDependent
         ShowLines();
     }
 
-    public override void _EnterTree() => Model.Attach();
+    // A HUD that leaves and re-enters the tree must listen again and show the current lines.
+    public override void _EnterTree()
+    {
+        Model.Attach();
+        ShowLines();
+    }
 
     public override void _ExitTree() => Model.Detach();
 
