@@ -162,18 +162,15 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
             .ToList();
     }
 
+    // One read step per saved part, then one restore step each, as docs/PERSISTENCE.md describes.
     public void Load(NodeSave save)
     {
         ILog.Print("GameSaveService Load() called");
 
-        // Every container, deck and pile record is checked before the first node is freed, so a malformed record of
-        // either list leaves the scene as it was.
-        var containers = save.TryGetProperty<List<object>>("containers", out var containerDataRaw)
-            ? SavedContainers.Parse(containerDataRaw ?? new List<object>())
-            : null;
-        var bundles = save.TryGetProperty<List<object>>("bundles", out var bundleDataRaw)
-            ? SavedBundles.Parse(bundleDataRaw ?? new List<object>())
-            : null;
+        // Every container, deck, pile and hand record is checked before the first node is freed, so a malformed
+        // record leaves the scene as it was.
+        var containers = ReadList(save, "containers", SavedContainers.Parse);
+        var bundles = ReadList(save, "bundles", SavedBundles.Parse);
         var hand = save.TryGetProperty<object>("hand", out var handDataRaw) && handDataRaw != null
             ? SavedHand.Parse(handDataRaw)
             : null;
@@ -185,22 +182,29 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
             CallDeferred(MethodName.RestoreHand);
         }
 
-        if (containers != null || bundles != null)
-        {
-            if (GetTree().CurrentScene is not Node3D world)
-            {
-                ILog.Error("CurrentScene is not a Node3D, cannot restore containers, decks and piles");
-            }
-            else
-            {
-                if (containers != null)
-                    SavedContainers.Restore(GetTree(), containers, world);
-                if (bundles != null)
-                    SavedBundles.Restore(GetTree(), bundles, world);
-            }
-        }
+        RestoreUnderWorld(containers, "containers", SavedContainers.Restore);
+        RestoreUnderWorld(bundles, "decks and piles", SavedBundles.Restore);
 
         ReplaceCards(save);
+    }
+
+    // A list part's records: null when the save lacks the key, and an empty list when the key holds null.
+    private static List<T>? ReadList<T>(NodeSave save, string key, Func<List<object>, List<T>> parse) =>
+        save.TryGetProperty<List<object>>(key, out var raw) ? parse(raw ?? new List<object>()) : null;
+
+    // Restores one part under the current scene; logs the part and restores nothing when it is not a Node3D.
+    private void RestoreUnderWorld<T>(T? saved, string part, Action<SceneTree, T, Node3D> restore) where T : class
+    {
+        if (saved == null)
+            return;
+
+        if (GetTree().CurrentScene is not Node3D world)
+        {
+            ILog.Error($"CurrentScene is not a Node3D, cannot restore {part}");
+            return;
+        }
+
+        restore(GetTree(), saved, world);
     }
 
     // The scene's cards are freed now, so a slot gives up its seat before the saved ones respawn into it, deferred
