@@ -19,12 +19,14 @@ updates:
       - github-assets
     schedule:
       interval: weekly
-    # These must match the Godot editor version CI downloads, so they move only
-    # with an editor upgrade. The ignore applies to security updates too.
+    # Each ignore applies to security updates too. docs/DEPENDENCIES.md says why.
     ignore:
+      # Must match the Godot editor version CI downloads: moves only with an editor upgrade.
       - dependency-name: Godot.NET.Sdk
       - dependency-name: GodotSharp
       - dependency-name: Godot.SourceGenerators
+      # Must equal the Roslyn version gdUnit4.api brings in: moves with a gdUnit4 bump.
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
 
   - package-ecosystem: github-actions
     directory: /
