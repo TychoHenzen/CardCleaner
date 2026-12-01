@@ -70,7 +70,8 @@ internal static class ClassGraphExtractor
     }
 
     private static (SortedDictionary<string, NodeFacts> Facts,
-        List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> Declarations) CollectDeclarations(CSharpCompilation compilation, List<SyntaxTree> scriptTrees)
+        List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> Declarations) CollectDeclarations(
+            CSharpCompilation compilation, List<SyntaxTree> scriptTrees)
     {
         var facts = new SortedDictionary<string, NodeFacts>(StringComparer.Ordinal);
         var topDeclarations = new List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)>();
@@ -96,7 +97,8 @@ internal static class ClassGraphExtractor
     }
 
     private static References CollectReferences(CSharpCompilation compilation,
-        SortedDictionary<string, NodeFacts> facts, List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> topDeclarations)
+        SortedDictionary<string, NodeFacts> facts,
+        List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> topDeclarations)
     {
         // Binding is the slow part, so each tree is walked on its own thread with its own semantic model. The
         // per-tree results are merged in path order, so the outcome does not depend on thread timing.

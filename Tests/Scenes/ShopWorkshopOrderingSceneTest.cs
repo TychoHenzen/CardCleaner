@@ -30,7 +30,7 @@ public class ShopWorkshopOrderingSceneTest
     private PlayerController _player = null!;
     private OrderTerminal _terminal = null!;
     private OrderTerminalUi _ui = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private Marker3D _delivery = null!;
 
     [BeforeTest]
@@ -42,7 +42,7 @@ public class ShopWorkshopOrderingSceneTest
         _terminal = _workshop.GetNode<OrderTerminal>("OrderingRoom/OrderTerminal");
         _ui = _workshop.GetNode<OrderTerminalUi>("OrderUi");
         _delivery = _workshop.GetNode<Marker3D>("DeliveryPoint");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;

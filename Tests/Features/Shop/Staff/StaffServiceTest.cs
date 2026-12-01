@@ -34,8 +34,7 @@ public class StaffServiceTest : StaffServiceTestBase
     [TestCase]
     public void Hire_unaffordable_leaves_balance_and_roster_unchanged()
     {
-        var poor = new MoneyService { StartingBalance = CashierFee - 1 };
-        _world.AddChild(poor);
+        var poor = new MoneyAccount(CashierFee - 1);
         _staff.Money = poor;
         var changes = 0;
         _staff.Changed += () => changes++;

@@ -62,6 +62,22 @@ public interface IWfcTopology
     /// </summary>
     bool HasCollapsedNeighbor(int cellId);
 
+    /// <summary>Counts the cells adjacent to this cell that have collapsed to the given tile.</summary>
+    /// <param name="cellId">Cell whose neighbors are counted.</param>
+    /// <param name="tileId">Tile a neighbor must have collapsed to.</param>
+    int CountNeighborsCollapsedTo(int cellId, string tileId)
+    {
+        var count = 0;
+        foreach (var neighborId in GetNeighbors(cellId))
+        {
+            var neighborCell = GetCell(neighborId);
+            if (neighborCell.IsCollapsed() && neighborCell.GetCollapsedTile() == tileId)
+                count++;
+        }
+
+        return count;
+    }
+
     /// <summary>
     /// Gets the collapsed tile ID at a cell, or null if not collapsed.
     /// </summary>

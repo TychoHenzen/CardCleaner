@@ -13,10 +13,12 @@ using Godot;
 namespace CardCleaner.Tests.Features.Shop.Shelves;
 
 /// <summary>
-///     One shelf board as a store, in a bare world: it holds one kind of stock at a time and takes a new kind once
-///     emptied, fills its seats in order whichever seat an item is aimed at, gives back the last item put on, closes up
-///     the gap a body taken from the middle leaves, and prices by its shelf: every item on a product-shelf level asks the
-///     first item's price, while each card on a card-shelf level keeps its own.
+///     One shelf board as a store, in a bare world: it holds one kind of stock
+///     at a time and takes a new kind once emptied, fills its seats in order
+///     whichever seat an item is aimed at, gives back the last item put on,
+///     closes up the gap a body taken from the middle leaves, and prices by its
+///     shelf: every item on a product-shelf level asks the first item's price,
+///     while each card on a card-shelf level keeps its own.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -24,6 +26,7 @@ public class ShelfLevelTest
 {
     private const string ProductShelfScene = "res://Scenes/Shop/Items/ProductShelf.tscn";
     private const string CardShelfScene = "res://Scenes/Shop/Items/Shelf.tscn";
+    private const string RackScene = "res://Scenes/Shop/Items/StorageRack.tscn";
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
     private const string PackScene = "res://Scenes/Shop/Items/Pack.tscn";
 
@@ -165,6 +168,43 @@ public class ShelfLevelTest
         AssertBool(level.Seats[2].HasCards).IsFalse();
         AssertBool(level.Last == last).IsTrue();
     }
+
+    // Godot logs an ERROR for disconnecting a handler that was never
+    // connected, and managed code never sees it: a level used to do that to
+    // each seat trigger before its first connection.
+    [TestCase]
+    public void AShelfLevelEnteringTheTreeLogsNoErrorForItsSeatTriggers()
+    {
+        using var log = EngineErrorLog.Capture();
+
+        Shelf(CardShelfScene, new Vector3(0f, 0f, -5f));
+        Shelf(ProductShelfScene, new Vector3(4f, 0f, -5f));
+        Shelf(RackScene, new Vector3(8f, 0f, -5f));
+
+        AssertThat(log.Matching("body_entered")).IsEmpty();
+    }
+
+    // The exit removes exactly the level's handler from a seat trigger and
+    // the next entry adds it back once.
+    [TestCase]
+    public void ALevelThatLeavesAndReEntersTheTreeHasEachSeatTriggerConnectedOnce()
+    {
+        var shelf = Shelf(ProductShelfScene);
+        var trigger = shelf.Levels.First().Seats[0].Area;
+        var connected = Connections(trigger);
+        using var log = EngineErrorLog.Capture();
+
+        _world.RemoveChild(shelf);
+        var afterLeaving = Connections(trigger);
+        _world.AddChild(shelf);
+
+        AssertThat(afterLeaving).IsEqual(connected - 1);
+        AssertThat(Connections(trigger)).IsEqual(connected);
+        AssertThat(log.Matching("body_entered")).IsEmpty();
+    }
+
+    private static int Connections(Area3D trigger) =>
+        trigger.GetSignalConnectionList(Area3D.SignalName.BodyEntered).Count;
 
     // Away from the origin, where loose bodies appear, so no trigger catches one on its own.
     private CardShelf Shelf(string scene, Vector3? at = null)

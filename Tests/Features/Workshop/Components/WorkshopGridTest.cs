@@ -37,7 +37,11 @@ public class WorkshopGridTest
     [TestCase]
     public void WorldToCellAgreesWithGridMapThroughAMovedParent()
     {
-        foreach (var world in new[] { new Vector3(66.1f, 0.05f, -4.0f), new Vector3(59.9f, -0.15f, -9.7f), new Vector3(85.3f, 0.5f, 3.3f) })
+        var worlds = new[]
+        {
+            new Vector3(66.1f, 0.05f, -4.0f), new Vector3(59.9f, -0.15f, -9.7f), new Vector3(85.3f, 0.5f, 3.3f)
+        };
+        foreach (var world in worlds)
             AssertThat(_grid.WorldToCell(world)).IsEqual(_grid.LocalToMap(_grid.ToLocal(world)));
     }
 
@@ -76,6 +80,7 @@ public class WorkshopGridTest
         var wallCell = _grid.GetUsedCells()[0];
 
         AssertBool(Mathf.Abs(slabTop - _parent.Position.Y) < Tolerance).IsTrue();
-        AssertBool(Mathf.Abs(_grid.CellToWorld(wallCell).Y - _grid.CellSize.Y / 2f - _parent.Position.Y) < Tolerance).IsTrue();
+        AssertBool(Mathf.Abs(_grid.CellToWorld(wallCell).Y - _grid.CellSize.Y / 2f - _parent.Position.Y) < Tolerance)
+            .IsTrue();
     }
 }

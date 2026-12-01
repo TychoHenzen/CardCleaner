@@ -21,7 +21,8 @@ public class SuiteDiscoveryEquivalenceTest
         var scripts = new List<string>();
         Collect("res://Tests", scripts);
         AssertThat(scripts.Count > 300)
-            .OverrideFailureMessage($"Only {scripts.Count} C# scripts found under res://Tests, so the check would pass on little")
+            .OverrideFailureMessage(
+                $"Only {scripts.Count} C# scripts found under res://Tests, so the check would pass on little")
             .IsTrue();
 
         var mismatches = scripts.Select(DiscoveryComparison.Mismatch).OfType<string>();

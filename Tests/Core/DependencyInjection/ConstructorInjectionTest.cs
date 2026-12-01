@@ -3,7 +3,7 @@ using System.Linq;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
-using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Tests.Mocking;
 using CardCleaner.Tests.TestUtilities;
 
@@ -114,10 +114,11 @@ public class ConstructorInjectionTest
     [TestCase]
     public static void ScanSkipsNodeServiceClasses()
     {
-        // MoneyService is a [Service] Node: AutoServiceProvider registers the live node, the container never builds it.
+        // CardSpawningService is a [Service] Node: AutoServiceProvider registers the live node, and the container
+        // never builds it.
         var found = ServiceClassScan.PlainServiceClassesIn(typeof(ILog).Assembly, "CardCleaner.Scripts").ToList();
 
-        Assertions.AssertBool(found.Contains(typeof(MoneyService))).IsFalse();
+        Assertions.AssertBool(found.Contains(typeof(CardSpawningService))).IsFalse();
         Assertions.AssertThat(found).Contains(typeof(LoggingService));
     }
 

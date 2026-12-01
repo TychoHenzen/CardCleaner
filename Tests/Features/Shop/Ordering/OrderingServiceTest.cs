@@ -38,7 +38,7 @@ public class OrderingServiceTest
     private static readonly Vector3 DeliveryPosition = new(4f, 0f, -5f);
 
     private Node3D _world = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private OrderItem _crate = null!;
 
@@ -50,10 +50,9 @@ public class OrderingServiceTest
         _world.AddChild(marker);
         AddNode(_world);
 
-        _money = new MoneyService { StartingBalance = StartingBalance };
+        _money = new MoneyAccount(StartingBalance);
         _ordering = new OrderingService
             { DeliveryPoint = marker, SpawnRoot = _world, Money = _money, Progression = new OpenProgression() };
-        _world.AddChild(_money);
         _world.AddChild(_ordering);
 
         _crate = MakeItem("crate", 100);

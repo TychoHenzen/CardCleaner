@@ -42,7 +42,7 @@ public class ShopInteractionHudSceneTest
         ((SceneTree)Engine.GetMainLoop()).Root.Size = new Vector2I(1280, 720);
 
         _shop = ShopOrderingRig.LoadShopWithServices();
-        var day = _shop.GetNode<ShopDayService>("Services/ShopDayService");
+        var day = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         TestServices.Container.RegisterSingleton<IShopDayService>(day);
         TestServices.Container.RegisterSingleton<IComplaintLog>(day);
         TestServices.Container.RegisterSingleton<IDailyBillBook>(

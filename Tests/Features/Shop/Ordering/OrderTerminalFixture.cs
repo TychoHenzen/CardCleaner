@@ -25,7 +25,7 @@ internal sealed class OrderTerminalFixture
         World = new Node3D();
         var marker = new DeliveryMarker();
         World.AddChild(marker);
-        Money = new MoneyService { StartingBalance = StartingBalance };
+        Money = new MoneyAccount(StartingBalance);
         Ordering = new OrderingService
             { DeliveryPoint = marker, SpawnRoot = World, Money = Money, Progression = new OpenProgression(LockedId) };
         Ui = new OrderTerminalUi();
@@ -34,7 +34,6 @@ internal sealed class OrderTerminalFixture
             Catalog = MakeCatalog(("cheap", CheapPrice), ("dear", DearPrice), (LockedId, LockedPrice)), Ui = Ui
         };
         Cursor = new CursorOwner();
-        World.AddChild(Money);
         World.AddChild(Ordering);
         World.AddChild(Ui);
         World.AddChild(Cursor);
@@ -48,7 +47,7 @@ internal sealed class OrderTerminalFixture
     }
 
     public Node3D World { get; }
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public OrderingService Ordering { get; }
     public OrderTerminalUi Ui { get; }
     public OrderTerminal Terminal { get; }

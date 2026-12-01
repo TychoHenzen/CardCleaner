@@ -78,8 +78,10 @@ public class AutomationProtocolTest
     [TestCase]
     public void YawAndPitchFollowTheCameraConvention()
     {
-        AssertVector(AutomationView.YawPitch(Vector3.Forward)).IsEqualApprox(new Vector2(0, 0), new Vector2(0.01f, 0.01f));
-        AssertVector(AutomationView.YawPitch(Vector3.Left)).IsEqualApprox(new Vector2(90, 0), new Vector2(0.01f, 0.01f));
+        AssertVector(AutomationView.YawPitch(Vector3.Forward))
+            .IsEqualApprox(new Vector2(0, 0), new Vector2(0.01f, 0.01f));
+        AssertVector(AutomationView.YawPitch(Vector3.Left))
+            .IsEqualApprox(new Vector2(90, 0), new Vector2(0.01f, 0.01f));
         AssertVector(AutomationView.YawPitch(new Vector3(0, 1, -1)))
             .IsEqualApprox(new Vector2(0, 45), new Vector2(0.01f, 0.01f));
         AssertFloat(AutomationView.AngleDelta(170, -170)).IsEqualApprox(20, 0.001f);

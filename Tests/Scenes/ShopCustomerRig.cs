@@ -36,15 +36,15 @@ public sealed class ShopCustomerRig : IDisposable
     {
         _clock = clock;
         Shop = shop;
-        Money = shop.GetNode<MoneyService>("Services/MoneyService");
-        Day = shop.GetNode<ShopDayService>("Services/ShopDayService");
+        Money = shop.GetNode<MoneyService>("Services/MoneyService").Model;
+        Day = shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         Spawner = shop.GetNode<CustomerSpawner>("Services/CustomerSpawner");
         Region = shop.GetNode<ShopNavigationRegion>("World/Navigation");
     }
 
     public Node3D Shop { get; }
-    public MoneyService Money { get; }
-    public ShopDayService Day { get; }
+    public IMoneyAccount Money { get; }
+    public IShopDay Day { get; }
     public CustomerSpawner Spawner { get; }
     public ShopNavigationRegion Region { get; }
     public RecordingComplaintLog Complaints { get; } = new();

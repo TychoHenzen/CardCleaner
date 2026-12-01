@@ -440,7 +440,8 @@ public class CardHighlighterContainerTest
             AssertBool(storage.Put(booster with { Seed = Seed + (ulong)i })).IsTrue();
 
         AssertThat(HandClickPlans.ShiftTakes(_hand, box, box.GlobalPosition)).IsEqual(5);
-        AssertThat(RouterClicks.Prompt(_router, box, shift: true)).IsEqual("Take 5 booster packs from the box (5 in it)");
+        AssertThat(RouterClicks.Prompt(_router, box, shift: true))
+            .IsEqual("Take 5 booster packs from the box (5 in it)");
         AssertBool(Click(box, shift: true)).IsTrue();
 
         AssertThat(_hand.Count).IsEqual(5);
