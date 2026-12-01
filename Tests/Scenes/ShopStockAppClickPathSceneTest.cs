@@ -25,7 +25,7 @@ public class ShopStockAppClickPathSceneTest
     private StockApp _stockApp = null!;
     private Button _stockIcon = null!;
     private PcScreen _screen = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private Window _root = null!;
     private Vector2I _originalRootSize;
 
@@ -37,7 +37,7 @@ public class ShopStockAppClickPathSceneTest
         _stockApp = _shop.GetNode<StockApp>($"{DesktopViewportPath}/StockApp");
         _stockIcon = _shop.GetNode<Button>($"{DesktopViewportPath}/PcDesktop/Icons/StockIcon");
         _screen = PcScreen.From(_shop);
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         AddNode(_shop);
         _root = _shop.GetTree().Root;
         _originalRootSize = _root.Size;

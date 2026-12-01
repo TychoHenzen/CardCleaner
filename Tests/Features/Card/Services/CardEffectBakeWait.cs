@@ -18,7 +18,9 @@ public static class CardEffectBakeWait
     /// </summary>
     public const double BoundSeconds = 30;
 
-    /// <summary>Waits until <paramref name="done" /> holds and fails the test if it still does not after the bound.</summary>
+    /// <summary>
+    ///     Waits until <paramref name="done" /> holds and fails the test if it still does not after the bound.
+    /// </summary>
     public static Task Until(Func<bool> done, string what) => BoundedWait.Expect(done, what, BoundSeconds);
 
     /// <summary>Requests the bevel map of <paramref name="art" /> and waits until the cache hands it over.</summary>

@@ -280,8 +280,14 @@ public class InputServiceTest
         var seen = new List<MouseActionArgs>();
         _service.RegisterAction(this, "test_mouse", MouseButton.Left, seen.Add);
 
-        _service._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ShiftPressed = true });
-        _service._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, ShiftPressed = true });
+        _service._Input(new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left, Pressed = true, ShiftPressed = true
+        });
+        _service._Input(new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left, Pressed = false, ShiftPressed = true
+        });
         _service._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
 
         Assertions.AssertThat(seen.ToArray()).IsEqual(new[]

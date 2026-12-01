@@ -86,6 +86,17 @@ against a loopback HTTP server (no Godot and no network), and the `runner-fixtur
 that still fails for a reason like that makes pull requests run every suite until `gh run rerun <run-id> --failed`
 turns it green.
 
+## The Unit Tier's Time
+
+The unit tier's 10 s budget (Test tiers in CLAUDE.md) is the `Duration` that `dotnet test UnitTests` prints: the time
+from the first test's start to the last test's end, so it leaves out the build and the test host's start. Five runs in
+a row on the dev machine on 2026-12-01 printed 8, 7, 8, 9 and 7 s (median 8 s). The budget is a
+stated target, not a check: the same unit tests printed 7 s on one CI run and 12 s on the next (master `ed3adaff` and
+`fbdd2aed`), so a time limit would fail at random. When the tier drifts over it, `unit.trx` in CI's `unit-reports`
+artifact lists every test's duration. A suite with a large one-time start stays out of the tier:
+`ClassGraphExtractorTest` loads the Roslyn compiler, which took 1.7 to 4.6 s on CI, so it runs in the pull-request
+tier beside `DependencyGateTest`, which loads Roslyn anyway (#514).
+
 ## The gdUnit Runner
 
 Tests use the gdUnit4 framework. The suites in `Tests/` require the Godot runtime (`[RequireGodotRuntime]` attribute);

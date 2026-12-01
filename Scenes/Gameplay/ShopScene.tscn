@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://bl5m0rq04llvd" path="res://Scripts/Features/Shop/Ordering/StockApp.cs" id="StockApp"]
 [ext_resource type="Script" uid="uid://bu7afoqtgnxbg" path="res://Scripts/Features/Shop/Day/BillsApp.cs" id="BillsApp"]
 [ext_resource type="Script" path="res://Scripts/Features/CardStacks/Components/CardPileGatherer.cs" id="CardPileGatherer"]
+[ext_resource type="Script" path="res://Scripts/Features/Shop/Ordering/FallenItemReturn.cs" id="FallenItemReturn"]
 [ext_resource type="Script" path="res://Scripts/Features/Shop/Day/MoneyService.cs" id="MoneyService"]
 [ext_resource type="Script" uid="uid://bp3t0ptkdbsgo" path="res://Scripts/Features/Shop/Ordering/WholesaleCosts.cs" id="WholesaleCosts"]
 [ext_resource type="Script" uid="uid://cnhbpfnxfixnn" path="res://Scripts/Features/Shop/Pricing/PricingScreen.cs" id="PricingScreen"]
@@ -1791,6 +1792,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1, 9)
 
 [node name="CardPiles" type="Node" parent="."]
 script = ExtResource("CardPileGatherer")
+
+[node name="FallenItems" type="Node" parent="." node_paths=PackedStringArray("DeliveryPoint")]
+script = ExtResource("FallenItemReturn")
+DeliveryPoint = NodePath("../World/Markers/StockDeliveryPoint")
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("ShopEnvironment")

@@ -21,7 +21,7 @@ public class ShopOrderingEconomySceneTest
     private OrderTerminal _workshop = null!;
     private StockApp _pcUi = null!;
     private OrderTerminalUi _workshopUi = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
 
     [BeforeTest]
     public async Task Setup()
@@ -31,7 +31,7 @@ public class ShopOrderingEconomySceneTest
         _workshop = _shop.GetNode<OrderTerminal>("World/Workshop/OrderingRoom/OrderTerminal");
         _pcUi = _shop.GetNode<StockApp>("PcDesktopViewport/StockApp");
         _workshopUi = _shop.GetNode<OrderTerminalUi>("World/Workshop/OrderUi");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;

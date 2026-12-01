@@ -12,8 +12,8 @@ namespace CardCleaner.Tests.Features.SaveSlots;
 
 /// <summary>
 ///     The scene a save-slot test runs in: a world node that becomes the current scene, a save service in it, and the
-///     bookkeeping to put the previous scene back. <see cref="Dispose" /> removes the service first so its exit save runs
-///     while the cards are still in the tree.
+///     bookkeeping to put the previous scene back. <see cref="Dispose" /> removes the service first so its exit save
+///     runs while the cards are still in the tree.
 /// </summary>
 internal sealed class SaveWorld : IDisposable
 {
@@ -66,7 +66,9 @@ internal sealed class SaveWorld : IDisposable
 
     public void Enter() => Tree.CurrentScene = World;
 
-    /// <summary>Waits two frames: load defers the card respawn, and the respawn defers the held card's reparent.</summary>
+    /// <summary>
+    ///     Waits two frames: load defers the card respawn, and the respawn defers the held card's reparent.
+    /// </summary>
     public static Task TwoFrames() => BoundedWait.ProcessFrames(2);
 
     public void Dispose()

@@ -75,7 +75,8 @@ public class WorkshopGridSceneContractTest
         var color = ((StandardMaterial3D)mesh.SurfaceGetMaterial(0)).AlbedoColor;
 
         AssertThat(library.GetItemShapes(WorkshopHallLayout.WallItem)[0].As<Shape3D>()).IsNotNull();
-        AssertBool(Mathf.Abs(color.R - color.G) < GrayTolerance && Mathf.Abs(color.G - color.B) < GrayTolerance).IsTrue();
+        AssertBool(Mathf.Abs(color.R - color.G) < GrayTolerance && Mathf.Abs(color.G - color.B) < GrayTolerance)
+            .IsTrue();
     }
 
     [TestCase]
@@ -86,7 +87,8 @@ public class WorkshopGridSceneContractTest
             var shape = (BoxShape3D)_grid.GetNode<CollisionShape3D>($"{slab}/CollisionShape3D").Shape;
             var centre = _grid.GetNode<Node3D>(slab).Position;
 
-            AssertBool(Mathf.Abs(shape.Size.X - SquareSide) < SlabTolerance && Mathf.Abs(shape.Size.Z - SquareSide) < SlabTolerance).IsTrue();
+            AssertBool(Mathf.Abs(shape.Size.X - SquareSide) < SlabTolerance
+                && Mathf.Abs(shape.Size.Z - SquareSide) < SlabTolerance).IsTrue();
             AssertBool(Mathf.Abs(centre.X) < SlabTolerance && Mathf.Abs(centre.Z) < SlabTolerance).IsTrue();
         }
     }
@@ -140,7 +142,8 @@ public class WorkshopGridSceneContractTest
     {
         var paths = new WorkshopGridPaths(_grid, ArmClearanceCells);
 
-        var route = paths.StraightenPath(paths.ShortestPath(SectionCell(paths, "CabinetRoom"), SectionCell(paths, "OrderOffice")));
+        var route = paths.StraightenPath(
+            paths.ShortestPath(SectionCell(paths, "CabinetRoom"), SectionCell(paths, "OrderOffice")));
 
         AssertBool(route.Count - 1 >= MinimumRouteTurns).IsTrue();
     }

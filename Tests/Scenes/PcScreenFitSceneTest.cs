@@ -69,7 +69,8 @@ public class PcScreenFitSceneTest
         {
             var terminal = shop.GetNode<Node3D>(TerminalPath);
             var placeholder = terminal.GetNode<MeshInstance3D>("MonitorArt/Placeholder");
-            var box = terminal.GlobalTransform.AffineInverse() * placeholder.GlobalTransform * placeholder.Mesh.GetAabb();
+            var box = terminal.GlobalTransform.AffineInverse() * placeholder.GlobalTransform
+                * placeholder.Mesh.GetAabb();
 
             var quad = terminal.GetNode<MeshInstance3D>("ScreenQuad");
             var size = ((QuadMesh)quad.Mesh).Size;
@@ -120,7 +121,9 @@ public class PcScreenFitSceneTest
         }
     }
 
-    /// <summary>The bounds of the monitor's Screen surface in the terminal's frame, or null when the art is missing.</summary>
+    /// <summary>
+    ///     The bounds of the monitor's Screen surface in the terminal's frame, or null when the art is missing.
+    /// </summary>
     private static Aabb? ScreenBoundsIn(Node3D terminal)
     {
         var art = terminal.GetNode<Node3D>("MonitorArt");

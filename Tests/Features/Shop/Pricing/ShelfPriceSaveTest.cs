@@ -25,9 +25,9 @@ using Saveable.Extensions;
 namespace CardCleaner.Tests.Features.Shop.Pricing;
 
 /// <summary>
-/// Prices survive a save and reload of the shop: every booster, pack and card keeps its own price, which comes back with
-/// it into its shelf slot. A tag markup from an older save is ignored, and a corrupt container price falls back to the
-/// market price without stopping the load. The slot files live in an in-memory file system.
+/// Prices survive a save and reload of the shop: every booster, pack and card keeps its own price, which comes back
+/// with it into its shelf slot. A tag markup from an older save is ignored, and a corrupt container price falls back to
+/// the market price without stopping the load. The slot files live in an in-memory file system.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -43,7 +43,7 @@ public class ShelfPriceSaveTest
     private GameSaveService _saves = null!;
     private CardShelf _product = null!;
     private CardShelf _cards = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private InMemorySlotFileSystem _files = null!;
     private SaveSlotName _slot;
 
@@ -71,7 +71,7 @@ public class ShelfPriceSaveTest
 
         _product = _shop.GetNode<CardShelf>("World/Furniture/ProductShelf/Content");
         _cards = _shop.GetNode<CardShelf>("World/Furniture/CardShelf/Content");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop, autoFree: false);
         _tree.CurrentScene = _shop;
@@ -138,7 +138,7 @@ public class ShelfPriceSaveTest
         money.SetOrAddProperty("balance", 321);
         var tree = new TreeSave();
         tree.SetOrAddCollection($"slot_price:{pricing.GetPath()}", oldTag);
-        tree.SetOrAddCollection(_money.UniqueID.ToString(), money);
+        tree.SetOrAddCollection(_shop.GetNode<MoneyService>("Services/MoneyService").UniqueID.ToString(), money);
 
         SaveSystem.LoadTreeFromJson(SaveExtension.SerializeObject(tree), _shop);
 

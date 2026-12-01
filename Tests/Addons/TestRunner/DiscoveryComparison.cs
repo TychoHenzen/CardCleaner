@@ -17,7 +17,8 @@ internal static class DiscoveryComparison
     {
         var script = GD.Load<CSharpScript>(resourcePath);
         var bridge = Describe(GdUnit4NetApiGodotBridge.DiscoverTestsFromScript(script));
-        var patched = Describe(SuiteDiscoveryCache.TestsOf(script) ?? GdUnit4NetApiGodotBridge.DiscoverTestsFromScript(script));
+        var patched = Describe(
+            SuiteDiscoveryCache.TestsOf(script) ?? GdUnit4NetApiGodotBridge.DiscoverTestsFromScript(script));
         if (bridge.SequenceEqual(patched))
             return null;
         return $"{resourcePath}: the package found [{string.Join("; ", bridge)}], the patched discovery "

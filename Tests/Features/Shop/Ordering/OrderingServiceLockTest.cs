@@ -18,7 +18,7 @@ public class OrderingServiceLockTest
     private const int LevelTwoXp = 500; // a 500 checkout earns 50 XP, which is level 2
 
     private Node3D _world = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private ShopProgression _progression = null!;
     private OrderingService _ordering = null!;
 
@@ -30,11 +30,10 @@ public class OrderingServiceLockTest
         _world.AddChild(marker);
         AddNode(_world);
 
-        _money = new MoneyService { StartingBalance = StartingBalance };
+        _money = new MoneyAccount(StartingBalance);
         _progression = new ShopProgression();
         _ordering = new OrderingService
             { DeliveryPoint = marker, SpawnRoot = _world, Money = _money, Progression = _progression };
-        _world.AddChild(_money);
         _world.AddChild(_progression);
         _world.AddChild(_ordering);
     }

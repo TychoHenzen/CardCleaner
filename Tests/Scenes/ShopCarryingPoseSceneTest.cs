@@ -36,7 +36,7 @@ public class ShopCarryingPoseSceneTest
 
     private Node3D _shop = null!;
     private PlayerController _player = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private Vector2I _savedRootSize;
     private FastClock? _clock;
@@ -54,7 +54,7 @@ public class ShopCarryingPoseSceneTest
 
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _player = _shop.GetNode<PlayerController>("Player");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
 
         // The test scene is not the current scene, so hand the scene-owned services over directly.
@@ -92,7 +92,8 @@ public class ShopCarryingPoseSceneTest
         var holder = Holder();
         AssertBool(ReferenceEquals(holder.Front, box))
             .OverrideFailureMessage(
-                $"nothing picked up: camera y={camera.GlobalPosition.Y}, box top y={box.GlobalPosition.Y + CartonSpace.OutsideHeight}, " +
+                $"nothing picked up: camera y={camera.GlobalPosition.Y}, " +
+                $"box top y={box.GlobalPosition.Y + CartonSpace.OutsideHeight}, " +
                 $"Held={holder.Front?.Name ?? "null"}")
             .IsTrue();
         AssertBool(ReferenceEquals(box.GetParent(), camera)).IsTrue();
@@ -191,7 +192,8 @@ public class ShopCarryingPoseSceneTest
         return inFrustum;
     }
 
-    private async Task AssertDroppedAhead(CardContainer box, Scripts.Features.Hand.Components.Hand holder, uint layer, uint mask)
+    private async Task AssertDroppedAhead(
+        CardContainer box, Scripts.Features.Hand.Components.Hand holder, uint layer, uint mask)
     {
         var camera = Camera();
         var expected = camera.GlobalPosition + (-camera.GlobalBasis.Z * holder.PutDownDistance);

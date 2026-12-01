@@ -13,7 +13,9 @@ namespace CardCleaner.Scripts.Features.Shop.Checkout;
 /// </summary>
 public partial class CheckoutItemProp : StaticBody3D, IInteractable
 {
-    /// <summary>How far the base of the item sits below the item spot marker: the spot marks the middle of a box.</summary>
+    /// <summary>
+    ///     How far the base of the item sits below the item spot marker: the spot marks the middle of a box.
+    /// </summary>
     public const float BaseDrop = 0.03f;
 
     private const float DefaultInteractionRange = 4.5f;
