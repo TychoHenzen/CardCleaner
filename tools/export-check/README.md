@@ -12,12 +12,12 @@ Publishes `CardCleaner.csproj` in the `ExportRelease` configuration, the one God
 
 `node tools/export-check/export-check.mjs pck <exported.pck>`
 
-Reads the file table of an exported pack (format 4, Godot 4.7) and fails when a file of `Tests/`, `UnitTests/`, `addons/gdUnit4/`, `addons/godot_ai/` or `addons/export_guard/` ships, or when the empty-node stand-in for the helper autoload is missing. A `.cs` file of those folders may stay as a stand-in of at most 16 bytes: the C# exporter adds one for every script, whatever an export plugin says.
+Reads the file table of an exported pack (format 4, Godot 4.7) and fails when a file of `Tests/`, `UnitTests/`, `addons/gdUnit4/` or `addons/export_guard/` ships. A `.cs` file of those folders may stay as a stand-in of at most 16 bytes: the C# exporter adds one for every script, whatever an export plugin says.
 
 ## What keeps an export clean
 
 - `CardCleaner.csproj`: under the `ExportDebug` and `ExportRelease` configurations, `Tests/` and `addons/gdUnit4/` leave the compile and the test packages leave the restore. `Newtonsoft.Json`, which only arrived through the gdUnit4 packages, is a direct reference. Debug and Release builds (the editor, gdUnit, the unit tier, CI, e2e) are unchanged.
-- `addons/export_guard`, an editor plugin enabled in `project.godot`: every export, whatever its preset, skips the folders above. `project.godot` lists the AI-editor helper autoload in every build, so the export ships `game_helper.gd` as an empty node instead of dropping it. `Tests/Addons/ExportGuard` pins the policy and checks that no autoload points into a skipped folder.
+- `addons/export_guard`, an editor plugin enabled in `project.godot`: every export, whatever its preset, skips the folders above. `Tests/Addons/ExportGuard` pins the policy and checks that no autoload points into a skipped folder.
 - `export_presets.cfg` is gitignored, so the guard does not depend on it.
 
 ## Looking at a real export

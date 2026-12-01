@@ -1,7 +1,7 @@
 // Runs the export check's rules on small fixtures, so it needs no dotnet publish, no Godot and no pck file.
 // Usage: node tools/export-check/export-check.test.mjs
 import assert from 'node:assert/strict';
-import { ALLOWED_ASSEMBLIES, STUB_PATH, checkPck, checkPublish, parsePckTable } from './export-check.mjs';
+import { ALLOWED_ASSEMBLIES, checkPck, checkPublish, parsePckTable } from './export-check.mjs';
 
 let cases = 0;
 function check(name, run) {
@@ -31,7 +31,6 @@ const goodFiles = [...ALLOWED_ASSEMBLIES, 'CardCleaner.pdb', 'CardCleaner.deps.j
 const goodEntries = [
   { path: 'project.binary', size: 300 },
   { path: 'Scripts/Core/Interfaces/ILog.cs', size: 1200 },
-  { path: STUB_PATH, size: 13 },
   { path: 'addons/saveable/plugin.cfg', size: 90 },
 ];
 
@@ -63,14 +62,12 @@ check('every skipped folder is named when a file of it ships', () => {
     { path: 'Tests/Scenes/Fixtures/RoundTripOverride.tscn', size: 400 },
     { path: 'UnitTests/Foo.md', size: 10 },
     { path: 'addons/gdUnit4/plugin.cfg', size: 90 },
-    { path: 'addons/godot_ai/runtime/game_logger.gd', size: 900 },
     { path: 'addons/export_guard/export_policy.gd', size: 500 },
   ];
   assert.deepEqual(checkPck({ entries }), [
     'the pck holds Tests/Scenes/Fixtures/RoundTripOverride.tscn',
     'the pck holds UnitTests/Foo.md',
     'the pck holds addons/gdUnit4/plugin.cfg',
-    'the pck holds addons/godot_ai/runtime/game_logger.gd',
     'the pck holds addons/export_guard/export_policy.gd',
   ]);
 });
@@ -89,14 +86,6 @@ check('a folder whose name only starts like a skipped one is not a problem', () 
   assert.deepEqual(checkPck({ entries }), []);
 });
 
-check('the real helper in the pck, or no helper stand-in at all, is named', () => {
-  const real = goodEntries.map((e) => (e.path === STUB_PATH ? { ...e, size: 40000 } : e));
-  assert.deepEqual(checkPck({ entries: real }), [`${STUB_PATH} is 40000 bytes: the real helper shipped, not the stub`]);
-  const none = goodEntries.filter((e) => e.path !== STUB_PATH);
-  assert.deepEqual(checkPck({ entries: none }), [
-    `the pck lacks ${STUB_PATH}, so the autoload that project.godot names would fail on every start`,
-  ]);
-});
 
 check('the file table reader returns every path and size, whatever the padding', () => {
   const entries = [{ path: 'a.gd', size: 1 }, { path: 'dir/b.tscn', size: 22 }, { path: 'c/d/e.cs', size: 0 }];
