@@ -20,9 +20,7 @@ internal sealed class PlacementSession
 
     public FurnitureItem Item { get; }
 
-    /// <summary>
-    ///     Starts a session that places the item of a delivered box, lifted out of the shop until it ends.
-    /// </summary>
+    /// <summary>Starts a session that places the item of a delivered box, lifted out of the shop until it ends.</summary>
     public static PlacementSession ForBox(FurnitureItem item, FurnitureBox box)
     {
         box.SetCarried(true);

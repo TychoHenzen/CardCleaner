@@ -25,8 +25,7 @@ public class ProductShelfTest
     public async Task Setup()
     {
         _shelf = GD.Load<PackedScene>(ProductShelfScene).Instantiate<CardShelf>();
-        // Away from the origin, where the containers are made,
-        // so none lands in a bottom-board slot's trigger on its own.
+        // Away from the origin, where the containers are made, so none lands in a bottom-board slot's trigger on its own.
         _shelf.Position = new Vector3(0, 0, -5);
         AddNode(_shelf);
         await BoundedWait.SyncPhysicsFrames(SettleFrames);

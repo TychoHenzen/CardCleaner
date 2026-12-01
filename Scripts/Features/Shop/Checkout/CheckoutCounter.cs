@@ -28,9 +28,7 @@ public partial class CheckoutCounter : StaticBody3D, IInteractable, IDependent, 
     private IServiceResolver? _services;
     private string _statusMessage = string.Empty;
 
-    /// <summary>
-    ///     The register's display, which shows the sale as a till does (<see cref="CheckoutCounterText" />).
-    /// </summary>
+    /// <summary>The register's display, which shows the sale as a till does (<see cref="CheckoutCounterText" />).</summary>
     [Export]
     public SignBoard? Display { get; set; }
 

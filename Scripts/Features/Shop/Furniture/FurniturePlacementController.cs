@@ -46,9 +46,7 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     [Export]
     public Node3D? BoxRoot { get; set; }
 
-    /// <summary>
-    ///     The delivery area that counts a packed box as an occupant, so a new order is not put on top of it.
-    /// </summary>
+    /// <summary>The delivery area that counts a packed box as an occupant, so a new order is not put on top of it.</summary>
     [Export]
     public DeliveryMarker? DeliveryPoint { get; set; }
 

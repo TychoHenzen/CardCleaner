@@ -410,9 +410,7 @@ public class ItemTransferTest
         AssertThat(hand.Count).IsEqual(1);
     }
 
-    /// <summary>
-    ///     A store over a list that also gives up its last item a target accepts, as a held open box does.
-    /// </summary>
+    /// <summary>A store over a list that also gives up its last item a target accepts, as a held open box does.</summary>
     private sealed class PickingStore(params StoredItem[] items) : IPickingStore
     {
         private readonly List<StoredItem> _items = items.ToList();

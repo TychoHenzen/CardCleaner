@@ -85,11 +85,9 @@ public class PortalTransformTest
     {
         var doorway = At(new Vector3(12f, 1.5f, -7.8f), 0f);
 
-        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12.2f, 0.9f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f))
-            .IsTrue();
+        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12.2f, 0.9f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f)).IsTrue();
         AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12f, 0.9f, -5f), 0.8f, 0.6f, -1.5f, 0.9f)).IsFalse();
-        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(13.5f, 0.9f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f))
-            .IsFalse();
+        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(13.5f, 0.9f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f)).IsFalse();
     }
 
     [TestCase]
@@ -97,10 +95,8 @@ public class PortalTransformTest
     {
         var doorway = At(new Vector3(12f, 1.5f, -7.8f), 0f);
 
-        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12f, 3.5f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f))
-            .IsFalse();
-        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12f, 2.3f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f))
-            .IsTrue();
+        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12f, 3.5f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f)).IsFalse();
+        AssertThat(PortalTransform.HasCrossed(doorway, new Vector3(12f, 2.3f, -7.4f), 0.8f, 0.6f, -1.5f, 0.9f)).IsTrue();
     }
 
     [TestCase]

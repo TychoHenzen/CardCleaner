@@ -36,12 +36,9 @@ public class FurnitureCatalogTest
             try
             {
                 var bounds = ColliderBounds(instance);
-                AssertBool(Near(bounds.Size.X, item.Width))
-                    .OverrideFailureMessage($"{item.Id} width {bounds.Size.X}").IsTrue();
-                AssertBool(Near(bounds.Size.Y, item.Height))
-                    .OverrideFailureMessage($"{item.Id} height {bounds.Size.Y}").IsTrue();
-                AssertBool(Near(bounds.Size.Z, item.Depth))
-                    .OverrideFailureMessage($"{item.Id} depth {bounds.Size.Z}").IsTrue();
+                AssertBool(Near(bounds.Size.X, item.Width)).OverrideFailureMessage($"{item.Id} width {bounds.Size.X}").IsTrue();
+                AssertBool(Near(bounds.Size.Y, item.Height)).OverrideFailureMessage($"{item.Id} height {bounds.Size.Y}").IsTrue();
+                AssertBool(Near(bounds.Size.Z, item.Depth)).OverrideFailureMessage($"{item.Id} depth {bounds.Size.Z}").IsTrue();
                 var centre = bounds.GetCenter();
                 AssertBool(Near(centre.X, 0) && Near(bounds.Position.Y, 0) && Near(centre.Z, 0))
                     .OverrideFailureMessage($"{item.Id} colliders are not centred on the floor: {bounds}").IsTrue();

@@ -84,8 +84,7 @@ public sealed class WorkshopHallLayout
     public static WorkshopHallLayout Default { get; } = Build();
 
     /// <summary>Every cell (x, z) inside the outer wall faces.</summary>
-    public static IEnumerable<Vector2I> AllCells =>
-        CellsIn(new Rect2(-HalfSize, -HalfSize, 2 * HalfSize, 2 * HalfSize));
+    public static IEnumerable<Vector2I> AllCells => CellsIn(new Rect2(-HalfSize, -HalfSize, 2 * HalfSize, 2 * HalfSize));
 
     /// <summary>The cell (x, z) containing a workshop-local position in metres.</summary>
     public static Vector2I CellOf(Vector2 metres)
