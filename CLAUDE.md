@@ -104,7 +104,12 @@ The project uses `.editorconfig` for code style enforcement with Godot-specific 
   - CA1051 disabled (allows public fields for `[Export]` attributes)
   - CA2000/CA1816 relaxed (Godot manages node lifecycle)
   - CA1031 lenient (game code exception handling)
-- **Tests/Addons**: Tests have relaxed null checking; addons folder has all analyzers disabled
+- **Tests/Addons**: Tests have relaxed null checking. Addon code is not exempt from analyzers: in `addons/**/*.cs`,
+  `.editorconfig`'s `dotnet_analyzer_diagnostic.severity = none` silences only the analyzer rules that nothing sets by
+  id. A rule set by id in the `[*.cs]` section (such as IDE0005 or IDE0051) or raised to a warning by `AnalysisLevel`
+  `8.0-recommended` in `CardCleaner.csproj` (such as CA1805 and CA1862) still runs in every addon a project compiles,
+  our own `addons/tile_editor` included, unless an addons section of `.editorconfig` turns that id off by name.
+  Compiler warnings (such as CS8602 and CS0618) are not analyzer rules, so the bulk setting never silences them.
 - **Unused usings**: the build reports an unused `using` as warning IDE0005 in our own code, because both project
   files set `GenerateDocumentationFile` (the compiler reports IDE0005 on a command-line build only while it parses XML
   comments), and `.editorconfig` turns IDE0005 off for the vendored `addons/asset_manager` and `addons/gdUnit4` only;
