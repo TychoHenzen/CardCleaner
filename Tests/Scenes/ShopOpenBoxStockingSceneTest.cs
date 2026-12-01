@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Hand.Components;
-using CardCleaner.Scripts.Features.Menu.Services;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
@@ -50,16 +49,10 @@ public class ShopOpenBoxStockingSceneTest
     private CardShelf _productShelf = null!;
     private Action<MouseActionArgs>? _leftClick;
     private Action<MouseActionArgs>? _rightPress;
-    private string _optionsPath = null!;
 
     [BeforeTest]
     public async Task Setup()
     {
-        // The shop's pause and options menus resolve OptionsStore when they ready, so the test registers one on its own
-        // temp file (the same pattern as OptionsMenuSceneTest) instead of reading the player's settings.
-        _optionsPath = $"user://test_shop_open_box_{Guid.NewGuid():N}.cfg";
-        TestServices.Container.RegisterSingleton<OptionsStore>(new OptionsStore(_optionsPath));
-
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _player = _shop.GetNode<PlayerController>("Player");
         _interaction = _player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
@@ -74,7 +67,8 @@ public class ShopOpenBoxStockingSceneTest
 
         var input = Substitute.For<IInputService>();
         TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left, Arg.Any<Action<MouseActionArgs>>()))
+        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left,
+                Arg.Any<Action<MouseActionArgs>>()))
             .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
         input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
                 Arg.Any<Action<MouseActionArgs>>()))
@@ -85,11 +79,9 @@ public class ShopOpenBoxStockingSceneTest
     }
 
     [AfterTest]
-    public void Teardown()
+    public static void Teardown()
     {
         TestServices.Reset();
-        if (FileAccess.FileExists(_optionsPath))
-            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(_optionsPath));
     }
 
     [TestCase]
