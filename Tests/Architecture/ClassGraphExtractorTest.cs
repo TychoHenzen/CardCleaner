@@ -3,8 +3,13 @@ using CardCleaner.Tests.Architecture.DependencyGate;
 
 namespace CardCleaner.Tests.Architecture;
 
-/// <summary>Fixture sources for the Roslyn class-graph extraction of the dependency gate (#240 AC-6, AC-7).</summary>
+/// <summary>
+/// Fixture sources for the Roslyn class-graph extraction of the dependency gate (#240 AC-6, AC-7). The suite runs in
+/// the pull-request tier beside DependencyGateTest, which loads Roslyn anyway: in the unit tier its first compilation,
+/// which loads and compiles Roslyn itself, took 1.7 to 4.6 s of the tier's 10 s budget on CI (#514).
+/// </summary>
 [TestSuite]
+[RequireGodotRuntime]
 public class ClassGraphExtractorTest
 {
     private const string Source = """
