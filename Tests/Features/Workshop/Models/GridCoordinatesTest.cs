@@ -37,7 +37,11 @@ public class GridCoordinatesTest
     [TestCase]
     public static void CellCentreRoundTripsToTheSameCell()
     {
-        foreach (var cell in new[] { Vector3I.Zero, new Vector3I(30, -1, 0), new Vector3I(-7, 3, -250), new Vector3I(340, 0, 110) })
+        var cells = new[]
+        {
+            Vector3I.Zero, new Vector3I(30, -1, 0), new Vector3I(-7, 3, -250), new Vector3I(340, 0, 110)
+        };
+        foreach (var cell in cells)
             AssertThat(Grid.LocalToCell(Grid.CellToLocal(cell))).IsEqual(cell);
     }
 
@@ -58,7 +62,8 @@ public class GridCoordinatesTest
         {
             var cell = new Vector3I(i, i, -i);
 
-            AssertThat(Grid.LocalToCell(Grid.CellMinCorner(cell) + new Vector3(Tolerance, Tolerance, Tolerance))).IsEqual(cell);
+            AssertThat(Grid.LocalToCell(Grid.CellMinCorner(cell) + new Vector3(Tolerance, Tolerance, Tolerance)))
+                .IsEqual(cell);
         }
     }
 
