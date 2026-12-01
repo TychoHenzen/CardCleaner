@@ -99,7 +99,8 @@ public class SignatureCardArtEffectsTest
             () => (int)material.GetShaderParameter("rarity_effect") == (int)RarityEffect.Glow, "the glow effect");
         AssertThat(material.GetShaderParameter("art_normal_map").As<Texture2D>())
             .IsSame(await CardEffectBakeWait.BakeOf(template.Art.Texture!));
-        AssertThat((float)material.GetShaderParameter("art_seed")).IsEqual(CardEffectSeed.For(new CardSignature(RareDormant)));
+        AssertThat((float)material.GetShaderParameter("art_seed"))
+            .IsEqual(CardEffectSeed.For(new CardSignature(RareDormant)));
     }
 
     [TestCase]
@@ -198,7 +199,8 @@ public class SignatureCardArtEffectsTest
     private async Task<ShaderMaterial> GenerateAndApplyBaked(CardSignature signature)
     {
         var material = GenerateAndApply(signature);
-        await CardEffectBakeWait.Until(() => (int)material.GetShaderParameter("rarity_effect") != (int)RarityEffect.None,
+        await CardEffectBakeWait.Until(
+            () => (int)material.GetShaderParameter("rarity_effect") != (int)RarityEffect.None,
             "the card's rarity effect");
         return material;
     }

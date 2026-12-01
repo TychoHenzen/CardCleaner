@@ -8,8 +8,8 @@ using Godot;
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
-///     A real card that lands on the floor ends up resting on top of it, visible, and then frozen. Two things sank cards
-///     under the shop floor. Jolt lets resting bodies sink into each other by
+///     A real card that lands on the floor ends up resting on top of it, visible, and then frozen. Two things sank
+///     cards under the shop floor. Jolt lets resting bodies sink into each other by
 ///     physics/jolt_physics_3d/simulation/penetration_slop, 0.02 m by default, and a card is only 5 mm thick, so the
 ///     setting must stay well below half that. And the card's <c>CardSleepEnforcer</c> froze it on the first physics
 ///     frame it moved slowly, which on landing is the frame the floor stops it, before Jolt has pushed it back out; a
@@ -100,8 +100,8 @@ public class CardFloorRestTest
         return AddNode(card);
     }
 
-    // Waits until the card freezes, or SettleFrames physics frames at most. A frozen card no longer moves, so checking it
-    // as soon as it freezes sees what the full wait would see, and a card that freezes inside the floor still fails.
+    // Waits until the card freezes, or SettleFrames physics frames at most. A frozen card no longer moves, so checking
+    // it as soon as it freezes sees what the full wait would see, and a card that freezes inside the floor still fails.
     private static async Task SettleOrFreeze(CardController card)
     {
         var first = Engine.GetPhysicsFrames();

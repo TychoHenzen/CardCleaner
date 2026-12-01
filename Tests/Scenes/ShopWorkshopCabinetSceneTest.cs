@@ -98,7 +98,8 @@ public class ShopWorkshopCabinetSceneTest
     public void PlayerCanStandAtTheEntryOnTheFloor()
     {
         var player = _rig.Shop.GetNode<CharacterBody3D>("Player");
-        var probe = new ShopSceneProbe(_rig.Shop, (CapsuleShape3D)player.GetNode<CollisionShape3D>("CollisionShape3D").Shape);
+        var probe = new ShopSceneProbe(_rig.Shop,
+            (CapsuleShape3D)player.GetNode<CollisionShape3D>("CollisionShape3D").Shape);
         var feet = _rig.Entry.GlobalPosition with { Y = 0f };
 
         AssertBool(probe.SupportedByFloor(feet)).IsTrue();

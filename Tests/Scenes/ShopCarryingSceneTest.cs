@@ -85,13 +85,7 @@ public class ShopCarryingSceneTest
     // Captures the four callbacks the scene registers, so the test presses them the way the device would.
     private void CaptureInputCallbacks()
     {
-        var input = Substitute.For<IInputService>();
-        TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left, Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _rightPress = ci.Arg<Action<MouseActionArgs>>());
+        var input = ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_put_down", Key.Q, Arg.Any<Action>()))
             .Do(ci => _qPress = ci.Arg<Action>());
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_next", MouseButton.WheelUp,
@@ -132,7 +126,8 @@ public class ShopCarryingSceneTest
         await BoundedWait.SyncPhysicsFrames(AimFrames);
         _leftClick!.Invoke(new MouseActionArgs(true, false));
         var camera = _interaction.Camera!;
-        var expected = camera.GlobalPosition + (-camera.GlobalBasis.Z * ((Scripts.Features.Hand.Components.Hand)_hand).PutDownDistance);
+        var expected = camera.GlobalPosition
+            + (-camera.GlobalBasis.Z * ((Scripts.Features.Hand.Components.Hand)_hand).PutDownDistance);
 
         _qPress!.Invoke();
 

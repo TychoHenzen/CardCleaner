@@ -5,8 +5,8 @@ namespace CardCleaner.Tests.Features.Signage;
 
 /// <summary>
 ///     A sign board prints its text flat on its board, never turned to the camera, on the front and, for a two-sided
-///     board, on the back facing the other way. Its rods rise from the top edge and its post drops from the bottom edge.
-///     Everything it builds is internal, so a scene that holds a sign stores only the sign itself.
+///     board, on the back facing the other way. Its rods rise from the top edge and its post drops from the bottom
+///     edge. Everything it builds is internal, so a scene that holds a sign stores only the sign itself.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

@@ -100,7 +100,8 @@ public class ShopWorkshopBuildSpaceReliabilitySceneTest
         foreach (var cell in Sampled(paths.Clear))
         {
             var world = paths.WorldXz(cell);
-            var hit = Ray(new Vector3(world.X, RayStartHeight, world.Y), new Vector3(world.X, RayStartHeight + 8f, world.Y));
+            var hit = Ray(new Vector3(world.X, RayStartHeight, world.Y),
+                new Vector3(world.X, RayStartHeight + 8f, world.Y));
 
             AssertBool(hit.Count > 0 && hit["position"].AsVector3().Y < CeilingMaxHeight).IsTrue();
         }
