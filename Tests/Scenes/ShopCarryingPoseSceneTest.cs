@@ -92,7 +92,8 @@ public class ShopCarryingPoseSceneTest
         var holder = Holder();
         AssertBool(ReferenceEquals(holder.Front, box))
             .OverrideFailureMessage(
-                $"nothing picked up: camera y={camera.GlobalPosition.Y}, box top y={box.GlobalPosition.Y + CartonSpace.OutsideHeight}, " +
+                $"nothing picked up: camera y={camera.GlobalPosition.Y}, " +
+                $"box top y={box.GlobalPosition.Y + CartonSpace.OutsideHeight}, " +
                 $"Held={holder.Front?.Name ?? "null"}")
             .IsTrue();
         AssertBool(ReferenceEquals(box.GetParent(), camera)).IsTrue();
@@ -191,7 +192,8 @@ public class ShopCarryingPoseSceneTest
         return inFrustum;
     }
 
-    private async Task AssertDroppedAhead(CardContainer box, Scripts.Features.Hand.Components.Hand holder, uint layer, uint mask)
+    private async Task AssertDroppedAhead(
+        CardContainer box, Scripts.Features.Hand.Components.Hand holder, uint layer, uint mask)
     {
         var camera = Camera();
         var expected = camera.GlobalPosition + (-camera.GlobalBasis.Z * holder.PutDownDistance);

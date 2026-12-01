@@ -81,7 +81,8 @@ public class ShopPackOpeningSceneTest
     }
 
     // The player's hand empties an ordered booster box into its eight booster packs, and the front one opens into eight
-    // real cards when the front one is opened. The booster box was ordered unseeded, so its cards come from the shared random source.
+    // real cards when the front one is opened.
+    // The booster box was ordered unseeded, so its cards come from the shared random source.
     [TestCase]
     public async Task AnOrderedBoosterBoxOpensInTheHandToRealCardsWithGeneratedSignatures()
     {
