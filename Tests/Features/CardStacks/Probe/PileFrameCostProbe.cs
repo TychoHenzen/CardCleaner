@@ -41,8 +41,8 @@ public partial class PileFrameCostProbe : Node3D
     }
 
     /// <summary>
-    ///     Replaces the piles with <paramref name="piles" /> piles of <paramref name="cards" /> mundane cards each, every
-    ///     card with its own look seed, in a row before the camera.
+    ///     Replaces the piles with <paramref name="piles" /> piles of <paramref name="cards" /> mundane cards each,
+    ///     every card with its own look seed, in a row before the camera.
     /// </summary>
     public void Build(int piles, int cards)
     {
@@ -51,7 +51,8 @@ public partial class PileFrameCostProbe : Node3D
 
         for (var p = 0; p < piles; p++)
         {
-            var records = Enumerable.Range(0, cards).Select(i => new StoredCard(new CardSignature(), p * 100000 + i, null));
+            var records = Enumerable.Range(0, cards)
+                .Select(i => new StoredCard(new CardSignature(), p * 100000 + i, null));
             var pile = CardBundle.Create(CardBundleKind.Pile, records);
             pile.Freeze = true;
             PileParent.AddChild(pile);
@@ -59,7 +60,9 @@ public partial class PileFrameCostProbe : Node3D
         }
     }
 
-    /// <summary>Starts measuring the next <paramref name="frames" /> frames; <see cref="Done" /> turns true after.</summary>
+    /// <summary>
+    ///     Starts measuring the next <paramref name="frames" /> frames; <see cref="Done" /> turns true after.
+    /// </summary>
     public void Measure(int frames)
     {
         _elapsed = 0;

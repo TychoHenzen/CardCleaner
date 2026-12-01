@@ -57,7 +57,9 @@ public static class ContainerMeshRecipe
         Edge = 6
     }
 
-    /// <summary>The pouch from the tear line to its bottom crimp. Open at the tear line, so cards can come out.</summary>
+    /// <summary>
+    ///     The pouch from the tear line to its bottom crimp. Open at the tear line, so cards can come out.
+    /// </summary>
     public static ArrayMesh BoosterBody()
     {
         var start = -BoosterLength / 2f + BoosterCrimp;
