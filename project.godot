@@ -40,7 +40,6 @@ export_roots={
 [autoload]
 
 Services="*res://Scripts/Composition/CompositionRoot.cs"
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 Automation="*res://Scripts/Features/Automation/AutomationAgent.cs"
 
 [debug]
@@ -53,7 +52,7 @@ project/assembly_name="CardCleaner"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/godot_ai/plugin.cfg", "res://addons/godot_omni/plugin.cfg", "res://addons/saveable/plugin.cfg", "res://addons/tile_editor/plugin.cfg", "res://addons/asset_manager/plugin.cfg", "res://addons/export_guard/plugin.cfg")
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/saveable/plugin.cfg", "res://addons/tile_editor/plugin.cfg", "res://addons/asset_manager/plugin.cfg", "res://addons/export_guard/plugin.cfg")
 
 [gdunit4]
 

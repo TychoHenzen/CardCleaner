@@ -33,8 +33,8 @@ individual fix. Tighten the policy with the flags on the gate step (`--block-on=
 `--rule-block-on=<rule>:<severity>`, `--fix-medium-high`, `--fix-low`).
 
 `.quality-guard.json` holds the scan settings, and the gate reads it from the merge base, so a pull request cannot
-loosen its own scan. `excludePaths` lists the vendored addons (`asset_manager`, `gdUnit4`, `godot_ai`, `godot_omni`,
-`saveable`), which are other people's code; `tile_editor` is ours and is scanned. `registeredAttributes` lists
+loosen its own scan. `excludePaths` lists the vendored addons (`asset_manager`, `gdUnit4`, `saveable`), which
+are other people's code; `tile_editor` is ours and is scanned. `registeredAttributes` lists
 `Service`: the service container builds every `[Service]` class by reflection, so the `dead-export` rule counts those
 classes as reached, as it does Godot's `[GlobalClass]`. review-pr's scanner reads the same file, so CI and reviews judge
 the same code the same way. The gate step's `--exclude=/.dod-guard/` keeps the gate's own dod-guard clone out of the

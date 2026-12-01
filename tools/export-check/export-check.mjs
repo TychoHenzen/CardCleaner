@@ -22,12 +22,7 @@ export const ALLOWED_ASSEMBLIES = ['CardCleaner.dll', 'GodotSharp.dll', 'Newtons
 export const TEST_MARKERS = ['CardCleaner.Tests', 'GdUnit4', 'FsCheck', 'NSubstitute', 'Microsoft.CodeAnalysis'];
 
 /** The folders addons/export_guard/export_policy.gd skips, as a pck file table stores them (no res:// prefix). */
-export const SKIPPED_FOLDERS = ['Tests/', 'UnitTests/', 'addons/gdUnit4/', 'addons/godot_ai/', 'addons/export_guard/'];
-
-/** The one file of a skipped folder an exported game still holds: the empty node that stands in for the helper
- * autoload. */
-export const STUB_PATH = 'addons/godot_ai/runtime/game_helper.gd';
-export const STUB_MAX_BYTES = 64;
+export const SKIPPED_FOLDERS = ['Tests/', 'UnitTests/', 'addons/gdUnit4/', 'addons/export_guard/'];
 
 /** The C# exporter adds a one-byte stand-in for every .cs file, whatever an export plugin skips, so the path of a .cs
  * file in a skipped folder may stay in the pck. Its source may not: the largest stand-in allowed is this many bytes. */
@@ -53,15 +48,9 @@ export function checkPublish({ files, gameDllText }) {
 export function checkPck({ entries }) {
   const problems = [];
   for (const { path: entry, size } of entries) {
-    if (entry === STUB_PATH) {
-      if (size > STUB_MAX_BYTES) problems.push(`${entry} is ${size} bytes: the real helper shipped, not the stub`);
-    } else if (SKIPPED_FOLDERS.some((folder) => entry.startsWith(folder))) {
-      if (!entry.endsWith('.cs')) problems.push(`the pck holds ${entry}`);
-      else if (size > CS_STAND_IN_MAX_BYTES) problems.push(`the pck holds the source of ${entry} (${size} bytes)`);
-    }
-  }
-  if (!entries.some((e) => e.path === STUB_PATH)) {
-    problems.push(`the pck lacks ${STUB_PATH}, so the autoload that project.godot names would fail on every start`);
+    if (!SKIPPED_FOLDERS.some((folder) => entry.startsWith(folder))) continue;
+    if (!entry.endsWith('.cs')) problems.push(`the pck holds ${entry}`);
+    else if (size > CS_STAND_IN_MAX_BYTES) problems.push(`the pck holds the source of ${entry} (${size} bytes)`);
   }
   return problems;
 }
