@@ -1,6 +1,6 @@
 using System.Linq;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
+using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Scripts.Features.Shop.Ordering;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
 
@@ -63,7 +63,8 @@ public class WorkshopCatalogTest
         var conveyor = _catalog.Items.Single(i => i.Id == "conveyor").Scene!.Instantiate<Node3D>();
         AddNode(conveyor);
 
-        AssertThat(conveyor.GetNodeOrNull("Belt")!.SceneFilePath).IsEqual("res://Scenes/Components/Conveyor_Straight.tscn");
+        AssertThat(conveyor.GetNodeOrNull("Belt")!.SceneFilePath)
+            .IsEqual("res://Scenes/Components/Conveyor_Straight.tscn");
     }
 
     [TestCase]

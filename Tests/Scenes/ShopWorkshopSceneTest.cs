@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Building;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
@@ -70,7 +70,8 @@ public class ShopWorkshopSceneTest
 
             AssertBool(chain.Count > 0).IsTrue();
             AssertBool(chain.TrueForAll(bounds => bounds.Size.Length() > 0f)).IsTrue();
-            AssertBool(WireMeshes(prefix).All(wire => wire.IsVisibleInTree() && wire.Mesh.SurfaceGetMaterial(0) != null)).IsTrue();
+            AssertBool(WireMeshes(prefix)
+                .All(wire => wire.IsVisibleInTree() && wire.Mesh.SurfaceGetMaterial(0) != null)).IsTrue();
             AssertBool(chain.Exists(bounds => TouchesHolder(bounds, holder.GlobalPosition))).IsTrue();
             AssertBool(chain.Exists(TouchesCabinetFront)).IsTrue();
             AssertBool(ChainIsConnected(chain)).IsTrue();
@@ -136,7 +137,8 @@ public class ShopWorkshopSceneTest
         while (progress && pending.Count > 0)
         {
             progress = false;
-            foreach (var wire in pending.ToList().Where(w => reached.Exists(r => r.Grow(WireTouchTolerance).Intersects(w))))
+            foreach (var wire in pending.ToList()
+                .Where(w => reached.Exists(r => r.Grow(WireTouchTolerance).Intersects(w))))
             {
                 reached.Add(wire);
                 pending.Remove(wire);

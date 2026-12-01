@@ -1,8 +1,8 @@
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Screens;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -29,7 +29,7 @@ internal sealed class WorkshopDeliveryRig
         Ui = Workshop.GetNode<OrderTerminalUi>("OrderUi");
         Delivery = Workshop.GetNode<DeliveryMarker>("DeliveryPoint");
         ShopDelivery = Shop.GetNode<DeliveryMarker>("World/Markers/StockDeliveryPoint");
-        Money = Shop.GetNode<MoneyService>("Services/MoneyService");
+        Money = Shop.GetNode<MoneyService>("Services/MoneyService").Model;
         var ordering = Shop.GetNode<OrderingService>("Services/OrderingService");
         Presses = new TerminalPresses(ordering, Capacity);
         PcPresses = new StockPresses(PcStock, ordering, Shop.GetNode("World"), Capacity);
@@ -43,7 +43,7 @@ internal sealed class WorkshopDeliveryRig
     public OrderTerminal Terminal { get; }
     public StockApp PcStock { get; }
     public OrderTerminalUi Ui { get; }
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public TerminalPresses Presses { get; }
     public StockPresses PcPresses { get; }
     public DeliveryMarker Delivery { get; }

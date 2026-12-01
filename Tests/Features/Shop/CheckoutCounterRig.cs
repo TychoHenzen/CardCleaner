@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Signage;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
@@ -23,7 +23,7 @@ public sealed class CheckoutCounterRig
     private const float ItemSpotY = 1.15f;
 
     private CheckoutCounterRig(
-        MoneyService money,
+        IMoneyAccount money,
         OpenProgression progression,
         CheckoutCounter counter,
         Marker3D[] slots,
@@ -36,7 +36,7 @@ public sealed class CheckoutCounterRig
         ItemSpots = itemSpots;
     }
 
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public OpenProgression Progression { get; }
     public CheckoutCounter Counter { get; }
     public Marker3D[] Slots { get; }
@@ -46,7 +46,7 @@ public sealed class CheckoutCounterRig
     {
         TestServices.Reset();
         var world = new Node3D();
-        var money = new MoneyService { StartingBalance = StartingBalance };
+        var money = new MoneyAccount(StartingBalance);
         var display = new SignBoard();
         var counter = new CheckoutCounter { Display = display };
         TestServices.Container.RegisterSingleton<IMoneyService>(money);
@@ -72,7 +72,6 @@ public sealed class CheckoutCounterRig
             counter.AddChild(marker);
 
         counter.AddChild(display);
-        world.AddChild(money);
         world.AddChild(counter);
         AddNode(world);
         var progression = new OpenProgression();

@@ -1,9 +1,9 @@
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Screens;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
@@ -21,7 +21,7 @@ public class ShopOrderingEconomySceneTest
     private OrderTerminal _workshop = null!;
     private StockApp _pcUi = null!;
     private OrderTerminalUi _workshopUi = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
 
     [BeforeTest]
     public async Task Setup()
@@ -31,7 +31,7 @@ public class ShopOrderingEconomySceneTest
         _workshop = _shop.GetNode<OrderTerminal>("World/Workshop/OrderingRoom/OrderTerminal");
         _pcUi = _shop.GetNode<StockApp>("PcDesktopViewport/StockApp");
         _workshopUi = _shop.GetNode<OrderTerminalUi>("World/Workshop/OrderUi");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;

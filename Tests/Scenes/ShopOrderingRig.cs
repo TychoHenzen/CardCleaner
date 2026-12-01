@@ -1,11 +1,15 @@
 using CardCleaner.Scripts.Core.Data;
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Features.Menu.Services;
 using CardCleaner.Scripts.Features.Pause.Components;
 using CardCleaner.Scripts.Features.Pause.Models;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Expansion;
+using CardCleaner.Scripts.Features.Shop.Furniture;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Pricing;
+using CardCleaner.Scripts.Features.Shop.Progression;
+using CardCleaner.Scripts.Features.Shop.Staff;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
@@ -17,30 +21,14 @@ namespace CardCleaner.Tests.Scenes;
 /// </summary>
 public static class ShopOrderingRig
 {
-    private const string UnusedOptionsPath =
-        "user://test_shop_ordering_rig_unused.cfg";
-
     public static Node3D LoadShopWithServices()
     {
         var shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath)
             .Instantiate<Node3D>();
 
         TestServices.Reset();
-        RegisterOptions();
         RegisterShopServices(shop);
         return shop;
-    }
-
-    // Reset empties the container, and the shop's pause and options menus
-    // resolve OptionsStore when they ready. A missing one logs an exception
-    // from _Ready that later crashes Godot's finalizer (exit 0xC000001D), so
-    // register one on a file that is never saved to.
-    private static void RegisterOptions()
-    {
-        var container = TestServices.Container;
-        container.RegisterSingleton<OptionsStore>(
-            new OptionsStore(UnusedOptionsPath));
-        container.RegisterSingleton<OptionsApplier>(new OptionsApplier());
     }
 
     private static void RegisterShopServices(Node3D shop)
@@ -49,7 +37,7 @@ public static class ShopOrderingRig
         container.RegisterSingleton<IGameSettings>(
             Service<GameSettings>(shop, "GameSettings"));
         container.RegisterSingleton<IMoneyService>(
-            Service<MoneyService>(shop, "MoneyService"));
+            Service<MoneyService>(shop, "MoneyService").Model);
         container.RegisterSingleton<IShopProgression>(
             Service<ShopProgression>(shop, "ShopProgression"));
         container.RegisterSingleton<IShopExpansion>(

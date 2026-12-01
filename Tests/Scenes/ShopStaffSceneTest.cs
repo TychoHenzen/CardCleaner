@@ -1,14 +1,17 @@
 using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Randomness;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Progression;
+using CardCleaner.Scripts.Features.Shop.Screens;
+using CardCleaner.Scripts.Features.Shop.Staff;
 using CardCleaner.Tests.Features.Shop;
-using CardCleaner.Scripts.Features.Shop.Services;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
-using PcDesktop = CardCleaner.Scripts.Features.Shop.Ui.PcDesktop;
-using StaffApp = CardCleaner.Scripts.Features.Shop.Ui.StaffApp;
+using PcDesktop = CardCleaner.Scripts.Features.Shop.Screens.PcDesktop;
+using StaffApp = CardCleaner.Scripts.Features.Shop.Staff.StaffApp;
 using FakeCheckoutCustomer = CardCleaner.Tests.Features.Shop.FakeCheckoutCustomer;
 
 namespace CardCleaner.Tests.Scenes;
@@ -41,8 +44,8 @@ public class ShopStaffSceneTest
     private CashierWorker _worker = null!;
     private CheckoutCounter _counter = null!;
     private StaffService _staff = null!;
-    private ShopDayService _day = null!;
-    private MoneyService _money = null!;
+    private IShopDay _day = null!;
+    private IMoneyAccount _money = null!;
     private ShopProgression _progression = null!;
     private DailyBillBook _bills = null!;
 
@@ -58,8 +61,8 @@ public class ShopStaffSceneTest
         _worker = _shop.GetNode<CashierWorker>($"{CounterPath}/CashierWorker");
         _counter = _shop.GetNode<CheckoutCounter>(CounterPath);
         _staff = _shop.GetNode<StaffService>("Services/Staff");
-        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _progression = _shop.GetNode<ShopProgression>("Services/ShopProgression");
         _bills = new DailyBillBook(new IDailyBillSource[] { new RentBillSource(), new StaffWageBillSource(_staff) });
 
@@ -73,7 +76,7 @@ public class ShopStaffSceneTest
         spawner.Rng = RandomSources.Create(400UL);
         spawner.ProcessMode = Node.ProcessModeEnum.Disabled;
         _day.SaveCommand = new NoOpSaveGame();
-        TestServices.Inject(_day);
+        TestServices.Inject(_shop.GetNode<ShopDayService>("Services/ShopDayService"));
         TestServices.Inject(_worker);
         TestServices.Inject(_shop.GetNode<StaffApp>($"{DesktopViewportPath}/StaffApp"));
 

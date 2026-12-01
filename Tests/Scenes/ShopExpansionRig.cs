@@ -3,9 +3,15 @@ using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
-using CardCleaner.Scripts.Features.Shop.Services;
+using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Expansion;
+using CardCleaner.Scripts.Features.Shop.Furniture;
+using CardCleaner.Scripts.Features.Shop.Progression;
+using CardCleaner.Scripts.Features.Shop.Restocking;
+using CardCleaner.Scripts.Features.Shop.Staff;
 using CardCleaner.Tests.Features.SaveSlots.Services;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
@@ -47,14 +53,14 @@ public sealed class ShopExpansionRig
         Controller = shop.GetNode<FurniturePlacementController>("Services/FurniturePlacement");
         Saves = shop.GetNode<GameSaveService>("Services/GameSaveService");
         Expansion = shop.GetNode<ShopExpansionService>("Services/ShopExpansion");
-        Money = shop.GetNode<MoneyService>("Services/MoneyService");
+        Money = shop.GetNode<MoneyService>("Services/MoneyService").Model;
         Spawner = shop.GetNode<CustomerSpawner>("Services/CustomerSpawner");
         View = shop.GetNode<ExpansionLotView>("World/ExpansionLot");
         FurnitureRoot = shop.GetNode<Node3D>("World/Furniture");
         Counter = shop.GetNode<CheckoutCounter>(CounterPath);
         Cashier = shop.GetNode<CashierWorker>($"{CounterPath}/CashierWorker");
         Staff = shop.GetNode<StaffService>("Services/Staff");
-        Day = shop.GetNode<ShopDayService>("Services/ShopDayService");
+        Day = shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         Progression = shop.GetNode<ShopProgression>("Services/ShopProgression");
         Restocker = shop.GetNode<Restocker>("World/RightStorage/Restocker");
     }
@@ -67,7 +73,7 @@ public sealed class ShopExpansionRig
 
     public StaffService Staff { get; }
 
-    public ShopDayService Day { get; }
+    public IShopDay Day { get; }
 
     public ShopProgression Progression { get; }
 
@@ -81,7 +87,7 @@ public sealed class ShopExpansionRig
 
     public ShopExpansionService Expansion { get; }
 
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
 
     public CustomerSpawner Spawner { get; }
 

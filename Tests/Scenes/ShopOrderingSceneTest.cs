@@ -6,11 +6,12 @@ using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Pause.Components;
 using CardCleaner.Scripts.Features.Pause.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Progression;
+using CardCleaner.Scripts.Features.Shop.Screens;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
@@ -38,7 +39,7 @@ public class ShopOrderingSceneTest
     private StockApp _stock = null!;
     private StockPresses _presses = null!;
     private PcDesktop _desktop = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private ShopProgression _progression = null!;
     private CursorOwner _cursor = null!;
 
@@ -50,7 +51,7 @@ public class ShopOrderingSceneTest
         _terminal = _shop.GetNode<ScreenTerminal>("World/Markers/PcLocation/PcTerminal");
         _desktop = _shop.GetNode<PcDesktop>("PcDesktopViewport/PcDesktop");
         _stock = _shop.GetNode<StockApp>("PcDesktopViewport/StockApp");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _progression = _shop.GetNode<ShopProgression>("Services/ShopProgression");
         _cursor = _shop.GetNode<CursorOwner>("Services/CursorOwner");
         var ordering = _shop.GetNode<OrderingService>("Services/OrderingService");

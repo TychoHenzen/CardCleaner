@@ -7,9 +7,8 @@ using CardCleaner.Scripts.Features.Hand.Components;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
-using CardCleaner.Scripts.Features.Shop.Models;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
 using CardCleaner.Tests.Features.Packs.Components;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -47,7 +46,7 @@ public class ShopCarryingSceneTest
     private InteractionSystem _interaction = null!;
     private IHand _hand = null!;
     private CardController _card = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private Action<MouseActionArgs>? _leftClick;
     private Action<MouseActionArgs>? _rightPress;
@@ -65,7 +64,7 @@ public class ShopCarryingSceneTest
         _player = _shop.GetNode<PlayerController>("Player");
         _interaction = _player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
         _hand = _player.GetNode<IHand>("CardInteraction/Hand");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
 
         // The test scene is not the current scene, so hand the scene-owned services over directly.
@@ -86,13 +85,7 @@ public class ShopCarryingSceneTest
     // Captures the four callbacks the scene registers, so the test presses them the way the device would.
     private void CaptureInputCallbacks()
     {
-        var input = Substitute.For<IInputService>();
-        TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left, Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _rightPress = ci.Arg<Action<MouseActionArgs>>());
+        var input = ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_put_down", Key.Q, Arg.Any<Action>()))
             .Do(ci => _qPress = ci.Arg<Action>());
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_next", MouseButton.WheelUp,
@@ -133,7 +126,8 @@ public class ShopCarryingSceneTest
         await BoundedWait.SyncPhysicsFrames(AimFrames);
         _leftClick!.Invoke(new MouseActionArgs(true, false));
         var camera = _interaction.Camera!;
-        var expected = camera.GlobalPosition + (-camera.GlobalBasis.Z * ((Scripts.Features.Hand.Components.Hand)_hand).PutDownDistance);
+        var expected = camera.GlobalPosition
+            + (-camera.GlobalBasis.Z * ((Scripts.Features.Hand.Components.Hand)_hand).PutDownDistance);
 
         _qPress!.Invoke();
 

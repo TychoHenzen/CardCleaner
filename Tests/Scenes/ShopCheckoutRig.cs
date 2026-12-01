@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Pause.Components;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Progression;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -22,7 +22,7 @@ public sealed class ShopCheckoutRig
     {
         Shop = shop;
         Counter = shop.GetNode<CheckoutCounter>("World/Storefront/CheckoutCounter");
-        Money = shop.GetNode<MoneyService>("Services/MoneyService");
+        Money = shop.GetNode<MoneyService>("Services/MoneyService").Model;
         Cursor = shop.GetNode<CursorOwner>("Services/CursorOwner");
         Ui = shop.GetNode<CheckoutPaymentUi>("CheckoutUi");
         Progression = shop.GetNode<ShopProgression>("Services/ShopProgression");
@@ -33,7 +33,7 @@ public sealed class ShopCheckoutRig
     public ShopProgression Progression { get; }
     public ShopHud Hud { get; }
     public CheckoutCounter Counter { get; }
-    public MoneyService Money { get; }
+    public IMoneyAccount Money { get; }
     public CursorOwner Cursor { get; }
     public CheckoutPaymentUi Ui { get; }
 

@@ -63,6 +63,14 @@ $CodeNoisePattern =
     '//[^\n]*|/\*[\s\S]*?\*/|("{3,})[\s\S]*?\1|@\$?"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)+'''
 # The Daily tag, matched after comments are blanked. Shared with Tests/TestSuiteNamingTest.cs like the two above.
 $DailyCategoryPattern = '\[TestCategory\("Daily"\)\]'
+# An MSBuild error line, which dotnet build writes to stdout: "<origin>: error <code>: <text>", or "error :" with no
+# code. MSBuild writes "error" in lower case, and the match is case-sensitive.
+$BuildErrorPattern = [regex]::new(':\s*error(\s+[A-Za-z]+[0-9]+)?\s*:')
+# A failed build's message names at most this many distinct error lines. The first ones name the cause.
+$BuildErrorLineCount = 10
+# The environment variable that tells Tests/UserDataSandboxTest.cs which folder the runner gave Godot as its user data
+# folder. The test holds the same name.
+$UserDataVariable = 'CARDCLEANER_GDUNIT_USERDATA'
 
 function Resolve-GodotConsole {
     param([string]$Binary)
@@ -273,9 +281,28 @@ function Read-SharedText {
 
 # Starts Godot and waits for it, killing the whole process tree once its stdout stops growing for $StallSeconds.
 function Invoke-GodotWatched {
-    param([string]$GodotPath, [string[]]$Arguments, [string]$WorkingDirectory, [string]$StdoutPath, [string]$StderrPath)
+    param(
+        [string]$GodotPath, [string[]]$Arguments, [string]$WorkingDirectory, [string]$StdoutPath, [string]$StderrPath,
+        [string]$UserDataRoot = ''
+    )
 
-    $process = Start-Process -WindowStyle Hidden -FilePath $GodotPath -ArgumentList $Arguments -WorkingDirectory $WorkingDirectory -RedirectStandardOutput $StdoutPath -RedirectStandardError $StderrPath -PassThru
+    # Start-Process hands the child this process's environment, so the two variables are set only around the start and
+    # put back at once: the build, the import and the rest of this script keep the real APPDATA.
+    $savedAppData = $env:APPDATA
+    $savedVariable = [Environment]::GetEnvironmentVariable($UserDataVariable)
+    try {
+        if ($UserDataRoot) {
+            $env:APPDATA = $UserDataRoot
+            [Environment]::SetEnvironmentVariable($UserDataVariable, $UserDataRoot)
+        }
+        $process = Start-Process -WindowStyle Hidden -FilePath $GodotPath -ArgumentList $Arguments `
+            -WorkingDirectory $WorkingDirectory -RedirectStandardOutput $StdoutPath -RedirectStandardError $StderrPath `
+            -PassThru
+    }
+    finally {
+        $env:APPDATA = $savedAppData
+        [Environment]::SetEnvironmentVariable($UserDataVariable, $savedVariable)
+    }
     $null = $process.Handle # keeps ExitCode readable after exit
     $lastLength = -1
     $quietSince = Get-Date
@@ -433,6 +460,32 @@ function Get-GateLines {
     return @($lines.ToArray())
 }
 
+# The text a failed build's message carries after its exit code. dotnet build writes its errors to stdout, each once
+# where it happens and again in its closing summary, so the first distinct error lines name the cause. Without an error
+# line (a dotnet host that stopped before MSBuild ran) the last 40 lines of stdout stand in. The last 40 lines of
+# stderr follow in both cases.
+function Format-BuildFailure {
+    param([string[]]$StdoutLines, [string[]]$StderrLines)
+
+    $named = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $StdoutLines) {
+        $text = $line.Trim()
+        $isNewError = $BuildErrorPattern.IsMatch($text) -and -not $named.Contains($text)
+        if ($isNewError -and $named.Count -lt $BuildErrorLineCount) {
+            $named.Add($text)
+        }
+    }
+    if ($named.Count -eq 0) {
+        $named.AddRange([string[]]@($StdoutLines | Select-Object -Last 40))
+    }
+    $named.AddRange([string[]]@($StderrLines | Select-Object -Last 40))
+    $shown = @($named | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($shown.Count -eq 0) {
+        return 'the build printed nothing to stdout or stderr'
+    }
+    return $shown -join [Environment]::NewLine
+}
+
 function Invoke-Build {
     param([string]$RepositoryRoot, [string]$ReportRoot)
 
@@ -447,8 +500,11 @@ function Invoke-Build {
     $null = $build.Handle # keeps ExitCode readable after exit
     $build.WaitForExit()
     if ($build.ExitCode -ne 0) {
-        $tail = if (Test-Path -LiteralPath $stderr) { (Get-Content -LiteralPath $stderr -Tail 40) -join [Environment]::NewLine } else { '<missing>' }
-        throw "Godot test solution build failed with exit code $($build.ExitCode): $tail"
+        # A missing log reads as no lines. Each is cast to an array, so an empty log is an empty list, never $null.
+        $stdoutLines = [string[]]@(Get-Content -LiteralPath $stdout -ErrorAction SilentlyContinue)
+        $stderrLines = [string[]]@(Get-Content -LiteralPath $stderr -ErrorAction SilentlyContinue)
+        $cause = Format-BuildFailure -StdoutLines $stdoutLines -StderrLines $stderrLines
+        throw "Godot test solution build failed with exit code $($build.ExitCode): $cause"
     }
 }
 
@@ -637,6 +693,36 @@ function Remove-OldReportFolders {
     }
 }
 
+# Godot's user:// is %APPDATA%\Godot\app_userdata\<project name>, the folder the game itself saves to, so a test that
+# composes the shop would read and rewrite the player's save slots and settings. Every test attempt therefore runs with
+# APPDATA pointed at this folder, which sits in the report folder as the e2e driver's does
+# (reports/e2e/<session>/appdata) and is emptied at the start of each run, so a suite sees what CI's fresh runner shows
+# it: no save. A resume attempt of the same run reuses it. It is the only folder this function removes: the leaf is the
+# literal name below, it is a direct child of the report folder, and a link is refused.
+function Reset-UserDataSandbox {
+    param([string]$ReportRoot)
+
+    $directorySeparator = [IO.Path]::DirectorySeparatorChar
+    $alternateSeparator = [IO.Path]::AltDirectorySeparatorChar
+    $rootPath = [IO.Path]::GetFullPath($ReportRoot).TrimEnd([char[]]@($directorySeparator, $alternateSeparator))
+    $sandbox = Join-Path $rootPath 'userdata'
+    if (Test-Path -LiteralPath $sandbox) {
+        $item = Get-Item -LiteralPath $sandbox -Force
+        $parent = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($item.FullName))
+        $isLink = [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        if (-not $item.PSIsContainer -or $isLink -or $item.Name -ne 'userdata' -or
+            -not [string]::Equals($parent, $rootPath, [StringComparison]::OrdinalIgnoreCase)) {
+            throw ('Refusing to remove the user data folder, which is not a plain folder directly under ' +
+                "$rootPath`: $($item.FullName)")
+        }
+        # Paths under it can pass 260 characters, which Remove-Item reaches only through \\?\.
+        $longTarget = if ($item.FullName -match '^[A-Za-z]:\\') { '\\?\' + $item.FullName } else { $item.FullName }
+        Remove-Item -LiteralPath $longTarget -Recurse -Force -ErrorAction Stop
+    }
+    New-Item -ItemType Directory -Path $sandbox -Force | Out-Null
+    return $sandbox
+}
+
 if ([string]::IsNullOrWhiteSpace($GodotBinary)) {
     throw 'Godot executable is required. Pass -GodotBinary or set GODOT_BIN.'
 }
@@ -695,6 +781,10 @@ Remove-OldReportFolders -ReportsRoot (Join-Path $repositoryRoot 'reports') -Curr
 Invoke-Build -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot
 Invoke-ImportWhenChanged -GodotPath $godotPath -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot `
     -Force $ForceImport.IsPresent
+# Every test attempt keeps its user:// here (see Reset-UserDataSandbox); the import above ran with the real environment.
+$userDataRoot = Reset-UserDataSandbox -ReportRoot $reportRoot
+Write-Host ("Godot user data for the tests: $userDataRoot " +
+    "(APPDATA and $UserDataVariable point there; the player's own user folder is not used)")
 
 # Without -rc, gdUnit keeps the newest 20 report_<n> folders in the report folder and removes older ones (6.2.3 cleans
 # a relative -rd folder correctly). One run writes at most MaxResumes + 1 of them, 11 at the limit, so the cleanup
@@ -728,7 +818,8 @@ for ($attempt = 0; ; $attempt++) {
     $suiteArguments = @($targets | ForEach-Object { '-a', $_ }) + @($skipped | ForEach-Object { '-i', $_ })
 
     $attemptStartedAt = [DateTime]::UtcNow
-    $run = Invoke-GodotWatched -GodotPath $godotPath -Arguments ($baseArguments + $suiteArguments) -WorkingDirectory $repositoryRoot -StdoutPath $stdoutPath -StderrPath $stderrPath
+    $run = Invoke-GodotWatched -GodotPath $godotPath -Arguments ($baseArguments + $suiteArguments) `
+        -WorkingDirectory $repositoryRoot -StdoutPath $stdoutPath -StderrPath $stderrPath -UserDataRoot $userDataRoot
     $progress = Read-SuiteProgress -LogText (Read-SharedText -Path $stdoutPath)
     foreach ($suite in $progress.Finished) {
         [void]$finished.Add($suite)

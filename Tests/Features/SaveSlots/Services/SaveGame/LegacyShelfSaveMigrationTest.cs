@@ -7,8 +7,8 @@ using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
+using CardCleaner.Scripts.Features.Shop.Pricing;
+using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.Features.Packs;
 using CardCleaner.Tests.Scenes;
 using CardCleaner.Tests.TestUtilities;
@@ -22,8 +22,8 @@ namespace CardCleaner.Tests.Features.SaveSlots.Services.SaveGame;
 /// <summary>
 /// A save made before the shop's starting product shelf and storage rack became furniture kept their stock at the old
 /// seats, and its price tags saved markups under the old node paths. Loaded into the current shop, its stock goes back
-/// onto the same board (whose seats then fill in order) and the old markups are ignored, so the stock asks its market price. A current save loads as
-/// it is.
+/// onto the same board (whose seats then fill in order) and the old markups are ignored, so the stock asks its market
+/// price. A current save loads as it is.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

@@ -8,7 +8,8 @@ namespace CardCleaner.Scripts.Features.Menu.Controllers;
 /// <summary>
 ///     The options screen. Every control change saves the whole options value and applies it. The mouse part also goes
 ///     to the scene's <see cref="IGameSettings" /> when one is registered. Loading the stored values into the controls
-///     neither saves nor applies anything.
+///     neither saves nor applies anything. The controls are filled once <see cref="OptionsStore" /> and
+///     <see cref="OptionsApplier" /> are registered; until then a control change does nothing.
 /// </summary>
 public partial class OptionsMenuController : Control, IDependent
 {
@@ -38,9 +39,6 @@ public partial class OptionsMenuController : Control, IDependent
 
     public override void _Ready()
     {
-        _store = _services!.Get<OptionsStore>();
-        _applier = _services.Get<OptionsApplier>();
-
         var resolution = GetNode<OptionButton>(ResolutionPath);
         resolution.Clear();
         foreach (var (width, height) in GameOptions.Resolutions)
@@ -56,7 +54,17 @@ public partial class OptionsMenuController : Control, IDependent
         GetNode<CheckButton>(VsyncPath).Toggled += _ => OnControlChanged();
         GetNode<Button>(BackPath).Pressed += () => EmitSignal(SignalName.Closed);
 
-        ShowOptions(_store.Load());
+        // In the game the app scope holds both services before any scene readies, so this runs at once. A test that
+        // builds the screen on an emptied container gets a screen that fills when they are registered.
+        var services = _services!;
+        services.Get<OptionsStore>(store => services.Get<OptionsApplier>(applier => UseServices(store, applier)));
+    }
+
+    private void UseServices(OptionsStore store, OptionsApplier applier)
+    {
+        _store = store;
+        _applier = applier;
+        ShowOptions(store.Load());
     }
 
     private void ShowOptions(GameOptions options)
@@ -82,7 +90,7 @@ public partial class OptionsMenuController : Control, IDependent
         _store.Save(options);
         _applier.Apply(options, GetWindow());
         if (_services!.Has<IGameSettings>())
-            _applier.ApplyMouse(options, _services.Get<IGameSettings>());
+            OptionsApplier.ApplyMouse(options, _services.Get<IGameSettings>());
     }
 
     private GameOptions ReadControls()

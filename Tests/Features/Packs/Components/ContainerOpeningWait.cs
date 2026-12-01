@@ -17,7 +17,9 @@ public static class ContainerOpeningWait
 {
     public const double BoundSeconds = 15;
 
-    /// <summary>Waits until <paramref name="done" /> holds and fails the test if it still does not after the bound.</summary>
+    /// <summary>
+    ///     Waits until <paramref name="done" /> holds and fails the test if it still does not after the bound.
+    /// </summary>
     public static async Task Until(Func<bool> done, string what)
     {
         await BoundedWait.Expect(done, what, BoundSeconds);

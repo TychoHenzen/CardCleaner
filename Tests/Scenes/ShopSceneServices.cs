@@ -2,7 +2,9 @@ using CardCleaner.Scripts.Core.Data;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Features.Card.Services;
-using CardCleaner.Scripts.Features.Shop.Services;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Progression;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
 using NSubstitute;
@@ -19,7 +21,8 @@ public static class ShopSceneServices
     {
         TestServices.Reset();
         TestServices.Container.RegisterSingleton<IGameSettings>(shop.GetNode<GameSettings>("Services/GameSettings"));
-        TestServices.Container.RegisterSingleton<IMoneyService>(shop.GetNode<MoneyService>("Services/MoneyService"));
+        TestServices.Container.RegisterSingleton<IMoneyService>(
+            shop.GetNode<MoneyService>("Services/MoneyService").Model);
         TestServices.Container.RegisterSingleton<IShopProgression>(
             shop.GetNode<ShopProgression>("Services/ShopProgression"));
         TestServices.Container.RegisterSingleton<IOrderingService>(

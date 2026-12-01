@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
+using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Scripts.Features.Shop.Furniture;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 
@@ -89,7 +90,8 @@ public class ShopNavigationSceneTest
 
     // A placed piece builds its footprint collider in its own _Ready, after the region's, so a bake that ran in the
     // region's _Ready left floor under every starting piece and a path ran straight through the card shelf. The
-    // closest point to the middle of a piece, at floor height, must not be floor inside it (a point on its top is fine).
+    // closest point to the middle of a piece, at floor height, must not be floor inside it
+    // (a point on its top is fine).
     [TestCase]
     public void TheFirstBakeLeavesNoFloorUnderTheStartingFurniture()
     {

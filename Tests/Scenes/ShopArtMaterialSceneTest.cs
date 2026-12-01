@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Building;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -40,7 +39,8 @@ public class ShopArtMaterialSceneTest
         var packSlots = PackSlots(_shop).ToList();
 
         AssertThat(packSlots.Count).IsGreater(0);
-        var untextured = packSlots.Where(slot => !slot.ArtLoaded || !slot.ArtTextured).Select(slot => slot.GetPath().ToString());
+        var untextured = packSlots.Where(slot => !slot.ArtLoaded || !slot.ArtTextured)
+            .Select(slot => slot.GetPath().ToString());
         AssertThat(string.Join(", ", untextured)).IsEmpty();
     }
 
@@ -81,10 +81,12 @@ public class ShopArtMaterialSceneTest
     [TestCase]
     public void SlotsOfTheSamePackShareOneMaterial()
     {
-        var walls = Slots(_shop).Where(slot => slot.ArtPath.EndsWith("SI_Env_Wall_01.fbx", StringComparison.Ordinal)).ToList();
+        var walls = Slots(_shop)
+            .Where(slot => slot.ArtPath.EndsWith("SI_Env_Wall_01.fbx", StringComparison.Ordinal)).ToList();
 
         AssertThat(walls.Count).IsGreater(1);
-        var materials = walls.SelectMany(slot => Meshes(slot.GetNode("Art"))).Select(mesh => mesh.MaterialOverride).Distinct();
+        var materials = walls.SelectMany(slot => Meshes(slot.GetNode("Art")))
+            .Select(mesh => mesh.MaterialOverride).Distinct();
         AssertThat(materials.Count()).IsEqual(1);
     }
 

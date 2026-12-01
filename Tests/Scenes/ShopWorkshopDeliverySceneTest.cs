@@ -121,7 +121,8 @@ public class ShopWorkshopDeliverySceneTest
         var cabinets = _rig.Presses.OrderUntilFull(_rig.Terminal, _rig.IndexOf("arcade_cabinet"));
 
         AssertThat(string.Join(", ", DeliveredFootprints.OverlapsBetween(cabinets))).IsEmpty();
-        var offsets = string.Join(", ", cabinets.Select(cabinet => cabinet.GlobalPosition - _rig.Delivery.GlobalPosition));
+        var offsets = string.Join(", ",
+            cabinets.Select(cabinet => cabinet.GlobalPosition - _rig.Delivery.GlobalPosition));
         AssertThat(cabinets.Count)
             .OverrideFailureMessage($"delivered {cabinets.Count} cabinets at offsets {offsets}")
             .IsEqual(CabinetSlots.Length);

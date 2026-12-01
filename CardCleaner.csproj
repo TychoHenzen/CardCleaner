@@ -36,21 +36,19 @@
     </ItemGroup>
     <ItemGroup>
         <!-- Used by the save code and addons/saveable. It used to arrive only through the gdUnit4 packages below. -->
-        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-        <PackageReference Update="GodotSharp" Version="4.7.1" />
-        <PackageReference Update="Godot.SourceGenerators" Version="4.7.1" />
+        <PackageReference Include="Newtonsoft.Json" />
     </ItemGroup>
     <ItemGroup Condition="'$(ExportBuild)' != 'true'">
-        <PackageReference Include="gdUnit4.analyzers" Version="1.0.0">
+        <PackageReference Include="gdUnit4.analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="gdUnit4.api" Version="5.1.0-rc5" />
-        <PackageReference Include="gdUnit4.test.adapter" Version="3.1.1" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
-        <PackageReference Include="FsCheck" Version="3.4.0" />
-        <PackageReference Include="NSubstitute" Version="6.2.0" />
-        <PackageReference Include="NSubstitute.Analyzers.CSharp" Version="1.0.17">
+        <PackageReference Include="gdUnit4.api" />
+        <PackageReference Include="gdUnit4.test.adapter" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+        <PackageReference Include="FsCheck" />
+        <PackageReference Include="NSubstitute" />
+        <PackageReference Include="NSubstitute.Analyzers.CSharp">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

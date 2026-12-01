@@ -5,8 +5,10 @@ using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
+using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -34,15 +36,15 @@ public sealed class ShopCustomerRig : IDisposable
     {
         _clock = clock;
         Shop = shop;
-        Money = shop.GetNode<MoneyService>("Services/MoneyService");
-        Day = shop.GetNode<ShopDayService>("Services/ShopDayService");
+        Money = shop.GetNode<MoneyService>("Services/MoneyService").Model;
+        Day = shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         Spawner = shop.GetNode<CustomerSpawner>("Services/CustomerSpawner");
         Region = shop.GetNode<ShopNavigationRegion>("World/Navigation");
     }
 
     public Node3D Shop { get; }
-    public MoneyService Money { get; }
-    public ShopDayService Day { get; }
+    public IMoneyAccount Money { get; }
+    public IShopDay Day { get; }
     public CustomerSpawner Spawner { get; }
     public ShopNavigationRegion Region { get; }
     public RecordingComplaintLog Complaints { get; } = new();

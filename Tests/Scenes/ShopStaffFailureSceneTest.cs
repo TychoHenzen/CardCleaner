@@ -1,14 +1,16 @@
 using System;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Randomness;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
+using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Progression;
+using CardCleaner.Scripts.Features.Shop.Staff;
 using CardCleaner.Tests.Features.Shop;
-using CardCleaner.Scripts.Features.Shop.Services;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
-using StaffApp = CardCleaner.Scripts.Features.Shop.Ui.StaffApp;
+using StaffApp = CardCleaner.Scripts.Features.Shop.Staff.StaffApp;
 using FakeCheckoutCustomer = CardCleaner.Tests.Features.Shop.FakeCheckoutCustomer;
 
 namespace CardCleaner.Tests.Scenes;
@@ -34,8 +36,8 @@ public class ShopStaffFailureSceneTest
     private CashierWorker _worker = null!;
     private CheckoutCounter _counter = null!;
     private StaffService _staff = null!;
-    private ShopDayService _day = null!;
-    private MoneyService _money = null!;
+    private IShopDay _day = null!;
+    private IMoneyAccount _money = null!;
     private ShopProgression _progression = null!;
     private StaffApp _app = null!;
 
@@ -46,8 +48,8 @@ public class ShopStaffFailureSceneTest
         _worker = _shop.GetNode<CashierWorker>($"{CounterPath}/CashierWorker");
         _counter = _shop.GetNode<CheckoutCounter>(CounterPath);
         _staff = _shop.GetNode<StaffService>("Services/Staff");
-        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _day = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _progression = _shop.GetNode<ShopProgression>("Services/ShopProgression");
         _app = _shop.GetNode<StaffApp>($"{DesktopViewportPath}/StaffApp");
 
@@ -59,7 +61,7 @@ public class ShopStaffFailureSceneTest
         spawner.Rng = RandomSources.Create(402UL);
         spawner.ProcessMode = Node.ProcessModeEnum.Disabled;
         _day.SaveCommand = new NoOpSaveGame();
-        TestServices.Inject(_day);
+        TestServices.Inject(_shop.GetNode<ShopDayService>("Services/ShopDayService"));
         TestServices.Inject(_worker);
         TestServices.Inject(_app);
 

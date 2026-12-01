@@ -5,19 +5,17 @@ using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Hand.Components;
-using CardCleaner.Scripts.Features.Menu.Services;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
-using CardCleaner.Scripts.Features.Shop.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Restocking;
+using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.Features.Packs.Components;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
-using NSubstitute;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -57,26 +55,20 @@ public class ShopShelfBoosterOpeningSceneTest
     private PlayerController _player = null!;
     private InteractionSystem _interaction = null!;
     private IHand _hand = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
     private OrderingService _ordering = null!;
     private CardShelf _productShelf = null!;
     private Action<MouseActionArgs>? _leftClick;
     private Action<MouseActionArgs>? _rightPress;
-    private string _optionsPath = null!;
 
     [BeforeTest]
     public async Task Setup()
     {
-        // The shop's pause and options menus resolve OptionsStore when they ready, so the test registers one on its own
-        // temp file instead of reading the player's settings.
-        _optionsPath = $"user://test_shop_shelf_booster_{Guid.NewGuid():N}.cfg";
-        TestServices.Container.RegisterSingleton<OptionsStore>(new OptionsStore(_optionsPath));
-
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _player = _shop.GetNode<PlayerController>("Player");
         _interaction = _player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
         _hand = _player.GetNode<IHand>("CardInteraction/Hand");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
         _ordering = _shop.GetNode<OrderingService>("Services/OrderingService");
         _productShelf = _shop.GetNode<CardShelf>(ProductShelfPath);
 
@@ -84,24 +76,16 @@ public class ShopShelfBoosterOpeningSceneTest
         // shop enters the tree. The level targets find the hand through its group.
         ShopSceneServices.RegisterWithCardSpawner(_shop, Seed);
 
-        var input = Substitute.For<IInputService>();
-        TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left, Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _rightPress = ci.Arg<Action<MouseActionArgs>>());
+        ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
 
         AddNode(_shop);
         await BoundedWait.SyncPhysicsFrames(AimFrames);
     }
 
     [AfterTest]
-    public void Teardown()
+    public static void Teardown()
     {
         TestServices.Reset();
-        if (FileAccess.FileExists(_optionsPath))
-            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(_optionsPath));
     }
 
     // The reported bug: putting booster packs on a shelf while holding more of them broke them. A booster handed from
@@ -256,7 +240,8 @@ public class ShopShelfBoosterOpeningSceneTest
         for (var i = 0; i < count; i++)
         {
             AssertBool(ReferenceEquals(_interaction.Target, target))
-                .OverrideFailureMessage($"click {i + 1} aimed at {Describe(_interaction.Target)}, expected {target.Name}")
+                .OverrideFailureMessage(
+                    $"click {i + 1} aimed at {Describe(_interaction.Target)}, expected {target.Name}")
                 .IsTrue();
             _leftClick!.Invoke(new MouseActionArgs(true, false));
             await BoundedWait.SyncPhysicsFrames(AimFrames);
@@ -299,10 +284,12 @@ public class ShopShelfBoosterOpeningSceneTest
                     $"layer={booster.CollisionLayer}, mask={booster.CollisionMask}, frozen={booster.Freeze}, " +
                     $"process={booster.ProcessMode}, seeded={booster.ContentSeed != null}")
                 .IsTrue();
-            await ContainerOpeningWait.Until(() => !_hand.IsOpening, "the booster opening in the hand");
+            await ContainerOpeningWait.Until(() => !_hand.IsOpening,
+                $"the booster with seed {booster.ContentSeed} to open in the hand (at the press: opening=" +
+                $"{_hand.IsOpening}, cards={_hand.Cards.Count}, held={_hand.Items.Contains(booster)}, " +
+                $"valid={GodotObject.IsInstanceValid(booster)})");
         }
 
-        AssertBool(_hand.IsOpening).IsFalse();
         AssertThat(_hand.Cards.Count).IsEqual(CardContainerLayout.ItemsPerContainer);
         AssertBool(_hand.Items.Contains(booster)).IsFalse();
         AssertBool(GodotObject.IsInstanceValid(booster) && !booster.IsQueuedForDeletion()).IsFalse();

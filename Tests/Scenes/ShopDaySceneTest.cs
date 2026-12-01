@@ -1,10 +1,10 @@
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Features.Player.Controllers;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
-using CardCleaner.Scripts.Features.Shop.Ui;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Screens;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
 
@@ -13,7 +13,8 @@ namespace CardCleaner.Tests.Scenes;
 /// <summary>
 /// The shop day wired into the shop scene: the day service sits under Services, the sign is a body on the
 /// interaction layer that the player's ray hits, and interacting with it opens, then closes, the shop and shows
-/// the day report until its Continue button is pressed.
+/// the day report until its Continue button is pressed. The sign's board, the HUD, the Bills app and the report
+/// panel show what their presenters say.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -28,17 +29,17 @@ public class ShopDaySceneTest
     private const double PastClosingTimeSeconds = 100000.0;
 
     private Node3D _shop = null!;
-    private ShopDayService _service = null!;
+    private IShopDay _service = null!;
     private ShopSign _sign = null!;
     private InteractionSystem _interaction = null!;
     private DayReportPanel _reportPanel = null!;
-    private MoneyService _money = null!;
+    private IMoneyAccount _money = null!;
 
     [BeforeTest]
     public async Task Setup()
     {
         _shop = ShopOrderingRig.LoadShopWithServices();
-        _service = _shop.GetNode<ShopDayService>("Services/ShopDayService");
+        _service = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         TestServices.Container.RegisterSingleton<IShopDayService>(_service);
         TestServices.Container.RegisterSingleton<IComplaintLog>(_service);
         TestServices.Container.RegisterSingleton<IDailyBillBook>(
@@ -48,7 +49,7 @@ public class ShopDaySceneTest
         _sign = _shop.GetNode<ShopSign>("World/Storefront/ShopSign");
         _interaction = _shop.GetNode<InteractionSystem>("Player/Head/Camera3D/InteractionSystem");
         _reportPanel = _shop.GetNode<DayReportPanel>("DayUi/ReportPanel");
-        _money = _shop.GetNode<MoneyService>("Services/MoneyService");
+        _money = _shop.GetNode<MoneyService>("Services/MoneyService").Model;
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;
@@ -71,7 +72,7 @@ public class ShopDaySceneTest
 
         AssertBool((_sign.CollisionLayer & 4u) != 0).IsTrue();
         AssertBool((_sign.CollisionLayer & _interaction.InteractableCollisionMask) != 0).IsTrue();
-        AssertBool(ReferenceEquals(_sign.DayService, _service)).IsTrue();
+        AssertBool(ReferenceEquals(_sign.Model.DayService, _service)).IsTrue();
 
         // The screens the day report closes before it shows: the shop PC, the workshop PC and the payment screen.
         foreach (var path in new[] { PcTerminalPath, WorkshopTerminalPath, "CheckoutUi" })
@@ -93,15 +94,25 @@ public class ShopDaySceneTest
         AssertThat(hit["collider"].Obj).IsEqual(_sign);
     }
 
+    // The screens' text and rules are unit tests (UnitTests/Features/Shop/Day); this checks that each node shows them.
     [TestCase]
-    public void SignOpensAndClosesTheShopInTheScene()
+    public void SignOpensAndClosesTheShopAndTheScreensFollow()
     {
         var save = new FakeSaveGame();
         _service.SaveCommand = save;
+        var hud = _shop.GetNode<ShopHud>("DayUi/Hud");
+        var bills = _shop.GetNode<BillsApp>("PcDesktopViewport/BillsApp");
+        bills.Visible = true;
+        AssertThat(bills.DayText).IsEqual("Day 1");
+        bills.Visible = false;
 
         _sign.Interact();
 
         AssertBool(_service.IsOpen).IsTrue();
+        AssertThat(_sign.Board!.Text).IsEqual(ShopSignFace.Open.Board);
+        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignFace.Open.Colour);
+        AssertThat(hud.MoneyLabel!.Text).IsEqual("Money: 500");
+        AssertThat(hud.TimeLabel!.Text).IsEqual(ShopHudSheet.Time(_service.OpeningMinute));
 
         _sign.Interact();
 
@@ -110,10 +121,24 @@ public class ShopDaySceneTest
         AssertThat(_money.Balance).IsEqual(460);
         AssertBool(_reportPanel.Visible).IsTrue();
         AssertThat(save.Calls).IsEqual(1);
+        AssertThat(_sign.Board.Text).IsEqual(ShopSignFace.Closed.Board);
+        AssertThat(_sign.Board.TextColor).IsEqual(ShopSignFace.Closed.Colour);
+        AssertThat(hud.DayLabel!.Text).IsEqual("Day 2");
+        AssertThat(hud.MoneyLabel.Text).IsEqual("Money: 460");
+        AssertThat(_reportPanel.TitleLabel!.Text).IsEqual("Day 1 closed");
+        AssertThat(bills.DayText).IsEqual("Day 2");
+        AssertThat(bills.RowCount).IsEqual(1);
 
         _reportPanel.ContinueButton!.EmitSignal(BaseButton.SignalName.Pressed);
 
         AssertBool(_reportPanel.Visible).IsFalse();
+
+        // A second report replaces the rows of the first.
+        _sign.Interact();
+        _sign.Interact();
+
+        AssertThat(_reportPanel.TitleLabel.Text).IsEqual("Day 2 closed");
+        AssertThat(_reportPanel.FiguresGrid!.GetChildCount()).IsEqual(_reportPanel.Model.Figures.Count * 2);
     }
 
     // Closing time can come while the player is at the PC. The PC's fullscreen overlay sits above the report and

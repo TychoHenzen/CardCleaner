@@ -3,9 +3,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Portal.Components;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Models;
 using Godot;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Furniture;
+using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Scripts.Features.Shop.Shelves;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -99,7 +101,8 @@ public class ShopSceneStockContractTest
         foreach (var piece in pieces)
         {
             AssertThat(piece.GetNodeOrNull<CardShelf>(PlacedFurniture.ContentName)).IsNotNull();
-            AssertBool(FurniturePlacementModel.IsValid(piece.Item!.Footprint, piece.Pose, standing, FurnitureFloor.Shop))
+            AssertBool(FurniturePlacementModel.IsValid(
+                    piece.Item!.Footprint, piece.Pose, standing, FurnitureFloor.Shop))
                 .IsTrue();
             standing.Add(piece.Rect);
         }

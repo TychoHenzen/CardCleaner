@@ -4,8 +4,8 @@ using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Player.Ui;
-using CardCleaner.Scripts.Features.Shop.Components;
-using CardCleaner.Scripts.Features.Shop.Services;
+using CardCleaner.Scripts.Features.Shop.Customers;
+using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -42,7 +42,7 @@ public class ShopInteractionHudSceneTest
         ((SceneTree)Engine.GetMainLoop()).Root.Size = new Vector2I(1280, 720);
 
         _shop = ShopOrderingRig.LoadShopWithServices();
-        var day = _shop.GetNode<ShopDayService>("Services/ShopDayService");
+        var day = _shop.GetNode<ShopDayService>("Services/ShopDayService").Model;
         TestServices.Container.RegisterSingleton<IShopDayService>(day);
         TestServices.Container.RegisterSingleton<IComplaintLog>(day);
         TestServices.Container.RegisterSingleton<IDailyBillBook>(
