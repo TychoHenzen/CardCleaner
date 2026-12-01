@@ -5,7 +5,7 @@ namespace CardCleaner.Tests.Addons.ExportGuard;
 
 /// <summary>
 ///     project.godot lists every autoload in an exported game too, so an autoload whose script the export skips would
-///     log an error on every start. Each autoload target must be kept, or replaced by the guard's stand-in.
+///     log an error on every start. Each autoload target must be kept.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
