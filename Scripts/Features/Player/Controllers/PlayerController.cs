@@ -1,4 +1,5 @@
-﻿using CardCleaner.Scripts.Core.Enumeration;
+﻿using CardCleaner.Scripts.Core.Data;
+using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 using Saveable;
@@ -8,7 +9,6 @@ namespace CardCleaner.Scripts.Features.Player.Controllers;
 public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
 {
     private const float SafePositionRecordInterval = 1.0f; // Record safe position every 1 second
-    private const float OutOfBoundsYThreshold = -50f; // Player falls below this Y and triggers reset
 
     private readonly StuckDetector _stuckDetector = new();
     private float _gravity;
@@ -109,7 +109,6 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
         _services.Get<ISafePositionTracker>(tracker =>
         {
             _safePositionTracker = tracker;
-            // Record initial spawn position
             _safePositionTracker.SetSpawnPosition(GlobalPosition);
             _safePositionTracker.RecordSafePosition(GlobalPosition);
         });
@@ -128,7 +127,6 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
             WhenControlled(() => _light?.AdjustIntensity(-0.2f)));
         _inputService.RegisterAction(this, "increase_light_intensity_alt", Key.Equal, brighter);
 
-        // Register safety reset action (R key)
         _inputService.RegisterAction(this, "player_reset", Key.R, WhenControlled(OnResetRequested));
 
         // Subscribe to mouse movement
@@ -219,7 +217,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
 
     private void CheckOutOfBounds()
     {
-        if (GlobalPosition.Y >= OutOfBoundsYThreshold)
+        if (!WorldLimits.HasFallen(GlobalPosition.Y))
             return;
 
         if (_playerResetService == null || _playerResetService.IsOnCooldown)
