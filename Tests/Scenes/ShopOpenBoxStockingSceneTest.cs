@@ -13,17 +13,16 @@ using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
-using NSubstitute;
 
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
 ///     End to end in the shop scene: a carried box opened with the right button stays in hand, and each left click on a
 ///     shelf level puts the next item from it into the level's next free seat. A booster box from a cardboard box fills
-///     one product seat; a booster box emptied into the hand gives eight booster packs that stack four to a seat, filling
-///     the level's seats in order wherever on the board the player aims. A shut box goes onto a storage rack whole.
-///     The input service is replaced so the scene's button callbacks are captured and invoked directly; the click
-///     target is found by the interaction ray because the camera is aimed at a seat.
+///     one product seat; a booster box emptied into the hand gives eight booster packs that stack four to a seat,
+///     filling the level's seats in order wherever on the board the player aims. A shut box goes onto a storage rack
+///     whole. The input service is replaced so the scene's button callbacks are captured and invoked directly; the
+///     click target is found by the interaction ray because the camera is aimed at a seat.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -65,14 +64,7 @@ public class ShopOpenBoxStockingSceneTest
         // shop enters the tree. The level targets find the hand through its group.
         ShopSceneServices.RegisterWithCardSpawner(_shop, Seed);
 
-        var input = Substitute.For<IInputService>();
-        TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _rightPress = ci.Arg<Action<MouseActionArgs>>());
+        ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
 
         AddNode(_shop);
         await BoundedWait.SyncPhysicsFrames(AimFrames);
@@ -199,7 +191,8 @@ public class ShopOpenBoxStockingSceneTest
         AssertBool(stocked.IsLidOpen).IsFalse();
     }
 
-    // Orders the cardboard box, picks it up and opens it with the right button, so it stays in hand with its flaps open.
+    // Orders the cardboard box, picks it up and opens it with the right button,
+    // so it stays in hand with its flaps open.
     private async Task<CardContainer> CarryOpenedBox()
     {
         var container = Order("cardboard_box");

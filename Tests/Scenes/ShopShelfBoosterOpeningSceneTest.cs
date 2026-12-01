@@ -16,7 +16,6 @@ using CardCleaner.Tests.Features.Packs.Components;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
-using NSubstitute;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -77,14 +76,7 @@ public class ShopShelfBoosterOpeningSceneTest
         // shop enters the tree. The level targets find the hand through its group.
         ShopSceneServices.RegisterWithCardSpawner(_shop, Seed);
 
-        var input = Substitute.For<IInputService>();
-        TestServices.Container.RegisterSingleton(input);
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "interact", MouseButton.Left,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _leftClick = ci.Arg<Action<MouseActionArgs>>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_prepare", MouseButton.Right,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _rightPress = ci.Arg<Action<MouseActionArgs>>());
+        ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
 
         AddNode(_shop);
         await BoundedWait.SyncPhysicsFrames(AimFrames);
@@ -248,7 +240,8 @@ public class ShopShelfBoosterOpeningSceneTest
         for (var i = 0; i < count; i++)
         {
             AssertBool(ReferenceEquals(_interaction.Target, target))
-                .OverrideFailureMessage($"click {i + 1} aimed at {Describe(_interaction.Target)}, expected {target.Name}")
+                .OverrideFailureMessage(
+                    $"click {i + 1} aimed at {Describe(_interaction.Target)}, expected {target.Name}")
                 .IsTrue();
             _leftClick!.Invoke(new MouseActionArgs(true, false));
             await BoundedWait.SyncPhysicsFrames(AimFrames);
