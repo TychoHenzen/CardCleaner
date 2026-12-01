@@ -25,9 +25,9 @@ using Saveable.Extensions;
 namespace CardCleaner.Tests.Features.Shop.Pricing;
 
 /// <summary>
-/// Prices survive a save and reload of the shop: every booster, pack and card keeps its own price, which comes back with
-/// it into its shelf slot. A tag markup from an older save is ignored, and a corrupt container price falls back to the
-/// market price without stopping the load. The slot files live in an in-memory file system.
+/// Prices survive a save and reload of the shop: every booster, pack and card keeps its own price, which comes back
+/// with it into its shelf slot. A tag markup from an older save is ignored, and a corrupt container price falls back to
+/// the market price without stopping the load. The slot files live in an in-memory file system.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

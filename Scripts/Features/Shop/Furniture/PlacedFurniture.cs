@@ -17,13 +17,17 @@ public partial class PlacedFurniture : StaticBody3D
 {
     public const string ContentName = "Content";
 
-    /// <summary>The prefix of a generated piece name; the number after it is the first one free under the root.</summary>
+    /// <summary>
+    ///     The prefix of a generated piece name; the number after it is the first one free under the root.
+    /// </summary>
     public const string NamePrefix = "Furniture";
 
     private const string FootprintName = "Footprint";
     private const uint FloorCollisionLayer = 1;
 
-    /// <summary>The catalog entry of the piece. Set by <see cref="Create" />, or in the scene for an authored piece.</summary>
+    /// <summary>
+    ///     The catalog entry of the piece. Set by <see cref="Create" />, or in the scene for an authored piece.
+    /// </summary>
     [Export]
     public FurnitureItem? Item { get; set; }
 
@@ -42,10 +46,10 @@ public partial class PlacedFurniture : StaticBody3D
     public bool IsCarried { get; private set; }
 
     /// <summary>
-    ///     Marks the piece as carried or put down. A carried piece is hidden and leaves the physics space, its content's
-    ///     own bodies, slots and price tags included, so the placement probe and the interaction ray pass through the
-    ///     spot it left; it stays in the tree and in the saved furniture. The wrapper also leaves the collision layer,
-    ///     because the navigation bake reads the layer of a node, not its place in the space.
+    ///     Marks the piece as carried or put down. A carried piece is hidden and leaves the physics space, its
+    ///     content's own bodies, slots and price tags included, so the placement probe and the interaction ray pass
+    ///     through the spot it left; it stays in the tree and in the saved furniture. The wrapper also leaves the
+    ///     collision layer, because the navigation bake reads the layer of a node, not its place in the space.
     /// </summary>
     public void SetCarried(bool carried)
     {
