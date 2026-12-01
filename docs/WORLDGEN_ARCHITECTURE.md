@@ -1,6 +1,6 @@
 # World Generation Architecture
 
-This document describes the architecture for CardCleaner's procedural world generation system, built on a **Soft WFC** approach using probability-based tile selection with composable weight modifiers.
+This document describes the architecture for CardCleaner's procedural world generation system, built on a **Soft WFC** approach using probability-based tile selection with composable soft constraints (`IWfcConstraint`).
 
 ## Quick Reference
 
@@ -86,37 +86,38 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 
 **Key Principles:**
 
-1. **No hard bans** - Every tile has some probability everywhere (even if tiny)
-2. **Multiplicative weights** - Multiple factors combine: biome affinity × adjacency boost × spacing penalty
-3. **Composable modifiers** - New rules added without changing existing ones
+1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
+2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (the biome pool weight only feeds the entropy estimate, `ComputeWeights`)
+3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no change to the existing ones
 4. **Context-aware selection** - Same tile pool, different probabilities based on position and neighbors
 
 ### How It Works
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    SOFT WFC TILE SELECTION                      │
-├─────────────────────────────────────────────────────────────────┤
-│  1. Initialize all candidate tiles with weight 1.0              │
-│                                                                 │
-│  2. Apply weight modifier pipeline:                             │
-│     weight *= BiomeAffinityModifier    (forest floor → 1.5x)   │
-│     weight *= AdjacencyBoostModifier   (matches neighbor → 2x) │
-│     weight *= DecorationSpacing        (near decor → 0.3x)     │
-│     weight *= StructureProximity       (near shrine → 1.8x)    │
-│     ... additional modifiers ...                                │
-│                                                                 │
-│  3. Weighted random selection from final distribution           │
-│     Tile A: 0.45, Tile B: 2.7, Tile C: 0.1 → B most likely     │
-└─────────────────────────────────────────────────────────────────┘
+SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
+
+  1. Start from the base weight
+     (uniform 1.0 in the solver's tile choice)
+
+  2. Multiply by each constraint's GetProbabilityModifier:
+     BiomeAffinityConstraint       biome strength boosts or cuts the tile
+     SpatialCoherenceConstraint    extending a nearby region boosts it
+     CompactnessSoftModifier       filling a corner or a gap boosts it
+     AutoTileGapConstraint         conflicting auto-tile neighbor -> 0 (banned)
+     ... the other constraints in WfcConstraintSet ...
+
+  3. Weighted random pick from the final weights
+     Tile A: 0.45, Tile B: 2.7, Tile C: 0.1 -> B most likely
 ```
+
+`WfcWeightedCandidateBuilder` builds the weighted candidates for a cell and `WfcConstraintModifierApplier` multiplies in the constraints (both in `Wfc/Selectors/`).
 
 ### Comparison: Hard vs Soft Constraints
 
-| Aspect | Hard WFC (Socket Rules) | Soft WFC (Weight Modifiers) |
+| Aspect | Hard WFC (Socket Rules) | Soft WFC (Constraint Weights) |
 |--------|-------------------------|----------------------------|
-| Constraint type | Binary (allowed/banned) | Continuous (0.0 to ∞) |
-| Failure mode | Contradiction → backtrack | Always solvable |
+| Constraint type | Binary (allowed/banned) | Continuous (0 bans the tile, above 0 scales it) |
+| Failure mode | Contradiction → backtrack | Contradiction -> retry with a new seed (`WfcRetrySolver`) |
 | Adding new tiles | Update all neighbor rules | Define affinity values |
 | Map variety | Deterministic patterns | Probabilistic variation |
 | Biome influence | Must encode in sockets | Natural weight adjustment |
@@ -132,10 +133,8 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 |--------|--------|----------|
 | **Biome System** | ✅ Complete | `Scripts/Features/Worldgen/Biomes/` |
 | **Auto-Tiling** | ✅ Complete | `Scripts/Features/Worldgen/AutoTiling/` |
-| **Weight Modifiers** | ✅ Complete | `Scripts/Features/Worldgen/WeightModifiers/` |
+| **Soft WFC Constraints** | ✅ Complete | `Scripts/Features/Worldgen/Wfc/Constraints/` |
 | **Map Generator** | ✅ Complete | `Scripts/Features/Deckbuilder/Services/GridMapGenerator.cs` |
-| **Structures** | ✅ Complete | `Scripts/Features/Worldgen/Structures/` |
-| **Tile Variants** | ✅ Complete | `Scripts/Features/Worldgen/VariantModifiers/` |
 
 ### Biome System
 
@@ -327,35 +326,47 @@ Example: dirt tile with NE+SE corners → bitmask 3 → autoTileVariants[3] coor
 The current system uses a **two-phase Wave Function Collapse** approach that separates background and foreground terrain, solving the dual-grid bitmask conflict problem through a gap constraint.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│              TWO-PHASE WFC GENERATION PIPELINE                  │
-├─────────────────────────────────────────────────────────────────┤
-│  Phase 1: BACKGROUND LAYER (Simple Tiles Only)                  │
-│    • WFC generates ONLY non-auto-tile terrain (gap tiles)       │
-│    • Biome-influenced probability via BiomeAffinityConstraint   │
-│    • SpatialCoherenceConstraint encourages contiguous regions   │
-│    • Creates base visual layer seen through foreground gaps     │
-├─────────────────────────────────────────────────────────────────┤
-│  Phase 2: FOREGROUND LAYER (Auto-Tiles with Gap Constraint)     │
-│    • WFC generates ALL tiles (auto-tiles + gap tiles)           │
-│    • AutoTileGapConstraint enforces 8-way gap between           │
-│      different auto-tile types                                  │
-│    • Non-auto-tiles become empty (show background through)      │
-│    • Gap tiles enable regions of different auto-tiles           │
-│      to coexist without bitmask conflicts                       │
-├─────────────────────────────────────────────────────────────────┤
-│  Phase 3: MERGE + AUTO-TILING                                   │
-│    • Foreground takes precedence where present                  │
-│    • GenerateTerrainTransitions: dual-grid bitmask computation  │
-│    • Each visual tile samples 4 data corners → 4-bit bitmask    │
-│    • Dominance property selects "top terrain" per visual tile   │
-├─────────────────────────────────────────────────────────────────┤
-│  Phase 4: VALIDATION + POST-PROCESSING                          │
-│    • BitmaskConsistencyValidator checks adjacent tile agreement │
-│    • RegionAnalyzer measures spatial coherence metrics          │
-│    • Select per-generation tile variants                        │
-│    • Place player spawn and enemies                             │
-└─────────────────────────────────────────────────────────────────┘
+TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateMap)
+
+  1. VARIANTS AND BIOMES
+     - Select the per-generation tile variants
+     - Build the biome map: IBiomeProvider.GetBiomeAt for every cell
+
+  2. BACKGROUND LAYER (simple tiles only)
+     - WFC solves with ONLY the non-auto-tile tiles (gap tiles)
+     - Biome-influenced probability via BiomeAffinityConstraint
+     - SpatialCoherenceConstraint encourages contiguous regions
+     - Creates the base layer seen through foreground gaps
+     - A failed solve fills the layer with the default passable tile
+
+  3. FOREGROUND LAYER (auto-tiles with the gap constraint)
+     - WFC solves with ALL tiles (auto-tiles + gap tiles)
+     - AutoTileGapConstraint bans an auto-tile when a different
+       auto-tile type is among its 8 neighbors, so regions of
+       different auto-tiles do not touch
+     - Non-auto-tiles become empty (the background shows through)
+     - A failed solve leaves the foreground empty
+
+  4. MERGE AND POPULATE
+     - Foreground takes precedence where present
+     - Collect the passable tiles
+     - MapPopulation.Place picks the player start and the enemies
+     - GridMapDiagnostics logs the spatial coherence of the map,
+       measured by RegionAnalyzer
+```
+
+**When the map is drawn (TerrainTransitionRenderer):**
+
+The dual grid is not part of generation. `TerrainTransitionRenderer.Render` runs when the finished map is shown, on its background and foreground layers (`TerrainTransitionRenderer.cs:37-48`):
+
+```
+  - DualGridOverlayBuilder builds one overlay per visual tile:
+    it samples 4 data corners -> 4-bit Corner16 bitmask, and the
+    Dominance property selects the top terrain
+  - DualGridDiagnostics logs the overlay summary
+  - BitmaskConsistencyValidator (through DualGridDiagnostics) checks
+    that adjacent visual tiles agree
+  - Each overlay is then resolved to atlas coordinates and drawn
 ```
 
 ### The Gap Constraint
@@ -437,9 +448,7 @@ The `SpatialCoherenceConstraint` encourages tiles to form contiguous regions rat
 
 Metrics logged after generation:
 ```
-[SpatialCoherence] 15 regions found (avg size: 42.3 tiles)
-[SpatialCoherence] Region sizes: min=12, max=156
-[SpatialCoherence] 78.5% of tiles in regions >= 30 tiles
+[SpatialCoherence] 60 regions (avg 68.3, min 1, max 412 tiles); 78.5% of tiles (3215/4096) in regions >= 30 tiles, meets the 70% target
 ```
 
 ---
@@ -665,28 +674,16 @@ public interface IBiomeProvider
 {
     BiomeDefinition GetBiomeAt(Vector2I position);
     CardSignature GetSignatureAt(Vector2I position);
+    void LogBiomeStats();
 }
 
 /// <summary>
-/// Weight modification rules for tile selection.
-/// Implementations should multiply weights, never replace.
+/// Applies a probability modifier to a candidate WFC tile.
+/// Return 0 to ban the tile, 1 for neutral, above 1 to boost.
 /// </summary>
-public interface IWeightModifier
+public interface IWfcConstraint
 {
-    void ApplyModifier(TileSelectionContext context);
-}
-
-/// <summary>
-/// Generates procedural structures.
-/// </summary>
-public interface IProceduralStructure
-{
-    string Id { get; }
-    StructureResult Generate(
-        Vector2I position,
-        int seed,
-        BiomeDefinition biome,
-        IMapQuery mapQuery);
+    float GetProbabilityModifier(WfcConstraintContext context);
 }
 ```
 
@@ -703,26 +700,28 @@ holds an `IWfcMapGenerator`.
 ### Weighted Random Selection Algorithm
 
 ```csharp
-// After pipeline applies all modifiers:
-public static string? SelectWeighted(Dictionary<string, float> weights, RandomNumberGenerator rng)
+// After the constraints have scaled every candidate's weight (WfcWeightedTileChooser):
+internal static string? SelectWeightedTile(
+    List<(string tileId, float weight)> weights,
+    IRandom rng)
 {
-    // 1. Sum positive weights
-    var totalWeight = weights.Values.Where(w => w > 0).Sum();
-    if (totalWeight <= 0) return null;
+    var totalWeight = 0f;
+    foreach (var candidate in weights)
+        totalWeight += candidate.weight;
 
-    // 2. Roll random value in [0, totalWeight)
+    if (totalWeight <= 0)
+        return null;
+
     var roll = rng.Randf() * totalWeight;
-
-    // 3. Find tile where cumulative weight exceeds roll
     var cumulative = 0f;
-    foreach (var (tileId, weight) in weights)
+    foreach (var candidate in weights)
     {
-        if (weight <= 0) continue;
-        cumulative += weight;
-        if (roll <= cumulative) return tileId;
+        cumulative += candidate.weight;
+        if (roll <= cumulative)
+            return candidate.tileId;
     }
 
-    return null;
+    return weights[^1].tileId;
 }
 ```
 
@@ -730,90 +729,139 @@ public static string? SelectWeighted(Dictionary<string, float> weights, RandomNu
 
 ```
 Scripts/Features/Worldgen/
-├── Biomes/                          # ✅ IMPLEMENTED
-│   ├── BiomeData.cs                 # JSON deserialization model
-│   ├── BiomeDefinition.cs           # Runtime biome model
-│   ├── BiomeRegistry.cs             # Data-driven biome loading
-│   ├── BiomeMapGenerator.cs
-│   ├── IBiomeProvider.cs
-│   ├── TilePool.cs
-│   └── BiomeDistributionCalculator.cs
-├── AutoTiling/                      # ✅ IMPLEMENTED
-│   ├── BitmaskType.cs               # Enum: Corner4, Edge4, Full8
-│   ├── VariantDefinition.cs         # Immutable record for variant properties
-│   ├── AutoTileFormatDefinition.cs  # Complete format specification
-│   ├── AutoTileFormatRegistry.cs    # Thread-safe format registry
-│   ├── BuiltInAutoTileFormats.cs    # Factory for Corner16, Edge16, Blob47
-│   ├── AutoTileHelper.cs            # Bitmask computation and variant lookup
-│   ├── BitmaskConsistencyValidator.cs # Validates dual-grid bitmask agreement
-│   ├── DualGridAutoTile.cs          # Dual-grid visual tile computation
-│   ├── NeighborBitmask.cs           # Edge16 (NESW cardinal)
-│   ├── NeighborBitmaskCorner.cs     # Corner16 (diagonal)
-│   └── NeighborBitmask8.cs          # Blob47 (8-direction)
-├── WeightModifiers/                 # ✅ IMPLEMENTED
-│   ├── IWeightModifier.cs
-│   ├── WeightModifierPipeline.cs
-│   ├── WeightedTileSelector.cs
-│   ├── TileSelectionContext.cs
-│   ├── BiomeAffinityModifier.cs
-│   ├── AdjacencyBoostModifier.cs
-│   ├── DecorationSpacingModifier.cs
-│   ├── StructureProximityModifier.cs
-│   ├── BiomeTileAffinity.cs
-│   └── TileAffinityEntry.cs
-├── BaselineGradient.cs              # ✅ IMPLEMENTED (includes RadialGradient, NoiseGradient)
-├── CardBasedGradient.cs             # ✅ IMPLEMENTED
-├── TilePlacement.cs                 # ✅ IMPLEMENTED
-├── Structures/                      # ✅ IMPLEMENTED
-│   ├── StructureStamp.cs
-│   ├── StructureTileEntry.cs
-│   ├── IProceduralStructure.cs
-│   ├── IMapQuery.cs
-│   ├── StructureResult.cs
-│   └── StructurePlacer.cs
-├── VariantModifiers/                # ✅ IMPLEMENTED
-│   ├── IVariantWeightModifier.cs
-│   ├── VariantSelectionContext.cs
-│   ├── BiomeVariantModifier.cs
-│   ├── ProximityVariantModifier.cs
-│   ├── VariantWeightPipeline.cs
-│   └── WeightedVariantSelector.cs
-└── Wfc/                             # ✅ IMPLEMENTED (Two-Phase WFC)
-    ├── WfcMapGenerator.cs           # High-level WFC orchestrator; also implements IWfcTerrainSolver
-    ├── WfcSolveRunner.cs            # Times the retrying solve and builds the WfcGenerationResult
-    ├── IWfcMapGenerator.cs          # Contract the grid pipeline uses to run WFC
-    ├── WfcSolver.cs                 # Core WFC collapse algorithm
-    ├── WfcGrid.cs                   # Grid of superposition cells
-    ├── WfcPropagator.cs             # Constraint propagation
-    ├── WfcTileSelector.cs           # Weighted tile selection with constraints
-    ├── WfcAdjacencyRules.cs         # Hard adjacency constraint rules
-    ├── RegionAnalyzer.cs            # Spatial coherence measurement
-    ├── Constraints/                 # Soft probability modifiers
-    │   ├── IWfcConstraint.cs
-    │   ├── AutoTileGapConstraint.cs # 8-way gap between different auto-tiles
-    │   ├── SpatialCoherenceConstraint.cs # Encourages contiguous regions
-    │   ├── BiomeAffinityConstraint.cs    # Biome-based tile probability
-    │   └── ConnectivityConstraint.cs     # Passable tile reachability
-    ├── Connectivity/                # Passability graph for reachability
-    │   └── PassabilityGraph.cs
-    └── Modifiers/Soft/              # Soft weight adjustment modifiers
-        ├── DiminishingReturnsSoftModifier.cs
-        ├── NoveltySoftModifier.cs
-        └── CompactnessSoftModifier.cs
+|-- Biomes/
+|   |-- BiomeData.cs                 # JSON deserialization model
+|   |-- BiomeDataLoader.cs
+|   |-- BiomeDefinition.cs           # Runtime biome model
+|   |-- BiomeDistributionCalculator.cs
+|   |-- BiomeMapGenerator.cs
+|   |-- BiomeMaps.cs
+|   |-- BiomeRegistry.cs             # Data-driven biome loading
+|   |-- BiomeSet.cs
+|   |-- BiomeStrengthField.cs
+|   |-- BiomeStrengthGrid.cs
+|   |-- IBiomeCatalog.cs
+|   |-- IBiomeProvider.cs
+|   |-- TilePool.cs
+|   |-- TilePoolSelection.cs
+|   `-- Pools/
+|       `-- TilePoolEntry.cs
+|-- AutoTiling/
+|   |-- AutoTileFormatDefinition.cs  # Complete format specification
+|   |-- AutoTileFormatRegistry.cs    # Thread-safe format registry
+|   |-- AutoTileHelper.cs
+|   |-- BitmaskConsistencyValidator.cs # Validates dual-grid bitmask agreement
+|   |-- BitmaskType.cs               # Enum: Corner4, Edge4, Full8
+|   |-- BuiltInAutoTileFormats.cs    # Factory for Corner16, Edge16, Blob47
+|   |-- CompiledTransitionMap.cs
+|   |-- CompiledTransitionResolver.cs
+|   |-- DualGridAutoTile.cs          # Dual-grid visual tile computation
+|   |-- ITransitionResolver.cs
+|   |-- Neighbor4.cs
+|   |-- Neighbor8.cs
+|   |-- NeighborBitmask.cs           # Edge16 (NESW cardinal)
+|   |-- NeighborBitmask8.cs          # Blob47 (8-direction)
+|   |-- NeighborBitmaskCorner.cs     # Corner16 (diagonal)
+|   |-- NeighborCorner.cs
+|   |-- TileAutoTileFormats.cs
+|   |-- TransitionResolvers.cs
+|   |-- VariantDefinition.cs         # Immutable record for variant properties
+|   |-- Transitions/
+|   `-- Validation/
+|-- Gradients/
+|   |-- NoiseGradient.cs
+|   `-- RadialGradient.cs
+|-- BaselineGradient.cs
+|-- CardBasedGradient.cs
+|-- IrregularMesh/
+|   |-- CellQueries/
+|   |-- Debug/
+|   |-- MeshGeneration/
+|   |-- MeshTerrain/
+|   |-- Rendering/
+|   |-- Statistics/
+|   |-- Topology/
+|   `-- WorldMap/
+`-- Wfc/                             # Two-Phase WFC
+    |-- WfcMapGenerator.cs           # High-level WFC orchestrator; also implements IWfcTerrainSolver
+    |-- WfcSolveRunner.cs            # Times the retrying solve and builds the WfcGenerationResult
+    |-- IWfcMapGenerator.cs          # Contract the grid pipeline uses to run WFC
+    |-- IWfcMapGeneratorFactory.cs
+    |-- IWfcTerrainSolver.cs
+    |-- IWfcTileCatalog.cs
+    |-- IWfcTopology.cs
+    |-- IBiomeStrengthField.cs
+    |-- WfcSolver.cs                 # Core WFC collapse algorithm
+    |-- WfcGrid.cs                   # Grid of superposition cells
+    |-- WfcCellState.cs
+    |-- WfcGridTileIds.cs
+    |-- WfcNeighborListTopology.cs
+    |-- WfcTileVariation.cs
+    |-- WfcPropagator.cs             # Constraint propagation
+    |-- WfcTileSelector.cs           # Weighted tile selection with constraints
+    |-- WfcAdjacencyRules.cs         # Hard adjacency constraint rules
+    |-- RegionAnalyzer.cs            # Spatial coherence measurement
+    |-- RegionTracker.cs
+    |-- EntropyCache.cs
+    |-- Analysis/
+    |-- Constraints/                 # Soft probability modifiers
+    |   |-- IWfcConstraint.cs
+    |   |-- AdjacencyConstraint.cs
+    |   |-- AutoTileGapConstraint.cs # 8-way gap between different auto-tiles
+    |   |-- BiomeAffinityConstraint.cs    # Biome-based tile probability
+    |   |-- BitmaskValidityConstraint.cs
+    |   |-- ConnectivityConstraint.cs     # Passable tile reachability
+    |   |-- NoSolidFillConstraint.cs
+    |   |-- SpatialCoherenceConstraint.cs # Encourages contiguous regions
+    |   |-- TileProbabilityConstraint.cs
+    |   |-- WfcConstraintContext.cs
+    |   `-- Spatial/
+    |-- Connectivity/                # Passability graph for reachability
+    |   |-- PassabilityGraph.cs
+    |   |-- PassabilityGraphUpdater.cs
+    |   `-- Graph/
+    |-- Contracts/
+    |-- Generation/
+    |   |-- GapTileAdjacencyConfigurator.cs
+    |   |-- WfcConstraintSet.cs
+    |   |-- WfcConstraintToggles.cs
+    |   `-- WfcTileSetBuilder.cs
+    |-- Grid/
+    |-- Modifiers/
+    |   |-- BlobSizeTracker.cs
+    |   `-- Soft/
+    |       |-- CompactnessSoftModifier.cs
+    |       |-- DiminishingReturnsSoftModifier.cs
+    |       `-- NoveltySoftModifier.cs
+    |-- Selectors/
+    |   |-- WfcConstraintModifierApplier.cs
+    |   |-- WfcTileWeightContext.cs
+    |   |-- WfcWeightedCandidateBuilder.cs
+    |   `-- WfcWeightedTileChooser.cs
+    `-- Solving/
+        |-- MultiCellReserver.cs
+        |-- WfcCollapseEffects.cs
+        |-- WfcRetrySolver.cs
+        |-- WfcSolveRun.cs
+        |-- WfcStepOutcome.cs
+        `-- WfcStepStatus.cs
 
 Scripts/Features/Deckbuilder/Services/
-└── GridMapGenerator.cs            # ✅ IMPLEMENTED (Two-Phase WFC pipeline)
+|-- GridMapGenerator.cs              # Runs the two-phase WFC pipeline
+`-- GridMapGeneration/
+    |-- GridMapGenerationPipeline.cs
+    |-- GridMapWfcGenerator.cs
+    `-- GridMapDiagnostics.cs
 
 addons/tile_editor/
-├── BiomePoolPanel.cs                # Data-driven biome pool editing
-├── TileBrowserPanel.cs              # Tile list with duplicate/delete buttons
-├── TilePropertiesPanel.cs
-├── TileAtlasPanel.cs
-├── TileEditorDock.cs
-└── TileEditorService.cs
+|-- BiomePoolPanel.cs                # Data-driven biome pool editing
+|-- TilePropertiesPanel.cs
+|-- TileAtlasPanel.cs
+|-- TileEditorDock.cs
+`-- TileEditorService.cs
 
 Data/Tiles/
-└── tiles.json                       # Tile + biome data (data-driven config)
+`-- tiles.json                       # Tile + biome data (data-driven config)
 ```
 
 ---
