@@ -12,9 +12,5 @@ func _get_name() -> String:
 
 
 func _export_file(path: String, _type: String, _features: PackedStringArray) -> void:
-	var verdict := _policy.decide(path)
-	if verdict == ExportPolicy.SKIP:
+	if _policy.decide(path) == ExportPolicy.SKIP:
 		skip()
-	elif verdict == ExportPolicy.STUB:
-		skip()
-		add_file(path, _policy.stub_source(path).to_utf8_buffer(), false)
