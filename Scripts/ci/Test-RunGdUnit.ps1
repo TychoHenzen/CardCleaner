@@ -3,9 +3,9 @@
 # The runner runs against a fake Godot executable, compiled here with the in-box .NET Framework csc.exe, inside a
 # temporary fake repository. The build wait (a build that leaves a worker running), a failed build, the import stamp
 # (skip, -ForceImport, a new script, a failed import), the watchdog,
-# process-tree kill, resume targets, repeated-stall failure, crash handling, interruption marker and report
-# aggregation are therefore checked without a real Godot. Windows PowerShell 5.1 runs it locally; CI passes
-# -RunnerShell pwsh so the runner itself runs under PowerShell 7.
+# process-tree kill, resume targets, repeated-stall failure, crash handling, interruption marker, report
+# aggregation and the failure reasons on FAILED lines are therefore checked without a real Godot. Windows PowerShell
+# 5.1 runs it locally; CI passes -RunnerShell pwsh so the runner itself runs under PowerShell 7.
 #
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-RunGdUnit.ps1 [-Only <check>] [-KeepTemp]
 # Exit code 0 when every check passes, 1 otherwise.
@@ -174,6 +174,10 @@ internal static class FakeGodot
                 string[] parts = line.Split(' ');
                 WriteReport(ReportRootFor(args), parts[1], int.Parse(parts[2]), int.Parse(parts[3]));
             }
+            else if (line.StartsWith("reasons ", StringComparison.Ordinal))
+            {
+                WriteReasonsReport(ReportRootFor(args), line.Substring(8));
+            }
             else if (line.StartsWith("write-user ", StringComparison.Ordinal))
             {
                 string target = Path.Combine(Environment.GetEnvironmentVariable("APPDATA"), line.Substring(11));
@@ -298,6 +302,47 @@ internal static class FakeGodot
         {
             xml.AppendLine("      <error message=\"fake error\"/>");
         }
+        xml.AppendLine("    </testcase>");
+        xml.AppendLine("  </testsuite>");
+        xml.AppendLine("</testsuites>");
+        File.WriteAllText(Path.Combine(folder, "results.xml"), xml.ToString());
+    }
+
+    // A report in gdUnit's own shape: the message attribute holds only the location, and the reason sits in a CDATA
+    // section of its own lines. One case has a failure and an error, one a reason too long to print whole, and one
+    // neither text nor message.
+    private static void WriteReasonsReport(string root, string dir)
+    {
+        string folder = Path.Combine(root, dir);
+        Directory.CreateDirectory(folder);
+        string at = "res://Tests/Alpha/AlphaTest.cs:";
+        var xml = new StringBuilder();
+        xml.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        xml.AppendLine("<testsuites>");
+        xml.AppendLine("  <testsuite name=\"fake\">");
+        xml.AppendLine("    <testcase name=\"reasons\" classname=\"fake\">");
+        xml.AppendLine("      <failure message=\"FAILED: " + at + "32\" type=\"FAILURE\">");
+        xml.AppendLine("<![CDATA[");
+        xml.AppendLine("Expecting be empty:");
+        xml.AppendLine(" 'dependency baseline is malformed: no number ui_up_edges'");
+        xml.AppendLine(" but has size 55");
+        xml.AppendLine("]]>");
+        xml.AppendLine("</failure>");
+        xml.AppendLine("      <error message=\"ERROR: " + at + "40\" type=\"ABORT\">");
+        xml.AppendLine("<![CDATA[");
+        xml.AppendLine("fake error reason");
+        xml.AppendLine("]]>");
+        xml.AppendLine("</error>");
+        xml.AppendLine("    </testcase>");
+        xml.AppendLine("    <testcase name=\"long\" classname=\"fake\">");
+        xml.AppendLine("      <failure message=\"FAILED: " + at + "50\" type=\"FAILURE\">");
+        xml.AppendLine("<![CDATA[");
+        xml.AppendLine(new string('x', 400));
+        xml.AppendLine("]]>");
+        xml.AppendLine("</failure>");
+        xml.AppendLine("    </testcase>");
+        xml.AppendLine("    <testcase name=\"silent\" classname=\"fake\">");
+        xml.AppendLine("      <failure/>");
         xml.AppendLine("    </testcase>");
         xml.AppendLine("  </testsuite>");
         xml.AppendLine("</testsuites>");
@@ -1515,6 +1560,28 @@ function Test-ReportAggregation {
     Assert-Line $result.Stdout "Suite result: $SuiteAlpha cases=1 errors=1 failures=0" 'a suite finished before a stall is still reported'
 }
 
+# gdUnit puts only the location in a failure's message attribute and the reason in the element's text, spread over
+# lines. A FAILED line prints the reason joined into one line, then the location.
+function Test-FailureReasons {
+    param($Context)
+
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats), (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats), 'reasons r1', 'exit 100')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 1 -Message 'failing cases in gdUnit''s shape fail the run'
+    Assert-Contains $result.Stderr 'GdUnit run is not green: failures=3, errors=1' 'every problem is counted'
+    $at = 'res://Tests/Alpha/AlphaTest.cs'
+    $reason = "Expecting be empty: 'dependency baseline is malformed: no number ui_up_edges' but has size 55"
+    Assert-Line $result.Stdout "FAILED fake > reasons: $reason (FAILED: ${at}:32)" `
+        'a failure prints its reason, then its location'
+    Assert-Line $result.Stdout "FAILED fake > reasons: fake error reason (ERROR: ${at}:40)" `
+        'an error prints its reason, then its location'
+    Assert-Line $result.Stdout ('FAILED fake > long: ' + ('x' * 300) + "... (FAILED: ${at}:50)") `
+        'a reason over 300 characters is cut'
+    Assert-Line $result.Stdout 'FAILED fake > silent: <no message>' 'a failure with neither text nor message says so'
+}
+
 function Test-GateAndSummary {
     param($Context)
 
@@ -1654,7 +1721,8 @@ $AllChecks = @(
     'SkipDaily', 'SkipDailyResumes', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
-    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'ReportAggregation', 'GateAndSummary',
+    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'ReportAggregation', 'FailureReasons',
+    'GateAndSummary',
     'PatternLockstep', 'SingleSuite', 'OldReportFoldersPruned', 'CommaSuiteList', 'InvalidSuiteParameters',
     'SingleSuiteStall', 'UserDataSandbox', 'UserDataSandboxLink')
 if ([string]::IsNullOrWhiteSpace($Only)) {

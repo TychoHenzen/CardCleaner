@@ -411,6 +411,30 @@ function Format-InterruptionSummary {
     return "GdUnit passed after $count interruption(s): " + ($entries -join '; ')
 }
 
+# Text from a report on one line: each line trimmed, empty ones dropped, the rest joined with one space, and cut after
+# 300 characters.
+function Join-ReportText {
+    param([string]$Text)
+
+    $lines = @($Text -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -gt 0 })
+    $joined = $lines -join ' '
+    if ($joined.Length -gt 300) { $joined = $joined.Substring(0, 300) + '...' }
+    return $joined
+}
+
+# gdUnit writes a failure's or error's location into its message attribute ("FAILED: res://...:32") and the reason
+# into its text, so a FAILED line prints the reason first and the location after it in brackets.
+function Format-ProblemMessage {
+    param([System.Xml.XmlElement]$Problem)
+
+    $reason = Join-ReportText -Text $Problem.InnerText
+    $location = Join-ReportText -Text $Problem.GetAttribute('message')
+    if ($reason.Length -gt 0 -and $location.Length -gt 0) { return "$reason ($location)" }
+    if ($reason.Length -gt 0) { return $reason }
+    if ($location.Length -gt 0) { return $location }
+    return '<no message>'
+}
+
 function Read-ReportTotals {
     param([string]$ReportRoot, [datetime]$Since)
 
@@ -432,12 +456,10 @@ function Read-ReportTotals {
             $suiteName = $case.GetAttribute('classname')
             if ([string]::IsNullOrWhiteSpace($suiteName)) { $suiteName = $case.ParentNode.GetAttribute('name') }
             foreach ($problem in @($case.SelectNodes('failure | error'))) {
-                $message = $problem.GetAttribute('message')
-                if ([string]::IsNullOrWhiteSpace($message)) { $message = $problem.InnerText }
-                $firstLine = (($message -split "`r?`n") | Where-Object { $_.Trim().Length -gt 0 } | Select-Object -First 1)
-                if ($null -eq $firstLine) { $firstLine = '<no message>' }
-                if ($firstLine.Length -gt 300) { $firstLine = $firstLine.Substring(0, 300) + '...' }
-                $totals.FailedCases.Add([pscustomobject]@{ Suite = $suiteName; Case = $case.GetAttribute('name'); Message = $firstLine.Trim() })
+                $message = Format-ProblemMessage -Problem $problem
+                $totals.FailedCases.Add([pscustomobject]@{
+                        Suite = $suiteName; Case = $case.GetAttribute('name'); Message = $message
+                    })
             }
         }
     }
