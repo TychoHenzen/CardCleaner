@@ -200,6 +200,47 @@ public class OptionsMenuSceneTest
         Assertions.AssertFloat(BusDb("SFX")).IsEqualApprox(-6.02f, 0.05f);
     }
 
+    // In the game the app scope registers OptionsStore and OptionsApplier before any scene readies; a test that
+    // empties the container first readies the screen without them.
+    [TestCase]
+    public void Screen_readied_before_its_services_lists_every_resolution()
+    {
+        TestServices.Reset();
+
+        AddScreen();
+
+        Assertions.AssertInt(GetNode<OptionButton>("Layout/ResolutionOption").ItemCount)
+            .IsEqual(GameOptions.Resolutions.Length);
+    }
+
+    [TestCase]
+    public void Screen_readied_before_its_services_fills_from_the_store_once_they_register()
+    {
+        new OptionsStore(_path).Save(GameOptions.Defaults with { MasterVolume = 0.25f });
+        var before = FileAccess.GetFileAsString(_path);
+        TestServices.Reset();
+        AddScreen();
+
+        TestServices.Container.RegisterSingleton<OptionsStore>(new OptionsStore(_path));
+        UseRecorder();
+        TestServices.ExecutePendingCallbacks();
+
+        Assertions.AssertFloat((float)GetSlider("Layout/MasterSlider").Value).IsEqual(0.25f);
+        Assertions.AssertString(FileAccess.GetFileAsString(_path)).IsEqual(before);
+        Assertions.AssertInt(_plans.Count).IsEqual(0);
+    }
+
+    [TestCase]
+    public void A_change_before_the_services_register_saves_nothing()
+    {
+        TestServices.Reset();
+        AddScreen();
+
+        GetSlider("Layout/MasterSlider").Value = 0.5;
+
+        Assertions.AssertBool(FileAccess.FileExists(_path)).IsFalse();
+    }
+
     // Registers an applier that records each display plan instead of changing the window.
     private void UseRecorder()
     {
