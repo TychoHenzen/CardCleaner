@@ -57,11 +57,10 @@ shares. A null sampler on the mesh path means fallback terrain.
 
 1. [Core Concept: Soft WFC](#core-concept-soft-wfc)
 2. [Current State](#current-state)
-3. [Weight Modifier System](#weight-modifier-system)
-4. [Generation Pipeline](#generation-pipeline)
-5. [Implementation Phases](#implementation-phases)
-6. [Data Definition Guide](#data-definition-guide)
-7. [Technical Reference](#technical-reference)
+3. [Generation Pipeline](#generation-pipeline)
+4. [Implementation Phases](#implementation-phases)
+5. [Data Definition Guide](#data-definition-guide)
+6. [Technical Reference](#technical-reference)
 
 ---
 
@@ -321,134 +320,6 @@ Example: dirt tile with NE+SE corners → bitmask 3 → autoTileVariants[3] coor
 
 ---
 
-## Weight Modifier System
-
-The weight modifier system is the core of Soft WFC - it provides the probabilistic constraint mechanism.
-
-### Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                 WEIGHT MODIFIER PIPELINE                        │
-├─────────────────────────────────────────────────────────────────┤
-│  TileSelectionContext                                           │
-│  ├── Position: Vector2I                                         │
-│  ├── PlacedTiles: IReadOnlyDictionary<Vector2I, string>        │
-│  ├── CurrentBiome: BiomeDefinition                              │
-│  ├── Rng: RandomNumberGenerator                                 │
-│  └── Weights: Dictionary<string, float>  ← MUTABLE              │
-├─────────────────────────────────────────────────────────────────┤
-│  Pipeline applies modifiers in sequence:                        │
-│                                                                 │
-│  weights["grass"] = 1.0                                         │
-│       ↓ BiomeAffinityModifier                                   │
-│  weights["grass"] = 1.5  (forest biome boosts grass)           │
-│       ↓ AdjacencyBoostModifier                                  │
-│  weights["grass"] = 3.375  (2 grass neighbors: 1.5^2 × 1.5)    │
-│       ↓ DecorationSpacingModifier                               │
-│  weights["grass"] = 3.375  (not a decoration, unchanged)       │
-│       ↓ ... more modifiers ...                                  │
-│  Final weight used for random selection                         │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Core Interfaces
-
-```csharp
-/// <summary>
-/// Modifiers apply multiplicative adjustments to tile weights in-place.
-/// </summary>
-public interface IWeightModifier
-{
-    void ApplyModifier(TileSelectionContext context);
-}
-```
-
-### Implemented Modifiers
-
-#### BiomeAffinityModifier
-
-Applies per-biome multipliers to tile weights. This is how "forest floor tiles are boosted in forest biomes" works.
-
-```csharp
-// Configuration example:
-var modifier = new BiomeAffinityModifier()
-    .WithAffinity(new BiomeTileAffinity("forest")
-        .Add("forest_floor", 1.8f)   // 80% boost in forests
-        .Add("grass", 1.2f)          // 20% boost
-        .Add("sand", 0.3f))          // 70% reduction
-    .WithAffinity(new BiomeTileAffinity("desert")
-        .Add("sand", 1.5f)
-        .Add("forest_floor", 0.2f)); // 80% reduction in deserts
-```
-
-#### AdjacencyBoostModifier
-
-Boosts tiles that match already-placed neighbors, creating natural clustering.
-
-```csharp
-// Default: 1.5x per matching neighbor
-// 4 matching neighbors = 1.5^4 = 5.06x boost
-
-var modifier = new AdjacencyBoostModifier(
-    getTileGroup: AdjacencyBoostModifier.StripNumericSuffix
-) { BoostPerNeighbor = 1.5f };
-
-// "grass_1" and "grass_2" both count as "grass" group
-```
-
-#### DecorationSpacingModifier
-
-Reduces decoration probability based on proximity to other decorations.
-
-```csharp
-var modifier = new DecorationSpacingModifier(
-    decorationTileIds: new HashSet<string> { "tree", "rock", "flower" }
-) {
-    BaseRadius = 2,      // Any decoration within 2 tiles reduces weight
-    SameTypeRadius = 4,  // Same decoration type has larger exclusion
-    MinWeight = 0.1f     // Never reduce below 10%
-};
-```
-
-### Creating Custom Modifiers
-
-To add new soft constraints, implement `IWeightModifier`:
-
-```csharp
-/// <summary>
-/// Example: Boost water tiles near rivers, reduce near mountains.
-/// </summary>
-public class RiverProximityModifier : IWeightModifier
-{
-    private readonly HashSet<Vector2I> _riverTiles;
-
-    public void ApplyModifier(TileSelectionContext context)
-    {
-        var distanceToRiver = CalculateDistance(context.Position, _riverTiles);
-
-        var waterBoost = distanceToRiver <= 3 ? 2.0f : 1.0f;
-
-        if (context.Weights.TryGetValue("water", out var weight))
-            context.Weights["water"] = weight * waterBoost;
-    }
-}
-```
-
-### Pipeline Configuration
-
-```csharp
-var pipeline = new WeightModifierPipeline()
-    .AddModifier(biomeAffinityModifier)
-    .AddModifier(adjacencyBoostModifier)
-    .AddModifier(decorationSpacingModifier);
-    // Add more as needed
-
-var selector = new WeightedTileSelector(tileRegistry, pipeline);
-```
-
----
-
 ## Generation Pipeline
 
 ### Two-Phase WFC with Dual-Layer Terrain
@@ -575,6 +446,8 @@ Metrics logged after generation:
 
 ## Implementation Phases
 
+Phases 3 to 5 (a tile weight pipeline, fixed structures and contextual tile variants) were removed on 2026-01-03 in commit `cdfc261a` ("remove unused structure and variant systems"); git history keeps their notes.
+
 ### Phase 1: Biome System ✅ COMPLETE
 
 **Goal**: Cards create meaningful biome zones on the map
@@ -597,136 +470,6 @@ Metrics logged after generation:
   - **Blob47**: 8-bit format with all 8 neighbors - 47 valid combinations
 - Two-pass algorithm for consistent results
 - Editor UI for configuring variants
-
-### Phase 3: Weight Modifiers ✅ COMPLETE
-
-**Goal**: Soft constraint system for context-aware tile selection
-
-**Implemented Features:**
-- Pipeline architecture (Chain of Responsibility)
-- BiomeAffinityModifier (biome-specific tile weights)
-- AdjacencyBoostModifier (neighbor matching, exponential boost)
-- DecorationSpacingModifier (dual-radius exclusion)
-- TileSelectionContext with full position/neighbor info
-- WeightedTileSelector integration
-
-### Phase 4: Structure System ✅ COMPLETE
-
-**Goal**: Place landmarks and points of interest with Soft WFC integration
-
-**Implemented Features:**
-- StructureStamp resource for fixed tile patterns (well, shrine, ruin)
-- IProceduralStructure interface for algorithm-generated structures
-- StructureProximityModifier for tile weight adjustment near structures
-- StructurePlacer service orchestrates placement with spacing rules
-- Integration with the grid generator of that time (Phase 3.5 placement); GridMapGenerator places no structures
-- Biome-aware placement with AllowedBiomes constraint
-- Configurable influence radius and tile affinities per structure
-
-**Key Files:**
-
-```
-Scripts/Features/Worldgen/Structures/
-├── StructureStamp.cs               # Fixed tile pattern resource
-├── StructureTileEntry.cs           # Offset + tile ID entry
-├── IProceduralStructure.cs         # Interface for generated structures
-├── IMapQuery.cs                    # Map query interface for generators
-├── StructureResult.cs              # Generation result with tiles/influence
-├── StructurePlacer.cs              # Orchestrates placement
-
-Scripts/Features/Worldgen/WeightModifiers/
-└── StructureProximityModifier.cs   # Weight modifier for structure zones
-```
-
-**Usage Example:**
-
-```csharp
-// Create stamp with tile affinities
-var wellStamp = new StructureStamp
-{
-    Id = "well",
-    Size = new Vector2I(3, 3),
-    AllowedBiomes = ["plains", "forest"],
-    MinSpacing = 10,
-    InfluenceRadius = 5,
-    TileAffinities = [new TileAffinityEntry("cobblestone", 1.8f)]
-};
-
-// Add to generator
-mapGenerator.AddStructureStamp(wellStamp);
-```
-
-### Phase 5: Tile Variants ✅ COMPLETE
-
-**Goal**: Visual variety without definition explosion
-
-**Implemented Features:**
-- VariationMode.Contextual for context-aware variant selection
-- IVariantWeightModifier interface (separate from tile selection modifiers)
-- BiomeVariantModifier (boost variants by biome type)
-- ProximityVariantModifier (boost variants near/far from specific tiles)
-- VariantWeightPipeline for chaining variant modifiers
-- WeightedVariantSelector for selecting variants with weighted randomness
-- Integration with the grid generator of that time (Phase 5 post-processing); GridMapGenerator does not use it
-
-**Key Files:**
-
-```
-Scripts/Features/Worldgen/VariantModifiers/
-├── IVariantWeightModifier.cs        # Interface for variant weight modifiers
-├── VariantSelectionContext.cs       # Context with position, biome, neighbors, weights
-├── BiomeVariantModifier.cs          # Boost variants by biome (grass_flowers in forest)
-├── ProximityVariantModifier.cs      # Boost variants by tile proximity (mossy near water)
-├── VariantWeightPipeline.cs         # Chain of responsibility for variant modifiers
-└── WeightedVariantSelector.cs       # Weighted random variant selection
-```
-
-**How Contextual Variants Work:**
-
-1. Tile placed during Phase 3 with VariationMode.Contextual
-2. After Phase 4 (auto-tiling), Phase 5 selects contextual variants:
-   - Initialize all variant weights to 1.0
-   - Apply variant modifier pipeline (biome, proximity, etc.)
-   - Weighted random selection from final weights
-3. Selected variant index stored in SimpleMapData.ContextualVariants
-
-**Usage Example:**
-
-```csharp
-// Configure variant modifiers
-var biomeVariants = new BiomeVariantModifier()
-    .WithPreference("grass", "forest", 2.0f, 1.0f, 0.5f)  // Variant 0 boosted in forest
-    .WithPreference("grass", "desert", 0.3f, 0.5f, 2.0f); // Variant 2 boosted in desert
-
-var proximityVariants = new ProximityVariantModifier()
-    .WithRule("stone", variantIndex: 1, nearTileId: "water", radius: 3, multiplier: 2.5f)  // Mossy near water
-    .WithInverseRule("dirt", variantIndex: 2, farFromTileId: "water", radius: 5, multiplier: 1.8f);  // Cracked far from water
-
-// Build pipeline
-var variantPipeline = new VariantWeightPipeline()
-    .AddModifier(biomeVariants)
-    .AddModifier(proximityVariants);
-
-var variantSelector = new WeightedVariantSelector(variantPipeline);
-
-// GridMapGenerator takes no variant selector: its pipeline picks variants itself. Generating a grid map:
-var generator = new GridMapGenerator(tileCatalog, biomes, transitionPairs, wfcFactory); // tileCatalog: ITileCatalog
-var map = await generator.GenerateAsync(new MapGenerationConfig { Size = size, Seed = seed, MapSeeds = cards });
-```
-
-**Tile Definition:**
-
-```json
-{
-  "id": "grass",
-  "variations": [
-    {"x": 0, "y": 0},  // Variant 0: Lush grass
-    {"x": 1, "y": 0},  // Variant 1: Normal grass
-    {"x": 2, "y": 0}   // Variant 2: Dry grass
-  ],
-  "variationMode": "contextual"
-}
-```
 
 ### Phase 6: Card Input Refactoring 🔲 PLANNED
 
@@ -807,27 +550,6 @@ Each value ranges from -1.0 to 1.0. See Appendix for signature element meanings.
 | Cave | Solid (Solidum+), dark (Lumines-), dense (Inertiae+) |
 | Volcanic | Hot (Febris++), chaotic (Ordinem-), harmful (Subsidium-) |
 | Magical | Chaotic (Ordinem-), bright (Lumines+), spatial (Varias+) |
-
-### Defining Weight Modifiers
-
-**BiomeTileAffinity:**
-
-```csharp
-// In code or as resource:
-new BiomeTileAffinity("forest")
-    .Add("forest_floor", 1.8f)  // 80% boost
-    .Add("moss", 1.5f)          // 50% boost
-    .Add("grass", 1.2f)         // 20% boost
-    .Add("sand", 0.2f)          // 80% reduction
-    .Add("stone", 0.5f);        // 50% reduction
-```
-
-**Rule of thumb for multipliers:**
-- `2.0+` = Strong preference (tile very likely)
-- `1.2-1.5` = Mild preference
-- `1.0` = Neutral (no effect)
-- `0.5-0.8` = Mild avoidance
-- `0.1-0.3` = Strong avoidance (but never zero!)
 
 ### Defining Auto-Tile Configurations
 
@@ -928,38 +650,6 @@ Define custom formats in `tiles.json` under `autoTileFormats`:
 3. Configure allowed bitmasks in the grid
 4. Set variant atlas coords, size, and offset
 5. Use format in tile definitions via `autoTileFormat` property
-
-### Defining Stamps (Fixed Structures)
-
-```
-Resources/Structures/Stamps/
-├── well.tres
-├── shrine.tres
-└── signpost.tres
-```
-
-**StructureStamp Properties:**
-
-```csharp
-Id: "well"
-Size: Vector2I(3, 3)
-
-Tiles:
-  - Offset: Vector2I(0, 0), TileId: "well_nw"
-  - Offset: Vector2I(1, 0), TileId: "well_n"
-  - Offset: Vector2I(2, 0), TileId: "well_ne"
-  // ... remaining tiles
-
-AllowedBiomes: ["plains", "forest"]
-SpawnWeight: 0.5
-MinSpacing: 10  // Tiles away from other structures
-
-// Zone of influence for weight modifiers:
-InfluenceRadius: 5
-TileAffinities:
-  - TileId: "cobblestone", Multiplier: 1.8f
-  - TileId: "grass", Multiplier: 0.6f
-```
 
 ---
 
@@ -1155,9 +845,3 @@ Data/Tiles/
 | Cave | 0.6 | -0.1 | -0.2 | -0.7 | 0.0 | 0.5 | 0.0 | -0.3 |
 | Volcanic | 0.3 | 0.9 | -0.4 | 0.4 | 0.0 | 0.3 | -0.6 | 0.0 |
 | Magical | -0.2 | 0.1 | -0.6 | 0.5 | 0.5 | -0.3 | 0.3 | 0.4 |
-
----
-
-*Document Version: 6.0*
-*Last Updated: 2026-01-07*
-*Status: Flexible auto-tile format system with data-driven definitions and multi-cell variant support*
