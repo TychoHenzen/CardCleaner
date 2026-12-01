@@ -6,9 +6,9 @@ namespace CardCleaner.Tests.Architecture;
 
 /// <summary>
 /// The dependency gate gives the same report from two graphs built independently and at the same time: the shared
-/// graph that DependencyGateTest ratchets, and a fresh one built on a worker thread. A difference means the extraction or
-/// the clustering depends on state or order it should not (#278). A Daily suite: the second Roslyn build costs several
-/// seconds, so on pull requests DependencyGateTest measures the shared graph once.
+/// graph that DependencyGateTest ratchets, and a fresh one built on a worker thread. A difference means the extraction
+/// or the clustering depends on state or order it should not (#278). A Daily suite: the second Roslyn build costs
+/// several seconds, so on pull requests DependencyGateTest measures the shared graph once.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

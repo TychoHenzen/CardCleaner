@@ -61,7 +61,9 @@ public class TestSuiteNamingTest
         return CodeNoise.Replace(source, match => NonNewline.Replace(match.Value, " "));
     }
 
-    /// <summary>The source with every comment blanked to spaces and every literal kept, as the runner reads tags.</summary>
+    /// <summary>
+    ///     The source with every comment blanked to spaces and every literal kept, as the runner reads tags.
+    /// </summary>
     public static string BlankComments(string source)
     {
         return CodeNoise.Replace(source, match => match.Value.StartsWith("//") || match.Value.StartsWith("/*")
@@ -80,7 +82,9 @@ public class TestSuiteNamingTest
         }
     }
 
-    /// <summary>Every reason gdUnit would skip a suite declared in <paramref name="source" />, one entry per problem.</summary>
+    /// <summary>
+    ///     Every reason gdUnit would skip a suite declared in <paramref name="source" />, one entry per problem.
+    /// </summary>
     public static IEnumerable<string> SkippedSuites(string fileName, string source)
     {
         var expected = Path.GetFileNameWithoutExtension(fileName);
@@ -120,7 +124,8 @@ public class TestSuiteNamingTest
     [TestCase]
     public static void DailyCategoryOnTheSuiteClassIsAccepted()
     {
-        const string source = "[TestSuite]\n[RequireGodotRuntime]\n[TestCategory(\"Daily\")]\npublic class SlowTest\n{\n}\n";
+        const string source =
+            "[TestSuite]\n[RequireGodotRuntime]\n[TestCategory(\"Daily\")]\npublic class SlowTest\n{\n}\n";
 
         AssertThat(MisplacedDailyCategories("SlowTest.cs", source).ToList()).IsEmpty();
     }
@@ -177,7 +182,8 @@ public class TestSuiteNamingTest
     [TestCase]
     public static void ConcreteSuiteNamedAfterItsFileIsAccepted()
     {
-        const string source = "[TestSuite]\n[RequireGodotRuntime]\npublic partial class GoodTest : PropertyTestBase\n{\n}\n";
+        const string source =
+            "[TestSuite]\n[RequireGodotRuntime]\npublic partial class GoodTest : PropertyTestBase\n{\n}\n";
 
         AssertThat(SkippedSuites("GoodTest.cs", source).ToList()).IsEmpty();
     }
