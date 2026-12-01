@@ -63,6 +63,11 @@ $CodeNoisePattern =
     '//[^\n]*|/\*[\s\S]*?\*/|("{3,})[\s\S]*?\1|@\$?"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)+'''
 # The Daily tag, matched after comments are blanked. Shared with Tests/TestSuiteNamingTest.cs like the two above.
 $DailyCategoryPattern = '\[TestCategory\("Daily"\)\]'
+# An MSBuild error line, which dotnet build writes to stdout: "<origin>: error <code>: <text>", or "error :" with no
+# code. MSBuild writes "error" in lower case, and the match is case-sensitive.
+$BuildErrorPattern = [regex]::new(':\s*error(\s+[A-Za-z]+[0-9]+)?\s*:')
+# A failed build's message names at most this many distinct error lines. The first ones name the cause.
+$BuildErrorLineCount = 10
 # The environment variable that tells Tests/UserDataSandboxTest.cs which folder the runner gave Godot as its user data
 # folder. The test holds the same name.
 $UserDataVariable = 'CARDCLEANER_GDUNIT_USERDATA'
@@ -455,6 +460,32 @@ function Get-GateLines {
     return @($lines.ToArray())
 }
 
+# The text a failed build's message carries after its exit code. dotnet build writes its errors to stdout, each once
+# where it happens and again in its closing summary, so the first distinct error lines name the cause. Without an error
+# line (a dotnet host that stopped before MSBuild ran) the last 40 lines of stdout stand in. The last 40 lines of
+# stderr follow in both cases.
+function Format-BuildFailure {
+    param([string[]]$StdoutLines, [string[]]$StderrLines)
+
+    $named = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $StdoutLines) {
+        $text = $line.Trim()
+        $isNewError = $BuildErrorPattern.IsMatch($text) -and -not $named.Contains($text)
+        if ($isNewError -and $named.Count -lt $BuildErrorLineCount) {
+            $named.Add($text)
+        }
+    }
+    if ($named.Count -eq 0) {
+        $named.AddRange([string[]]@($StdoutLines | Select-Object -Last 40))
+    }
+    $named.AddRange([string[]]@($StderrLines | Select-Object -Last 40))
+    $shown = @($named | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($shown.Count -eq 0) {
+        return 'the build printed nothing to stdout or stderr'
+    }
+    return $shown -join [Environment]::NewLine
+}
+
 function Invoke-Build {
     param([string]$RepositoryRoot, [string]$ReportRoot)
 
@@ -469,8 +500,11 @@ function Invoke-Build {
     $null = $build.Handle # keeps ExitCode readable after exit
     $build.WaitForExit()
     if ($build.ExitCode -ne 0) {
-        $tail = if (Test-Path -LiteralPath $stderr) { (Get-Content -LiteralPath $stderr -Tail 40) -join [Environment]::NewLine } else { '<missing>' }
-        throw "Godot test solution build failed with exit code $($build.ExitCode): $tail"
+        # A missing log reads as no lines. Each is cast to an array, so an empty log is an empty list, never $null.
+        $stdoutLines = [string[]]@(Get-Content -LiteralPath $stdout -ErrorAction SilentlyContinue)
+        $stderrLines = [string[]]@(Get-Content -LiteralPath $stderr -ErrorAction SilentlyContinue)
+        $cause = Format-BuildFailure -StdoutLines $stdoutLines -StderrLines $stderrLines
+        throw "Godot test solution build failed with exit code $($build.ExitCode): $cause"
     }
 }
 

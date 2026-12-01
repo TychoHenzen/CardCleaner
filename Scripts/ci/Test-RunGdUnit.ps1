@@ -80,8 +80,10 @@ internal static class FakeGodot
         return RunGodot(args, self, state, Environment.GetEnvironmentVariable("FAKE_GODOT_PLAN"));
     }
 
-    // build.txt in the plan folder, when a scenario writes it: "linger" leaves a worker running after the build exits,
-    // as MSBuild node reuse does, and "exit <n>" fails the build with exit code n. Without the file the build succeeds.
+    // build.txt in the plan folder, when a scenario writes it, replayed line by line: "print <text>" writes a line to
+    // stdout, where the real dotnet build writes its errors, "printerr <text>" writes one to stderr, where a failing
+    // dotnet host writes, "linger" leaves a worker running after the build exits, as MSBuild node reuse does, and
+    // "exit <n>" ends the build with exit code n. Without the file the build succeeds.
     private static int RunBuild(string state, string plan)
     {
         string planPath = Path.Combine(plan, "build.txt");
@@ -92,19 +94,23 @@ internal static class FakeGodot
         foreach (string raw in File.ReadAllLines(planPath))
         {
             string line = raw.TrimEnd();
-            if (line == "linger")
+            if (line.StartsWith("print ", StringComparison.Ordinal))
+            {
+                Console.Out.WriteLine(line.Substring(6));
+                Console.Out.Flush();
+            }
+            else if (line.StartsWith("printerr ", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine(line.Substring(9));
+                Console.Error.Flush();
+            }
+            else if (line == "linger")
             {
                 Linger(state);
             }
             else if (line.StartsWith("exit ", StringComparison.Ordinal))
             {
-                int code = int.Parse(line.Substring(5));
-                if (code != 0)
-                {
-                    Console.Error.WriteLine("FAKE: build failed");
-                    Console.Error.Flush();
-                }
-                return code;
+                return int.Parse(line.Substring(5));
             }
             else if (line.Length > 0)
             {
@@ -555,7 +561,8 @@ function Set-FakePlan {
     [IO.File]::WriteAllLines((Join-Path $Context.Plan ('run' + $Index + '.txt')), [string[]]$Lines)
 }
 
-# The fake build's own plan: 'linger' leaves a worker running after the build exits, 'exit <n>' fails the build.
+# The fake build's own plan: 'print <text>' and 'printerr <text>' write a line to stdout or stderr, 'linger' leaves a
+# worker running after the build exits, 'exit <n>' ends the build with that exit code.
 function Set-FakeBuildPlan {
     param($Context, [string[]]$Lines)
 
@@ -1011,19 +1018,67 @@ function Test-BuildLeavesWorkerRunning {
     Assert-ProcessesGone -Context $Context
 }
 
+# The line dotnet build writes to stdout for a project that was never restored, with shorter paths but in its real
+# shape: "<origin>: error <code>: <text> [<project>]".
+$NetSdkErrorLine = 'C:\sdk\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: ' +
+    "Assets file 'C:\repo\obj\project.assets.json' not found. " +
+    'Run a NuGet package restore to generate this file. [C:\repo\CardCleaner.csproj]'
+
+# dotnet build writes its errors to stdout, each once where it happens and again in its closing summary. The runner's
+# error names each error line once, right after the exit code, and none of the summary lines around it.
 function Test-BuildFails {
     param($Context)
 
-    Set-FakeBuildPlan -Context $Context -Lines @('exit 3')
+    Set-FakeBuildPlan -Context $Context -Lines @(
+        ('print ' + $NetSdkErrorLine),
+        'print Build FAILED.',
+        ('print ' + $NetSdkErrorLine),
+        'print     0 Warning(s)',
+        'print     1 Error(s)',
+        'exit 3')
     Set-FakePlan -Context $Context -Index 0 -Lines @('exit 0')
     $result = Invoke-Runner -Context $Context
     Assert-ExitCode -Result $result -Expected 1 -Message 'a failed build fails the run'
-    $buildError = 'RUNNER-ERROR: Godot test solution build failed with exit code 3: FAKE: build failed'
-    Assert-Contains $result.Stderr $buildError 'the build failure names its exit code and the tail of its stderr'
+    $buildError = 'RUNNER-ERROR: Godot test solution build failed with exit code 3: ' + $NetSdkErrorLine
+    Assert-Line $result.Stderr $buildError 'the build failure names its exit code and the error line of its stdout'
+    $named = [regex]::Matches($result.Stderr, [regex]::Escape($NetSdkErrorLine)).Count
+    Assert-Equal 1 $named 'an error line the summary repeats is named once'
+    $summaryShown = $result.Stderr.Contains('Build FAILED.') -or $result.Stderr.Contains('Error(s)')
+    Assert-That (-not $summaryShown) 'the summary lines around the error line are left out'
     $calls = @(Get-FakeCalls -Context $Context)
     Assert-Equal 1 @($calls | Where-Object { $_ -like 'dotnet build *' }).Count 'one solution build'
     Assert-Equal 0 @($calls | Where-Object { $_ -like '* --import *' }).Count 'no project import after a failed build'
     Assert-Equal 0 @(Get-RunnerTestCalls -Context $Context).Count 'no test run after a failed build'
+}
+
+# A build that stops before MSBuild runs (a failing dotnet host) prints no error line. The runner's error then names
+# the last lines of stdout, followed by what the build wrote to stderr.
+function Test-BuildFailsWithoutErrorLine {
+    param($Context)
+
+    Set-FakeBuildPlan -Context $Context -Lines @(
+        'print FAKE: the build stopped before MSBuild ran',
+        'printerr FAKE: the dotnet host failed',
+        'exit 3')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 1 -Message 'a failed build fails the run'
+    $firstLine = 'RUNNER-ERROR: Godot test solution build failed with exit code 3: ' +
+        'FAKE: the build stopped before MSBuild ran'
+    Assert-Line $result.Stderr $firstLine 'without an error line the last lines of stdout follow the exit code'
+    Assert-Line $result.Stderr 'FAKE: the dotnet host failed' 'what the build wrote to stderr follows'
+    Assert-Equal 0 @(Get-RunnerTestCalls -Context $Context).Count 'no test run after a failed build'
+}
+
+# A build that fails without printing anything is named as such, so the error never ends at the colon.
+function Test-BuildFailsSilently {
+    param($Context)
+
+    Set-FakeBuildPlan -Context $Context -Lines @('exit 3')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 1 -Message 'a failed build fails the run'
+    $silentError = 'RUNNER-ERROR: Godot test solution build failed with exit code 3: ' +
+        'the build printed nothing to stdout or stderr'
+    Assert-Line $result.Stderr $silentError 'a build that printed nothing says so'
 }
 
 $ImportFirstLine = 'Godot import runs: no earlier import in this checkout.'
@@ -1594,7 +1649,8 @@ function Test-UserDataSandboxLink {
 
 # Every check in run order. -Only must name one of them (letter case does not matter) and then runs alone.
 $AllChecks = @(
-    'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'ImportStamp', 'ImportInputs', 'ImportFails',
+    'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'BuildFailsWithoutErrorLine', 'BuildFailsSilently',
+    'ImportStamp', 'ImportInputs', 'ImportFails',
     'SkipDaily', 'SkipDailyResumes', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
