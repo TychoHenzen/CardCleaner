@@ -70,10 +70,10 @@ The project uses a custom DI container with no static service state: an instance
     `Model`, calls `Resolve` in `_Ready`, `Attach` in `_EnterTree` and `Detach` in `_ExitTree`, and on an event
     copies the presenter onto its controls. A presenter starts attached, so a unit test needs no node. One scene test
     (`ShopDaySceneTest`) checks that each node shows what its presenter says.
-- **Tile catalog**: the map generators take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
+- **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
-  registry insertion order and their variation groups. `GridMapGenerator` and `MeshMapGenerator` are `[Service]`
-  classes that the scan builds; `MeshMapGenerator`'s constructor that takes the ring count is internal.
+  registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
+  `[Service]` classes that the scan builds; `MeshTerrainPhase`'s constructor that takes the ring count is internal.
   `TileCatalogData` is also a `[Service]`, with a public `TileCatalogData(ITileRegistry)` constructor that the scan
   builds once from the registered registry. `CompositionRoot` builds only the registry (`TileCatalogLoad.Load`) and
   the data it registers by instance. `TileCatalogConsumersTest` fails if a file under
