@@ -14,7 +14,19 @@
         <PublishDocumentationFile>false</PublishDocumentationFile>
         <!-- CS1591 (public member without a comment) is no rule of this project. -->
         <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <!-- The dependency gate compiles Godot's generated sources too, so each build writes them to disk. -->
+        <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
+    <!-- The compiler never deletes a generated file whose class is gone, so each compile first deletes the old ones.
+         The inputs and output are some of CoreCompile's own, so this never deletes without a compile that rewrites. -->
+    <Target Name="DeleteOldGodotGeneratedSources" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'"
+            Inputs="@(Compile);@(CustomAdditionalCompileInputs)" Outputs="@(IntermediateAssembly)">
+        <ItemGroup>
+            <OldGodotGeneratedSource
+                Include="$(IntermediateOutputPath)generated/Godot.SourceGenerators/**/*.generated.cs" />
+        </ItemGroup>
+        <Delete Files="@(OldGodotGeneratedSource)" />
+    </Target>
     <ItemGroup>
         <Folder Include="addons\" />
         <!-- tools/ holds standalone helper programs with their own projects (tools/e2e/README.md). -->
