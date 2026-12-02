@@ -32,7 +32,8 @@ public class GridMapGeneratorTest
         var map = await CreateGenerator().GenerateAsync(Config(), progress);
 
         var reports = progress.Snapshot();
-        AssertInt(reports.Count).IsEqual(GridMapGenerationPipeline.ProgressWeights.Count);
+        // One report per terrain scope, then the pipeline's own report of completion.
+        AssertInt(reports.Count).IsEqual(GridMapGenerationPipeline.ProgressWeights.Count + 1);
         for (var i = 1; i < reports.Count; i++)
             AssertFloat(reports[i]).IsGreater(reports[i - 1]);
         AssertFloat(reports[^1]).IsBetween(0.999f, 1.0f);

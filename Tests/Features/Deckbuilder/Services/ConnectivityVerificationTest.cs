@@ -51,7 +51,7 @@ public class ConnectivityVerificationTest
         var wfcGenerator = CreateWfcGenerator();
         wfcGenerator.EnableConnectivity = true;
 
-        return GridMapGenerator.CreatePipeline(
+        return GridTerrainPhase.CreatePipeline(
             rng,
             biomeProvider,
             _tileRegistry.ToCatalogData(),
@@ -151,7 +151,7 @@ public class ConnectivityVerificationTest
 
             var generator = CreateGeneratorWithWfcConnectivity(mapSize, rng);
 
-            var mapData = await Task.Run(() => generator.GenerateMap(mapSize));
+            var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
 
             if (!IsFullyConnected(mapData))
             {
@@ -237,7 +237,7 @@ public class ConnectivityVerificationTest
 
             var generator = CreateGeneratorWithWfcConnectivity(mapSize, rng);
 
-            var mapData = await Task.Run(() => generator.GenerateMap(mapSize));
+            var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
 
             if (IsFullyConnected(mapData))
             {
@@ -271,7 +271,7 @@ public class ConnectivityVerificationTest
         var generator = CreateGeneratorWithWfcConnectivity(mapSize, rng);
 
         var stopwatch = Stopwatch.StartNew();
-        var mapData = await Task.Run(() => generator.GenerateMap(mapSize));
+        var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
         stopwatch.Stop();
 
         var elapsedSeconds = stopwatch.ElapsedMilliseconds / 1000.0;

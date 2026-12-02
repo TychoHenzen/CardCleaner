@@ -1,6 +1,7 @@
 using System.Linq;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using Godot;
@@ -27,7 +28,7 @@ public class GridMapGeneratorBiomeTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GenerateTerrain(size);
 
         // Verify all tiles are from registered biome tiles
         for (var y = 0; y < size.Y; y++)
@@ -58,15 +59,15 @@ public class GridMapGeneratorBiomeTest : GridMapGeneratorTestBase
         _rng.Seed = 42;
         var hotGradient = new ConstantBiomeGradient(new CardSignature(new[] { 0.3f, 0.8f, 0.3f, 0f, 0f, 0f, 0f, 0f }));
         var hotProvider = BiomeMaps.Create(_registry.ToBiomeSet(), hotGradient.GetSignatureAt, size);
-        var hotGenerator = GridMapGenerator.CreatePipeline(_rng, hotProvider, _tileRegistry.ToCatalogData());
-        var hotMap = hotGenerator.GenerateMap(size);
+        var hotGenerator = GridTerrainPhase.CreatePipeline(_rng, hotProvider, _tileRegistry.ToCatalogData());
+        var hotMap = hotGenerator.GenerateTerrain(size);
 
         // Cold signature should produce tundra tiles
         _rng.Seed = 42;
         var coldGradient = new ConstantBiomeGradient(new CardSignature(new[] { 0f, -0.8f, 0.4f, 0f, 0f, 0f, 0f, 0f }));
         var coldProvider = BiomeMaps.Create(_registry.ToBiomeSet(), coldGradient.GetSignatureAt, size);
-        var coldGenerator = GridMapGenerator.CreatePipeline(_rng, coldProvider, _tileRegistry.ToCatalogData());
-        var coldMap = coldGenerator.GenerateMap(size);
+        var coldGenerator = GridTerrainPhase.CreatePipeline(_rng, coldProvider, _tileRegistry.ToCatalogData());
+        var coldMap = coldGenerator.GenerateTerrain(size);
 
         // Desert should have desert tiles, tundra should have tundra tiles
         var hotDesertTiles = CountTilesWithPrefix(hotMap, "desert_");
@@ -114,9 +115,9 @@ public class GridMapGeneratorBiomeTest : GridMapGeneratorTestBase
         var desertSignature = new CardSignature(new[] { 0.3f, 0.7f, 0.3f, 0.4f, 0f, -0.2f, -0.2f, 0.3f });
         var gradient = Gradients.FromCards(new[] { desertSignature }, _rng);
         var biomeProvider = BiomeMaps.Create(_registry.ToBiomeSet(), gradient.GetSignatureAt, size);
-        var generator = GridMapGenerator.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
+        var generator = GridTerrainPhase.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GenerateTerrain(size);
 
         // Validate that tiles match their assigned biome regions
         var orphanTiles = 0;
