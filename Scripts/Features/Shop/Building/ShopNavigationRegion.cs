@@ -15,7 +15,11 @@ namespace CardCleaner.Scripts.Features.Shop.Building;
 public partial class ShopNavigationRegion : NavigationRegion3D
 {
     private const float AgentRadiusMeters = 0.25f;
-    private const float AgentHeightMeters = 1.8f;
+
+    // Customers and the restocker are a 1.7 m capsule raised 0.95 m (Customer.tscn, Restocker.tscn), so their top
+    // is at 1.8 m. Godot rounds the agent height up to whole cells of BakeCellHeight and warns on every bake when
+    // it has to, so the height is 2.0 m: 8 cells, the lowest whole number of cells above that top.
+    private const float AgentHeightMeters = 2.0f;
 
     // Equal to the default navigation map cell size (navigation/3d/default_cell_size and default_cell_height), so
     // the baked edges merge with the map without changing any project or map setting.
@@ -38,9 +42,12 @@ public partial class ShopNavigationRegion : NavigationRegion3D
         // after this region in the tree are not ready yet, so the first bake waits for the whole scene. Baking here
         // left the starting furniture out of the mesh, and paths ran through it until something rebaked.
         if (Owner is { } scene && !scene.IsNodeReady())
+        {
             scene.Connect(Node.SignalName.Ready, Callable.From(Rebake), (uint)ConnectFlags.OneShot);
-        else
-            Rebake();
+            return;
+        }
+
+        Rebake();
     }
 
     public void Rebake()

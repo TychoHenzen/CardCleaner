@@ -35,6 +35,9 @@ public class ShopNavigationSceneTest
     // One bake cell (ShopNavigationRegion's cell size and height): the bake rounds every edge to it.
     private const float BakeCell = 0.25f;
 
+    // The people's walking clearance in the bake: ShopNavigationRegion's agent height.
+    private const float AgentHeight = 2.0f;
+
     private Node3D _shop = null!;
     private ShopNavigationRegion _region = null!;
     private Rid _map;
@@ -72,6 +75,21 @@ public class ShopNavigationSceneTest
     public void BakeCellSizeMatchesTheNavigationMap()
     {
         AssertThat(_region.NavigationMesh!.CellSize).IsEqual(NavigationServer3D.MapGetCellSize(_map));
+    }
+
+    // Godot rounds the agent height up to whole cells of the cell height and warns on every bake when it has to.
+    // 2.0 m is 8 cells, the lowest whole number of cells above the 1.8 m top of the people's capsule.
+    [TestCase]
+    public void BakeAgentHeightIsTwoMetresOfWholeCells()
+    {
+        const float cellTolerance = 0.001f;
+        var mesh = _region.NavigationMesh!;
+        float cells = mesh.AgentHeight / mesh.CellHeight;
+
+        AssertBool(MathF.Abs(cells - MathF.Round(cells)) < cellTolerance)
+            .OverrideFailureMessage($"agent height {mesh.AgentHeight} m is {cells} bake cells; Godot rounds it up")
+            .IsTrue();
+        AssertThat(mesh.AgentHeight).IsEqual(AgentHeight);
     }
 
     [TestCase]
