@@ -9,17 +9,23 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
+using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
+using CardCleaner.Tests.TestUtilities;
 using IrregularMeshNs = CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 
 namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 
 /// <summary>
 /// Shared inputs for the irregular map tests: the generator the composition root registers, built over fresh
-/// registries, a generator that never finishes, the default biomes, and the terrain cards and terrain text the mesh
-/// suites compare.
+/// registries, a generator that never finishes, the default biomes, the terrain cards and terrain text the mesh
+/// suites compare, the services an irregular map screen resolves, and the name of a wait for its map.
 /// </summary>
 public static class MeshMapGeneratorFixture
 {
+    /// <summary>Names a map wait; the map builds on the thread pool, so waits are bounded in time.</summary>
+    public const string MapShows = "the irregular map to show";
+
     public static IrregularMeshNs.MeshMapGenerator Create(int rings = IrregularMeshNs.MeshMapGenerator.DefaultRings) =>
         new(
             TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())),
@@ -30,6 +36,20 @@ public static class MeshMapGeneratorFixture
 
     /// <summary>A generator whose maps never arrive, for tests that need a generation still running.</summary>
     public static IrregularMeshNs.IMeshMapGenerator Pending() => new PendingMeshGenerator();
+
+    /// <summary>
+    /// Empties the test services, registers what an irregular map screen resolves (the transition resolver it draws
+    /// with and a game session), adds the session to the tree and returns it.
+    /// </summary>
+    public static GameSessionService AddScreenSession()
+    {
+        TestServices.Reset();
+        TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
+        var session = TestServices.CreateGameSession();
+        TestServices.Container.RegisterSingleton<IGameSessionService>(session);
+        AddNode(session);
+        return session;
+    }
 
     public static BiomeSet DefaultBiomes()
     {

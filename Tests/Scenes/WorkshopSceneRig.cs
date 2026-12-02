@@ -28,9 +28,6 @@ public sealed class WorkshopSceneRig
 {
     public const int SettleFrames = 6;
 
-    // Frames to wait for the irregular map, which generates off the main thread, to show.
-    public const int MapFrameBudget = 300;
-
     // Rings of the irregular map the workshop suites play: small, so a session runs to its end within seconds.
     public const int SmallMeshRings = 3;
 
@@ -115,17 +112,10 @@ public sealed class WorkshopSceneRig
     public static Task Settle() => BoundedWait.SyncPhysicsFrames(SettleFrames);
 
     /// <summary>
-    /// Waits, at most <see cref="MapFrameBudget"/> frames, for the irregular map to show, and fails when it does not;
-    /// it generates off the main thread, so it can arrive after <see cref="Settle"/>.
+    /// Waits for the irregular map to show, and fails when it has not shown within the default bound of
+    /// <see cref="BoundedWait"/>; it generates off the main thread, so it can arrive after <see cref="Settle"/>.
     /// </summary>
-    public async Task WaitForMap()
-    {
-        await BoundedWait.ProcessFramesUntil(() => Screen.IsInitialized, MapFrameBudget);
-
-        AssertBool(Screen.IsInitialized)
-            .OverrideFailureMessage($"The irregular map did not show within {MapFrameBudget} frames")
-            .IsTrue();
-    }
+    public Task WaitForMap() => BoundedWait.Expect(() => Screen.IsInitialized, MeshMapGeneratorFixture.MapShows);
 
     /// <summary>
     /// Runs the session the cabinet started to its end at <see cref="SessionTimeScale"/>, and fails when it does not
