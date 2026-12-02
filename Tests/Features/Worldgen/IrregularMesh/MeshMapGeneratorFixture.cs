@@ -23,11 +23,7 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 /// </summary>
 public static class MeshMapGeneratorFixture
 {
-    /// <summary>
-    /// What a wait for an irregular map names in its timeout message. The map generates on the thread pool, so the
-    /// number of frames it takes depends on the machine: a wait for it is bounded in wall-clock time (BoundedWait),
-    /// never by a frame count.
-    /// </summary>
+    /// <summary>Names a map wait; the map builds on the thread pool, so waits are bounded in time.</summary>
     public const string MapShows = "the irregular map to show";
 
     public static IrregularMeshNs.MeshMapGenerator Create(int rings = IrregularMeshNs.MeshMapGenerator.DefaultRings) =>
