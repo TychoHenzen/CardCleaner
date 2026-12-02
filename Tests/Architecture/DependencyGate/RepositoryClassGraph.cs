@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Godot;
 
@@ -16,8 +17,8 @@ internal static class RepositoryClassGraph
         new(() => Build(ProjectSettings.GlobalizePath("res://")), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>One built graph and the counts the gate prints about it.</summary>
-    internal sealed record Graph(ClassGraph Classes, int Scripts, int AddonFiles, int References, int ScriptErrors,
-        int SceneLinks);
+    internal sealed record Graph(ClassGraph Classes, int Scripts, int AddonFiles, int References,
+        IReadOnlyList<ClassGraphExtractor.ScriptError> ScriptErrors, int SceneLinks);
 
     /// <summary>The graph shared by every suite of this test run, built on first use.</summary>
     internal static Graph Shared => SharedGraph.Value;
