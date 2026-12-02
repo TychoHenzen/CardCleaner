@@ -15,7 +15,7 @@ public class VariationGroupCollectionTest
     // ==================== VariationGroup Tests ====================
 
     [TestCase]
-    public void TestVariationGroup_MaxWeight()
+    public static void TestVariationGroup_MaxWeight()
     {
         var variants = new[]
         {
@@ -30,7 +30,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroup_GetWeight()
+    public static void TestVariationGroup_GetWeight()
     {
         var variants = new[]
         {
@@ -46,7 +46,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroup_GetNormalizedWeight()
+    public static void TestVariationGroup_GetNormalizedWeight()
     {
         var variants = new[]
         {
@@ -62,7 +62,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroup_ContainsTile()
+    public static void TestVariationGroup_ContainsTile()
     {
         var variants = new[]
         {
@@ -80,7 +80,7 @@ public class VariationGroupCollectionTest
     // ==================== VariationGroupCollection Tests ====================
 
     [TestCase]
-    public void TestVariationGroupCollection_AddAndLookup()
+    public static void TestVariationGroupCollection_AddAndLookup()
     {
         var collection = new VariationGroupCollection();
 
@@ -99,7 +99,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroupCollection_FindGroupContaining()
+    public static void TestVariationGroupCollection_FindGroupContaining()
     {
         var collection = new VariationGroupCollection();
 
@@ -123,7 +123,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroupCollection_GetVariantsFor()
+    public static void TestVariationGroupCollection_GetVariantsFor()
     {
         var collection = new VariationGroupCollection();
 
@@ -142,7 +142,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestVariationGroupCollection_Clear()
+    public static void TestVariationGroupCollection_Clear()
     {
         var collection = new VariationGroupCollection();
         collection.AddGroup(new VariationGroup("test", VariationMode.PerGeneration,
@@ -156,10 +156,50 @@ public class VariationGroupCollectionTest
         AssertThat(collection.GetGroupByBaseName("test")).IsNull();
     }
 
+    [TestCase]
+    public static void TestVariationGroupCollection_AddGroupAgainForgetsDroppedTiles()
+    {
+        var collection = new VariationGroupCollection();
+        collection.AddGroup(new VariationGroup("grass", VariationMode.PerGeneration,
+            new[] { new VariantWeight("grass1", 1.0f), new VariantWeight("grass2", 1.0f) }));
+        var replacement = new VariationGroup("grass", VariationMode.PerGeneration,
+            new[] { new VariantWeight("grass1", 1.0f) });
+
+        collection.AddGroup(replacement);
+
+        AssertThat(collection.FindGroupContaining("grass2")).IsNull();
+        AssertThat(collection.FindGroupContaining("grass1")).IsSame(replacement);
+        AssertThat(collection.GetGroupByBaseName("grass")).IsSame(replacement);
+        AssertThat(collection.GetVariantsFor("grass").Count).IsEqual(1);
+        AssertThat(collection.Count).IsEqual(1);
+    }
+
+    [TestCase]
+    public static void TestVariationGroupCollection_AddGroupAgainKeepsOtherBaseNames()
+    {
+        var collection = new VariationGroupCollection();
+        var flower = new VariationGroup("flower", VariationMode.PerInstance,
+            new[] { new VariantWeight("flower_a", 0.4f), new VariantWeight("flower_b", 0.6f) });
+        collection.AddGroup(flower);
+        collection.AddGroup(new VariationGroup("grass", VariationMode.PerGeneration,
+            new[] { new VariantWeight("grass1", 1.0f), new VariantWeight("grass2", 1.0f) }));
+        var meadow = new VariationGroup("meadow", VariationMode.PerInstance,
+            new[] { new VariantWeight("grass2", 1.0f), new VariantWeight("meadow_a", 1.0f) });
+        collection.AddGroup(meadow);
+
+        collection.AddGroup(new VariationGroup("grass", VariationMode.PerGeneration,
+            new[] { new VariantWeight("grass1", 1.0f) }));
+
+        AssertThat(collection.FindGroupContaining("flower_a")).IsSame(flower);
+        AssertThat(collection.FindGroupContaining("flower_b")).IsSame(flower);
+        AssertThat(collection.FindGroupContaining("grass2")).IsSame(meadow);
+        AssertThat(collection.Count).IsEqual(3);
+    }
+
     // ==================== Probability/Density Tests ====================
 
     [TestCase]
-    public void TestDensity_HighProbabilityGroupHasHigherDensity()
+    public static void TestDensity_HighProbabilityGroupHasHigherDensity()
     {
         // Flower group with max prob 0.4
         var flowerVariants = new[]
@@ -184,7 +224,7 @@ public class VariationGroupCollectionTest
     }
 
     [TestCase]
-    public void TestRelativeWeight_RatioPreserved()
+    public static void TestRelativeWeight_RatioPreserved()
     {
         // Poppy weight 2, Rose weight 1 → poppy should be 2x more likely
         var variants = new[]
