@@ -8,9 +8,9 @@ using CardCleaner.Scripts.Features.Shop.Expansion;
 namespace CardCleaner.Scripts.Features.Shop.Furniture;
 
 /// <summary>
-///     The load half of <see cref="FurnitureSaveService" />: makes the furniture match the records. A whole-layout
-///     save keeps each standing piece whose record has its name and item and puts it at the saved pose, so its price
-///     tags and stock load onto the same nodes, and frees every piece no record keeps. Boxes are always replaced.
+///     The load half of <see cref="FurnitureSaveService" />: makes the furniture match the records. A load keeps each
+///     standing piece whose record has its name and item and puts it at the saved pose, so its price tags and stock
+///     load onto the same nodes, and frees every piece no record keeps. Boxes are always replaced.
 /// </summary>
 public partial class FurnitureSaveService
 {
@@ -26,13 +26,10 @@ public partial class FurnitureSaveService
         }
 
         var records = FurnitureSaveCodec.Decode(json);
-        var wholeLayout = save.TryGetProperty<bool>(WholeLayoutKey, out var whole) && whole;
         ClearBoxes();
 
-        // An older save (no whole-layout flag) never listed the scene's starting furniture, so that stays standing
-        // and the records are added beside it.
-        var standing = wholeLayout ? StandingByName() : new Dictionary<string, PlacedFurniture>();
-        var placedRects = wholeLayout ? [] : PlacedFurniture.StandingRects(FurnitureRoot);
+        var standing = StandingByName();
+        var placedRects = new List<FurnitureRect>();
         var floor = CurrentFloor();
         foreach (var record in records)
         {

@@ -191,6 +191,7 @@ public class FurnitureSaveServiceTest
         _service.Load(save);
 
         AssertInt(PlacedPoses().Count).IsEqual(1);
+        AssertBoxOnDeliveryArea("shelf_unit");
     }
 
     [TestCase]
@@ -340,31 +341,6 @@ public class FurnitureSaveServiceTest
         AssertThat(restored.Item!.Id).IsEqual("shelf_unit");
     }
 
-    [TestCase]
-    public void ASaveFromBeforeTheWholeLayoutKeepsTheStartingFurniture()
-    {
-        Place(8f, 6f, 0, "StarterShelf");
-        var save = SaveWith(new FurnitureRecord("shelf_unit", 4f, 3f, 0, false));
-        save.Properties.Remove(FurnitureSaveService.WholeLayoutKey);
-
-        _service.Load(save);
-
-        AssertThat(string.Join(",", PlacedNames())).IsEqual("StarterShelf,Furniture0");
-    }
-
-    [TestCase]
-    public void AnOlderRecordOverlappingTheStartingFurnitureComesBackAsItsBox()
-    {
-        Place(8f, 6f, 0, "StarterShelf");
-        var save = SaveWith(new FurnitureRecord("shelf_unit", 8f, 6f, 0, false));
-        save.Properties.Remove(FurnitureSaveService.WholeLayoutKey);
-
-        _service.Load(save);
-
-        AssertThat(string.Join(",", PlacedNames())).IsEqual("StarterShelf");
-        AssertBoxOnDeliveryArea("shelf_unit");
-    }
-
     // Exactly one box, of the item, standing on a cell of the delivery marker's grid (the marker is at the origin).
     private void AssertBoxOnDeliveryArea(string id)
     {
@@ -381,7 +357,6 @@ public class FurnitureSaveServiceTest
     {
         var save = new NodeSave();
         save.SetOrAddProperty(FurnitureSaveService.RecordsKey, FurnitureSaveCodec.Encode(records));
-        save.SetOrAddProperty(FurnitureSaveService.WholeLayoutKey, true);
         return save;
     }
 
