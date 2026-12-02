@@ -52,7 +52,9 @@ internal static class RepositoryClassGraph
         var generated = RepositorySources.Generated(projectRoot, configuration);
         if (generated.Count > 0) return generated;
         var folder = Path.Combine(projectRoot, ".godot", "mono", "temp", "obj", configuration);
+        // A plain build skips the compile while the assembly is current, so only a full rebuild writes the files.
         throw new InvalidOperationException($"no Godot generated sources under {folder}: build first with " +
-                                            $"'dotnet build CardCleaner.csproj --configuration {configuration}'");
+                                            "'dotnet build CardCleaner.csproj --no-incremental " +
+                                            $"--configuration {configuration}'");
     }
 }

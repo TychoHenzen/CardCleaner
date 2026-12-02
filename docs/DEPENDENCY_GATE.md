@@ -23,10 +23,11 @@ The compile also holds the sources Godot's source generators write. `CardCleaner
 assembly's `AssemblyConfiguration` attribute, because inside Godot that assembly has no file path).
 `RepositorySources.Generated` reads them, and they compile beside the addons and never become nodes, so members
 only a generator declares (`MethodName`, `PropertyName`, `SignalName`, signal events) bind and add their edges.
-`RepositoryClassGraph.Build` throws, naming `dotnet build CardCleaner.csproj`, when none exist; `Run-GdUnit.ps1`
-builds first. The references are the framework and GodotSharp from the host, GodotSharpEditor when the host
-loaded it, and Newtonsoft.Json from `.godot/mono/temp/bin/<Configuration>/`, because Godot loads that package
-with no file path either.
+`RepositoryClassGraph.Build` throws, naming `dotnet build CardCleaner.csproj --no-incremental`, when none exist.
+`Run-GdUnit.ps1` builds first, but incrementally: while the assembly is current, neither that build nor a plain
+`dotnet build` compiles, so a removed generated folder comes back only with `--no-incremental`. The references are
+the framework and GodotSharp from the host, GodotSharpEditor when the host loaded it, and Newtonsoft.Json from
+`.godot/mono/temp/bin/<Configuration>/`, because Godot loads that package with no file path either.
 
 `ScriptsCompileWithoutErrors` fails when that compile reports any error in a script file. The failure text gives
 the count and the first ten as `file(line): id message`; the log holds every one as a `dependency gate: script

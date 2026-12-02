@@ -49,7 +49,8 @@ public class GeneratedSourcesTest
             message = exception.Message;
         }
 
-        AssertThat(message).Contains("dotnet build CardCleaner.csproj");
+        // A plain build skips the compile while the assembly is current, so only a full rebuild writes the files.
+        AssertThat(message).Contains("dotnet build CardCleaner.csproj --no-incremental");
     });
 
     private static void WithRoot(Action<string> body)
