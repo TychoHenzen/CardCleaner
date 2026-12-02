@@ -46,7 +46,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-InstallGodot
   `.gdignore`, so its files get no `.uid` sidecars, and `CardCleaner.csproj` leaves the folder out of the game.
 - **Pull request** (`Tests/` without the Daily suites, budget 5 minutes): the gdUnit suites inside Godot, run by
   `Run-GdUnit.ps1 -SkipDaily`. Run it while working on merging a pull request; CI runs it on every pull request and
-  push to `master`.
+  push to `master`. The budget is the runner's `Suite time: <n> s` line: every Godot test attempt, but not the build
+  or the import (their own `Build time:` and `Import time:` lines). On CI the non-Daily suites' own times
+  (`results.xml`) added up to 188 to 251 s in the four daily runs of 22 to 25 November 2026. On the dev machine,
+  three passing runs at below-normal priority on 2026-12-02 printed `Suite time:` 501, 446 and 452 s (median 452 s).
+  A slow run is not a stall: the watchdog stops Godot and names the suite only after 180 s without output.
 - **Daily**: a suite whose class carries `[TestCategory("Daily")]`. Benchmarks belong here, and so does a check that
   cannot be made fast without testing less. A slow suite first gets faster while checking the same thing (a smaller
   fixture, `FastClock` in `docs/TESTING.md`, one shared expensive setup); only when that fails does its class get

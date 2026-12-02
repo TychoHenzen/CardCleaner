@@ -123,7 +123,8 @@ as the `gdunit-reports` artifact on failure, on the
 daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside a run that resumed to green keeps its
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
 worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, interruption-marker,
-report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt and on a resume), and the import skip
+report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt and on a resume),
+the build, import and suite time lines, and the import skip
 (an unchanged project, `-ForceImport`, a missing `.godot/imported`, an edited `.cs`, a new script, a changed resource
 and a failed import). It also checks that the suite-detection and Daily patterns in `Run-GdUnit.ps1` match the ones in
 `TestSuiteNamingTest.cs`.
@@ -143,7 +144,7 @@ its atlas there and fails when the committed atlas in `Data/CompiledAtlas` is re
 every project file untouched). `reports/.gdignore` is committed (with `git add -f`, since
 `.gitignore` ignores `reports`), so neither Godot's scan nor the fingerprint reads the reports.
 
-The runner prints its results to the job log, so no artifact download is needed for them: one `Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`. `-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls twice fails the run and is named.
+The runner prints its results to the job log, so no artifact download is needed for them: one `Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. It also prints `Build time: <n> s`, `Import time: <n> s` and `Suite time: <n> s`, each in whole seconds on a line of its own before the `Run summary:` line, the suite time even when an interruption fails the run. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`. `-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls twice fails the run and is named.
 
 ## Driving the Rendered Game (e2e)
 
