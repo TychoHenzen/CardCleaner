@@ -6,7 +6,8 @@ namespace CardCleaner.Tests.Architecture;
 
 /// <summary>
 /// The dependency gate (#240): measures the layered module structure of Scripts/ and ratchets it against
-/// Tests/Architecture/dependency-baseline.json. See docs/DEPENDENCY_GATE.md.
+/// Tests/Architecture/dependency-baseline.json. ScriptsCompileWithoutErrors fails when the gate's own compile
+/// reports an error. See docs/DEPENDENCY_GATE.md.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -32,14 +33,20 @@ public class DependencyGateTest
         AssertThat(string.Join("\n", result.Failures)).IsEmpty();
     }
 
+    [TestCase(Timeout = 170000)]
+    public static void ScriptsCompileWithoutErrors()
+    {
+        var errors = RepositoryClassGraph.Shared.ScriptErrors;
+        foreach (var error in errors) GD.Print("dependency gate: script error " + GateReport.ScriptErrorLine(error));
+        AssertThat(GateReport.ScriptErrorFailure(errors)).IsEmpty();
+    }
+
     private static GateMeasurement Measure(RepositoryClassGraph.Graph graph, Stopwatch clock)
     {
         GD.Print($"dependency gate: graph of {graph.Scripts} scripts, {graph.AddonFiles} addon " +
                  $"files, {graph.GeneratedFiles} generated files, {graph.References} references " +
                  $"({graph.ScriptErrors.Count} script errors, {graph.SceneLinks} scene links) at " +
                  $"{clock.ElapsedMilliseconds} ms");
-        foreach (var error in graph.ScriptErrors)
-            GD.Print("dependency gate: script error " + GateReport.ScriptErrorLine(error));
         var measurement = GateMetrics.Measure(graph.Classes);
         GD.Print($"dependency gate: measured at {clock.ElapsedMilliseconds} ms");
         return measurement;

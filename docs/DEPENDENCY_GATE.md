@@ -17,6 +17,23 @@ so does every class of a community under 4 classes. Modules are ordered Data, Co
 layer every loop of up to 20 modules takes the order with the fewest up edges, and a bigger loop is ordered greedily
 (the report names it).
 
+The compile also holds the sources Godot's source generators write. `CardCleaner.csproj` sets
+`EmitCompilerGeneratedFiles`, so each Debug build writes them under
+`.godot/mono/temp/obj/<Configuration>/**/generated/Godot.SourceGenerators/` (`<Configuration>` is read from the game
+assembly's `AssemblyConfiguration` attribute, because inside Godot that assembly has no file path).
+`RepositorySources.Generated` reads them, and they compile beside the addons and never become nodes, so members
+only a generator declares (`MethodName`, `PropertyName`, `SignalName`, signal events) bind and add their edges.
+`RepositoryClassGraph.Build` throws, naming `dotnet build CardCleaner.csproj`, when none exist; `Run-GdUnit.ps1`
+builds first. The references are the framework and GodotSharp from the host, GodotSharpEditor when the host
+loaded it, and Newtonsoft.Json from `.godot/mono/temp/bin/<Configuration>/`, because Godot loads that package
+with no file path either.
+
+`ScriptsCompileWithoutErrors` fails when that compile reports any error in a script file. The failure text gives
+the count and the first ten as `file(line): id message`; the log holds every one as a `dependency gate: script
+error` line. Compare with `dotnet build CardCleaner.csproj` first: an error the build also reports is a real
+script error; one only the gate reports is a source or reference the gate's compile cannot see, to fix in the
+gate's inputs, never to ignore. The check is not part of the ratchet and the baseline does not hold it.
+
 The UI layer is also measured from inside (#484, `UiModules`), because the four older numbers see it as one module,
 so no reference between two UI classes can move them. Only the UI classes are clustered, over only the references
 between them, with the same consensus as the middle (omnipresent and loose classes and the 4-class minimum
@@ -57,8 +74,8 @@ lines (`Show the dependency gate report` step and
 the job summary) on every run, pull requests included. A change that lowers a gated number commits the
 baseline re-recorded with the switch, so the test stays green on `master`. The fixture suites beside it
 (`LayerAnchorsTest`, `LouvainClusteringTest`, `ModuleOrderTest`, `SeamRaterTest`, `GateMetricsTest`,
-`ClassGraphExtractorTest`, `SceneLinkReaderTest`, `DependencyBaselineTest`, `UiModulesTest`) pin each rule on
-small graphs.
+`ClassGraphExtractorTest`, `SceneLinkReaderTest`, `DependencyBaselineTest`, `UiModulesTest`,
+`GateReportScriptErrorsTest`, `GeneratedSourcesTest`) pin each rule on small graphs.
 
 The baseline also records six class-name lists behind the gated numbers: `up_edge_pairs` (for `up_edges`),
 `biggest_loop_classes` (for `biggest_loop`), `seam_classes` (for `seams_leaky_or_missing`), `ui_ref_pairs` (for
