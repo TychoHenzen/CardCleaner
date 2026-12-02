@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -71,10 +70,10 @@ public class ShopWorkshopMapSessionSceneTest
         TestServices.Container.RegisterSingleton<IMeshTerrainPhase>(
             MeshMapGeneratorFixture.TerrainPhase(WorkshopSceneRig.SmallMeshRings));
 
-        // The grid kind plays a small map for the same reason. The scanned generator still builds it; only the size
-        // the session asks for shrinks.
-        TestServices.Container.RegisterSingleton<IGridMapGenerator>(
-            new SmallGridMapGenerator(TestServices.Resolver.Get<IGridMapGenerator>()));
+        // The grid kind plays a small map for the same reason. The scanned terrain phase still builds it; only the
+        // size it is asked for shrinks.
+        TestServices.Container.RegisterSingleton<IGridTerrainPhase>(
+            new SmallGridTerrainPhase(TestServices.Resolver.Get<IGridTerrainPhase>()));
 
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _tree.Root.AddChild(_shop);
@@ -215,22 +214,21 @@ public class ShopWorkshopMapSessionSceneTest
     }
 
     /// <summary>
-    ///     The scanned grid generator, asked for a <see cref="SmallGridSide"/> square map whatever the card.
+    ///     The scanned grid terrain phase, asked for a <see cref="SmallGridSide"/> square map whatever the card.
     /// </summary>
-    private sealed class SmallGridMapGenerator(IGridMapGenerator inner) : IGridMapGenerator
+    private sealed class SmallGridTerrainPhase(IGridTerrainPhase inner) : IGridTerrainPhase
     {
-        public Task<IGeneratedMap> GenerateAsync(
-            MapGenerationConfig config,
-            IProgress<float>? progress = null,
-            CancellationToken cancellationToken = default) =>
-            inner.GenerateAsync(
-                new MapGenerationConfig
+        public IMapTerrain Build(MapTerrainRequest request, CancellationToken cancellationToken) =>
+            inner.Build(
+                request with
                 {
-                    Size = new Vector2I(SmallGridSide, SmallGridSide),
-                    Seed = config.Seed,
-                    MapSeeds = config.MapSeeds,
+                    Config = new MapGenerationConfig
+                    {
+                        Size = new Vector2I(SmallGridSide, SmallGridSide),
+                        Seed = request.Config.Seed,
+                        MapSeeds = request.Config.MapSeeds,
+                    },
                 },
-                progress,
                 cancellationToken);
     }
 }

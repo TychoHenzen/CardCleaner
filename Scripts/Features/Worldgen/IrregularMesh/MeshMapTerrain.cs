@@ -4,28 +4,34 @@ using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 
 namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 
-/// <summary>The terrain of an irregular mesh: its map data in the shared cell size, waiting for a placement.</summary>
-internal sealed class MeshMapTerrain : IMapTerrain
+/// <summary>The mesh terrain's front door: wraps an irregular mesh as a terrain waiting for a placement.</summary>
+internal static class MeshMapTerrain
 {
-    private readonly IIrregularMesh _mesh;
-    private readonly IrregularMeshMapData _data;
+    /// <summary>The terrain of the mesh: its map data in the shared cell size.</summary>
+    internal static IMapTerrain Create(IIrregularMesh mesh) => new Terrain(mesh);
 
-    public MeshMapTerrain(IIrregularMesh mesh)
+    private sealed class Terrain : IMapTerrain
     {
-        _mesh = mesh;
-        _data = new IrregularMeshMapData(mesh) { WorldScale = MapPopulation.CellWorldSize };
-    }
+        private readonly IIrregularMesh _mesh;
+        private readonly IrregularMeshMapData _data;
 
-    /// <inheritdoc />
-    public IMapData MapData => _data;
+        public Terrain(IIrregularMesh mesh)
+        {
+            _mesh = mesh;
+            _data = new IrregularMeshMapData(mesh) { WorldScale = MapPopulation.CellWorldSize };
+        }
 
-    /// <inheritdoc />
-    public IGeneratedMap Populate(MapPlacement placement)
-    {
-        _data.SetPlayerStart(placement.PlayerStartCell);
-        foreach (var enemyCell in placement.EnemyCells)
-            _data.AddEnemySpawn(enemyCell);
+        /// <inheritdoc />
+        public IMapData MapData => _data;
 
-        return new IrregularGeneratedMap(_mesh, _data, MapPopulation.CellWorldSize, _data.RemoveEnemySpawn);
+        /// <inheritdoc />
+        public IGeneratedMap Populate(MapPlacement placement)
+        {
+            _data.SetPlayerStart(placement.PlayerStartCell);
+            foreach (var enemyCell in placement.EnemyCells)
+                _data.AddEnemySpawn(enemyCell);
+
+            return new IrregularGeneratedMap(_mesh, _data, MapPopulation.CellWorldSize, _data.RemoveEnemySpawn);
+        }
     }
 }

@@ -1,5 +1,5 @@
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Tests.TestUtilities;
@@ -8,7 +8,7 @@ using Godot;
 namespace CardCleaner.Tests.Composition;
 
 /// <summary>
-/// The map pipeline and its generators are [Service] classes the composition root's scan builds.
+/// The map pipeline and its terrain phases are [Service] classes the composition root's scan builds.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -21,7 +21,7 @@ public class MapPipelineScannedTest
     }
 
     [TestCase]
-    public static void ComposedRootResolvesThePipelineAndItsGenerators()
+    public static void ComposedRootResolvesThePipelineAndItsTerrainPhases()
     {
         // Arrange and act - the autoload composes; the scan builds each class from the registered data
         TestServices.Reinitialize();
@@ -31,7 +31,7 @@ public class MapPipelineScannedTest
             // Assert - each resolves through its contract to the scanned class
             Assertions.AssertThat(TestServices.Resolver.Get<IMapPipeline>()).IsInstanceOf<MapPipeline>();
             Assertions.AssertThat(TestServices.Resolver.Get<IMeshTerrainPhase>()).IsInstanceOf<MeshTerrainPhase>();
-            Assertions.AssertBool(TestServices.Resolver.Get<IGridMapGenerator>() is GridMapGenerator).IsTrue();
+            Assertions.AssertThat(TestServices.Resolver.Get<IGridTerrainPhase>()).IsInstanceOf<GridTerrainPhase>();
         }
         finally
         {
@@ -52,8 +52,8 @@ public class MapPipelineScannedTest
             Assertions.AssertThat(pipeline).IsSame(TestServices.Resolver.Get<IMapPipeline>());
             var mesh = TestServices.Resolver.Get<IMeshTerrainPhase>();
             Assertions.AssertThat(mesh).IsSame(TestServices.Resolver.Get<IMeshTerrainPhase>());
-            var grid = TestServices.Resolver.Get<IGridMapGenerator>();
-            Assertions.AssertThat(grid).IsSame(TestServices.Resolver.Get<IGridMapGenerator>());
+            var grid = TestServices.Resolver.Get<IGridTerrainPhase>();
+            Assertions.AssertThat(grid).IsSame(TestServices.Resolver.Get<IGridTerrainPhase>());
         }
         finally
         {

@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
@@ -12,7 +12,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 
 /// <summary>
 /// Pins WfcMapGenerator.Factory: each Create call returns a fresh generator with the default retry count, the
-/// generator it creates keeps an assigned retry count and accepts null variants, and GridMapGenerator refuses a
+/// generator it creates keeps an assigned retry count and accepts null variants, and GridTerrainPhase refuses a
 /// null factory.
 /// </summary>
 [TestSuite]
@@ -50,7 +50,7 @@ public class WfcMapGeneratorFactoryTest
     }
 
     [TestCase]
-    public static void GridMapGeneratorRejectsANullFactory()
+    public static void TheGridTerrainPhaseRejectsANullFactory()
     {
         var tiles = TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource()));
         var biomeRegistry = new BiomeRegistry();
@@ -59,7 +59,7 @@ public class WfcMapGeneratorFactoryTest
 
         try
         {
-            _ = new GridMapGenerator(tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), null!);
+            _ = new GridTerrainPhase(tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), null!);
         }
         catch (Exception ex)
         {

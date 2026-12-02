@@ -37,7 +37,7 @@ public class MeshMapTerrainTest
         AssertThat(map.EnemyCount).IsEqual(before - 1);
     }
 
-    private static MeshMapTerrain CreateTerrain() => new(CreateMesh());
+    private static IMapTerrain CreateTerrain() => MeshMapTerrain.Create(CreateMesh());
 
     private static IrregularMeshNs.IrregularMesh CreateMesh()
     {

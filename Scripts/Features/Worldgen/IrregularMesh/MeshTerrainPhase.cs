@@ -68,6 +68,6 @@ public sealed class MeshTerrainPhase : IMeshTerrainPhase
         request.Progress?.Report(0.9f);
 
         ILog.Print($"Irregular mesh terrain generated: {_rings} rings, {mesh.Quads.Count} cells");
-        return new MeshMapTerrain(mesh);
+        return MeshMapTerrain.Create(mesh);
     }
 }

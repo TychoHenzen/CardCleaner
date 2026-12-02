@@ -169,8 +169,8 @@ public partial class CompositionRoot : Node
         container.RegisterSingleton<IAssetPaths>(assetPaths);
 
         // The world data is read from files on its first resolve, on the main thread: the workshop in the shop
-        // resolves the map generators and the tile registry in its _Ready. The main menu and the tests that never
-        // build a workshop or a map never load it. The [Service] scan builds TileCatalogData and the map generators
+        // resolves the map pipeline and the tile registry in its _Ready. The main menu and the tests that never
+        // build a workshop or a map never load it. The [Service] scan builds TileCatalogData and the terrain phases
         // from these entries.
         container.RegisterLazy<ITileRegistry>(
             () => TileCatalogLoad.Load(assetPaths, new CompiledAtlasSource()), typeof(ITileMetadataProvider));

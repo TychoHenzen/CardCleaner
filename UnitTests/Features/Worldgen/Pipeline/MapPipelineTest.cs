@@ -28,7 +28,7 @@ public class MapPipelineTest
 
         var rng = RandomSources.Create(Seed);
         DrawForTerrain(rng);
-        var expected = MapPopulation.Place(new MeshMapTerrain(CreateMesh()).MapData, rng);
+        var expected = MapPopulation.Place(MeshMapTerrain.Create(CreateMesh()).MapData, rng);
         var data = map.GetMapData();
         AssertThat(data.PlayerStartCell).IsEqual(expected.PlayerStartCell);
         AssertThat(string.Join(",", data.EnemySpawnCells)).IsEqual(string.Join(",", expected.EnemyCells));
@@ -131,7 +131,7 @@ public class MapPipelineTest
             Builds++;
             BuildThread = Environment.CurrentManagedThreadId;
             onBuild?.Invoke(request);
-            return new MeshMapTerrain(CreateMesh());
+            return MeshMapTerrain.Create(CreateMesh());
         }
     }
 }

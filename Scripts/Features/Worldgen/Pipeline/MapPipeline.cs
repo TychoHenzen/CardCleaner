@@ -16,11 +16,10 @@ namespace CardCleaner.Scripts.Features.Worldgen.Pipeline;
 [Service(typeof(IMapPipeline))]
 public sealed class MapPipeline : IMapPipeline
 {
-    /// <summary>Takes the grid map's generator and the irregular map's terrain phase.</summary>
-    public MapPipeline(IGridMapGenerator grid, IMeshTerrainPhase mesh)
+    /// <summary>Takes the grid map's terrain phase and the irregular map's terrain phase.</summary>
+    public MapPipeline(IGridTerrainPhase grid, IMeshTerrainPhase mesh)
     {
-        ArgumentNullException.ThrowIfNull(grid);
-        Grid = grid;
+        Grid = GeneratorFor(grid);
         Irregular = GeneratorFor(mesh);
     }
 
