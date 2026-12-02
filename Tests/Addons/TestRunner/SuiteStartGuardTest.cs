@@ -22,15 +22,17 @@ public class SuiteStartGuardTest
         var source = Godot.FileAccess.GetFileAsString(BridgePath);
         AssertThat(source).IsNotEmpty();
 
-        AssertThat(Regex.Matches(source, @"GdUnit4NetApiGodotBridge\.ExecuteAsync\(").Count)
-            .OverrideFailureMessage($"{BridgePath} must call the package bridge exactly once, inside the watchdog")
-            .IsEqual(1);
+        AssertThat(Regex.IsMatch(source, @"GdUnit4NetApiGodotBridge\.ExecuteAsync\("))
+            .OverrideFailureMessage(
+                $"{BridgePath} calls the package bridge, which starts a suite on a thread-pool thread (issue 526); "
+                + "start it through MainThreadSuiteExecutor")
+            .IsFalse();
         AssertThat(Regex.IsMatch(
                 source,
-                @"SuiteStartWatchdog\.Run<Variant>\(\s*\(receive, token\) => GdUnit4NetApiGodotBridge\.ExecuteAsync\("))
+                @"SuiteStartWatchdog\.Run<Variant>\(\s*\(receive, token\) => MainThreadSuiteExecutor\.ExecuteAsync\("))
             .OverrideFailureMessage(
-                $"{BridgePath} no longer starts suites through SuiteStartWatchdog (issue 448); restore the patch "
-                + "after a gdUnit4 addon update")
+                $"{BridgePath} no longer starts suites through SuiteStartWatchdog and MainThreadSuiteExecutor "
+                + "(issues 448, 526); restore the patch after a gdUnit4 addon update")
             .IsTrue();
     }
 

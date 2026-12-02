@@ -15,7 +15,8 @@ public static class PlayerWalker
     public const float ArrivalDistance = 0.25f;
     public const int MaxFramesPerWaypoint = 600;
 
-    public static async Task<WalkResult> WalkTo(CharacterBody3D player, Vector2 target, int maxFrames = MaxFramesPerWaypoint)
+    public static async Task<WalkResult> WalkTo(
+        CharacterBody3D player, Vector2 target, int maxFrames = MaxFramesPerWaypoint)
     {
         var minY = player.GlobalPosition.Y;
         var maxY = minY;

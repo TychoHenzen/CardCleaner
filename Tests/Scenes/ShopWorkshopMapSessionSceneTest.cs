@@ -213,7 +213,9 @@ public class ShopWorkshopMapSessionSceneTest
             .IsEqual(0);
     }
 
-    /// <summary>The scanned grid generator, asked for a <see cref="SmallGridSide"/> square map whatever the card.</summary>
+    /// <summary>
+    ///     The scanned grid generator, asked for a <see cref="SmallGridSide"/> square map whatever the card.
+    /// </summary>
     private sealed class SmallGridMapGenerator(IGridMapGenerator inner) : IGridMapGenerator
     {
         public Task<IGeneratedMap> GenerateAsync(

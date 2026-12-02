@@ -9,7 +9,7 @@ The `[Tool]` attribute causes Godot to execute scripts in the editor. **Only use
 
 **WHEN TO USE `[Tool]`:**
 - Resources with `[GlobalClass]` that are edited in the inspector
-- Nodes with editor preview features (e.g., `GeneratePreview` button)
+- Nodes with editor preview features (e.g., `SignBoard`, or the `Bake Layout` button of `WorkshopGrid`)
 - Editor plugins and custom inspectors
 
 **WHEN NOT TO USE `[Tool]`:**

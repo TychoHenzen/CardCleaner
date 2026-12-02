@@ -27,7 +27,8 @@ public class CardEffectSeedTest
     {
         var first = CardEffectSeed.For(new CardSignature().With(Element.Solidum, 0.7f).With(Element.Febris, -0.5f));
         var again = CardEffectSeed.For(new CardSignature().With(Element.Solidum, 0.7f).With(Element.Febris, -0.5f));
-        var other = CardEffectSeed.For(new CardSignature().With(Element.Solidum, 0.5f).With(Element.Febris, -0.3f).With(Element.Ordinem, 0.8f));
+        var other = CardEffectSeed.For(
+            new CardSignature().With(Element.Solidum, 0.5f).With(Element.Febris, -0.3f).With(Element.Ordinem, 0.8f));
 
         AssertThat(again).IsEqual(first);
         AssertThat(first).IsEqual(8634f);

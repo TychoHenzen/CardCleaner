@@ -1,5 +1,6 @@
-// Project patch to the vendored gdUnit4 addon (issue 448). Keep it, and its call in GdUnit4CSharpApi.ExecuteAsync,
-// when the addon is updated; docs/VENDORED_ADDONS.md names it and SuiteStartGuardTest fails without it.
+// Project patch to the vendored gdUnit4 addon (issues 448, 526). Keep it, and its call in
+// GdUnit4CSharpApi.ExecuteAsync, when the addon is updated; docs/VENDORED_ADDONS.md names it and SuiteStartGuardTest
+// fails without it.
 #pragma warning disable IDE1006
 namespace gdUnit4.addons.gdUnit4.src.dotnet;
 #pragma warning restore IDE1006
@@ -9,11 +10,13 @@ using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>
-///     Starts one C# test suite again when its start is lost.
+///     Starts one C# test suite again when it stays silent.
 ///     <para>
-///         gdUnit4.api awaits Godot's process_frame through a SignalAwaiter on a thread-pool thread. The awaiter is not
-///         thread-safe, so a suite can never start while the main loop runs (gdUnit4Net issue 397). The package keeps
-///         that code internal, so an attempt that stays silent is cancelled and the suite started again.
+///         The package awaited Godot's process_frame through a SignalAwaiter on a thread-pool thread, which is not
+///         thread-safe, so a suite could never start while the main loop ran (gdUnit4Net issue 397). Every attempt now
+///         starts on the main thread (MainThreadSuiteExecutor), so the pool race cannot lose a start. This stays as
+///         the bound for a suite that sends no event: an attempt that stays silent is cancelled and the suite started
+///         again.
 ///     </para>
 ///     <para>
 ///         The last attempt is awaited without a bound, so the runner's stall watchdog still reports a suite that

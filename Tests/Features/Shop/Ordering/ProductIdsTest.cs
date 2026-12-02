@@ -5,7 +5,9 @@ using CardCleaner.Scripts.Features.Shop.Ordering;
 
 namespace CardCleaner.Tests.Features.Shop.Ordering;
 
-/// <summary>Every kind of sealed product has a stable id, and the order catalog sells each kind under that id.</summary>
+/// <summary>
+///     Every kind of sealed product has a stable id, and the order catalog sells each kind under that id.
+/// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class ProductIdsTest

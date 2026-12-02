@@ -53,7 +53,9 @@ public class AssetManagerVendorPinTest
         AssertThat(differing.Length).OverrideFailureMessage(message).IsEqual(0);
     }
 
-    /// <summary>Godot writes a <c>.import</c> file beside each image it imports, and this repository ignores those.</summary>
+    /// <summary>
+    ///     Godot writes a <c>.import</c> file beside each image it imports, and this repository ignores those.
+    /// </summary>
     [TestCase]
     public static void TheAddonHoldsNoFileThePinLacks()
     {
@@ -69,7 +71,9 @@ public class AssetManagerVendorPinTest
         AssertThat(extra.Length).OverrideFailureMessage(message).IsEqual(0);
     }
 
-    /// <summary>SHA-256 of a file, with CRLF read as LF in a file holding no NUL byte, as <c>sync.mjs</c> hashes.</summary>
+    /// <summary>
+    ///     SHA-256 of a file, with CRLF read as LF in a file holding no NUL byte, as <c>sync.mjs</c> hashes.
+    /// </summary>
     private static string ContentHash(byte[] bytes)
     {
         var data = bytes;

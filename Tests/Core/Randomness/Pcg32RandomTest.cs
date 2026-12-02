@@ -18,11 +18,19 @@ public class Pcg32RandomTest
         foreach (var seed in Seeds)
         {
             Compare("Randi", seed, random => random.Randi(), random => random.Randi());
-            Compare("Randf", seed, random => BitConverter.SingleToInt32Bits(random.Randf()), random => BitConverter.SingleToInt32Bits(random.Randf()));
+            Compare("Randf", seed,
+                random => BitConverter.SingleToInt32Bits(random.Randf()),
+                random => BitConverter.SingleToInt32Bits(random.Randf()));
             Compare("RandiRange", seed, random => random.RandiRange(-5, 9), random => random.RandiRange(-5, 9));
-            Compare("RandiRangeFull", seed, random => random.RandiRange(int.MinValue, int.MaxValue), random => random.RandiRange(int.MinValue, int.MaxValue));
-            Compare("RandfRange", seed, random => BitConverter.SingleToInt32Bits(random.RandfRange(-2.5f, 7f)), random => BitConverter.SingleToInt32Bits(random.RandfRange(-2.5f, 7f)));
-            Compare("Randfn", seed, random => BitConverter.SingleToInt32Bits(random.Randfn(0f, 1f)), random => BitConverter.SingleToInt32Bits(random.Randfn(0f, 1f)));
+            Compare("RandiRangeFull", seed,
+                random => random.RandiRange(int.MinValue, int.MaxValue),
+                random => random.RandiRange(int.MinValue, int.MaxValue));
+            Compare("RandfRange", seed,
+                random => BitConverter.SingleToInt32Bits(random.RandfRange(-2.5f, 7f)),
+                random => BitConverter.SingleToInt32Bits(random.RandfRange(-2.5f, 7f)));
+            Compare("Randfn", seed,
+                random => BitConverter.SingleToInt32Bits(random.Randfn(0f, 1f)),
+                random => BitConverter.SingleToInt32Bits(random.Randfn(0f, 1f)));
         }
     }
 
@@ -39,7 +47,8 @@ public class Pcg32RandomTest
             var actualValue = actualDraw(actual);
             var expectedValue = expectedDraw(expected);
             if (!EqualityComparer<T>.Default.Equals(actualValue, expectedValue))
-                throw new InvalidOperationException($"{member} seed {seed} draw {draw}: expected {expectedValue}, actual {actualValue}");
+                throw new InvalidOperationException(
+                    $"{member} seed {seed} draw {draw}: expected {expectedValue}, actual {actualValue}");
         }
     }
 }

@@ -63,7 +63,8 @@ public class WorkshopCatalogTest
         var conveyor = _catalog.Items.Single(i => i.Id == "conveyor").Scene!.Instantiate<Node3D>();
         AddNode(conveyor);
 
-        AssertThat(conveyor.GetNodeOrNull("Belt")!.SceneFilePath).IsEqual("res://Scenes/Components/Conveyor_Straight.tscn");
+        AssertThat(conveyor.GetNodeOrNull("Belt")!.SceneFilePath)
+            .IsEqual("res://Scenes/Components/Conveyor_Straight.tscn");
     }
 
     [TestCase]

@@ -72,7 +72,8 @@ public partial class ViewportTextureSceneTest
     {
         const string text = "[sub_resource type=\"ViewportTexture\" id=\"T\"]\nresource_local_to_scene = true\n"
                             + "viewport_path = NodePath(\"V\")\n\n"
-                            + "[sub_resource type=\"StandardMaterial3D\" id=\"M\"]\nalbedo_texture = SubResource(\"T\")\n\n"
+                            + "[sub_resource type=\"StandardMaterial3D\" id=\"M\"]\n"
+                            + "albedo_texture = SubResource(\"T\")\n\n"
                             + "[sub_resource type=\"QuadMesh\" id=\"Q\"]\nresource_local_to_scene = true\n"
                             + "material = SubResource(\"M\")\n\n"
                             + "[sub_resource type=\"StandardMaterial3D\" id=\"Plain\"]\nshading_mode = 0\n\n"

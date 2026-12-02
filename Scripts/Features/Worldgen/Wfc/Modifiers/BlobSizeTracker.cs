@@ -25,7 +25,7 @@ public class BlobSizeTracker
 
     /// <summary>
     /// Initializes the tracker for a grid of the given size.
-    /// Must be called before RegisterCollapse.
+    /// RegisterCollapse initializes the tracker itself, from the grid it is given, when this was never called.
     /// </summary>
     public void Initialize(int width, int height)
     {

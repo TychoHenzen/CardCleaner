@@ -16,7 +16,7 @@ dotnet build
 dotnet test UnitTests
 
 # One unit test class
-dotnet test UnitTests --filter "FullyQualifiedName~CardSignatureTest"
+dotnet test UnitTests --filter "FullyQualifiedName~CardSignatureConstructionTest"
 
 # Pull-request tier: every gdUnit suite except the Daily ones, as CI runs on pull requests and pushes to master.
 # Run it while working on merging a pull request, not during development (Windows PowerShell 5.1 or PowerShell 7)
@@ -46,7 +46,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-InstallGodot
   `.gdignore`, so its files get no `.uid` sidecars, and `CardCleaner.csproj` leaves the folder out of the game.
 - **Pull request** (`Tests/` without the Daily suites, budget 5 minutes): the gdUnit suites inside Godot, run by
   `Run-GdUnit.ps1 -SkipDaily`. Run it while working on merging a pull request; CI runs it on every pull request and
-  push to `master`.
+  push to `master`. The budget is the runner's `Suite time: <n> s` line: every Godot test attempt, but not the build
+  or the import (their own `Build time:` and `Import time:` lines). On CI the non-Daily suites' own times
+  (`results.xml`) added up to 188 to 251 s in the four daily runs of 22 to 25 November 2026. On the dev machine,
+  three passing runs at below-normal priority on 2026-12-02 printed `Suite time:` 501, 446 and 452 s (median 452 s).
+  A slow run is not a stall: the watchdog stops Godot and names the suite only after 180 s without output.
 - **Daily**: a suite whose class carries `[TestCategory("Daily")]`. Benchmarks belong here, and so does a check that
   cannot be made fast without testing less. A slow suite first gets faster while checking the same thing (a smaller
   fixture, `FastClock` in `docs/TESTING.md`, one shared expensive setup); only when that fails does its class get
@@ -104,7 +108,12 @@ The project uses `.editorconfig` for code style enforcement with Godot-specific 
   - CA1051 disabled (allows public fields for `[Export]` attributes)
   - CA2000/CA1816 relaxed (Godot manages node lifecycle)
   - CA1031 lenient (game code exception handling)
-- **Tests/Addons**: Tests have relaxed null checking; addons folder has all analyzers disabled
+- **Tests/Addons**: Tests have relaxed null checking. Addon code is not exempt from analyzers: in `addons/**/*.cs`,
+  `.editorconfig`'s `dotnet_analyzer_diagnostic.severity = none` silences only the analyzer rules that nothing sets by
+  id. A rule set by id in the `[*.cs]` section (such as IDE0005 or IDE0051) or raised to a warning by `AnalysisLevel`
+  `8.0-recommended` in `CardCleaner.csproj` (such as CA1805 and CA1862) still runs in every addon a project compiles,
+  our own `addons/tile_editor` included, unless an addons section of `.editorconfig` turns that id off by name.
+  Compiler warnings (such as CS8602 and CS0618) are not analyzer rules, so the bulk setting never silences them.
 - **Unused usings**: the build reports an unused `using` as warning IDE0005 in our own code, because both project
   files set `GenerateDocumentationFile` (the compiler reports IDE0005 on a command-line build only while it parses XML
   comments), and `.editorconfig` turns IDE0005 off for the vendored `addons/asset_manager` and `addons/gdUnit4` only;
@@ -148,7 +157,7 @@ when a scene's `ext_resource` UID does not match its target.
 - Review remains read-only until the user explicitly accepts the findings or requests remediation.
 - `/complete-pr` owns the ready-to-merge check, merge, linked-issue confirmation, and remote branch deletion.
 
-Behavior is specified in `openspec/specs/`, which is tracked and grows as archived changes merge their specs into it.
+`openspec/` holds no tracked specs: git tracks only `openspec/config.yaml` and `openspec/.gdignore`.
 Change folders under `openspec/changes/` (archives included) are ignored local scratch and never a source of truth; the
 GitHub issue owns the plan. How-to and workflow guidance goes into the matching `docs/` file (see Where Notes Go),
 not into `openspec/`.

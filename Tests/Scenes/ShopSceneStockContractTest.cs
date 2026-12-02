@@ -101,7 +101,8 @@ public class ShopSceneStockContractTest
         foreach (var piece in pieces)
         {
             AssertThat(piece.GetNodeOrNull<CardShelf>(PlacedFurniture.ContentName)).IsNotNull();
-            AssertBool(FurniturePlacementModel.IsValid(piece.Item!.Footprint, piece.Pose, standing, FurnitureFloor.Shop))
+            AssertBool(FurniturePlacementModel.IsValid(
+                    piece.Item!.Footprint, piece.Pose, standing, FurnitureFloor.Shop))
                 .IsTrue();
             standing.Add(piece.Rect);
         }

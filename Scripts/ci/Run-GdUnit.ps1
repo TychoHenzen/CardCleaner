@@ -508,6 +508,16 @@ function Format-BuildFailure {
     return $shown -join [Environment]::NewLine
 }
 
+# Prints how long one phase of the run took, in whole seconds, on a line of its own: Build, Import (the check whether to
+# import, plus the import when it runs) and Suite (every Godot test attempt). CLAUDE.md's pull-request tier budget is
+# the Suite time line. Whole seconds print no decimal separator, so the line reads the same in every culture.
+function Write-PhaseTime {
+    param([string]$Phase, [Diagnostics.Stopwatch]$Clock)
+
+    $seconds = [int][Math]::Round($Clock.Elapsed.TotalSeconds)
+    Write-Host "$Phase time: $seconds s"
+}
+
 function Invoke-Build {
     param([string]$RepositoryRoot, [string]$ReportRoot)
 
@@ -800,9 +810,13 @@ if ($expected.Count -eq 0) {
 # After every argument check, so a mistyped -Suite removes nothing.
 Remove-OldReportFolders -ReportsRoot (Join-Path $repositoryRoot 'reports') -CurrentFolder $reportSegments[1] -Keep 10
 
+$buildClock = [Diagnostics.Stopwatch]::StartNew()
 Invoke-Build -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot
+Write-PhaseTime -Phase 'Build' -Clock $buildClock
+$importClock = [Diagnostics.Stopwatch]::StartNew()
 Invoke-ImportWhenChanged -GodotPath $godotPath -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot `
     -Force $ForceImport.IsPresent
+Write-PhaseTime -Phase 'Import' -Clock $importClock
 # Every test attempt keeps its user:// here (see Reset-UserDataSandbox); the import above ran with the real environment.
 $userDataRoot = Reset-UserDataSandbox -ReportRoot $reportRoot
 Write-Host ("Godot user data for the tests: $userDataRoot " +
@@ -832,82 +846,90 @@ $targets = if ($requested.Count -gt 0) { $expected } else { @('res://Tests') }
 $suiteResults = New-Object System.Collections.Generic.List[object]
 $attemptLogs = New-Object System.Collections.Generic.List[string]
 
-for ($attempt = 0; ; $attempt++) {
-    $suffix = if ($attempt -eq 0) { '' } else { ".resume$attempt" }
-    $stdoutPath = Join-Path $reportRoot "godot$suffix.stdout.log"
-    $attemptLogs.Add($stdoutPath)
-    $stderrPath = Join-Path $reportRoot "godot$suffix.stderr.log"
-    $suiteArguments = @($targets | ForEach-Object { '-a', $_ }) + @($skipped | ForEach-Object { '-i', $_ })
+# The suite time counts every Godot test attempt: Godot's start, suite discovery, the suites, and the stall wait before
+# a resume. finally prints it even when an interruption fails the run inside the loop.
+$suiteClock = [Diagnostics.Stopwatch]::StartNew()
+try {
+    for ($attempt = 0; ; $attempt++) {
+        $suffix = if ($attempt -eq 0) { '' } else { ".resume$attempt" }
+        $stdoutPath = Join-Path $reportRoot "godot$suffix.stdout.log"
+        $attemptLogs.Add($stdoutPath)
+        $stderrPath = Join-Path $reportRoot "godot$suffix.stderr.log"
+        $suiteArguments = @($targets | ForEach-Object { '-a', $_ }) + @($skipped | ForEach-Object { '-i', $_ })
 
-    $attemptStartedAt = [DateTime]::UtcNow
-    $run = Invoke-GodotWatched -GodotPath $godotPath -Arguments ($baseArguments + $suiteArguments) `
-        -WorkingDirectory $repositoryRoot -StdoutPath $stdoutPath -StderrPath $stderrPath -UserDataRoot $userDataRoot
-    $progress = Read-SuiteProgress -LogText (Read-SharedText -Path $stdoutPath)
-    foreach ($suite in $progress.Finished) {
-        [void]$finished.Add($suite)
-    }
-    foreach ($result in $progress.Results) {
-        Write-Host "Suite result: $($result.Suite) cases=$($result.Cases) errors=$($result.Errors) failures=$($result.Failures)"
-        $suiteResults.Add($result)
-    }
+        $attemptStartedAt = [DateTime]::UtcNow
+        $run = Invoke-GodotWatched -GodotPath $godotPath -Arguments ($baseArguments + $suiteArguments) `
+            -WorkingDirectory $repositoryRoot -StdoutPath $stdoutPath -StderrPath $stderrPath -UserDataRoot $userDataRoot
+        $progress = Read-SuiteProgress -LogText (Read-SharedText -Path $stdoutPath)
+        foreach ($suite in $progress.Finished) {
+            [void]$finished.Add($suite)
+        }
+        foreach ($result in $progress.Results) {
+            Write-Host "Suite result: $($result.Suite) cases=$($result.Cases) errors=$($result.Errors) failures=$($result.Failures)"
+            $suiteResults.Add($result)
+        }
 
-    $interruption = Get-Interruption -Run $run -ReportRoot $reportRoot -AttemptStartedAt $attemptStartedAt
-    if ($null -eq $interruption) {
-        $finalExitCode = $run.ExitCode
-        break
-    }
+        $interruption = Get-Interruption -Run $run -ReportRoot $reportRoot -AttemptStartedAt $attemptStartedAt
+        if ($null -eq $interruption) {
+            $finalExitCode = $run.ExitCode
+            break
+        }
 
-    # A killed or crashed Godot normally writes no results.xml (GdUnit writes it when the session shuts down), so the
-    # suites it finished are judged from their Statistics lines. A report it did write is still read below; counting a
-    # failure from both sources only matters when it is already non-zero.
-    $errors += $progress.Errors
-    $failures += $progress.Failures
-    $point = Get-InterruptionPoint -Progress $progress
-    $unfinished = Get-UnfinishedSuite -Progress $progress
-    $earlier = $null
-    if ($null -ne $unfinished -and $interruptedSuites.ContainsKey($unfinished)) {
-        $earlier = $interruptedSuites[$unfinished]
+        # A killed or crashed Godot normally writes no results.xml (GdUnit writes it when the session shuts down), so the
+        # suites it finished are judged from their Statistics lines. A report it did write is still read below; counting a
+        # failure from both sources only matters when it is already non-zero.
+        $errors += $progress.Errors
+        $failures += $progress.Failures
+        $point = Get-InterruptionPoint -Progress $progress
+        $unfinished = Get-UnfinishedSuite -Progress $progress
+        $earlier = $null
+        if ($null -ne $unfinished -and $interruptedSuites.ContainsKey($unfinished)) {
+            $earlier = $interruptedSuites[$unfinished]
+        }
+        $formatArgs = @{
+            Cause = $interruption
+            Point = $point
+            LastResult = $progress.LastResultLine
+            Earlier = $earlier
+            Suite = $unfinished
+        }
+        $formatted = Format-Interruption @formatArgs
+        Write-Warning $formatted.Warning
+        $interruptions.Add($formatted)
+        # Written before any of the throws below, so the interruption that fails a run is recorded too. [IO.File] writes
+        # the same bytes under Windows PowerShell 5.1 and PowerShell 7.
+        $markerLine = "$($formatted.Entry) (logs: $(Split-Path -Leaf $stdoutPath), $(Split-Path -Leaf $stderrPath))"
+        [IO.File]::AppendAllText($interruptionMarker, $markerLine + [Environment]::NewLine)
+        $lastInterruption = $formatted.Entry
+        if ($null -ne $formatted.Repeat) {
+            throw "$($formatted.Repeat); see $stdoutPath"
+        }
+        if ($null -ne $unfinished) {
+            $interruptedSuites[$unfinished] = $formatted
+        }
+        # A resume that finishes no suite is not converging, whether it is interrupted in a suite, between suites or at
+        # startup.
+        if ($attempt -gt 0 -and $progress.Finished.Count -eq 0) {
+            throw ("GdUnit $($formatted.ResumeVerb) $point again after resuming, without finishing any suite " +
+                "(last finished: $lastFinished); see $stdoutPath")
+        }
+        if ($progress.Finished.Count -gt 0) {
+            $lastFinished = $progress.Finished[$progress.Finished.Count - 1]
+        }
+        if ($attempt -ge $MaxResumes) {
+            $count = $interruptions.Count
+            throw "GdUnit was interrupted $count times (limit $MaxResumes resumes); last interruption: $lastInterruption"
+        }
+        $pending = @($expected | Where-Object { -not $finished.Contains($_) })
+        if ($pending.Count -eq 0) {
+            break
+        }
+        $targets = Get-ResumeTargets -Pending $pending -AllSuites $allSuites
+        Write-Host "Resuming with $($pending.Count) unfinished suite(s): $($targets -join ' ')"
     }
-    $formatArgs = @{
-        Cause = $interruption
-        Point = $point
-        LastResult = $progress.LastResultLine
-        Earlier = $earlier
-        Suite = $unfinished
-    }
-    $formatted = Format-Interruption @formatArgs
-    Write-Warning $formatted.Warning
-    $interruptions.Add($formatted)
-    # Written before any of the throws below, so the interruption that fails a run is recorded too. [IO.File] writes
-    # the same bytes under Windows PowerShell 5.1 and PowerShell 7.
-    $markerLine = "$($formatted.Entry) (logs: $(Split-Path -Leaf $stdoutPath), $(Split-Path -Leaf $stderrPath))"
-    [IO.File]::AppendAllText($interruptionMarker, $markerLine + [Environment]::NewLine)
-    $lastInterruption = $formatted.Entry
-    if ($null -ne $formatted.Repeat) {
-        throw "$($formatted.Repeat); see $stdoutPath"
-    }
-    if ($null -ne $unfinished) {
-        $interruptedSuites[$unfinished] = $formatted
-    }
-    # A resume that finishes no suite is not converging, whether it is interrupted in a suite, between suites or at
-    # startup.
-    if ($attempt -gt 0 -and $progress.Finished.Count -eq 0) {
-        throw ("GdUnit $($formatted.ResumeVerb) $point again after resuming, without finishing any suite " +
-            "(last finished: $lastFinished); see $stdoutPath")
-    }
-    if ($progress.Finished.Count -gt 0) {
-        $lastFinished = $progress.Finished[$progress.Finished.Count - 1]
-    }
-    if ($attempt -ge $MaxResumes) {
-        $count = $interruptions.Count
-        throw "GdUnit was interrupted $count times (limit $MaxResumes resumes); last interruption: $lastInterruption"
-    }
-    $pending = @($expected | Where-Object { -not $finished.Contains($_) })
-    if ($pending.Count -eq 0) {
-        break
-    }
-    $targets = Get-ResumeTargets -Pending $pending -AllSuites $allSuites
-    Write-Host "Resuming with $($pending.Count) unfinished suite(s): $($targets -join ' ')"
+}
+finally {
+    Write-PhaseTime -Phase 'Suite' -Clock $suiteClock
 }
 
 foreach ($gateLine in (Get-GateLines -StdoutPaths $attemptLogs.ToArray())) {

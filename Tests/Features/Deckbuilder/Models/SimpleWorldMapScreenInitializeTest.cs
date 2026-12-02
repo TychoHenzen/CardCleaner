@@ -27,9 +27,6 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Models;
 [RequireGodotRuntime]
 public class SimpleWorldMapScreenInitializeTest
 {
-    // Frames to wait for the map, which generates off the main thread.
-    private const int FrameBudget = 300;
-
     private static readonly float[] SeedValues = { 0.5f, -0.3f, 0.8f, 0f, 0f, 0f, 0f, 0f };
     private static readonly IMapGenerator MeshGenerator = MeshMapGeneratorFixture.Create(2);
 
@@ -116,7 +113,7 @@ public class SimpleWorldMapScreenInitializeTest
 
         // The irregular generator gives a real map that is not a grid map.
         screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), new[] { new CardSignature() }, MeshGenerator);
-        await BoundedWait.ProcessFramesUntil(() => _states.Contains(SessionState.WaitingForCards), FrameBudget);
+        await BoundedWait.Expect(() => _states.Contains(SessionState.WaitingForCards), "the session to end");
 
         AssertThat(_states).Contains(SessionState.GeneratingMap, SessionState.WaitingForCards);
         AssertThat(_states).NotContains(SessionState.Exploring);

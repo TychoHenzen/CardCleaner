@@ -3,8 +3,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Models;
-using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -21,7 +19,6 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 public class IrregularWorldMapScreenEnemyFogTest
 {
     private const int EnemyZIndex = 80;
-    private const int MapFrameBudget = 300;
 
     private static readonly IrregularMeshNs.MeshMapGenerator Generator = MeshMapGeneratorFixture.Create(4);
 
@@ -35,11 +32,7 @@ public class IrregularWorldMapScreenEnemyFogTest
     [BeforeTest]
     public async Task Setup()
     {
-        TestServices.Reset();
-        TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
-        var session = TestServices.CreateGameSession();
-        TestServices.Container.RegisterSingleton<IGameSessionService>(session);
-        AddNode(session);
+        var session = MeshMapGeneratorFixture.AddScreenSession();
 
         var viewport = new SubViewport { Name = "Viewport" };
         _screen = new IrregularMeshNs.IrregularWorldMapScreen { Viewport = viewport, FogOfWarEnabled = true };
@@ -48,10 +41,10 @@ public class IrregularWorldMapScreenEnemyFogTest
         await ISceneRunner.SyncProcessFrame;
 
         _screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), Abilities, Generator);
-        await BoundedWait.ProcessFramesUntil(() => _screen.IsInitialized, MapFrameBudget);
+        var timeout = await BoundedWait.Until(() => _screen.IsInitialized, MeshMapGeneratorFixture.MapShows);
 
         session.ResetSession();
-        AssertBool(_screen.IsInitialized).IsTrue();
+        AssertThat(timeout).OverrideFailureMessage(timeout ?? MeshMapGeneratorFixture.MapShows).IsNull();
         _screen.FogOfWar!.Reset();
     }
 

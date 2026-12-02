@@ -29,9 +29,6 @@ namespace CardCleaner.Tests.Scenes;
 [RequireGodotRuntime]
 public class ShopWorkshopRealServicesSceneTest
 {
-    // Frames to wait for the explorer's first step once the map is up; a step takes a fraction of a second.
-    private const int FirstStepFrameBudget = 300;
-
     private SceneTree _tree = null!;
     private Node? _previousScene;
     private Node3D _shop = null!;
@@ -121,7 +118,7 @@ public class ShopWorkshopRealServicesSceneTest
 
         button.Interact();
         AssertBool(toggle.Enabled).IsFalse();
-        await BoundedWait.ProcessFramesUntil(() => steps != 0, FirstStepFrameBudget);
+        await BoundedWait.Expect(() => steps != 0, "the explorer's first step on the irregular map");
 
         AssertBool(screen.Visible).IsTrue();
         AssertBool(screen.IsInitialized).IsTrue();
