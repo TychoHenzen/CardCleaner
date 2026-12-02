@@ -15,15 +15,34 @@ public class VariationGroupCollection
     private readonly Dictionary<string, string> _tileToBase = new();
 
     /// <summary>
-    /// Adds a variation group to the collection.
+    /// Adds a variation group to the collection. A group already held under the same base name is replaced, and a
+    /// tile id that only the replaced group listed is no longer found by <see cref="FindGroupContaining"/>.
     /// </summary>
     public void AddGroup(VariationGroup group)
     {
+        if (_groupsByBase.TryGetValue(group.BaseName, out var replaced))
+        {
+            ForgetTilesOf(replaced);
+        }
+
         _groupsByBase[group.BaseName] = group;
 
         foreach (var variant in group.Variants)
         {
             _tileToBase[variant.TileId] = group.BaseName;
+        }
+    }
+
+    private void ForgetTilesOf(VariationGroup replaced)
+    {
+        foreach (var variant in replaced.Variants)
+        {
+            // ASSUMPTION (Low): a tile id that a group under another base name took over stays with that group,
+            // which lists it; production gives each tile id one base name (VariationGroupBuilder).
+            if (_tileToBase.GetValueOrDefault(variant.TileId) == replaced.BaseName)
+            {
+                _tileToBase.Remove(variant.TileId);
+            }
         }
     }
 
