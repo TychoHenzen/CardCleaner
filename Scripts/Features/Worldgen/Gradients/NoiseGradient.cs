@@ -9,9 +9,10 @@ namespace CardCleaner.Scripts.Features.Worldgen;
 internal class NoiseGradient(Func<int, float, INoiseSource> noiseSourceFactory) : BaselineGradient
 {
     public CardSignature BaseSignature { get; set; }
-    public float NoiseScale { get; set; } = 0.1f;
+    // The first sample builds the noise source from NoiseScale and NoiseSeed, so both are set at construction only.
+    public float NoiseScale { get; init; } = 0.1f;
     public float NoiseStrength { get; set; } = 0.3f;
-    public int NoiseSeed { get; set; } = 42;
+    public int NoiseSeed { get; init; } = 42;
 
     private INoiseSource? _noise;
 
