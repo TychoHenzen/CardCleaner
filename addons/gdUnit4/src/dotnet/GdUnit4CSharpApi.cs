@@ -140,10 +140,11 @@ public partial class GdUnit4CSharpApi : RefCounted
             var suite = testSuiteNodes[0].ManagedType;
             var callbacks = SuiteStartReports(suite, listener);
 
-            // Project patch (issue 448): the bridge runs through SuiteStartWatchdog, which starts a suite again when
-            // the package's off-main-thread SignalAwaiter loses its start (gdUnit4Net issue 397).
+            // Project patch (issues 448, 526): MainThreadSuiteExecutor starts each suite on the main thread, where the
+            // package's own bridge starts it in Task.Run and a suite's constructor, hooks and first cases can stay on
+            // a pool thread. SuiteStartWatchdog still bounds a suite that stays silent and starts it again.
             SuiteStartWatchdog.Run<Variant>(
-                    (receive, token) => GdUnit4NetApiGodotBridge.ExecuteAsync(
+                    (receive, token) => MainThreadSuiteExecutor.ExecuteAsync(
                         testSuiteNodes, Callable.From(receive), token),
                     callbacks,
                     SuiteStartWatchdog.DefaultPolicy,
