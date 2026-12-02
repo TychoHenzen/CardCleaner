@@ -10,9 +10,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace CardCleaner.Tests.Architecture.DependencyGate;
 
 /// <summary>
-/// Builds the class graph of the script sources with one Roslyn compilation (#240 requirements 1 to 3). Addon sources
-/// compile alongside so their names bind, but only script types become nodes. Godot's source generators do not run,
-/// so members that only a generator declares (signal helpers) bind to nothing and add no edge.
+/// Builds the class graph of the script sources with one Roslyn compilation (#240 requirements 1 to 3). Addons and
+/// Godot's generated files compile alongside, bind their names and members, and never become nodes.
 /// </summary>
 internal static class ClassGraphExtractor
 {
