@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Card.Components;
@@ -8,7 +7,6 @@ using CardCleaner.Scripts.Features.Deckbuilder.Controllers;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
@@ -30,9 +28,9 @@ public class DeckBuilderControllerIrregularMapTest
     private DeckBuilderController _controller = null!;
     private IrregularWorldMapScreen? _screen;
     private FakeGameSession _session = null!;
-    private IMapGenerator _generator = null!;
+    private IMeshMapGenerator _generator = null!;
 
-    // The cabinet needs a registered map pipeline to start; the fake session never runs its generators.
+    // The cabinet needs a registered irregular generator to start; the fake session never runs it.
     [BeforeTest]
     public void RegisterServices()
     {
@@ -40,8 +38,7 @@ public class DeckBuilderControllerIrregularMapTest
         _session = new FakeGameSession();
         _generator = MeshMapGeneratorFixture.Pending();
         TestServices.Container.RegisterSingleton<IGameSessionService>(_session);
-        TestServices.Container.RegisterSingleton<IMapPipeline>(
-            new TestMapPipeline(MeshMapGeneratorFixture.Pending(), _generator));
+        TestServices.Container.RegisterSingleton<IMeshMapGenerator>(_generator);
     }
 
     [AfterTest]
@@ -130,7 +127,7 @@ public class DeckBuilderControllerIrregularMapTest
     }
 
     [TestCase]
-    public async Task ActivatingStartsTheSessionWithThePipelinesIrregularGenerator()
+    public async Task ActivatingStartsTheSessionWithTheRegisteredIrregularGenerator()
     {
         await StartSession();
 

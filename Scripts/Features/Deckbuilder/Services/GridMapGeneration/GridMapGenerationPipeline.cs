@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using Godot;
 
@@ -15,14 +17,14 @@ internal sealed class GridMapGenerationPipeline
     internal const string PassableTilesScope = "PassableTileCollection";
 
     /// <summary>
-    /// Each profiler scope GenerateTerrain opens, with its share of a whole generation's progress. The shares add up
-    /// to 0.95, because MapPipeline reports 1.0 once the player start and the enemies are placed.
+    /// Each profiler scope GenerateMap opens, with its share of a whole generation's progress. The shares add up to
+    /// 1.0, so a generation that finishes has reported 1.0.
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, float> ProgressWeights = new Dictionary<string, float>
     {
         [VariantSelectionScope] = 0.05f,
         [BiomeMapBuildScope] = 0.10f,
-        [TwoPhaseWfcScope] = 0.75f,
+        [TwoPhaseWfcScope] = 0.80f,
         [PassableTilesScope] = 0.05f
     };
 
@@ -47,7 +49,7 @@ internal sealed class GridMapGenerationPipeline
     }
 
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during a WFC solve.</exception>
-    public SimpleMapData GenerateTerrain(Vector2I size, CancellationToken cancellationToken = default)
+    public SimpleMapData GenerateMap(Vector2I size, CancellationToken cancellationToken = default)
     {
         var variants = SelectVariants();
         var biomeMap = BuildBiomeMap(size);
@@ -66,7 +68,11 @@ internal sealed class GridMapGenerationPipeline
             PerGenerationGroupVariants = variants.PerGenerationGroupVariants
         };
 
-        ILog.Print($"Grid terrain generated: {size.X}x{size.Y}, {passableTiles.Count} passable tiles");
+        PlacePopulation(map);
+
+        ILog.Print(
+            $"Map generated: {size.X}x{size.Y}, {passableTiles.Count} passable tiles, player at {map.PlayerStart}, " +
+            $"{map.EnemyPositions.Count} enemies");
         GridMapDiagnostics.ValidateSpatialCoherence(finalTileIds, size);
 
         return map;
@@ -132,6 +138,16 @@ internal sealed class GridMapGenerationPipeline
         return tile?.IsPassable ?? false;
     }
 
+    // The start and the enemies come from the rule both map kinds share, drawn after the terrain from the same
+    // RNG, so the terrain of a seed does not change.
+    private void PlacePopulation(SimpleMapData map)
+    {
+        var grid = new RegularGridMapData(map);
+        var placement = MapPopulation.Place(grid, _context.Rng);
+        map.PlayerStart = grid.CellIdToPosition(placement.PlayerStartCell);
+        map.EnemyPositions = placement.EnemyCells.Select(grid.CellIdToPosition).ToList();
+    }
+
     private Dictionary<string, int> SelectPerGenerationVariants()
     {
         var variants = new Dictionary<string, int>();
@@ -167,7 +183,7 @@ internal sealed class GridMapGenerationPipeline
             {
                 selected[group.BaseName] = selectedTileId;
                 ILog.Print(
-                    $"[GridTerrain] Selected '{selectedTileId}' for variation group " +
+                    $"[GridMapGenerator] Selected '{selectedTileId}' for variation group " +
                     $"'{group.BaseName}'");
             }
         }

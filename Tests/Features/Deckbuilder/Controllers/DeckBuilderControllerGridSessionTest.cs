@@ -1,4 +1,7 @@
+using System;
+using System.Threading;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
@@ -6,9 +9,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Controllers;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Core.Enumeration;
-using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
 
@@ -36,8 +37,7 @@ public class DeckBuilderControllerGridSessionTest
         TestServices.Reset();
         _session = new FakeGameSession();
         TestServices.Container.RegisterSingleton<IGameSessionService>(_session);
-        TestServices.Container.RegisterSingleton<IMapPipeline>(
-            new TestMapPipeline(MeshMapGeneratorFixture.Pending(), MeshMapGeneratorFixture.Pending()));
+        TestServices.Container.RegisterSingleton<IGridMapGenerator>(new PendingGridGenerator());
 
         _abilitySlot = CreateSlot("AbilitySlot");
         _mapSlot = CreateSlot("MapSlot");
@@ -130,5 +130,14 @@ public class DeckBuilderControllerGridSessionTest
         slot.Area.EmitSignal(Area3D.SignalName.BodyEntered, card);
         await ISceneRunner.SyncProcessFrame;
         await ISceneRunner.SyncProcessFrame;
+    }
+
+    /// <summary>A grid generator whose map never arrives; the controller only needs one registered.</summary>
+    private sealed class PendingGridGenerator : IGridMapGenerator
+    {
+        public Task<IGeneratedMap> GenerateAsync(
+            MapGenerationConfig config,
+            IProgress<float>? progress = null,
+            CancellationToken cancellationToken = default) => new TaskCompletionSource<IGeneratedMap>().Task;
     }
 }

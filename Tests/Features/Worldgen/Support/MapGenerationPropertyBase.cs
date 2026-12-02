@@ -1,14 +1,12 @@
 using System;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Tests.Core.PropertyTesting;
 using CardCleaner.Tests.Core.PropertyTesting.Generators;
 using CardCleaner.Tests.Mocks;
-using CardCleaner.Tests.TestUtilities;
 using FsCheck;
 using CardCleaner.Scripts.Core.Randomness;
 
@@ -75,7 +73,7 @@ public abstract class MapGenerationPropertyBase : PropertyTestBase
         var rng = RandomSources.Create(request.RngSeed);
         var gradient = new ConstantSignatureGradient(signature);
         var biomeProvider = BiomeMaps.Create(_registry.ToBiomeSet(), gradient.GetSignatureAt, request.Size);
-        var generator = GridTerrainPhase.CreatePipeline(rng, biomeProvider, _tileRegistry.ToCatalogData());
-        return generator.GeneratePopulated(request.Size, rng);
+        var generator = GridMapGenerator.CreatePipeline(rng, biomeProvider, _tileRegistry.ToCatalogData());
+        return generator.GenerateMap(request.Size);
     }
 }

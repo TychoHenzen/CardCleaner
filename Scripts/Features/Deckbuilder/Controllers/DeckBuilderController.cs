@@ -4,7 +4,6 @@ using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Controllers;
@@ -18,7 +17,8 @@ public partial class DeckBuilderController : Node, IDependent
     private const MapGenerationType DefaultMapType = MapGenerationType.RegularGrid;
 
     private IGameSessionService? _gameSession;
-    private IMapPipeline? _pipeline;
+    private IGridMapGenerator? _gridGenerator;
+    private IMeshMapGenerator? _meshGenerator;
     private IServiceResolver? _services;
     private readonly CabinetCycle _cycle = new();
 
@@ -89,8 +89,9 @@ public partial class DeckBuilderController : Node, IDependent
             gameSession.StateChanged += OnSessionStateChanged;
         });
 
-        // Holds each kind's generator, handed to the session when a session of that kind starts
-        _services.Get<IMapPipeline>(pipeline => _pipeline = pipeline);
+        // Each kind's generator, handed to the session when a session of that kind starts
+        _services.Get<IGridMapGenerator>(generator => _gridGenerator = generator);
+        _services.Get<IMeshMapGenerator>(generator => _meshGenerator = generator);
     }
 
     public override void _ExitTree()
@@ -210,7 +211,7 @@ public partial class DeckBuilderController : Node, IDependent
         }
 
         var refusal = CabinetCycle.StartRefusal(MapType, AbilityDeckSlot.HasCards && MapCardSlot.HasCard,
-            IrregularMapScreen != null, _pipeline != null);
+            IrregularMapScreen != null, _gridGenerator != null, _meshGenerator != null);
         if (refusal != null)
         {
             ILog.Error(refusal);
@@ -235,11 +236,11 @@ public partial class DeckBuilderController : Node, IDependent
         switch (kind)
         {
             case MapGenerationType.RegularGrid:
-                WorldTileMapScreenScene.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _pipeline!.Grid);
+                WorldTileMapScreenScene.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _gridGenerator!);
                 break;
 
             case MapGenerationType.IrregularMesh:
-                IrregularMapScreen.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _pipeline!.Irregular);
+                IrregularMapScreen.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _meshGenerator!);
                 break;
         }
 

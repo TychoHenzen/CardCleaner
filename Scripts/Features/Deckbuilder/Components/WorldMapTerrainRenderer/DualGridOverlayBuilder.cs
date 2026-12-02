@@ -27,7 +27,7 @@ internal sealed class DualGridOverlayBuilder
     /// </summary>
     public static string ResolveDefaultPassableTileId(ITileRegistry registry)
     {
-        // ASSUMPTION: this is the id GridTerrainPhase handed to the generation context (metadata default, else
+        // ASSUMPTION: this is the id GridMapGenerator handed to the generation context (metadata default, else
         // "floor"), so the renderer fills the same base tiles the generator filled.
         return registry is ITileMetadataProvider metadata
             ? metadata.GetDefaultPassableTileId() ?? "floor"

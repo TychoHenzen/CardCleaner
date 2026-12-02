@@ -32,7 +32,7 @@ public class IrregularWorldMapScreenTest
     // Game time runs this many times real time while the explorer moves (FastClock).
     private const int MoveClockFactor = 4;
 
-    private static readonly IMapGenerator SmallGenerator = MeshMapGeneratorFixture.Create(2);
+    private static readonly IrregularMeshNs.MeshMapGenerator SmallGenerator = MeshMapGeneratorFixture.Create(2);
 
     private static readonly CardSignature[] Abilities =
     {

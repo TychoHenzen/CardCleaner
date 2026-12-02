@@ -21,7 +21,7 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 [RequireGodotRuntime]
 public class IrregularWorldMapScreenSessionTest
 {
-    private static readonly IMapGenerator SmallGenerator = MeshMapGeneratorFixture.Create(2);
+    private static readonly IrregularMeshNs.MeshMapGenerator SmallGenerator = MeshMapGeneratorFixture.Create(2);
 
     private static readonly CardSignature[] Abilities =
     {

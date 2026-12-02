@@ -3,20 +3,31 @@ using System.Threading;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Services;
+using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
+using CardCleaner.Scripts.Core.Randomness;
+using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
-/// <summary>The grid map's generator: the shared map pipeline over <see cref="GridTerrainPhase"/>.</summary>
+/// <summary>
+/// Generates the grid map: variants, biomes from a gradient over the seed cards, WFC terrain with hard constraints
+/// (2x2 window, adjacency rules), then the player start and the enemies. Runs off the main thread, reports progress
+/// at the pipeline's phase boundaries (reaching 1.0 when done). Once the token is cancelled it stops at the next
+/// boundary, and a running WFC solve stops within one collapsed cell.
+/// </summary>
 [Service(typeof(IGridMapGenerator))]
 public sealed class GridMapGenerator : IGridMapGenerator
 {
-    private readonly IMapGenerator _generator;
+    private readonly ITileCatalog _tiles;
+    private readonly BiomeSet _biomes;
+    private readonly TransitionPairs _transitionPairs;
+    private readonly IWfcMapGeneratorFactory _wfcFactory;
 
     public GridMapGenerator(
         ITileCatalog tiles,
@@ -24,14 +35,87 @@ public sealed class GridMapGenerator : IGridMapGenerator
         TransitionPairs transitionPairs,
         IWfcMapGeneratorFactory wfcFactory)
     {
-        _generator = MapPipeline.GeneratorFor(new GridTerrainPhase(tiles, biomes, transitionPairs, wfcFactory));
+        ArgumentNullException.ThrowIfNull(tiles);
+        ArgumentNullException.ThrowIfNull(biomes);
+        ArgumentNullException.ThrowIfNull(transitionPairs);
+        ArgumentNullException.ThrowIfNull(wfcFactory);
+        _tiles = tiles;
+        _biomes = biomes;
+        _transitionPairs = transitionPairs;
+        _wfcFactory = wfcFactory;
     }
 
     /// <inheritdoc />
     /// <exception cref="MapGenerationCancelledException">Thrown when the token is cancelled.</exception>
-    public Task<IGeneratedMap> GenerateAsync(
+    public async Task<IGeneratedMap> GenerateAsync(
         MapGenerationConfig config,
         IProgress<float>? progress = null,
-        CancellationToken cancellationToken = default) =>
-        _generator.GenerateAsync(config, progress, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        // Everything is built per call from the seed. One RNG is drawn in the order GridMapGenerationPipeline's
+        // GenerateMap fixes (variants, the gradient while the biome map is built, terrain, the start, the enemies),
+        // so the same seed and cards always give the same map.
+        var rng = RandomSources.Create(config.Seed);
+        var gradient = Gradients.FromCards(config.MapSeeds, rng);
+        var biomeProvider = BiomeMaps.Create(
+            _biomes,
+            gradient.GetSignatureAt,
+            config.Size,
+            _tiles.GetDefaultPassableTileId(),
+            _tiles.GetDefaultSolidTileId());
+        var wfcGenerator = _wfcFactory.Create(_transitionPairs.Pairs, _tiles);
+        var pipeline = CreatePipeline(
+            rng, biomeProvider, _tiles, wfcGenerator, _biomes, gradient);
+        pipeline.SetProfiler(new CancellableProgressProfiler(
+            progress, GridMapGenerationPipeline.ProgressWeights, cancellationToken));
+
+        SimpleMapData map;
+        try
+        {
+            map = await Task.Run(() => pipeline.GenerateMap(config.Size, cancellationToken), cancellationToken);
+        }
+        catch (OperationCanceledException ex)
+        {
+            throw new MapGenerationCancelledException("Map generation was cancelled by user", ex);
+        }
+
+        biomeProvider.LogBiomeStats();
+        ILog.Print($"Grid map generated: {config.Size.X}x{config.Size.Y}, {map.EnemyPositions.Count} enemies");
+        return new SimpleGeneratedMap(map);
+    }
+
+    /// <summary>
+    /// Builds the generation pipeline over one RNG. Tests use it to run the pipeline with their own biome provider,
+    /// WFC generator or gradient.
+    /// </summary>
+    internal static GridMapGenerationPipeline CreatePipeline(
+        IRandom rng,
+        IBiomeProvider biomeProvider,
+        ITileCatalog tiles,
+        IWfcMapGenerator? wfcGenerator = null,
+        BiomeSet? biomes = null,
+        BaselineGradient? gradient = null)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        ArgumentNullException.ThrowIfNull(biomeProvider);
+        ArgumentNullException.ThrowIfNull(tiles);
+
+        Func<Vector2I, Vector2I, CardSignature>? signatureAt = null;
+        if (gradient != null)
+            signatureAt = gradient.GetSignatureAt;
+
+        return new GridMapGenerationPipeline(new GridMapGenerationContext
+        {
+            Rng = rng,
+            BiomeProvider = biomeProvider,
+            Tiles = tiles,
+            WfcGenerator = wfcGenerator,
+            Biomes = biomes,
+            SignatureAt = signatureAt,
+            DefaultPassableTileId = tiles.GetDefaultPassableTileId() ?? "floor",
+            DefaultSolidTileId = tiles.GetDefaultSolidTileId() ?? "wall"
+        });
+    }
 }

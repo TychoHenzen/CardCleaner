@@ -10,8 +10,8 @@ namespace CardCleaner.Scripts.Core.Interfaces;
 public class MapGenerationConfig
 {
     /// <summary>
-    /// Size of the map. For grid maps, this is the exact size. The irregular form does not read it: its ring count
-    /// is fixed when its terrain phase is built.
+    /// Size of the map. For grid maps, this is the exact size. The mesh generator does not read it: its ring count
+    /// is fixed when the generator is built.
     /// </summary>
     public Vector2I Size { get; init; }
 

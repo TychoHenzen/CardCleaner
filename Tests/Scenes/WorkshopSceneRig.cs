@@ -12,7 +12,6 @@ using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Tests.Features.Shop;
 using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 using CardCleaner.Tests.TestUtilities.Helpers;
@@ -80,7 +79,7 @@ public sealed class WorkshopSceneRig
         ));
         // The grid screen renders with the app's shared transition resolver, as the composition root registers it.
         TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
-        TestServices.Container.RegisterSingleton<IMapPipeline>(MeshMapGeneratorFixture.Pipeline(SmallMeshRings));
+        TestServices.Container.RegisterSingleton<IMeshMapGenerator>(MeshMapGeneratorFixture.Create(SmallMeshRings));
         TestServices.Container.RegisterSingleton<IGameSessionService>(
             rig.Workshop.GetNode<GameSessionService>("GameSessionService"));
 

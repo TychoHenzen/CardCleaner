@@ -6,7 +6,6 @@ using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -18,8 +17,14 @@ using CardCleaner.Tests.TestUtilities;
 namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 
 /// <summary>
-/// Pins the grid map of one seed and two cards, built from one RNG as GridTerrainPhase and the shared placement
-/// build it. A grid WFC refactor must keep GridGolden: since master 17e3c3f only placement changes have moved it.
+/// Pins the Deckbuilder grid map that GridMapGenerator produces for one fixed seed and two fixed cards.
+/// The map is built in the same order GridMapGenerator.GenerateAsync uses, with one shared RNG, minus the
+/// async wrapper and its progress profiler. A refactor of the grid WFC path must reproduce this fingerprint
+/// exactly. The golden value was recorded on master 17e3c3f, before any refactor, and recorded again in #256 when
+/// the start and the enemies moved to MapPopulation (drawn after the terrain from the same RNG, so only the start
+/// and enemies lines changed; GridMapGolden.txt shows the same for its map). It was recorded a third time when
+/// nearer cells stopped supplying a third enemy: no cell of this 16 x 12 map is 12.5 cells from its start, so it now
+/// gets 2 enemies.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -42,12 +47,12 @@ public class WfcGridFingerprintTest
         var wfcGenerator = new WfcMapGenerator(
             new WfcAdjacencyRules(transitionPairs),
             TileCatalogData.From(tileRegistry));
-        var generator = GridTerrainPhase.CreatePipeline(
+        var generator = GridMapGenerator.CreatePipeline(
             rng, biomeProvider, TileCatalogData.From(tileRegistry), wfcGenerator, biomeRegistry.ToBiomeSet(), gradient);
 
-        // ASSUMPTION: the progress and cancellation profiler that GridTerrainPhase.Build installs
-        // does not change the map, so the pin runs the pipeline with the default profiler.
-        var map = generator.GeneratePopulated(GridSize, rng);
+        // ASSUMPTION: the progress and cancellation profiler that GridMapGenerator.GenerateAsync installs
+        // does not change the map, so the pin runs GenerateMap with the default profiler.
+        var map = generator.GenerateMap(GridSize);
 
         // ASSUMPTION: the default biomes load in the test process, so the closest-biome lookup never
         // reaches the fallback biome, whose tile pools are empty because no ITileMetadataProvider is passed.

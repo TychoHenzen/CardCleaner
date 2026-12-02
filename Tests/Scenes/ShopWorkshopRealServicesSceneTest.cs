@@ -10,7 +10,6 @@ using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Tests.Features.Shop;
 using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 using CardCleaner.Tests.TestUtilities;
@@ -49,8 +48,8 @@ public class ShopWorkshopRealServicesSceneTest
             new CompiledAtlasSource()
         ));
         TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
-        TestServices.Container.RegisterSingleton<IMapPipeline>(
-            MeshMapGeneratorFixture.Pipeline(WorkshopSceneRig.SmallMeshRings));
+        TestServices.Container.RegisterSingleton<IMeshMapGenerator>(
+            MeshMapGeneratorFixture.Create(WorkshopSceneRig.SmallMeshRings));
 
         _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         _tree.Root.AddChild(_shop);

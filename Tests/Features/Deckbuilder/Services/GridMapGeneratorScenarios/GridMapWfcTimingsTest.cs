@@ -6,6 +6,7 @@ using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
@@ -36,13 +37,13 @@ public class GridMapWfcTimingsTest
     public static void PipelineRecordsEachWfcStepOncePerPhaseAndOpensOnlyItsOwnScopes()
     {
         var setup = new WfcSetup();
-        var pipeline = GridTerrainPhase.CreatePipeline(
+        var pipeline = GridMapGenerator.CreatePipeline(
             setup.Rng, setup.BiomeProvider, TileCatalogData.From(setup.TileRegistry),
             setup.WfcGenerator, setup.BiomeRegistry.ToBiomeSet(), setup.Gradient);
         var profiler = new RecordingProfiler();
         pipeline.SetProfiler(profiler);
 
-        pipeline.GenerateTerrain(Size);
+        pipeline.GenerateMap(Size);
 
         foreach (var name in WfcStepNames)
         {

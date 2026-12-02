@@ -21,7 +21,7 @@ public class TileCatalogConsumersTest
     private const string MeshRoot = "res://Scripts/Features/Worldgen/IrregularMesh";
 
     // Files that must stay in the scan. If the scan stops seeing them, the guard could pass on an empty set.
-    private static readonly string[] ScannedFiles = { "GridMapGenerator.cs", "MeshTerrainPhase.cs" };
+    private static readonly string[] ScannedFiles = { "GridMapGenerator.cs", "MeshMapGenerator.cs" };
 
     private static readonly Regex ConcreteCatalog = new(@"\bTileCatalogData\b", RegexOptions.Compiled);
 

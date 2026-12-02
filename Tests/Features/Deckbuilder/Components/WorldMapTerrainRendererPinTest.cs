@@ -8,7 +8,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
+using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -20,7 +20,7 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Pins the cells that WorldMapTerrainRenderer draws into its four layers for one seeded grid map.
-/// Its terrain is built as WfcGridFingerprintTest builds it. A change to the rendering path must keep these cells,
+/// The map is built as WfcGridFingerprintTest builds it. A change to the rendering path must keep these cells,
 /// their source ids, atlas coordinates and alternative tiles exactly.
 /// </summary>
 [TestSuite]
@@ -44,9 +44,9 @@ public class WorldMapTerrainRendererPinTest
         var wfcGenerator = new WfcMapGenerator(
             new WfcAdjacencyRules(transitionPairs),
             TileCatalogData.From(tileRegistry));
-        var generator = GridTerrainPhase.CreatePipeline(
+        var generator = GridMapGenerator.CreatePipeline(
             rng, biomeProvider, TileCatalogData.From(tileRegistry), wfcGenerator, biomeRegistry.ToBiomeSet(), gradient);
-        var map = generator.GenerateTerrain(GridSize);
+        var map = generator.GenerateMap(GridSize);
 
         var terrain = new TileMapLayer();
         var decoration = new TileMapLayer();
