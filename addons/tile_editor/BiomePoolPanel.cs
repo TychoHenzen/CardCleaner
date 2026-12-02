@@ -17,7 +17,6 @@ public partial class BiomePoolPanel : VBoxContainer
     private VBoxContainer? _biomesContainer;
     private readonly Dictionary<string, BiomeSection> _biomeSections = new();
 
-    // Add Biome dialog
     private AcceptDialog? _addBiomeDialog;
     private LineEdit? _biomeIdField;
     private LineEdit? _biomeDisplayNameField;
@@ -218,25 +217,37 @@ public partial class BiomePoolPanel : VBoxContainer
     {
         if (_service == null || _biomeIdField == null || _biomeDisplayNameField == null) return;
 
-        var id = _biomeIdField.Text.Trim();
-        var displayName = _biomeDisplayNameField.Text.Trim();
-        if (string.IsNullOrEmpty(displayName))
-            displayName = char.ToUpper(id[0]) + id[1..].Replace("_", " ");
+        var validation = TryAddBiome(_biomeIdField.Text.Trim(), _biomeDisplayNameField.Text.Trim());
+        if (!validation.Valid)
+            GD.PrintErr($"[BiomePoolPanel] Biome not added: {validation.Message}");
+    }
+
+    /// <summary>
+    /// Adds a biome, named from its id when the display name is empty ("deep_forest" becomes "Deep forest").
+    /// The id is validated before anything reads it, so an empty or invalid id adds nothing and the result says why.
+    /// </summary>
+    internal BiomeIdValidation TryAddBiome(string id, string displayName)
+    {
+        if (_service == null)
+            return new BiomeIdValidation(false, "The tile editor service is not available");
 
         var validation = ValidateBiomeId(id);
-        if (!validation.Valid) return;
+        if (!validation.Valid)
+            return validation;
 
-        var biome = new EditableBiome
+        var name = string.IsNullOrEmpty(displayName)
+            ? char.ToUpper(id[0]) + id[1..].Replace("_", " ")
+            : displayName;
+        _service.AddBiome(new EditableBiome
         {
             Id = id,
-            DisplayName = displayName,
+            DisplayName = name,
             Signature = new float[8],
             BlockedPercentage = 0.2f,
             PassableTiles = new Dictionary<string, float>(),
             BlockedTiles = new Dictionary<string, float>()
-        };
-
-        _service.AddBiome(biome);
+        });
+        return validation;
     }
 }
 

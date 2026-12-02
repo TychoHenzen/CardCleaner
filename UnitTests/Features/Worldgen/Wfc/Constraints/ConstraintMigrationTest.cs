@@ -36,7 +36,7 @@ public class ConstraintMigrationTest
     }
 
     [TestCase]
-    public void Novelty_ImplementsOnlyIWfcConstraint()
+    public static void Novelty_ImplementsOnlyIWfcConstraint()
     {
         var modifier = new NoveltySoftModifier();
 
@@ -50,7 +50,7 @@ public class ConstraintMigrationTest
     }
 
     [TestCase]
-    public void Compactness_ImplementsOnlyIWfcConstraint()
+    public static void Compactness_ImplementsOnlyIWfcConstraint()
     {
         var modifier = new CompactnessSoftModifier();
 
@@ -110,36 +110,28 @@ public class ConstraintMigrationTest
     [TestCase]
     public void WfcTileSelector_ConstraintList_AppliesMultiplicatively()
     {
-        var selector = new WfcTileSelector();
-        var rng = RandomSources.Create(12345);
-
-        // Create a custom constraint that always returns 0.5
+        // A base weight of 1, so each weight read back is the product of the constraint values alone.
+        var selector = new WfcTileSelector { DefaultTileWeight = 1f, NonBiomeTilePenalty = 1f };
         var halfConstraint = new TestHalfConstraint();
         selector.AddConstraint(halfConstraint);
-        selector.AddConstraint(halfConstraint); // Add twice = 0.5 * 0.5 = 0.25
-
-        // We need position and grid for constraints to be applied
+        selector.AddConstraint(halfConstraint);
         var tiles = new List<string> { "grass", "water" };
+        var cellId = _grid.PositionToCellId(new Vector2I(5, 5));
+        var rng = RandomSources.Create(12345);
 
-        // Run multiple selections to verify constraints are being applied
-        // With two 0.5 constraints, weights should be quartered
-        var result = selector.SelectTile(
-            tiles,
-            null,
-            rng,
-            null,
-            _grid.PositionToCellId(new Vector2I(5, 5)),
-            _grid);
+        var weights = selector.ComputeWeights(tiles, null, rng, null, cellId, _grid);
+        var picked = selector.SelectTile(tiles, null, rng, null, cellId, _grid);
 
-        // The test is really about verifying constraints are called and applied
-        // If constraints weren't applied, we'd get normal distribution
-        // Just verify we get a result (constraints were invoked without error)
-        AssertThat(result).IsNotNull();
-        AssertThat(halfConstraint.CallCount).IsEqual(4); // 2 tiles x 2 constraints
+        // 0.5 x 0.5 = 0.25; keeping the smaller value or the mean would give 0.5, and no constraint 1.
+        AssertFloat(weights["grass"]).IsEqual(0.25f);
+        AssertFloat(weights["water"]).IsEqual(0.25f);
+        AssertThat(picked).IsNotNull();
+        // 2 tiles x 2 constraints, once for the weights and once for the pick
+        AssertThat(halfConstraint.CallCount).IsEqual(8);
     }
 
     [TestCase]
-    public void WfcTileSelector_AddModifier_MethodDoesNotExist()
+    public static void WfcTileSelector_AddModifier_MethodDoesNotExist()
     {
         // Verify legacy AddModifier method is gone
         var addModifierMethod = typeof(WfcTileSelector).GetMethod("AddModifier");
@@ -147,7 +139,7 @@ public class ConstraintMigrationTest
     }
 
     [TestCase]
-    public void WfcTileSelector_ClearModifiers_MethodDoesNotExist()
+    public static void WfcTileSelector_ClearModifiers_MethodDoesNotExist()
     {
         // Verify legacy ClearModifiers method is gone
         var clearModifiersMethod = typeof(WfcTileSelector).GetMethod("ClearModifiers");
