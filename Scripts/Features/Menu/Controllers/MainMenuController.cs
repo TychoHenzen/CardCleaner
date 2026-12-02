@@ -9,10 +9,9 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Menu.Controllers;
 
 /// <summary>
-///     The main menu: continue, new game, load, delete, options and quit. It applies the engine-global options, imports
-///     an older single-file save once before it lists the slots, and then lists them. The saved mouse options are
-///     applied when the shop starts (MouseOptionsStartup), not here. Every failure is logged and shown in the message
-///     label.
+///     The main menu: continue, new game, load, delete, options and quit. It applies the engine-global options and
+///     lists the save slots. The saved mouse options are applied when the shop starts (MouseOptionsStartup), not
+///     here. Every failure is logged and shown in the message label.
 /// </summary>
 public partial class MainMenuController : Control, IDependent
 {
@@ -42,7 +41,6 @@ public partial class MainMenuController : Control, IDependent
     private IServiceResolver? _services;
     private ISaveSlotCatalog _catalog = null!;
     private IActiveSaveSlot _activeSlot = null!;
-    private ILegacySaveImporter _importer = null!;
     private OptionsStore _store = null!;
     private OptionsApplier _applier = null!;
     private SaveSlotInfo? _pendingDelete;
@@ -56,7 +54,6 @@ public partial class MainMenuController : Control, IDependent
     {
         _catalog = _services!.Get<ISaveSlotCatalog>();
         _activeSlot = _services.Get<IActiveSaveSlot>();
-        _importer = _services.Get<ILegacySaveImporter>();
         _store = _services.Get<OptionsStore>();
         _applier = _services.Get<OptionsApplier>();
         ChangeScene ??= path => GetTree().ChangeSceneToFile(path);
@@ -78,8 +75,6 @@ public partial class MainMenuController : Control, IDependent
         // Engine-global options only; the mouse options are applied when the shop starts (MouseOptionsStartup).
         ReportOnFailure("Could not apply the saved options.", () => _applier.Apply(_store.Load(), GetWindow()));
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        // The import runs before the first listing, so an older game_save.json is in the "imported" slot when it shows.
-        ReportOnFailure("Could not import the older save.", () => _importer.TryImport());
         Refresh();
     }
 

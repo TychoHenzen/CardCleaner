@@ -52,7 +52,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     private ISlotFileSystem? _files;
     private IActiveSaveSlot? _activeSlot;
     private SlotStore? _store;
-    private LegacySaveImporter? _importer;
 
     // Godot instantiates scenes through this constructor, and the DI scan does not build Godot objects.
     public GameSaveService()
@@ -64,7 +63,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         _files = files;
         _activeSlot = activeSlot;
         _store = new SlotStore(files);
-        _importer = new LegacySaveImporter(_store, files, activeSlot);
     }
 
     // ISaveable implementation for managing dynamic cards
@@ -81,9 +79,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         }
 
         ResolveServices(_services);
-
-        // Bring a pre-slot game_save.json across before the first load reads the active slot.
-        _importer?.TryImport();
 
         SetupAutoSave();
 
@@ -102,7 +97,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         services.Get<IActiveSaveSlot>(slot => _activeSlot ??= slot);
         services.Get<ISlotFileSystem>(files => _files ??= files);
         services.Get<SlotStore>(store => _store ??= store);
-        services.Get<LegacySaveImporter>(importer => _importer ??= importer);
     }
 
     private void SetupAutoSave()
