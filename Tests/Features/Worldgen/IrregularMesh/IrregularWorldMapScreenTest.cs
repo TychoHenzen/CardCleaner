@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -7,7 +6,6 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Tests.Features.Packs;
 using CardCleaner.Tests.Mocking;
 using CardCleaner.Tests.TestUtilities;
@@ -26,8 +24,6 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 [RequireGodotRuntime]
 public class IrregularWorldMapScreenTest
 {
-    // Frames to wait for the map, which generates off the main thread, or for a session state.
-    private const int FrameBudget = 300;
     private const int MovesToWatch = 3;
 
     // Seconds to wait for the explorer's moves, combat included.
@@ -57,11 +53,7 @@ public class IrregularWorldMapScreenTest
     [BeforeTest]
     public async Task Setup()
     {
-        TestServices.Reset();
-        TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
-        _session = TestServices.CreateGameSession();
-        TestServices.Container.RegisterSingleton<IGameSessionService>(_session);
-        AddNode(_session);
+        _session = MeshMapGeneratorFixture.AddScreenSession();
         _screen = CreateScreen();
         AddNode(_screen);
         await ISceneRunner.SyncProcessFrame;
@@ -70,15 +62,10 @@ public class IrregularWorldMapScreenTest
     [AfterTest]
     public static void Teardown() => TestServices.Reset();
 
-    private static Task WaitFor(Func<bool> condition) => BoundedWait.ProcessFramesUntil(condition, FrameBudget);
-
     private async Task ShowMap()
     {
         _screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), Abilities, SmallGenerator);
-        await WaitFor(() => _screen.IsInitialized);
-        AssertBool(_screen.IsInitialized)
-            .OverrideFailureMessage($"The irregular map did not show within {FrameBudget} frames")
-            .IsTrue();
+        await BoundedWait.Expect(() => _screen.IsInitialized, MeshMapGeneratorFixture.MapShows);
     }
 
     [TestCase]
@@ -258,5 +245,20 @@ public class IrregularWorldMapScreenTest
         await ShowMap();
 
         AssertBool(_screen.IsInitialized).IsTrue();
+    }
+
+    // A map that never arrives ends the wait by the wall clock, however many frames run, and the message names it.
+    [TestCase]
+    public async Task AWaitForAMapThatNeverArrivesEndsByTheClockAndNamesTheMap()
+    {
+        _screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), Abilities, MeshMapGeneratorFixture.Pending());
+
+        var timeout = await BoundedWait.Until(
+            () => _screen.IsInitialized, MeshMapGeneratorFixture.MapShows, maxSeconds: 0.5);
+
+        AssertThat(timeout).IsNotNull();
+        AssertThat(timeout!).Contains("Timed out after");
+        AssertThat(timeout!).Contains("waiting for: the irregular map to show.");
+        AssertBool(_screen.IsInitialized).IsFalse();
     }
 }

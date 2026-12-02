@@ -21,9 +21,6 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 [RequireGodotRuntime]
 public class IrregularWorldMapScreenSessionTest
 {
-    // Frames to wait for the map, which generates off the main thread, or for a session state.
-    private const int FrameBudget = 300;
-
     private static readonly IrregularMeshNs.MeshMapGenerator SmallGenerator = MeshMapGeneratorFixture.Create(2);
 
     private static readonly CardSignature[] Abilities =
@@ -45,11 +42,7 @@ public class IrregularWorldMapScreenSessionTest
     [BeforeTest]
     public async Task Setup()
     {
-        TestServices.Reset();
-        TestServices.Container.RegisterSingleton<ITransitionResolver>(GameTransitionResolver.Shared);
-        _session = TestServices.CreateGameSession();
-        TestServices.Container.RegisterSingleton<IGameSessionService>(_session);
-        AddNode(_session);
+        _session = MeshMapGeneratorFixture.AddScreenSession();
         _screen = CreateScreen();
         AddNode(_screen);
         await ISceneRunner.SyncProcessFrame;
@@ -57,8 +50,6 @@ public class IrregularWorldMapScreenSessionTest
 
     [AfterTest]
     public static void Teardown() => TestServices.Reset();
-
-    private static Task WaitFor(Func<bool> condition) => BoundedWait.ProcessFramesUntil(condition, FrameBudget);
 
     [TestCase]
     public async Task ASessionTheScreenDidNotStartLeavesItEmpty()
@@ -68,7 +59,7 @@ public class IrregularWorldMapScreenSessionTest
             new List<CardSignature>(Abilities),
             SmallGenerator);
 
-        await WaitFor(() => _session.CurrentGeneratedMap != null);
+        await BoundedWait.Expect(() => _session.CurrentGeneratedMap != null, "the session's generated map");
         await ISceneRunner.SyncProcessFrame;
 
         AssertThat(_session.CurrentGeneratedMap).IsNotNull();
@@ -82,7 +73,7 @@ public class IrregularWorldMapScreenSessionTest
         _session.StateChanged += states.Add;
 
         _screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), Abilities, new PlainMapGenerator());
-        await WaitFor(() => states.Contains(SessionState.WaitingForCards));
+        await BoundedWait.Expect(() => states.Contains(SessionState.WaitingForCards), "the session to end");
 
         AssertThat(states).Contains(SessionState.GeneratingMap, SessionState.WaitingForCards);
         AssertThat(states).NotContains(SessionState.Exploring);
@@ -102,7 +93,7 @@ public class IrregularWorldMapScreenSessionTest
         screen.Initialize(MeshMapGeneratorFixture.TerrainCards(), Abilities, SmallGenerator);
         TestServices.Container.RegisterSingleton<IGameSessionService>(_session);
         TestServices.ExecutePendingCallbacks();
-        await WaitFor(() => screen.IsInitialized);
+        await BoundedWait.Expect(() => screen.IsInitialized, MeshMapGeneratorFixture.MapShows);
 
         AssertBool(screen.IsInitialized).IsTrue();
     }
