@@ -355,8 +355,7 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
 
         try
         {
-            var root = GetTree().CurrentScene;
-            SaveSystem.LoadTreeFromJson(LegacyShelfSaveMigration.Migrate(result.Envelope!.Payload, root), root);
+            SaveSystem.LoadTreeFromJson(result.Envelope!.Payload, GetTree().CurrentScene);
             ILog.Print("📁 Game loaded from save file");
         }
         catch (System.Exception ex)
