@@ -35,10 +35,8 @@ public class DependencyGateTest
     private static GateMeasurement Measure(RepositoryClassGraph.Graph graph, Stopwatch clock)
     {
         GD.Print($"dependency gate: graph of {graph.Scripts} scripts, {graph.AddonFiles} addon " +
-                 $"files, {graph.References} references ({graph.ScriptErrors.Count} script errors, " +
-                 $"{graph.SceneLinks} scene links) at {clock.ElapsedMilliseconds} ms");
-        foreach (var error in graph.ScriptErrors)
-            GD.Print("dependency gate: script error " + GateReport.ScriptErrorLine(error));
+                 $"files, {graph.References} references ({graph.ScriptErrors} script errors, {graph.SceneLinks} " +
+                 $"scene links) at {clock.ElapsedMilliseconds} ms");
         var measurement = GateMetrics.Measure(graph.Classes);
         GD.Print($"dependency gate: measured at {clock.ElapsedMilliseconds} ms");
         return measurement;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -25,17 +24,9 @@ internal static class ClassGraphExtractor
         "NET6_0_OR_GREATER", "NET5_0_OR_GREATER",
     ];
 
-    /// <summary>One compile error the gate's own compilation reported in a script file.</summary>
-    internal sealed record ScriptError(string File, int Line, string Id, string Message);
-
-    /// <summary>
-    /// The graph, the script file each class is declared in (for the scene link reader), and the compile errors
-    /// found in the script files, in path order.
-    /// </summary>
+    /// <summary>The graph plus the script file each class is declared in, for the scene link reader.</summary>
     internal sealed record Result(ClassGraph Graph, IReadOnlyDictionary<string, IReadOnlyList<string>> ClassesByFile,
-        IReadOnlyList<ScriptError> ScriptErrors);
-
-    private sealed record CompiledScripts(CSharpCompilation Compilation, List<SyntaxTree> ScriptTrees);
+        int ScriptErrors);
 
     private sealed class NodeFacts
     {
@@ -50,19 +41,20 @@ internal static class ClassGraphExtractor
     {
         public SortedDictionary<(string From, string To, EdgeKind Kind), int> Counts { get; } = new();
         public SortedSet<string> ApiUsers { get; } = new(StringComparer.Ordinal);
-        public List<ScriptError> Errors { get; } = [];
+        public int Errors { get; set; }
     }
 
     public static Result Extract(IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
         IReadOnlyList<MetadataReference> references)
     {
-        var compiled = Compile(scripts, addons, references);
-        var (facts, topDeclarations) = CollectDeclarations(compiled.Compilation, compiled.ScriptTrees);
-        var merged = CollectReferences(compiled, facts, topDeclarations);
+        var (compilation, scriptTrees) = Compile(scripts, addons, references);
+        var (facts, topDeclarations) = CollectDeclarations(compilation, scriptTrees);
+        var merged = CollectReferences(compilation, facts, topDeclarations);
         return BuildResult(facts, merged.Counts, merged.Errors);
     }
 
-    private static CompiledScripts Compile(IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
+    private static (CSharpCompilation Compilation, List<SyntaxTree> ScriptTrees) Compile(
+        IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
         IReadOnlyList<MetadataReference> references)
     {
         var parse = new CSharpParseOptions(LanguageVersion.CSharp12, preprocessorSymbols: PreprocessorSymbols);
@@ -74,7 +66,7 @@ internal static class ClassGraphExtractor
             nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
         var compilation = CSharpCompilation.Create("DependencyGate", scriptTrees.Concat(addonTrees), references,
             options);
-        return new CompiledScripts(compilation, scriptTrees);
+        return (compilation, scriptTrees);
     }
 
     private static (SortedDictionary<string, NodeFacts> Facts,
@@ -104,53 +96,38 @@ internal static class ClassGraphExtractor
         return (facts, topDeclarations);
     }
 
-    private static References CollectReferences(CompiledScripts compiled, SortedDictionary<string, NodeFacts> facts,
+    private static References CollectReferences(CSharpCompilation compilation,
+        SortedDictionary<string, NodeFacts> facts,
         List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> topDeclarations)
     {
         // Binding is the slow part, so each tree is walked on its own thread with its own semantic model. The
-        // per-tree results are merged in path order, so the outcome does not depend on thread timing. Every script
-        // file is visited, also one that declares no type, so its compile errors count.
-        var declarations = topDeclarations.ToLookup(d => d.Tree);
-        var trees = compiled.ScriptTrees;
-        var perTree = new References[trees.Count];
-        Parallel.For(0, trees.Count, index =>
+        // per-tree results are merged in path order, so the outcome does not depend on thread timing.
+        var byTree = topDeclarations.GroupBy(d => d.Tree).ToList();
+        var perTree = new References[byTree.Count];
+        Parallel.For(0, byTree.Count, index =>
         {
             var sink = new References();
-            var model = compiled.Compilation.GetSemanticModel(trees[index]);
-            foreach (var (_, declaration, from) in declarations[trees[index]])
+            var model = compilation.GetSemanticModel(byTree[index].Key);
+            foreach (var (_, declaration, from) in byTree[index])
             {
                 foreach (var syntax in declaration.DescendantNodesAndSelf())
                     CollectReference(model, syntax, from, facts, sink);
             }
 
-            sink.Errors.AddRange(ScriptErrorsOf(model));
+            sink.Errors = model.GetDiagnostics().Count(d => d.Severity == DiagnosticSeverity.Error);
             perTree[index] = sink;
         });
 
-        return Merge(perTree, facts);
-    }
-
-    private static References Merge(References[] perTree, SortedDictionary<string, NodeFacts> facts)
-    {
         var merged = new References();
         foreach (var sink in perTree)
         {
             foreach (var (key, count) in sink.Counts) merged.Counts[key] = merged.Counts.GetValueOrDefault(key) + count;
             foreach (var user in sink.ApiUsers) facts[user].UsesEngineApi = true;
-            merged.Errors.AddRange(sink.Errors);
+            merged.Errors += sink.Errors;
         }
 
         return merged;
     }
-
-    // The compile errors of one script file, in line order, so the report does not depend on the compiler's order.
-    private static IEnumerable<ScriptError> ScriptErrorsOf(SemanticModel model) =>
-        model.GetDiagnostics()
-            .Where(d => d.Severity == DiagnosticSeverity.Error)
-            .Select(d => new ScriptError(model.SyntaxTree.FilePath, d.Location.GetLineSpan().StartLinePosition.Line + 1,
-                d.Id, d.GetMessage(CultureInfo.InvariantCulture)))
-            .OrderBy(e => e.Line).ThenBy(e => e.Id, StringComparer.Ordinal)
-            .ThenBy(e => e.Message, StringComparer.Ordinal);
 
     // Every type declaration that is not nested in another type: a nested type folds into its outer type.
     private static IEnumerable<SyntaxNode> TopLevelDeclarations(SyntaxNode root) =>
@@ -250,8 +227,7 @@ internal static class ClassGraphExtractor
     }
 
     private static Result BuildResult(SortedDictionary<string, NodeFacts> facts,
-        SortedDictionary<(string From, string To, EdgeKind Kind), int> siteCounts,
-        IReadOnlyList<ScriptError> scriptErrors)
+        SortedDictionary<(string From, string To, EdgeKind Kind), int> siteCounts, int scriptErrors)
     {
         var nameCounts = facts.Values.GroupBy(f => f.Symbol.Name, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);

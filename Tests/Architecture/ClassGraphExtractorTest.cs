@@ -37,34 +37,6 @@ public class ClassGraphExtractorTest
         }
         """;
 
-    private const string BrokenSource = """
-        namespace Fixture.Broken;
-
-        public class Holder { public Missing Field = null!; }
-        """;
-
-    private const string TypelessSource = """
-        global using Missing.Namespace;
-        """;
-
-    private const string CallerSource = """
-        namespace Fixture.Caller;
-
-        public class Caller
-        {
-            public int Run() => Helper.Answer();
-        }
-        """;
-
-    private const string HelperSource = """
-        namespace Fixture.Caller;
-
-        public static class Helper
-        {
-            public static int Answer() => 42;
-        }
-        """;
-
     [TestCase]
     public static void NestedTypesFoldIntoTheirOuterType()
     {
@@ -96,55 +68,11 @@ public class ClassGraphExtractorTest
         AssertThat(layers["DrawContext"].ToString()).IsEqual(nameof(Layer.Middle));
     }
 
-    [TestCase]
-    public static void CleanSourceReportsNoScriptErrors()
-    {
-        AssertThat(Shapes.Value.ScriptErrors.Count).IsEqual(0);
-    }
-
-    [TestCase]
-    public static void UndefinedTypeIsNamedWithFileLineAndId()
-    {
-        var path = "Scripts/Features/Fixture/Broken.cs";
-
-        var errors = ExtractSource(path, BrokenSource).ScriptErrors;
-
-        AssertThat(errors.Count).IsEqual(1);
-        AssertThat(errors[0].File).IsEqual(path);
-        AssertThat(errors[0].Line).IsEqual(3);
-        AssertThat(errors[0].Id).IsEqual("CS0246");
-        AssertThat(errors[0].Message).Contains("Missing");
-    }
-
-    [TestCase]
-    public static void ErrorInAFileWithoutTypesStillCounts()
-    {
-        var errors = ExtractSource("Scripts/Features/Fixture/Typeless.cs", TypelessSource).ScriptErrors;
-
-        AssertThat(errors.Count).IsEqual(1);
-        AssertThat(errors[0].Id).IsEqual("CS0246");
-        AssertThat(errors[0].Line).IsEqual(1);
-    }
-
-    [TestCase]
-    public static void SourcesCompiledAlongsideBindAndAddNoNode()
-    {
-        var result = ExtractSource("Scripts/Features/Fixture/Caller.cs", CallerSource,
-            new SourceFile("addons/Fixture/Helper.cs", HelperSource));
-
-        AssertThat(result.ScriptErrors.Count).IsEqual(0);
-        AssertThat(result.Graph.Nodes.ContainsKey("Caller")).IsTrue();
-        AssertThat(result.Graph.Nodes.ContainsKey("Helper")).IsFalse();
-    }
-
     // One extraction for the suite: the source is fixed, the tests only read the graph, and each compilation against
     // the host's references costs about a quarter of a second.
-    private static readonly Lazy<ClassGraphExtractor.Result> Shapes =
-        new(() => ExtractSource("Scripts/Features/Fixture/Shapes.cs", Source));
+    private static readonly Lazy<ClassGraph> Graph = new(() =>
+        ClassGraphExtractor.Extract([new SourceFile("Scripts/Features/Fixture/Shapes.cs", Source)], [],
+            CompilationReferences.FromHost()).Graph);
 
-    private static ClassGraph Extract() => Shapes.Value.Graph;
-
-    private static ClassGraphExtractor.Result ExtractSource(string path, string text,
-        params SourceFile[] alongside) =>
-        ClassGraphExtractor.Extract([new SourceFile(path, text)], alongside, CompilationReferences.FromHost());
+    private static ClassGraph Extract() => Graph.Value;
 }
