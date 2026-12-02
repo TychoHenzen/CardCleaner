@@ -18,7 +18,7 @@ The repository uses a small set of reproducible gates for the C# Godot project. 
 - Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
 - Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
 
-The GdUnit runner requires a newly generated `reports/ci/**/results.xml` and fails when its latest report contains failures or errors. GdUnit exit code `101` is retained as a warning for orphan-node reports; CI uploads `reports/ci` when the Windows build/test job fails, on the daily and `full=true` runs, and whenever the runner recorded a stall or crash in `reports/ci/interruptions.txt` (so a run that resumed to green keeps its logs).
+The GdUnit runner requires a newly generated `reports/ci/**/results.xml` and fails when its latest report contains failures or errors. GdUnit exit code `101` is retained as a warning for orphan-node reports; CI uploads `reports/ci` as the `gdunit-reports` artifact when the Windows build/test job fails, on the daily and `full=true` runs, on a pull request that runs every suite because the latest finished daily run on `master` is not a success, and whenever the runner recorded a stall or crash in `reports/ci/interruptions.txt` (so a run that resumed to green keeps its logs). The `if` condition of the `Upload GdUnit reports` step in `.github/workflows/ci.yml` is the complete rule.
 
 ## Quality Gate
 
