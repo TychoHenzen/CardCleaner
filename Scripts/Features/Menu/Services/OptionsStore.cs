@@ -36,24 +36,14 @@ public class OptionsStore
         {
             var file = new ConfigFile();
             var error = file.Load(_path);
-            if (error != Error.Ok)
-            {
-                ILog.Warning($"Options file {_path} could not be read ({error}); using defaults");
-                return GameOptions.Defaults;
-            }
+            if (error == Error.Ok)
+                return ReadValues(file);
 
-            var defaults = GameOptions.Defaults;
-            return new GameOptions
-            {
-                MouseSensitivity = file.GetValue(Section, "mouse_sensitivity", defaults.MouseSensitivity).AsSingle(),
-                InvertY = file.GetValue(Section, "invert_y", defaults.InvertY).AsBool(),
-                MasterVolume = file.GetValue(Section, "master_volume", defaults.MasterVolume).AsSingle(),
-                MusicVolume = file.GetValue(Section, "music_volume", defaults.MusicVolume).AsSingle(),
-                SfxVolume = file.GetValue(Section, "sfx_volume", defaults.SfxVolume).AsSingle(),
-                Fullscreen = file.GetValue(Section, "fullscreen", defaults.Fullscreen).AsBool(),
-                ResolutionIndex = file.GetValue(Section, "resolution_index", defaults.ResolutionIndex).AsInt32(),
-                Vsync = file.GetValue(Section, "vsync", defaults.Vsync).AsBool(),
-            }.Clamped();
+            // No file yet is the normal first start: the defaults are the intended result, so only other errors warn.
+            if (error != Error.FileNotFound)
+                ILog.Warning($"Options file {_path} could not be read ({error}); using defaults");
+
+            return GameOptions.Defaults;
         }
         catch (System.Exception ex)
         {
@@ -88,5 +78,21 @@ public class OptionsStore
             ProjectSettings.GlobalizePath(_path));
         if (renameError != Error.Ok)
             ILog.Error($"Could not replace {_path} with {tempPath} ({renameError})");
+    }
+
+    private static GameOptions ReadValues(ConfigFile file)
+    {
+        var defaults = GameOptions.Defaults;
+        return new GameOptions
+        {
+            MouseSensitivity = file.GetValue(Section, "mouse_sensitivity", defaults.MouseSensitivity).AsSingle(),
+            InvertY = file.GetValue(Section, "invert_y", defaults.InvertY).AsBool(),
+            MasterVolume = file.GetValue(Section, "master_volume", defaults.MasterVolume).AsSingle(),
+            MusicVolume = file.GetValue(Section, "music_volume", defaults.MusicVolume).AsSingle(),
+            SfxVolume = file.GetValue(Section, "sfx_volume", defaults.SfxVolume).AsSingle(),
+            Fullscreen = file.GetValue(Section, "fullscreen", defaults.Fullscreen).AsBool(),
+            ResolutionIndex = file.GetValue(Section, "resolution_index", defaults.ResolutionIndex).AsInt32(),
+            Vsync = file.GetValue(Section, "vsync", defaults.Vsync).AsBool(),
+        }.Clamped();
     }
 }

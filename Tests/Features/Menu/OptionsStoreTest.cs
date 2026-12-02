@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Menu.Models;
 using CardCleaner.Scripts.Features.Menu.Services;
 using Godot;
@@ -8,17 +11,26 @@ namespace CardCleaner.Tests.Features.Menu;
 [RequireGodotRuntime]
 public class OptionsStoreTest
 {
+    // Godot's ConfigFile parser rejects the unknown identifier high as a value, so Load gets Error.ParseError.
+    private const string MalformedText = "[options]\nmouse_sensitivity = high\n";
+
     private string _path = null!;
+    private RecordingLog _log = null!;
+    private ILog? _previousSink;
 
     [BeforeTest]
     public void Setup()
     {
-        _path = $"user://test_options_{System.Guid.NewGuid():N}.cfg";
+        _path = $"user://test_options_{Guid.NewGuid():N}.cfg";
+        _log = new RecordingLog();
+        _previousSink = ILog.Sink;
+        ILog.Sink = _log;
     }
 
     [AfterTest]
     public void Teardown()
     {
+        ILog.Sink = _previousSink;
         DeleteIfExists(_path);
         DeleteIfExists(_path + ".tmp");
     }
@@ -40,21 +52,26 @@ public class OptionsStoreTest
     }
 
     [TestCase]
-    public void Load_of_garbage_file_returns_defaults()
+    public void Load_of_malformed_file_warns_and_returns_defaults()
     {
-        WriteText(_path, "not [ a cfg");
+        WriteText(_path, MalformedText);
 
         var loaded = new OptionsStore(_path).Load();
 
         Assertions.AssertThat(loaded).IsEqual(GameOptions.Defaults);
+        Assertions.AssertThat(_log.Calls).IsEqual(new List<string>
+        {
+            $"warning:Options file {_path} could not be read (ParseError); using defaults",
+        });
     }
 
     [TestCase]
-    public void Load_of_missing_file_returns_defaults()
+    public void Load_of_missing_file_returns_defaults_and_logs_nothing()
     {
         var loaded = new OptionsStore(_path).Load();
 
         Assertions.AssertThat(loaded).IsEqual(GameOptions.Defaults);
+        Assertions.AssertThat(_log.Calls).IsEmpty();
     }
 
     [TestCase]
@@ -77,9 +94,9 @@ public class OptionsStoreTest
     }
 
     [TestCase]
-    public void Save_after_garbage_load_repairs_the_file()
+    public void Save_after_malformed_load_repairs_the_file()
     {
-        WriteText(_path, "not [ a cfg");
+        WriteText(_path, MalformedText);
         var store = new OptionsStore(_path);
         Assertions.AssertThat(store.Load()).IsEqual(GameOptions.Defaults);
 
@@ -103,5 +120,18 @@ public class OptionsStoreTest
     {
         if (FileAccess.FileExists(path))
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+    }
+
+    private sealed class RecordingLog : ILog
+    {
+        public List<string> Calls { get; } = new();
+
+        public void LogMessage(string message) => Calls.Add($"message:{message}");
+
+        public void LogWarning(string message) => Calls.Add($"warning:{message}");
+
+        public void LogError(string message) => Calls.Add($"error:{message}");
+
+        public void LogError(string message, Exception exception) => Calls.Add($"error:{message}");
     }
 }
