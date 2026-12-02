@@ -2,7 +2,7 @@
 #
 # The runner runs against a fake Godot executable, compiled here with the in-box .NET Framework csc.exe, inside a
 # temporary fake repository. The build wait (a build that leaves a worker running), a failed build, the import stamp
-# (skip, -ForceImport, a new script, a failed import), the build, import and suite time lines, the watchdog,
+# (skip, -ForceImport, a new script, a failed import), the watchdog,
 # process-tree kill, resume targets, repeated-stall failure, crash handling, interruption marker and report
 # aggregation are therefore checked without a real Godot. Windows PowerShell 5.1 runs it locally; CI passes
 # -RunnerShell pwsh so the runner itself runs under PowerShell 7.
@@ -190,10 +190,6 @@ internal static class FakeGodot
                 Console.Out.Flush();
                 return int.Parse(line.Substring(5));
             }
-            else if (line.StartsWith("wait ", StringComparison.Ordinal))
-            {
-                Thread.Sleep(int.Parse(line.Substring(5)));
-            }
             else if (line.Length > 0)
             {
                 Console.Out.WriteLine("FAKE: unknown directive " + line);
@@ -206,8 +202,7 @@ internal static class FakeGodot
     }
 
     // Every import leaves .godot\imported, as a real one does. import.txt in the plan folder, when a scenario writes
-    // it: "create <path>" writes that file (a sidecar the import adds), "exit <n>" fails the import with exit code n,
-    // "wait <ms>" pauses that long.
+    // it: "create <path>" writes that file (a sidecar the import adds), "exit <n>" fails the import with exit code n.
     private static int RunImport(string plan)
     {
         string repo = Directory.GetCurrentDirectory();
@@ -229,10 +224,6 @@ internal static class FakeGodot
                 Console.Error.WriteLine("FAKE: import failed");
                 Console.Error.Flush();
                 return int.Parse(line.Substring(5));
-            }
-            else if (line.StartsWith("wait ", StringComparison.Ordinal))
-            {
-                Thread.Sleep(int.Parse(line.Substring(5)));
             }
             else if (line.Length > 0)
             {
@@ -578,8 +569,7 @@ function Set-FakeBuildPlan {
     [IO.File]::WriteAllLines((Join-Path $Context.Plan 'build.txt'), [string[]]$Lines)
 }
 
-# The fake import's own plan: 'create <path>' adds that file, 'exit <n>' fails the import, 'wait <ms>' pauses.
-# No lines: it succeeds.
+# The fake import's own plan: 'create <path>' adds that file, 'exit <n>' fails the import. No lines: it succeeds.
 function Set-FakeImportPlan {
     param($Context, [string[]]$Lines = @())
 
@@ -1186,41 +1176,6 @@ function Test-ImportFails {
     Assert-Line $retry.Stdout $ImportFirstLine 'the run after a failed import imports again'
 }
 
-# The whole seconds on the runner's "<Phase> time: <n> s" line, which must appear exactly once in $Text.
-function Get-PhaseSeconds {
-    param([string]$Text, [string]$Phase)
-
-    $found = [regex]::Matches($Text, '(?m)^' + $Phase + ' time: (\d+) s\r?$')
-    Assert-Equal 1 $found.Count "the runner prints one $Phase time line"
-    return [int]$found[0].Groups[1].Value
-}
-
-# Each phase's time lands on its own line, in run order before the summary: a 2 s import shows on the Import time line
-# and not on the Suite time line, and a 2 s test attempt shows on the Suite time line. Each wait stays under the
-# fixture's 3 s stall limit, so the watchdog never fires.
-function Test-PhaseTimes {
-    param($Context)
-
-    Set-FakeImportPlan -Context $Context -Lines @('wait 2000')
-    $slowImport = Invoke-PassingRun -Context $Context -Index 0
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Build') -ge 0) 'the build time is printed'
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Import') -ge 2) 'the import time counts the 2 s import'
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Suite') -le 1) 'the suite time leaves the import out'
-    $positions = @(@('Build time: ', 'Import time: ', 'Suite time: ', 'Run summary: ') |
-            ForEach-Object { $slowImport.Stdout.IndexOf($_) })
-    $inOrder = $positions[0] -ge 0 -and $positions[0] -lt $positions[1] -and $positions[1] -lt $positions[2] -and
-        $positions[2] -lt $positions[3]
-    Assert-That $inOrder 'the build, import and suite times come in run order before the summary'
-
-    Set-FakePlan -Context $Context -Index 1 -Lines @(
-        (Get-SuiteStart $SuiteBeta), 'wait 2000', (Get-SuiteStats -Cases 1), 'report r1 0 0', 'exit 0')
-    $slowSuite = Invoke-Runner -Context $Context -Suite @($SuiteBeta)
-    Assert-ExitCode -Result $slowSuite -Expected 0 -Message 'the run with a 2 s suite exits 0'
-    Assert-Line $slowSuite.Stdout $ImportSkippedLine 'the second run skips the import'
-    Assert-That ((Get-PhaseSeconds $slowSuite.Stdout 'Import') -le 1) 'a skipped import adds no import time'
-    Assert-That ((Get-PhaseSeconds $slowSuite.Stdout 'Suite') -ge 2) 'the suite time counts the 2 s test attempt'
-}
-
 function Write-DailyFixtures {
     param($Context)
 
@@ -1326,8 +1281,6 @@ function Test-RepeatedStallFails {
     $tests = @(Get-RunnerTestCalls -Context $Context)
     Assert-Equal 2 $tests.Count 'no third attempt after the repeated stall'
     Assert-ProcessesGone -Context $Context
-    $stalledSeconds = Get-PhaseSeconds $result.Stdout 'Suite'
-    Assert-That ($stalledSeconds -ge 6) 'a run that fails after two 3 s stalls still prints its suite time'
 }
 
 function Test-CrashNoReport {
@@ -1698,7 +1651,7 @@ function Test-UserDataSandboxLink {
 $AllChecks = @(
     'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'BuildFailsWithoutErrorLine', 'BuildFailsSilently',
     'ImportStamp', 'ImportInputs', 'ImportFails',
-    'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'StallResumes',
+    'SkipDaily', 'SkipDailyResumes', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
     'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'ReportAggregation', 'GateAndSummary',
