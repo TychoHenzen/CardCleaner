@@ -9,6 +9,8 @@ namespace CardCleaner.Tests.Architecture.DependencyGate;
 /// </summary>
 internal static class GateReport
 {
+    private const int MaxErrorLines = 10;
+
     public static List<string> Lines(GateMeasurement m)
     {
         var names = m.Modules.Names;
@@ -53,6 +55,23 @@ internal static class GateReport
         }
 
         return lines;
+    }
+
+    /// <summary>One compile error of the gate's own compilation, in the form a compiler prints it.</summary>
+    public static string ScriptErrorLine(ClassGraphExtractor.ScriptError error) =>
+        $"{error.File}({error.Line}): {error.Id} {error.Message}";
+
+    /// <summary>
+    /// The failure text for the compile errors of Scripts/: empty for none, else the count, the first ten errors and
+    /// how many more there are, one per line.
+    /// </summary>
+    public static string ScriptErrorFailure(IReadOnlyList<ClassGraphExtractor.ScriptError> errors)
+    {
+        if (errors.Count == 0) return "";
+        var lines = new List<string> { $"the gate's own compile of Scripts/ reported {errors.Count} error(s):" };
+        lines.AddRange(errors.Take(MaxErrorLines).Select(ScriptErrorLine));
+        if (errors.Count > MaxErrorLines) lines.Add($"and {errors.Count - MaxErrorLines} more");
+        return string.Join("\n", lines);
     }
 
     // The UI layer seen from inside (#484): its modules, their order, every up edge and every loop between them.
