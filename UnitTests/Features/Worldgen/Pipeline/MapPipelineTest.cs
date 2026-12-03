@@ -38,11 +38,9 @@ public class MapPipelineTest
     public static async Task CompletionIsReportedAfterTheTerrainsProgress()
     {
         var reports = new List<float>();
-        var progress = Substitute.For<IProgress<float>>();
-        progress.When(p => p.Report(Arg.Any<float>())).Do(call => reports.Add(call.Arg<float>()));
         var terrain = new FakeTerrainPhase(request => request.Progress?.Report(0.5f));
 
-        await MapPipeline.GeneratorFor(terrain).GenerateAsync(Config(), progress);
+        await MapPipeline.GeneratorFor(terrain).GenerateAsync(Config(), RecordingProgress(reports));
 
         AssertThat(string.Join(";", reports)).IsEqual(string.Join(";", 0.5f, 1f));
     }
@@ -73,6 +71,22 @@ public class MapPipelineTest
     }
 
     [TestCase]
+    public static async Task ACancelDuringTheTerrainBuildThrowsAndReportsNoCompletion()
+    {
+        var reports = new List<float>();
+        using var cancellation = new CancellationTokenSource();
+        // Like the irregular terrain phase, this one never reads its token and returns a finished terrain.
+        var terrain = new FakeTerrainPhase(_ => cancellation.Cancel());
+
+        var generation = MapPipeline.GeneratorFor(terrain)
+            .GenerateAsync(Config(), RecordingProgress(reports), cancellation.Token);
+
+        AssertBool(await EndsAsMapGenerationCancelled(generation)).IsTrue();
+        AssertThat(terrain.Builds).IsEqual(1);
+        AssertThat(reports.Count).IsEqual(0);
+    }
+
+    [TestCase]
     public static void TheTerrainBuildsOffTheCallingThread()
     {
         var terrain = new FakeTerrainPhase();
@@ -86,6 +100,13 @@ public class MapPipelineTest
     }
 
     private static MapGenerationConfig Config() => new() { Seed = Seed };
+
+    private static IProgress<float> RecordingProgress(List<float> reports)
+    {
+        var progress = Substitute.For<IProgress<float>>();
+        progress.When(p => p.Report(Arg.Any<float>())).Do(call => reports.Add(call.Arg<float>()));
+        return progress;
+    }
 
     private static void DrawForTerrain(IRandom rng)
     {
