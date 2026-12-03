@@ -78,6 +78,8 @@ The file named after a rule explains it.
   unless that instance is `[editable]` (`SceneEditorRoundTripSceneTest`). `docs/GODOT_SCENE_RULES.md`.
 - Domain code logs through `ILog`, never `GD`, and calls `CoreMath`, not `Mathf`. Nodes reach services only through
   the `IServiceResolver` they are injected with. `docs/ARCHITECTURE.md`.
+- A file under `Scripts/Features` declares its folder's namespace or a parent's, down to its feature folder
+  (`NamespaceFolderTest`). `docs/FEATURES.md`.
 - `DependencyGateTest` fails when a gated number rises above `Tests/Architecture/dependency-baseline.json`, and when
   one falls, until the baseline is re-recorded with the switch. `docs/DEPENDENCY_GATE.md`.
 - The `quality-guard` check blocks a new line over 120 columns and asks every pull request to remove at least one
