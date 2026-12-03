@@ -4,7 +4,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Exploration;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Services.ExplorationAISupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
 internal sealed class ExplorationStepRunner
 {
