@@ -8,9 +8,11 @@ using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Session;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
+using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using Godot;
 
@@ -19,9 +21,10 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenar
 /// <summary>
 /// The grid map a session generates for two fixed seed cards: tile ids, player start and enemy cells must equal the
 /// map recorded in GridMapGolden.txt. The file was recorded from master ab82cbc, through the session's default
-/// generator, before the grid generator moved behind IMapGenerator (#284); the test now generates through
-/// GridMapGenerator with the seed and size the session derives from the cards. Its start and enemies lines were
-/// recorded again in #256, when MapPopulation began placing them; the tile rows are unchanged since ab82cbc.
+/// generator, before the grid generator moved behind IMapGenerator (#284); the test now generates through the
+/// grid form's pipeline generator with the seed and size the session derives from the cards. Its start and enemies
+/// lines were recorded again in #256, when MapPopulation began placing them; the tile rows are unchanged since
+/// ab82cbc.
 /// To record it again, run this suite with CARDCLEANER_RECORD_GRID_GOLDEN=1; never edit the file by hand.
 /// A Daily suite: the one case is a full WFC solve of a session-sized map, about 11 s, and a smaller map would no
 /// longer be the map a session makes. It runs once a day on master, and a red daily run fails every pull request.
@@ -57,14 +60,14 @@ public class GridMapGoldenTest
         new CardSignature(new[] { -0.5f, 0.4f, 0.3f, 0f, -0.2f, 0f, 0.6f, 0f })
     };
 
-    // Generates through the grid generator the cabinet hands the session, with the seed and size the session derives.
+    // Generates through the grid form's pipeline generator, with the seed and size the session derives.
     private static async Task<string> GenerateAsync(List<CardSignature> cards)
     {
         var tiles = TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource()));
         var biomeRegistry = new BiomeRegistry();
         biomeRegistry.RegisterDefaultBiomes(new GodotAssetPaths());
-        var generator = new GridMapGenerator(
-            tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), new WfcMapGenerator.Factory());
+        var generator = MapPipeline.GeneratorFor(new GridTerrainPhase(
+            tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), new WfcMapGenerator.Factory()));
         var seeds = cards.ToArray();
 
         var generated = await generator.GenerateAsync(new MapGenerationConfig

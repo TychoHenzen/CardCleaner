@@ -1,5 +1,4 @@
 using CardCleaner.Scripts.Features.Card.Models;
-using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -34,7 +33,7 @@ public abstract class GridMapGeneratorTestBase
 
         var gradient = Gradients.FromCards(new[] { new CardSignature() }, _rng);
         var biomeProvider = BiomeMaps.Create(_registry.ToBiomeSet(), gradient.GetSignatureAt, new Vector2I(10, 10));
-        _generator = GridMapGenerator.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
+        _generator = GridTerrainPhase.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
     }
 
     protected void RegisterMockBiomes()
@@ -57,6 +56,6 @@ public abstract class GridMapGeneratorTestBase
         var seed = signature ?? new CardSignature();
         var gradient = Gradients.FromCards(new[] { seed }, _rng);
         var biomeProvider = BiomeMaps.Create(_registry.ToBiomeSet(), gradient.GetSignatureAt, mapSize);
-        return GridMapGenerator.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
+        return GridTerrainPhase.CreatePipeline(_rng, biomeProvider, _tileRegistry.ToCatalogData());
     }
 }

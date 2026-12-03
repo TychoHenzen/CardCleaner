@@ -20,7 +20,7 @@ public class IrregularWorldMapScreenEnemyFogTest
 {
     private const int EnemyZIndex = 80;
 
-    private static readonly IrregularMeshNs.MeshMapGenerator Generator = MeshMapGeneratorFixture.Create(4);
+    private static readonly IMapGenerator Generator = MeshMapGeneratorFixture.Create(4);
 
     private static readonly CardSignature[] Abilities =
     {

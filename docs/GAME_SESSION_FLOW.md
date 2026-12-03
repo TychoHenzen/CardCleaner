@@ -6,7 +6,8 @@ CLAUDE.md, which keeps only the rules most tasks need. Notes about this area bel
 The `GameSessionService` manages the game loop through states: `WaitingForCards` -> `GeneratingMap` -> `Exploring` ->
 `InCombat` -> `GeneratingLoot` -> `SessionComplete`. Key supporting systems:
 
-- **GridMapGenerator**: Creates tile-based maps influenced by card signatures
+- **IMapPipeline**: Gives the session the grid or irregular `IMapGenerator`, which creates a map influenced by card
+  signatures
 - **ExplorationAI**: A* pathfinding for autonomous exploration
   - Operates in two modes: `FrontierExploration` and `PathToEnemy`
   - Emits events for path updates, visited tiles, player movement, and enemy encounters
