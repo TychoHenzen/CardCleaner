@@ -88,8 +88,16 @@ public static class CoreCommands
         var code = (int)args.Number("code", 0);
         // Quit on a later frame so this reply reaches the client first.
         commands.Tree.CreateTimer(0.2, processAlways: true, processInPhysics: false, ignoreTimeScale: true)
-            .Timeout += () => commands.Tree.Quit(code);
+            .Timeout += () => CloseAndQuit(commands.Tree, code);
         await commands.NextFrame();
         return code;
+    }
+
+    // Closing the window sends every node this request before the game quits, and the shop saves on it
+    // (GameSaveService), so a quit from the client saves the shop the same way.
+    private static void CloseAndQuit(SceneTree tree, int code)
+    {
+        tree.Root.PropagateNotification((int)Node.NotificationWMCloseRequest);
+        tree.Quit(code);
     }
 }

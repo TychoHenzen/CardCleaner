@@ -4,7 +4,6 @@ using System.Linq;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Controllers;
-using CardCleaner.Scripts.Features.SaveSlots.Models;
 using Godot;
 using Saveable;
 
@@ -49,7 +48,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
 
     // The slot files this service reads and writes. Production resolves them in _Ready; tests pass them to the
     // internal constructor, which keeps every save inside their in-memory file system.
-    private ISlotFileSystem? _files;
     private IActiveSaveSlot? _activeSlot;
     private SlotStore? _store;
 
@@ -64,7 +62,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
 
     internal GameSaveService(ISlotFileSystem files, IActiveSaveSlot activeSlot)
     {
-        _files = files;
         _activeSlot = activeSlot;
         _store = new SlotStore(files);
     }
@@ -99,7 +96,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     {
         services.Get<ICardSpawningService>(service => _cardSpawningService = service);
         services.Get<IActiveSaveSlot>(slot => _activeSlot ??= slot);
-        services.Get<ISlotFileSystem>(files => _files ??= files);
         services.Get<SlotStore>(store => _store ??= store);
     }
 
@@ -373,11 +369,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         }
     }
 
-    public bool HasSaveFile()
-    {
-        return _files != null && _activeSlot != null && _files.Exists(SaveSlotLayout.FileFor(_activeSlot.Current));
-    }
-    
     public bool ManualSave()
     {
         var saved = TrySave();
@@ -386,16 +377,12 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         return saved;
     }
     
-    public override void _ExitTree()
+    // The final save. Closing the window sends this to every node while the whole scene is still in the tree. Leaving
+    // the tree saves nothing: Godot takes a scene's later children out first, and a save made then lost the loose
+    // items a load had put under the scene root (#550). Quit to menu saves before it changes the scene.
+    public override void _Notification(int what)
     {
-        // Final save when exiting; without a store there is no slot to write to
-        if (_store == null)
-            return;
-
-        if (HasSaveFile() || GetTree().CurrentScene.GetChildCount() > 0)
-        {
-            SaveGame();
-            ILog.Print("🏁 Final save on exit");
-        }
+        if (what == NotificationWMCloseRequest)
+            TrySave();
     }
 }
