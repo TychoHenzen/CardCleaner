@@ -194,7 +194,7 @@ Read a file when your change touches what its line names.
   hand (`Scripts/Features/Hand`), `ItemTransfer` and `IItemStore`, cardboard box storage.
 - `docs/FEATURES.md`: what each `Scripts/Features` folder holds, and decks and piles (`Scripts/Features/CardStacks`).
 - `docs/WORLDGEN_ARCHITECTURE.md`: map generation, WFC, biomes, auto-tiling and gradients (`Scripts/Features/Worldgen`,
-  `GridMapGenerator`).
+  `IMapPipeline`).
 - `docs/GAME_SESSION_FLOW.md`: the `GameSessionService` states, exploration and combat (`Scripts/Features/Deckbuilder`).
 - `docs/PERSISTENCE.md`: saving and loading (`Scripts/Features/SaveSlots`, `GameSaveService`, `ISaveable`), save
   slots, furniture saves, stock saved on seats.

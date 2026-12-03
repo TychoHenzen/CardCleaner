@@ -8,6 +8,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh.WorldMap;
+using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using IrregularMeshNs = CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 
@@ -32,7 +33,7 @@ public class MeshMapGeneratorTest
 
         var meshMap = generated as IrregularMeshNs.IMeshGeneratedMap;
         AssertThat(meshMap).IsNotNull();
-        AssertThat(meshMap!.WorldScale).IsEqual(IrregularMeshNs.MeshMapGenerator.WorldScale);
+        AssertThat(meshMap!.WorldScale).IsEqual(MapPopulation.CellWorldSize);
         var map = meshMap.MeshMapData;
         AssertThat(map.PlayerStartCell).IsNotNull();
         AssertBool(map.IsPassable(map.PlayerStartCell!.Value)).IsTrue();
@@ -59,12 +60,12 @@ public class MeshMapGeneratorTest
             .GenerateWithSampler(
                 SmallRings, TerrainGeneratorFactory.CardSampler(cards, Seed), Seed, relaxationIterations: 8);
 
-        var generator = new IrregularMeshNs.MeshMapGenerator(
+        var generator = MapPipeline.GeneratorFor(new IrregularMeshNs.MeshTerrainPhase(
             TileCatalogData.From(registry),
             biomes,
             CompiledTransitionPairs.Load(),
             new WfcMapGenerator.Factory(),
-            SmallRings);
+            SmallRings));
         var generated = (IrregularMeshNs.IMeshGeneratedMap)await generator.GenerateAsync(Config());
 
         var expectedTerrain = MeshMapGeneratorFixture.TerrainOf(expected);
