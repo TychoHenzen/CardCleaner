@@ -1,19 +1,12 @@
-// Pure readers for the local quality gate: the pin, excludes, block level and
-// every other flag of the gate step come from .github/workflows/ci.yml, so
-// the local run and the workflow cannot drift apart silently.
+// Pure readers for the local quality gate: the pin, excludes and block level
+// come from .github/workflows/ci.yml, so the local run and the workflow
+// cannot drift apart silently.
 const JOB_HEADER = "  quality-guard:";
 const JOB_KEY = /^  [a-z][\w-]*:$/;
 const STEP_START = /^      - /;
 const PIN_STEP = /^      - name: .*dod-guard quality-guard gate[ \t]*$/m;
 const SHA = /^[0-9a-f]{40}$/;
 const EXCLUDE = /--exclude=(\S+)/g;
-// Flags the local run sets itself or reads on their own; any other flag of
-// the gate step is passed on as it is written.
-const OWN_FLAGS = "base|exclude|block-on|report|comment|report-link";
-const OTHER_FLAG = new RegExp(
-  `(?<=\\s)--(?!(?:${OWN_FLAGS})=)[a-z][\\w-]*(?:=\\S+)?`,
-  "g",
-);
 
 function qualityGuardJob(ciText) {
   const lines = ciText.split(/\r?\n/);
@@ -62,7 +55,6 @@ function runOf(steps) {
   return {
     excludes: [...step.matchAll(EXCLUDE)].map((match) => match[1]),
     blockOn: fieldOf(step, /--block-on=(\S+)/, "block-on"),
-    flags: step.match(OTHER_FLAG) ?? [],
   };
 }
 
@@ -71,12 +63,11 @@ export function parseGate(ciText) {
   return { ...pinOf(steps), ...runOf(steps) };
 }
 
-export function gateArgv({ base, excludes, blockOn, flags, report }) {
+export function gateArgv({ base, excludes, blockOn, report }) {
   return [
     `--base=${base}`,
     ...excludes.map((fragment) => `--exclude=${fragment}`),
     `--block-on=${blockOn}`,
-    ...flags,
     `--report=${report}`,
   ];
 }
