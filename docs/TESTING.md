@@ -122,12 +122,21 @@ to `reports/ci/interruptions.txt` (a marker left by an earlier run is removed at
 as the `gdunit-reports` artifact on failure, on the
 daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside a run that resumed to green keeps its
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
-worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, interruption-marker,
-report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt and on a resume),
-the build, import and suite time lines, and the import skip
+worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
+interruption-marker, report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt
+and on a resume), the build, import and suite time lines, and the import skip
 (an unchanged project, `-ForceImport`, a missing `.godot/imported`, an edited `.cs`, a new script, a changed resource
 and a failed import). It also checks that the suite-detection and Daily patterns in `Run-GdUnit.ps1` match the ones in
 `TestSuiteNamingTest.cs`.
+
+**Orphan nodes fail the run.** gdUnit counts the nodes a test left outside the tree the moment the test returns. The
+run fails when gdUnit exits with 101 after a green report, when any attempt prints an orphan report (an interrupted
+one included, even before the suite's `Statistics:` line), or when the `Statistics:` line of any finished suite,
+resumed attempts included, counts one. Before it fails, the runner prints `ORPHANS <suite> > <test>: <n> node(s)` for
+each report, or `ORPHANS <suite>: <n> node(s)` for one from a suite-level hook such as `[Before]`, and
+`ORPHANS <suite>: <n> node(s) in the whole suite` for each leaking suite. A test whose action takes a node out of the
+tree and queues it for freeing therefore awaits `BoundedWait.ForQueuedFrees()` as its last line; an `[AfterTest]` hook
+runs too late.
 
 **The import skip.** Before the tests, `Run-GdUnit.ps1` runs Godot's editor import (`--headless --editor
 --recovery-mode --import`), which cost 16 to 24 s of every local run even when nothing had changed. It now runs only
