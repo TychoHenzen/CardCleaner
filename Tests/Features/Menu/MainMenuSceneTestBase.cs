@@ -27,7 +27,6 @@ public abstract class MainMenuSceneTestBase
     private protected InMemorySlotFileSystem _files = null!;
     private protected SlotStore _store = null!;
     private protected ActiveSaveSlot _active = null!;
-    private protected FakeImporter _importer = null!;
     private protected string _path = null!;
     private protected List<string> _changedScenes = null!;
     private protected int _quits;
@@ -43,14 +42,12 @@ public abstract class MainMenuSceneTestBase
         _files = new InMemorySlotFileSystem();
         _store = new SlotStore(_files);
         _active = new ActiveSaveSlot();
-        _importer = new FakeImporter();
         _path = $"user://test_main_menu_{Guid.NewGuid():N}.cfg";
         _changedScenes = new List<string>();
         _quits = 0;
 
         TestServices.Container.RegisterSingleton<ISaveSlotCatalog>(_store);
         TestServices.Container.RegisterSingleton<IActiveSaveSlot>(_active);
-        TestServices.Container.RegisterSingleton<ILegacySaveImporter>(_importer);
         TestServices.Container.RegisterSingleton<OptionsStore>(new OptionsStore(_path));
         TestServices.Container.RegisterSingleton<OptionsApplier>(new OptionsApplier());
 
@@ -120,19 +117,5 @@ public abstract class MainMenuSceneTestBase
         _node.Quit = () => _quits++;
         TestServices.Inject(_node);
         Assertions.AddNode(_node, autoFree: false);
-    }
-
-    private protected sealed class FakeImporter : ILegacySaveImporter
-    {
-        public int Calls;
-
-        public Action? Import;
-
-        public bool TryImport()
-        {
-            Calls++;
-            Import?.Invoke();
-            return Import is not null;
-        }
     }
 }

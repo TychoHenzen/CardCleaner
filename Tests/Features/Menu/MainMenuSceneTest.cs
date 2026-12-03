@@ -115,18 +115,6 @@ public class MainMenuSceneTest : MainMenuSceneTestBase
     }
 
     [TestCase]
-    public void Importer_runs_once_before_listing()
-    {
-        _importer.Import = () => _store.Save(Name("imported"), "legacy", OlderSave);
-
-        AddMenu();
-
-        Assertions.AssertInt(_importer.Calls).IsEqual(1);
-        Assertions.AssertBool(Get<Button>("Layout/ContinueButton").Disabled).IsFalse();
-        Assertions.AssertString(Row("imported").GetNode<Label>("Label").Text.Split("  ")[0]).IsEqual("imported");
-    }
-
-    [TestCase]
     public void Menu_applies_stored_audio_options_without_a_GameSettings()
     {
         new OptionsStore(_path).Save(GameOptions.Defaults with { MasterVolume = 0.5f });

@@ -141,7 +141,6 @@ public class CompositionRootTest
         {
             Assertions.AssertBool(TestServices.Resolver.Has<ISaveSlotCatalog>()).IsTrue();
             Assertions.AssertBool(TestServices.Resolver.Has<IActiveSaveSlot>()).IsTrue();
-            Assertions.AssertBool(TestServices.Resolver.Has<ILegacySaveImporter>()).IsTrue();
             Assertions.AssertBool(TestServices.Resolver.Has<OptionsStore>()).IsTrue();
             Assertions.AssertBool(TestServices.Resolver.Has<OptionsApplier>()).IsTrue();
         }

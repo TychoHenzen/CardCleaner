@@ -110,7 +110,6 @@ public class FurnitureSaveSceneTest
 
         var reloaded = new NodeSave();
         reloaded.SetOrAddProperty(FurnitureSaveService.RecordsKey, json ?? string.Empty);
-        reloaded.SetOrAddProperty(FurnitureSaveService.WholeLayoutKey, true);
         _save.Load(reloaded);
 
         AssertInt(_furnitureRoot.GetChildCount()).IsEqual(_standing + 1);

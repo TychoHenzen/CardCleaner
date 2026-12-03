@@ -52,7 +52,10 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     private ISlotFileSystem? _files;
     private IActiveSaveSlot? _activeSlot;
     private SlotStore? _store;
-    private LegacySaveImporter? _importer;
+
+    // The key of a slot whose save did not load: it was refused, or the load threw. That slot is not written, so the
+    // fresh or partly loaded scene never replaces its file.
+    private string? _unloadedSlot;
 
     // Godot instantiates scenes through this constructor, and the DI scan does not build Godot objects.
     public GameSaveService()
@@ -64,7 +67,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         _files = files;
         _activeSlot = activeSlot;
         _store = new SlotStore(files);
-        _importer = new LegacySaveImporter(_store, files, activeSlot);
     }
 
     // ISaveable implementation for managing dynamic cards
@@ -81,9 +83,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         }
 
         ResolveServices(_services);
-
-        // Bring a pre-slot game_save.json across before the first load reads the active slot.
-        _importer?.TryImport();
 
         SetupAutoSave();
 
@@ -102,7 +101,6 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         services.Get<IActiveSaveSlot>(slot => _activeSlot ??= slot);
         services.Get<ISlotFileSystem>(files => _files ??= files);
         services.Get<SlotStore>(store => _store ??= store);
-        services.Get<LegacySaveImporter>(importer => _importer ??= importer);
     }
 
     private void SetupAutoSave()
@@ -320,9 +318,15 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         if (_store == null || _activeSlot == null)
             return false;
 
+        var slot = _activeSlot.Current;
+        if (slot.Key == _unloadedSlot)
+        {
+            ILog.Warning($"Slot {slot.Value} was not saved, because its save did not load");
+            return false;
+        }
+
         try
         {
-            var slot = _activeSlot.Current;
             var payload = SaveSystem.SerializeTree(GetTree().CurrentScene);
             if (!_store.Save(slot, payload, DateTime.UtcNow))
                 return false;
@@ -342,9 +346,13 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         if (_store == null || _activeSlot == null)
             return;
 
-        var result = _store.Load(_activeSlot.Current);
+        // Marked before the file is read, and cleared only when there is no file or the whole load went through.
+        var slot = _activeSlot.Current;
+        _unloadedSlot = slot.Key;
+        var result = _store.Load(slot);
         if (result.IsMissing)
         {
+            _unloadedSlot = null;
             ILog.Print("No save file found - starting fresh");
             return;
         }
@@ -355,8 +363,8 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
 
         try
         {
-            var root = GetTree().CurrentScene;
-            SaveSystem.LoadTreeFromJson(LegacyShelfSaveMigration.Migrate(result.Envelope!.Payload, root), root);
+            SaveSystem.LoadTreeFromJson(result.Envelope!.Payload, GetTree().CurrentScene);
+            _unloadedSlot = null;
             ILog.Print("📁 Game loaded from save file");
         }
         catch (System.Exception ex)
