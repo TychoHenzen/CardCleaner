@@ -9,8 +9,5 @@ public enum VariationMode
     PerInstance = 0,
 
     /// <summary>Selects one variant at generation start for all instances.</summary>
-    PerGeneration = 1,
-
-    /// <summary>Selects a variant from contextual tile and biome information.</summary>
-    Contextual = 2
+    PerGeneration = 1
 }

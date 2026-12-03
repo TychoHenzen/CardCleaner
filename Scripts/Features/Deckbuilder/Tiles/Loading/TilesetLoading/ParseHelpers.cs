@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Enumeration;
+using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
@@ -72,14 +73,22 @@ internal static class ParseHelpers
         };
     }
 
-    public static VariationMode ParseVariationMode(string value)
+    /// <summary>
+    /// Reads a tile's variation mode for both tile loaders, ignoring case. An empty name is PerInstance; an unknown
+    /// name loads as PerInstance and logs a warning that names the tile and the value.
+    /// </summary>
+    public static VariationMode ParseVariationMode(string value, string tileId)
     {
-        return value.ToLowerInvariant() switch
+        switch (value.ToLowerInvariant())
         {
-            "pergeneration" or "per_generation" => VariationMode.PerGeneration,
-            "contextual" => VariationMode.Contextual,
-            _ => VariationMode.PerInstance
-        };
+            case "" or "perinstance" or "per_instance":
+                return VariationMode.PerInstance;
+            case "pergeneration" or "per_generation":
+                return VariationMode.PerGeneration;
+            default:
+                ILog.Warning($"Tile '{tileId}' has unknown variationMode '{value}'; it loads as perinstance");
+                return VariationMode.PerInstance;
+        }
     }
 
     /// <summary>
