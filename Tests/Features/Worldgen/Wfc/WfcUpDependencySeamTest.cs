@@ -48,7 +48,7 @@ public class WfcUpDependencySeamTest
     // Features.Deckbuilder.Tiles.TileDefinition both match.
     private static readonly string[] ForbiddenCatalogNamespaces =
     {
-        "Deckbuilder.Tiles", "Core.Services", "Features.Worldgen.AutoTiling",
+        "Deckbuilder.Tiles", "Core.Services", "AutoTiling",
     };
 
     private static readonly Regex ForbiddenCatalogReference = new(
@@ -128,7 +128,8 @@ public class WfcUpDependencySeamTest
             + "ITileRegistry registry = null!;\n"
             + "var copy = new TileRegistryWfcCatalog(registry);\n"
             + "var port = new IWfcTileCatalog();\n"
-            + "var probe = default(Features.Deckbuilder.Tiles.TileDefinition);\n";
+            + "var probe = default(Features.Deckbuilder.Tiles.TileDefinition);\n"
+            + "var mask = default(AutoTiling.BitmaskType);\n";
 
         var hits = Violations("Sample.cs", TestSuiteNamingTest.BlankCommentsAndStrings(source),
             ForbiddenCatalogReference).ToList();
@@ -140,6 +141,7 @@ public class WfcUpDependencySeamTest
             "Sample.cs:6 TileRegistryWfcCatalog",
             "Sample.cs:8 Deckbuilder.Tiles",
             "Sample.cs:8 TileDefinition",
+            "Sample.cs:9 AutoTiling",
         });
     }
 
