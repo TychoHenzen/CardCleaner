@@ -4,7 +4,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Logs the summary and the bitmask checks of a dual-grid overlay set built by <see cref="DualGridOverlayBuilder"/>.

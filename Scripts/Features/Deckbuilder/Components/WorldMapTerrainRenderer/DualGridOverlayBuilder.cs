@@ -4,7 +4,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Turns the two WFC layers of a grid map into the dual-grid overlays the terrain renderer draws: one entry per
@@ -27,7 +27,7 @@ internal sealed class DualGridOverlayBuilder
     /// </summary>
     public static string ResolveDefaultPassableTileId(ITileRegistry registry)
     {
-        // ASSUMPTION: this is the id GridMapGenerator handed to the generation context (metadata default, else
+        // ASSUMPTION: this is the id GridTerrainPhase handed to the generation context (metadata default, else
         // "floor"), so the renderer fills the same base tiles the generator filled.
         return registry is ITileMetadataProvider metadata
             ? metadata.GetDefaultPassableTileId() ?? "floor"

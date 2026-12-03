@@ -80,6 +80,8 @@ The file named after a rule explains it.
   unless that instance is `[editable]` (`SceneEditorRoundTripSceneTest`). `docs/GODOT_SCENE_RULES.md`.
 - Domain code logs through `ILog`, never `GD`, and calls `CoreMath`, not `Mathf`. Nodes reach services only through
   the `IServiceResolver` they are injected with. `docs/ARCHITECTURE.md`.
+- A file under `Scripts/Features` declares its folder's namespace or a parent's, down to its feature folder
+  (`NamespaceFolderTest`). `docs/FEATURES.md`.
 - `DependencyGateTest` fails when a gated number rises above `Tests/Architecture/dependency-baseline.json`, and when
   one falls, until the baseline is re-recorded with the switch. `docs/DEPENDENCY_GATE.md`.
 - The `quality-guard` check blocks a new line over 120 columns and asks every pull request to remove at least one
@@ -159,10 +161,8 @@ when a scene's `ext_resource` UID does not match its target.
 - Review remains read-only until the user explicitly accepts the findings or requests remediation.
 - `/complete-pr` owns the ready-to-merge check, merge, linked-issue confirmation, and remote branch deletion.
 
-`openspec/` holds no tracked specs: git tracks only `openspec/config.yaml` and `openspec/.gdignore`.
-Change folders under `openspec/changes/` (archives included) are ignored local scratch and never a source of truth; the
-GitHub issue owns the plan. How-to and workflow guidance goes into the matching `docs/` file (see Where Notes Go),
-not into `openspec/`.
+The project does not use OpenSpec. Git tracks only `openspec/.gdignore`; whatever a local tool writes under `openspec/`
+is ignored scratch and never a source of truth, because the GitHub issue owns the plan.
 
 ## Where Notes Go
 
@@ -196,7 +196,7 @@ Read a file when your change touches what its line names.
   hand (`Scripts/Features/Hand`), `ItemTransfer` and `IItemStore`, cardboard box storage.
 - `docs/FEATURES.md`: what each `Scripts/Features` folder holds, and decks and piles (`Scripts/Features/CardStacks`).
 - `docs/WORLDGEN_ARCHITECTURE.md`: map generation, WFC, biomes, auto-tiling and gradients (`Scripts/Features/Worldgen`,
-  `GridMapGenerator`).
+  `IMapPipeline`).
 - `docs/GAME_SESSION_FLOW.md`: the `GameSessionService` states, exploration and combat (`Scripts/Features/Deckbuilder`).
 - `docs/PERSISTENCE.md`: saving and loading (`Scripts/Features/SaveSlots`, `GameSaveService`, `ISaveable`), save
   slots, furniture saves, stock saved on seats.

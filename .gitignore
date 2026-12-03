@@ -161,8 +161,10 @@ tools/HiddenDesktop/bin/
 UnitTests/bin/
 UnitTests/obj/
 UnitTests/TestResults/
-# HagiCode and the OpenSpec CLI (openspec new, openspec archive) write change folders and archives here
-openspec/changes/
+# HagiCode and the OpenSpec CLI (openspec new, openspec archive) write their config, specs and change folders here.
+# The project does not use OpenSpec, so only openspec/.gdignore is tracked: it keeps Godot from importing that output.
+openspec/*
+!openspec/.gdignore
 # The impeccable design hook writes its dedup cache, pending queue and per-developer consent here
 # (.impeccable/config.json is shared and committed)
 .impeccable/hook.cache.json

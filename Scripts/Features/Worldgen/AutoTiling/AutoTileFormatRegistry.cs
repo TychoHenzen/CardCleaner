@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace CardCleaner.Features.Worldgen.AutoTiling;
+namespace CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 /// <summary>
 /// Thread-safe registry for auto-tile format definitions.

@@ -32,7 +32,7 @@ Code is organized by feature under `Scripts/Features/`:
   most `FacesShown` faces (an empty view took 0.59 ms, 4 piles 3.7 ms and 9 piles 6.2 ms, with vsync off); `Tests/Features/CardStacks/Probe/PileFrameCostProbe.tscn` measures that through the e2e
   driver (`call Build [piles, cards]`, `call Measure [frames]`, then `get FrameMs` and `GpuMs` once `Done`).
 - **Deckbuilder/**: Game session management, map generation, combat, exploration
-- **Worldgen/**: Procedural generation support (auto-tiling, biomes, gradients, blob generation)
+- **Worldgen/**: Procedural generation support (map pipeline, auto-tiling, biomes, gradients, blob generation)
 - **Player/**: Player controller and interaction system
 - **Packs/**: Card containers (a cardboard box that stores booster boxes, boosters and cards, a pack of 8 boosters, a booster of 8 cards, which the player reads as cardboard box, booster box and booster pack; see Container Meshes and Opening in `docs/CONTAINERS_AND_HAND.md`); `CardPackGenerator` makes each card special with probability 1/200 (about 92% of boxes hold at least one) and special cards show their signature along the card edges
 - **Conveyor/**: Conveyor belt mechanics
@@ -46,3 +46,11 @@ Code is organized by feature under `Scripts/Features/`:
   never takes the name of a class in it (`Restocking`, not `Restocker`): a namespace of that name hides the class.
 
 Core utilities and interfaces are in `Scripts/Core/`.
+
+## Namespaces
+
+A `.cs` file under `Scripts/Features` declares `CardCleaner.` plus its folder path, or a parent folder's namespace
+down to its feature folder: a file in `Worldgen/Wfc/Solving` may declare `CardCleaner.Scripts.Features.Worldgen.Wfc`.
+There is no `Support` suffix, so a folder named like a class in its parent folder uses the parent namespace.
+`NamespaceFolderTest` (pull-request tier) names each file that breaks this. The analyzer rule IDE0130 stays a
+suggestion, because it accepts only an exact match with the folder path.
