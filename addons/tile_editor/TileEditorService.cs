@@ -72,7 +72,7 @@ public partial class TileEditorService : RefCounted
     /// </summary>
     public IReadOnlyList<string> GetAvailableFormatNames()
     {
-        return Features.Worldgen.AutoTiling.AutoTileFormatRegistry.GetAll()
+        return Scripts.Features.Worldgen.AutoTiling.AutoTileFormatRegistry.GetAll()
             .OrderBy(format => format.IsBuiltIn ? 0 : 1)
             .ThenBy(format => format.Name)
             .Select(format => format.Name)
@@ -83,13 +83,13 @@ public partial class TileEditorService : RefCounted
     /// Gets a format definition by name from the registry.
     /// Returns null if the format is not found.
     /// </summary>
-    public Features.Worldgen.AutoTiling.AutoTileFormatDefinition? GetFormatDefinition(
+    public Scripts.Features.Worldgen.AutoTiling.AutoTileFormatDefinition? GetFormatDefinition(
         string formatName)
     {
         if (string.IsNullOrEmpty(formatName))
             return null;
 
-        return Features.Worldgen.AutoTiling.AutoTileFormatRegistry.TryGet(
+        return Scripts.Features.Worldgen.AutoTiling.AutoTileFormatRegistry.TryGet(
             formatName,
             out var format)
             ? format

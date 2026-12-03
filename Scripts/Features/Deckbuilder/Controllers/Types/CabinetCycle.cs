@@ -45,7 +45,7 @@ internal sealed class CabinetCycle
 
     /// <summary>Why an activate press cannot start a <paramref name="kind"/> session, or null when it can.</summary>
     internal static string? StartRefusal(MapGenerationType kind, bool slotsFilled, bool hasIrregularScreen,
-        bool hasGridGenerator, bool hasMeshGenerator)
+        bool hasPipeline)
     {
         if (!slotsFilled) return "Button pressed but slots not properly filled!";
 
@@ -53,10 +53,7 @@ internal sealed class CabinetCycle
         {
             MapGenerationType.IrregularMesh when !hasIrregularScreen =>
                 "IrregularMapScreen not assigned! Cannot generate irregular mesh map.",
-            MapGenerationType.RegularGrid when !hasGridGenerator =>
-                "No IGridMapGenerator registered! Cannot generate a grid map.",
-            MapGenerationType.IrregularMesh when !hasMeshGenerator =>
-                "No IMeshMapGenerator registered! Cannot generate an irregular mesh map.",
+            _ when !hasPipeline => "No IMapPipeline registered! Cannot generate a map.",
             _ => null
         };
     }

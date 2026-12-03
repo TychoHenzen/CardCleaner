@@ -3,7 +3,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using Godot;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 internal sealed class NonTerrainTileRenderer
 {

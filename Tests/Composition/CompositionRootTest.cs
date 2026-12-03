@@ -7,7 +7,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Menu.Services;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
-using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
+using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using CardCleaner.Tests.Core.DependencyInjection;
 using CardCleaner.Tests.Mocking;
@@ -233,15 +233,15 @@ public class CompositionRootTest
     }
 
     [TestCase]
-    public static void TestReinitializeRegistersTheMeshMapGenerator()
+    public static void TestReinitializeRegistersTheMapPipeline()
     {
-        // Arrange and act - the autoload composes the core services, the irregular map's generator among them
+        // Arrange and act - the autoload composes the core services, the map pipeline among them
         TestServices.Reinitialize();
         var created = ReinitializedNodes();
         try
         {
-            // Assert - the cabinet resolves the real generator for the irregular kind, not a test double
-            Assertions.AssertThat(TestServices.Resolver.Get<IMeshMapGenerator>()).IsInstanceOf<MeshMapGenerator>();
+            // Assert - the cabinet resolves the real pipeline, not a test double
+            Assertions.AssertThat(TestServices.Resolver.Get<IMapPipeline>()).IsInstanceOf<MapPipeline>();
         }
         finally
         {

@@ -21,8 +21,6 @@ public class MapPopulationTest
     // The ring count both scenes use; the mesh is wide enough that some cell is far from any start.
     private const int MeshRings = 20;
 
-    private const float MeshWorldScale = IrregularMeshNs.MeshMapGenerator.WorldScale;
-
     private const int SeedCount = 20;
 
     [TestCase]
@@ -177,6 +175,6 @@ public class MapPopulationTest
         foreach (var vertex in mesh.Vertices)
             vertex.TerrainType = 1;
         mesh.UpdateAllCachedProperties();
-        return new IrregularMeshNs.IrregularMeshMapData(mesh) { WorldScale = MeshWorldScale };
+        return new IrregularMeshNs.IrregularMeshMapData(mesh) { WorldScale = MapPopulation.CellWorldSize };
     }
 }

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using Godot;

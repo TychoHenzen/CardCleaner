@@ -2,9 +2,20 @@
 
 This document describes the architecture for CardCleaner's procedural world generation system, built on a **Soft WFC** approach using probability-based tile selection with composable soft constraints (`IWfcConstraint`).
 
+## Map pipeline
+
+- `IMapPipeline` (`MapPipeline`, `Scripts/Features/Worldgen/Pipeline`) hands out the `Grid` and `Irregular`
+  `IMapGenerator`; the cabinet hands the picked one to that kind's screen.
+- Both run the same phases: off the main thread, one RNG from the seed, the form's terrain phase, `MapPopulation` for
+  start and enemies, progress 1.0; a cancellation surfaces as `MapGenerationCancelledException`.
+- A terrain phase (`GridTerrainPhase`, `MeshTerrainPhase`) reports progress below 1 and returns an `IMapTerrain`,
+  which the pipeline populates. The grid draws variants, gradient and terrain from the pipeline's RNG before placement;
+  the mesh draws none from it.
+
 ## Quick Reference
 
-**Active System**: Two-Phase WFC via **GridMapGenerator** (`Scripts/Features/Deckbuilder/Services/GridMapGenerator.cs`)
+**Active System**: Two-Phase WFC via **GridTerrainPhase**
+(`Scripts/Features/Deckbuilder/Services/GridMapGeneration/GridTerrainPhase.cs`)
 
 The map generator uses a **two-phase Wave Function Collapse** approach with dual-layer terrain:
 
@@ -29,7 +40,7 @@ The map generator uses a **two-phase Wave Function Collapse** approach with dual
 - `Constraints/SpatialCoherenceConstraint.cs`: Encourages contiguous tile regions
 
 Map generators and `BiomeStrengthGrid` take a signature sampler, a `Func<Vector2I, Vector2I, CardSignature>`
-(position, map size), not a gradient. The map builders create the gradient for a map: `GridMapGenerator` for the grid
+(position, map size), not a gradient. The map builders create the gradient for a map: `GridTerrainPhase` for the grid
 path and `TerrainGeneratorFactory.CardSampler` for the mesh path, each from one seeded rng, so the draw order and the
 seeded maps stay the same. `BiomeDistributionCalculator` also builds one, per simulation run, to estimate biome
 shares. A null sampler on the mesh path means fallback terrain.
@@ -134,7 +145,7 @@ SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
 | **Biome System** | ✅ Complete | `Scripts/Features/Worldgen/Biomes/` |
 | **Auto-Tiling** | ✅ Complete | `Scripts/Features/Worldgen/AutoTiling/` |
 | **Soft WFC Constraints** | ✅ Complete | `Scripts/Features/Worldgen/Wfc/Constraints/` |
-| **Map Generator** | ✅ Complete | `Scripts/Features/Deckbuilder/Services/GridMapGenerator.cs` |
+| **Map Generator** | ✅ Complete | `Scripts/Features/Worldgen/Pipeline/MapPipeline.cs` |
 
 ### Biome System
 
@@ -326,7 +337,7 @@ Example: dirt tile with NE+SE corners → bitmask 3 → autoTileVariants[3] coor
 The current system uses a **two-phase Wave Function Collapse** approach that separates background and foreground terrain, solving the dual-grid bitmask conflict problem through a gap constraint.
 
 ```
-TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateMap)
+TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
 
   1. VARIANTS AND BIOMES
      - Select the per-generation tile variants
@@ -347,12 +358,13 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateMap)
      - Non-auto-tiles become empty (the background shows through)
      - A failed solve leaves the foreground empty
 
-  4. MERGE AND POPULATE
+  4. MERGE
      - Foreground takes precedence where present
      - Collect the passable tiles
-     - MapPopulation.Place picks the player start and the enemies
      - GridMapDiagnostics logs the spatial coherence of the map,
        measured by RegionAnalyzer
+     - MapPipeline then populates the terrain: MapPopulation.Place
+       picks the player start and the enemies
 ```
 
 **When the map is drawn (TerrainTransitionRenderer):**
@@ -693,9 +705,9 @@ and no Wfc sub-namespace. The concrete classes stay internal to Wfc: the product
 `WfcMapGenerator.Factory`, marked `[Service]` for both factory interfaces, so the lazy `[Service]` scan registers it and
 `CompositionRoot` resolves only the interfaces.
 `IrregularMeshWfcSeamTest` fails when a file under `Scripts/Features/Worldgen/IrregularMesh/` names any other type
-declared under Wfc or references a Wfc sub-namespace. The grid map generator reaches WFC the same way:
-`GridMapGenerator` takes an `IWfcMapGeneratorFactory` (production: `WfcMapGenerator.Factory`, found by the scan) and
-holds an `IWfcMapGenerator`.
+declared under Wfc or references a Wfc sub-namespace. The grid terrain phase reaches WFC the same way:
+`GridTerrainPhase` takes an `IWfcMapGeneratorFactory` (production: `WfcMapGenerator.Factory`, found by the scan) and
+creates an `IWfcMapGenerator` for each build.
 
 ### Weighted Random Selection Algorithm
 
@@ -847,9 +859,10 @@ Scripts/Features/Worldgen/
         `-- WfcStepStatus.cs
 
 Scripts/Features/Deckbuilder/Services/
-|-- GridMapGenerator.cs              # Runs the two-phase WFC pipeline
 `-- GridMapGeneration/
-    |-- GridMapGenerationPipeline.cs
+    |-- GridTerrainPhase.cs          # The grid map's terrain phase of the map pipeline
+    |-- GridMapTerrain.cs            # The built grid terrain, waiting for a placement
+    |-- GridMapGenerationPipeline.cs # Runs the two-phase WFC pipeline
     |-- GridMapWfcGenerator.cs
     `-- GridMapDiagnostics.cs
 

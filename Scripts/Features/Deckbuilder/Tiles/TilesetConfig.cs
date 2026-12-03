@@ -1,6 +1,6 @@
 using Godot;
 
-namespace CardCleaner.Features.Deckbuilder.Tiles;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
 /// <summary>
 /// Configuration for tileset-level spatial properties that affect all tiles.

@@ -1,4 +1,4 @@
-namespace CardCleaner.Features.Worldgen.AutoTiling;
+namespace CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 /// <summary>
 /// Specifies the neighbor computation algorithm for auto-tile bitmask calculation.

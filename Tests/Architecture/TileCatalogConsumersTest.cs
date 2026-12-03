@@ -7,8 +7,8 @@ using CardCleaner.Tests.TestUtilities;
 namespace CardCleaner.Tests.Architecture;
 
 /// <summary>
-/// The map generators read tiles through ITileCatalog, not the concrete TileCatalogData, so the Deckbuilder
-/// generators and the mesh terrain code name only the interface. Only the composition root builds a TileCatalogData
+/// The map terrain phases read tiles through ITileCatalog, not the concrete TileCatalogData, so the Deckbuilder
+/// services and the mesh terrain code name only the interface. Only the composition root builds a TileCatalogData
 /// and hands it to them as an ITileCatalog.
 /// The check blanks comments and literals, then matches the name as a whole word, so a doc comment that mentions the
 /// class does not count and each real hit is reported as file:line.
@@ -21,7 +21,7 @@ public class TileCatalogConsumersTest
     private const string MeshRoot = "res://Scripts/Features/Worldgen/IrregularMesh";
 
     // Files that must stay in the scan. If the scan stops seeing them, the guard could pass on an empty set.
-    private static readonly string[] ScannedFiles = { "GridMapGenerator.cs", "MeshMapGenerator.cs" };
+    private static readonly string[] ScannedFiles = { "GridTerrainPhase.cs", "MeshTerrainPhase.cs" };
 
     private static readonly Regex ConcreteCatalog = new(@"\bTileCatalogData\b", RegexOptions.Compiled);
 

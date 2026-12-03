@@ -10,6 +10,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
+using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using CardCleaner.Scripts.Features.Card.Models;
 using Godot;
@@ -17,8 +18,9 @@ using Godot;
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenarios;
 
 /// <summary>
-/// GridMapGenerator through IMapGenerator: it reports rising progress up to 1.0 while it generates, and a cancelled
-/// token stops it with MapGenerationCancelledException, which the session treats as an abandoned generation.
+/// The grid form's pipeline generator through IMapGenerator: it reports rising progress up to 1.0 while it generates,
+/// and a cancelled token stops it with MapGenerationCancelledException, which the session treats as an abandoned
+/// generation.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -32,7 +34,8 @@ public class GridMapGeneratorTest
         var map = await CreateGenerator().GenerateAsync(Config(), progress);
 
         var reports = progress.Snapshot();
-        AssertInt(reports.Count).IsEqual(GridMapGenerationPipeline.ProgressWeights.Count);
+        // One report per pipeline scope, then the map pipeline's final 1.0.
+        AssertInt(reports.Count).IsEqual(GridMapGenerationPipeline.ProgressWeights.Count + 1);
         for (var i = 1; i < reports.Count; i++)
             AssertFloat(reports[i]).IsGreater(reports[i - 1]);
         AssertFloat(reports[^1]).IsBetween(0.999f, 1.0f);
@@ -69,15 +72,15 @@ public class GridMapGeneratorTest
         AssertThat(TileIdsOf(first)).IsEqual(TileIdsOf(second));
     }
 
-    private static GridMapGenerator CreateGenerator() =>
+    private static IMapGenerator CreateGenerator() =>
         CreateGenerator(TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())));
 
-    private static GridMapGenerator CreateGenerator(TileCatalogData tiles)
+    private static IMapGenerator CreateGenerator(TileCatalogData tiles)
     {
         var biomeRegistry = new BiomeRegistry();
         biomeRegistry.RegisterDefaultBiomes(new GodotAssetPaths());
-        return new GridMapGenerator(
-            tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), new WfcMapGenerator.Factory());
+        return MapPipeline.GeneratorFor(new GridTerrainPhase(
+            tiles, biomeRegistry.ToBiomeSet(), CompiledTransitionPairs.Load(), new WfcMapGenerator.Factory()));
     }
 
     /// <summary>Flattens a generated grid map to its size, start cell and every tile id, row by row.</summary>

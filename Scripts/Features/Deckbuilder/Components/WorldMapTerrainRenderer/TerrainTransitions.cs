@@ -1,7 +1,7 @@
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Creates the terrain transition resolver the world map renderers use. A null resolver means the compiled atlas

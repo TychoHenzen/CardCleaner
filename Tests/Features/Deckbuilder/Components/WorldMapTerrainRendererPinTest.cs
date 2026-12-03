@@ -7,8 +7,7 @@ using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Components;
-using CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
-using CardCleaner.Scripts.Features.Deckbuilder.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -44,9 +43,9 @@ public class WorldMapTerrainRendererPinTest
         var wfcGenerator = new WfcMapGenerator(
             new WfcAdjacencyRules(transitionPairs),
             TileCatalogData.From(tileRegistry));
-        var generator = GridMapGenerator.CreatePipeline(
+        var generator = GridTerrainPhase.CreatePipeline(
             rng, biomeProvider, TileCatalogData.From(tileRegistry), wfcGenerator, biomeRegistry.ToBiomeSet(), gradient);
-        var map = generator.GenerateMap(GridSize);
+        var map = generator.GenerateTerrain(GridSize);
 
         var terrain = new TileMapLayer();
         var decoration = new TileMapLayer();
