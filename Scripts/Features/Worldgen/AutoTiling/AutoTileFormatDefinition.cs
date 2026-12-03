@@ -1,9 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
-namespace CardCleaner.Features.Worldgen.AutoTiling;
+namespace CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 /// <summary>
 /// Complete definition of an auto-tile format, specifying the bitmask algorithm,

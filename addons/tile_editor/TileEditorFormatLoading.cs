@@ -20,7 +20,7 @@ public partial class TileEditorService
 
             var bitmaskType = ParseBitmaskType(data.BitmaskType);
             var allowedBitmasks = data.AllowedBitmasks?.ToHashSet()
-                ?? Features.Worldgen.AutoTiling.AutoTileFormatDefinition
+                ?? Scripts.Features.Worldgen.AutoTiling.AutoTileFormatDefinition
                     .AllBitmasksFor(bitmaskType);
             var variantSizes = ParseVariantSizes(data.VariantSizes);
             var editableFormat = CreateEditableFormat(
@@ -37,13 +37,13 @@ public partial class TileEditorService
             + "custom auto-tile formats");
     }
 
-    private static Features.Worldgen.AutoTiling.BitmaskType ParseBitmaskType(string? value)
+    private static Scripts.Features.Worldgen.AutoTiling.BitmaskType ParseBitmaskType(string? value)
     {
         return value?.ToLowerInvariant() switch
         {
-            "edge4" => Features.Worldgen.AutoTiling.BitmaskType.Edge4,
-            "full8" => Features.Worldgen.AutoTiling.BitmaskType.Full8,
-            _ => Features.Worldgen.AutoTiling.BitmaskType.Corner4
+            "edge4" => Scripts.Features.Worldgen.AutoTiling.BitmaskType.Edge4,
+            "full8" => Scripts.Features.Worldgen.AutoTiling.BitmaskType.Full8,
+            _ => Scripts.Features.Worldgen.AutoTiling.BitmaskType.Corner4
         };
     }
 
@@ -65,7 +65,7 @@ public partial class TileEditorService
 
     private static EditableAutoTileFormat CreateEditableFormat(
         string name,
-        Features.Worldgen.AutoTiling.BitmaskType bitmaskType,
+        Scripts.Features.Worldgen.AutoTiling.BitmaskType bitmaskType,
         IEnumerable<int> allowedBitmasks,
         Dictionary<int, Vector2I> variantSizes)
     {
@@ -94,25 +94,25 @@ public partial class TileEditorService
 
     private static void RegisterCustomFormat(
         string name,
-        Features.Worldgen.AutoTiling.BitmaskType bitmaskType,
+        Scripts.Features.Worldgen.AutoTiling.BitmaskType bitmaskType,
         IEnumerable<int> allowedBitmasks,
         Dictionary<int, Vector2I> variantSizes)
     {
         var mappings = allowedBitmasks.ToDictionary(
             bitmask => bitmask,
-            bitmask => new Features.Worldgen.AutoTiling.VariantDefinition(
+            bitmask => new Scripts.Features.Worldgen.AutoTiling.VariantDefinition(
                 Vector2I.Zero,
                 variantSizes.TryGetValue(bitmask, out var size)
                     ? size
                     : new Vector2I(1, 1),
                 Vector2I.Zero));
-        var definition = new Features.Worldgen.AutoTiling.AutoTileFormatDefinition(
+        var definition = new Scripts.Features.Worldgen.AutoTiling.AutoTileFormatDefinition(
             name,
             bitmaskType,
             allowedBitmasks.ToHashSet(),
             mappings,
             isBuiltIn: false);
-        Features.Worldgen.AutoTiling.AutoTileFormatRegistry.Register(definition);
+        Scripts.Features.Worldgen.AutoTiling.AutoTileFormatRegistry.Register(definition);
     }
 }
 #endif

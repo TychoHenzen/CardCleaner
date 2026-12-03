@@ -1,6 +1,6 @@
 #if TOOLS
 using System.Collections.Generic;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 namespace CardCleaner.Addons.TileEditor;
 

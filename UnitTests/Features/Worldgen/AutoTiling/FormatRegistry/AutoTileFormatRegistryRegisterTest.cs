@@ -1,5 +1,5 @@
 using System;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 namespace CardCleaner.Tests.Features.Worldgen.AutoTiling.FormatRegistry;
 
