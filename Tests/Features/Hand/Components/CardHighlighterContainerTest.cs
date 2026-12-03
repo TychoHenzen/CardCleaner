@@ -295,7 +295,7 @@ public class CardHighlighterContainerTest
 
     // A box moves on and off a rack level as a record: it comes back as a new body with what it held.
     [TestCase]
-    public void ABoxPutOnARackComesBackOffItWithItsContentsAndSeed()
+    public async Task ABoxPutOnARackComesBackOffItWithItsContentsAndSeed()
     {
         Build();
         var rack = FirstLevelTarget(AddShelf(StorageRackScene, new Vector3(-5f, 0f, 0f)));
@@ -306,7 +306,6 @@ public class CardHighlighterContainerTest
         Click(box);
 
         AssertBool(ClickSpace(rack)).IsTrue();
-
         AssertThat(_hand.Count).IsEqual(0);
         AssertThat(rack.Level!.Stock.Count).IsEqual(1);
         var stocked = (CardContainer)rack.Level.Stock[0];
@@ -324,6 +323,7 @@ public class CardHighlighterContainerTest
         var back = (CardContainer)_hand.Front!;
         AssertThat(back.ContentSeed).IsEqual(11UL);
         AssertThat(back.Storage!.Items.ToArray()).ContainsExactly(held);
+        await BoundedWait.ForQueuedFrees();
     }
 
     [TestCase]
@@ -407,7 +407,7 @@ public class CardHighlighterContainerTest
     // The router's one plan judges, prompts and clicks: a target shows a prompt exactly when a click on it moves
     // something, whatever the hand holds.
     [TestCase]
-    public void APromptShowsExactlyWhenTheClickMovesSomething()
+    public async Task APromptShowsExactlyWhenTheClickMovesSomething()
     {
         var loose = MakeCard();
         Build();
@@ -423,6 +423,7 @@ public class CardHighlighterContainerTest
         AssertPromptMatchesClick(booster, booster.GlobalPosition, expectMove: true);
         _hand.Rotate(1);
         AssertPromptMatchesClick(shelf, FreeSpot(shelf), expectMove: true);
+        await BoundedWait.ForQueuedFrees();
     }
 
     // Task 7.5: Shift on an open cardboard box standing in the world takes as many items as the hand has room for.
@@ -497,7 +498,7 @@ public class CardHighlighterContainerTest
 
     // The bin takes an emptied cardboard box from the hand, and nothing else.
     [TestCase]
-    public void TheBinTakesOnlyAnEmptiedBoxFromTheHand()
+    public async Task TheBinTakesOnlyAnEmptiedBoxFromTheHand()
     {
         Build();
         var bin = AddBin();
@@ -513,6 +514,7 @@ public class CardHighlighterContainerTest
         AssertThat(RouterClicks.Prompt(_router, bin)).IsEqual("Throw the box away");
         AssertBool(Click(bin)).IsTrue();
         AssertThat(_hand.Count).IsEqual(0);
+        await BoundedWait.ForQueuedFrees();
     }
 
     // A rack level takes a booster box from the open cardboard box in front, one per click, and the box stays in hand.
@@ -558,7 +560,6 @@ public class CardHighlighterContainerTest
         AssertFloat(setDown[0].GlobalPosition.Y).IsBetween(-1.1f, 0f);
     }
 
-    // A click on nothing sets an item from a held open box down; with a shut box it does nothing.
     [TestCase]
     public void AClickOnNothingOffersToSetAnItemDownOnlyFromAnOpenBox()
     {
