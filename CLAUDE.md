@@ -69,6 +69,8 @@ The file named after a rule explains it.
 - No `[Before]` hook may await or return a task (`SuiteStartGuardTest`). `docs/VENDORED_ADDONS.md`.
 - A scene test that waits on game time wraps the wait in `using (FastClock.Start())`, never `--fixed-fps`, and a wait
   on frames calls `BoundedWait` instead of a loop of its own. `docs/TESTING.md`.
+- A test whose action queues a node for freeing awaits `BoundedWait.ForQueuedFrees()` last, or the run fails on its
+  orphan nodes (`Run-GdUnit.ps1`). `docs/TESTING.md`.
 - A test writes its files under `user://`, never into the project. `docs/TESTING.md` (the import skip).
 - Every C# class that derives from `Resource` derives from `PinnedResource` instead, and nothing loads on a worker
   thread (`PinnedResourceTest`). `docs/ENGINE_WORKAROUNDS.md`.
