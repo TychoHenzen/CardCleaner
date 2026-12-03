@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenarios;
@@ -19,7 +20,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertThat(mapData).IsNotNull();
         AssertThat(mapData.TileIds).IsNotNull();
@@ -34,7 +35,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertBool(mapData.IsPassable(mapData.PlayerStart)).IsTrue();
     }
@@ -52,7 +53,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertThat(mapData.EnemyPositions).IsNotNull();
         AssertThat(mapData.EnemyPositions.Count).IsBetween(MapPopulation.MinEnemies, MapPopulation.MaxEnemies);
@@ -64,7 +65,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         foreach (var enemyPos in mapData.EnemyPositions)
         {
@@ -78,7 +79,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         var visited = new HashSet<Vector2I>();
         var toVisit = new Queue<Vector2I>();
@@ -115,12 +116,12 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         _rng.Seed = 100;
         var generator1 = CreateGenerator(size,
             new CardSignature(new[] { 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }));
-        var map1 = generator1.GenerateMap(size);
+        var map1 = generator1.GeneratePopulated(size, _rng);
 
         _rng.Seed = 200;
         var generator2 = CreateGenerator(size,
             new CardSignature(new[] { -0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }));
-        var map2 = generator2.GenerateMap(size);
+        var map2 = generator2.GeneratePopulated(size, _rng);
 
         // Check for any difference: passable count, player start, or tile content
         var areDifferent = map1.PassableTiles.Count != map2.PassableTiles.Count ||
@@ -152,11 +153,11 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
 
         _rng.Seed = 42;
         var generator1 = CreateGenerator(size, seed);
-        var map1 = generator1.GenerateMap(size);
+        var map1 = generator1.GeneratePopulated(size, _rng);
 
         _rng.Seed = 42;
         var generator2 = CreateGenerator(size, seed);
-        var map2 = generator2.GenerateMap(size);
+        var map2 = generator2.GeneratePopulated(size, _rng);
 
         AssertThat(map1.PlayerStart).IsEqual(map2.PlayerStart);
         AssertThat(map1.PassableTiles.Count).IsEqual(map2.PassableTiles.Count);
@@ -168,7 +169,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(3, 3);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertThat(mapData.Size).IsEqual(size);
         AssertThat(mapData.PassableTiles.Count).IsGreater(0);
@@ -180,7 +181,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(50, 50);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertThat(mapData.Size).IsEqual(size);
         AssertBool(mapData.IsPassable(mapData.PlayerStart)).IsTrue();
@@ -192,7 +193,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(10, 10);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         foreach (var enemyPos in mapData.EnemyPositions)
         {
@@ -206,7 +207,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(8, 8);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         foreach (var tile in mapData.PassableTiles)
         {
@@ -220,7 +221,7 @@ public class GridMapGeneratorStructureTest : GridMapGeneratorTestBase
         var size = new Vector2I(12, 8);
         var generator = CreateGenerator(size);
 
-        var mapData = generator.GenerateMap(size);
+        var mapData = generator.GeneratePopulated(size, _rng);
 
         AssertThat(mapData.TileIds.GetLength(0)).IsEqual(size.Y);
         AssertThat(mapData.TileIds.GetLength(1)).IsEqual(size.X);

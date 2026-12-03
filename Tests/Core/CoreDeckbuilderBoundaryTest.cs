@@ -42,7 +42,7 @@ public class CoreDeckbuilderBoundaryTest
         // A scan that found no Core file or no Deckbuilder type passes trivially, so the guard must have seen both.
         // The tile loading types left Core, so the scan must now count them as Deckbuilder types.
         AssertThat(coreFiles).IsNotEmpty();
-        AssertThat(deckbuilderTypes).Contains("GridMapGenerator", "TileRegistry", "TileDataLoader");
+        AssertThat(deckbuilderTypes).Contains("GridTerrainPhase", "TileRegistry", "TileDataLoader");
 
         // Joined into one string so a failure names every offending file, not just how many there are.
         AssertThat(string.Join(System.Environment.NewLine, violations)).IsEmpty();
