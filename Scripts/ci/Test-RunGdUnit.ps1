@@ -1629,6 +1629,47 @@ function Test-OrphansBeforeResume {
     Assert-ProcessesGone -Context $Context
 }
 
+# An orphan report from an attempt that stalls before the suite's Statistics line fails the run too. No suite counts
+# that leak, and the resume reruns the suite without it.
+function Test-OrphanReportBeforeStall {
+    param($Context)
+
+    $cutShort = @(Get-LeakySuiteLines $SuiteAlpha | Select-Object -First 3) + 'stall'
+    Set-FakePlan -Context $Context -Index 0 -Lines $cutShort
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-OrphansFail -Result $result -Message 'an orphan report from a suite without Statistics fails the run'
+    Assert-Line $result.Stdout "ORPHANS $SuiteAlpha > Leaky: 3 node(s)" 'the leaking test is named'
+    Assert-ProcessesGone -Context $Context
+}
+
+# gdUnit prints a suite hook's orphan report after the last test, under "<suite name> > finalize()" with the report
+# heading on the same line. The runner files it under the suite, never under that last test.
+function Test-SuiteHookOrphans {
+    param($Context)
+
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha),
+        ('print   ' + $SuiteAlpha + ' > Innocent PASSED 1ms'),
+        'print   AlphaTest > finalize()  Report:',
+        'print   WARNING:',
+        'print     Detected <1> orphan nodes during test suite setup stage!',
+        (Get-SuiteStats -Cases 1 -OrphanCount 1),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 101')
+    $result = Invoke-Runner -Context $Context
+    Assert-OrphansFail -Result $result -Message "a suite hook's orphan report fails the run"
+    Assert-Line $result.Stdout "ORPHANS ${SuiteAlpha}: 1 node(s)" 'the report is filed under the suite'
+    Assert-That (-not $result.Stdout.Contains('> Innocent: ')) 'the last test is not blamed'
+}
+
 function Test-ReportAggregation {
     param($Context)
 
@@ -1817,8 +1858,8 @@ $AllChecks = @(
     'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
-    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'OrphansBeforeResume', 'ReportAggregation',
-    'FailureReasons',
+    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'OrphansBeforeResume',
+    'OrphanReportBeforeStall', 'SuiteHookOrphans', 'ReportAggregation', 'FailureReasons',
     'GateAndSummary',
     'PatternLockstep', 'SingleSuite', 'OldReportFoldersPruned', 'CommaSuiteList', 'InvalidSuiteParameters',
     'SingleSuiteStall', 'UserDataSandbox', 'UserDataSandboxLink')

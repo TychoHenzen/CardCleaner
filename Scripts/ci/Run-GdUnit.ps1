@@ -62,6 +62,9 @@ $ResultLinePattern = [regex]::new('^\s*res://\S+ > .+ (PASSED|FAILED)\b|^\s*Stat
 # ASSUMPTION: gdUnit4.api prints a test's result line before its orphan report; only the names rest on this.
 $TestLinePattern = [regex]::new('^\s*(?<test>res://\S+ > .+?) (PASSED|FAILED)\b')
 $OrphanPattern = [regex]::new('^\s*Detected <(?<nodes>\d+)> orphan nodes')
+# The heading of a suite's own reports, such as an orphan report for [Before]: gdUnit prints them after the last test,
+# and its "Report:" lands on the same line.
+$SuiteFinalizePattern = [regex]::new('^\s*\S+ > finalize\(\)(\s+Report:)?\s*$')
 # Suite detection, shared with Tests/TestSuiteNamingTest.cs. Test-RunGdUnit.ps1 fails when either copy changes alone.
 $SuiteAttributePattern = '^\s*\[(?:GdUnit4\.)?TestSuite(?:Attribute)?(?:\(\s*\))?\]'
 # Comments and literals, in the same alternation order as the C# pattern. Known gaps: strings nested in an interpolation
@@ -157,7 +160,8 @@ function Read-SuiteProgress {
         LastResultLine = '<none>'
     }
     $current = $null
-    # The test the log is in: the suite until a test line names one, so an orphan report is attributed to its test.
+    # What an orphan report belongs to: the test the log last named, or the suite before its first test line and again
+    # under its finalize heading.
     $test = $null
     foreach ($line in ($AnsiEscape.Replace($LogText, '') -split "`r?`n")) {
         $start = $SuiteStartPattern.Match($line)
@@ -170,6 +174,9 @@ function Read-SuiteProgress {
         $testLine = $TestLinePattern.Match($line)
         if ($testLine.Success) {
             $test = $testLine.Groups['test'].Value
+        }
+        elseif ($SuiteFinalizePattern.IsMatch($line)) {
+            $test = $current
         }
         $orphan = $OrphanPattern.Match($line)
         if ($orphan.Success) {
@@ -486,14 +493,15 @@ function Read-ReportTotals {
     return $totals
 }
 
-# Orphan nodes are nodes a test left in the tree when it returned. gdUnit counts them with exit 101 and with a suite's
-# Statistics line, and either one fails the run: the leaking test and its suite are printed, and the run never passes
-# on a green report alone. Leaks from every attempt count, so an interrupted attempt's leaks still fail a resumed run.
+# Orphan nodes are nodes a test or a suite hook left outside the tree. gdUnit prints a report for them, counts them in
+# the suite's Statistics line and exits with 101, and any one of the three fails the run: the leaks are printed, and
+# the run never passes on a green report alone. Every attempt counts, so a report printed by an interrupted attempt
+# fails a resumed run even when that suite never reached its Statistics line there.
 function Assert-NoOrphans {
     param($SuiteResults, $Leaks, $ExitCode, [string]$ReportRoot)
 
     $leaking = @($SuiteResults | Where-Object { $_.Orphans -gt 0 })
-    if ($ExitCode -ne 101 -and $leaking.Count -eq 0) {
+    if ($ExitCode -ne 101 -and $leaking.Count -eq 0 -and $Leaks.Count -eq 0) {
         return
     }
     # Not @($Leaks): Windows PowerShell 5.1 throws "Argument types do not match" when it wraps a List[object].

@@ -130,11 +130,13 @@ and a failed import). It also checks that the suite-detection and Daily patterns
 `TestSuiteNamingTest.cs`.
 
 **Orphan nodes fail the run.** gdUnit counts the nodes a test left outside the tree the moment the test returns. The
-run fails when gdUnit exits with 101 after a green report, or when the `Statistics:` line of any finished suite,
+run fails when gdUnit exits with 101 after a green report, when any attempt prints an orphan report (an interrupted
+one included, even before the suite's `Statistics:` line), or when the `Statistics:` line of any finished suite,
 resumed attempts included, counts one. Before it fails, the runner prints `ORPHANS <suite> > <test>: <n> node(s)` for
-each report and `ORPHANS <suite>: <n> node(s) in the whole suite` for each leaking suite. A test whose action takes a
-node out of the tree and queues it for freeing therefore awaits `BoundedWait.ForQueuedFrees()` as its last line; an
-`[AfterTest]` hook runs too late.
+each report, or `ORPHANS <suite>: <n> node(s)` for one from a suite-level hook such as `[Before]`, and
+`ORPHANS <suite>: <n> node(s) in the whole suite` for each leaking suite. A test whose action takes a node out of the
+tree and queues it for freeing therefore awaits `BoundedWait.ForQueuedFrees()` as its last line; an `[AfterTest]` hook
+runs too late.
 
 **The import skip.** Before the tests, `Run-GdUnit.ps1` runs Godot's editor import (`--headless --editor
 --recovery-mode --import`), which cost 16 to 24 s of every local run even when nothing had changed. It now runs only
