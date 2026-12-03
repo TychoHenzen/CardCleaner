@@ -1,5 +1,5 @@
 using System.IO;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 

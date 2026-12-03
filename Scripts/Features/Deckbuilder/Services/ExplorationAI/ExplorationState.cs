@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Services.ExplorationAISupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
 internal sealed class ExplorationState
 {
