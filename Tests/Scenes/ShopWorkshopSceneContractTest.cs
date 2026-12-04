@@ -6,6 +6,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Controllers;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Portal.Components;
 using CardCleaner.Scripts.Features.Workshop.Components;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Scenes;
@@ -19,7 +20,6 @@ namespace CardCleaner.Tests.Scenes;
 public class ShopWorkshopSceneContractTest
 {
     private const string WorkshopScenePath = "res://Scenes/Components/Workshop.tscn";
-    private const string ShopScenePath = "res://Scenes/Gameplay/ShopScene.tscn";
 
     private PackedScene _packed = null!;
     private Node3D _workshop = null!;
@@ -35,6 +35,7 @@ public class ShopWorkshopSceneContractTest
     public void Teardown()
     {
         _workshop.Free();
+        TestServices.Reset();
     }
 
     [TestCase]
@@ -96,7 +97,7 @@ public class ShopWorkshopSceneContractTest
     [TestCase]
     public static void ShopSceneCarriesOneCopyOfEachCabinetSingletonAndOneSaveService()
     {
-        var shop = GD.Load<PackedScene>(ShopScenePath).Instantiate<Node3D>();
+        var shop = ShopSceneServices.Instantiate();
         try
         {
             AssertThat(Count<GameSessionService>(shop)).IsEqual(1);
@@ -115,7 +116,7 @@ public class ShopWorkshopSceneContractTest
     [TestCase]
     public static void SeamTargetsTheWorkshopEntryMarker()
     {
-        var shop = GD.Load<PackedScene>(ShopScenePath).Instantiate<Node3D>();
+        var shop = ShopSceneServices.Instantiate();
         try
         {
             var seam = shop.GetNode<WallSeam>("World/Markers/SeamLocation/Seam");
@@ -131,7 +132,7 @@ public class ShopWorkshopSceneContractTest
     [TestCase]
     public static void ReturnDoorwayIsAlwaysOpenAndLeadsBackToTheBackoffice()
     {
-        var shop = GD.Load<PackedScene>(ShopScenePath).Instantiate<Node3D>();
+        var shop = ShopSceneServices.Instantiate();
         try
         {
             var back = shop.GetNode<WallSeam>("World/Workshop/ReturnSeam");
