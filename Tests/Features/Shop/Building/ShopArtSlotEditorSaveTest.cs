@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Tests.Scenes;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
 
@@ -18,6 +19,9 @@ public class ShopArtSlotEditorSaveTest
     private const string OwnModelPath = "res://Assets/Models/Button.fbx";
     private const string MissingPath = "res://Assets/Synty/SimpleShopInterior/DoesNotExist.fbx";
     private const string ScenesRoot = "res://Scenes";
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public static void PreSaveRestoresThePlaceholderAndPostSaveHidesItAgain()
@@ -68,7 +72,7 @@ public class ShopArtSlotEditorSaveTest
         {
             // Instantiated but never added to the tree, so _Ready has not hidden anything: what is read here is
             // exactly what the scene file stores, including overrides on instanced sub-scenes.
-            var root = GD.Load<PackedScene>(scenePath).Instantiate<Node>();
+            var root = ShopSceneServices.Instantiate(GD.Load<PackedScene>(scenePath));
             foreach (var slot in Slots(root))
             {
                 if (slot.Placeholder is { Visible: false })
@@ -109,7 +113,7 @@ public class ShopArtSlotEditorSaveTest
         var found = new List<string>();
         foreach (var scenePath in SceneFiles.Under(folder))
         {
-            var root = GD.Load<PackedScene>(scenePath).Instantiate<Node>();
+            var root = ShopSceneServices.Instantiate(GD.Load<PackedScene>(scenePath));
             if (Slots(root).Any())
                 found.Add(scenePath);
             root.Free();
@@ -124,7 +128,7 @@ public class ShopArtSlotEditorSaveTest
     private static List<string> SaveProblems(string scenePath)
     {
         var problems = new List<string>();
-        var root = GD.Load<PackedScene>(scenePath).Instantiate<Node>();
+        var root = ShopSceneServices.Instantiate(GD.Load<PackedScene>(scenePath));
         var authoredNodes = CountNodes(root);
         AddNode(root);
         root.PropagateNotification((int)Node.NotificationEditorPreSave);
