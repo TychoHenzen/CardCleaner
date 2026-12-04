@@ -172,7 +172,9 @@ public partial class Hand : Node3D, IHand, IDependent
             return false;
 
         _items.Remove(front);
-        _bodies.SetDown(front, world, _anchor.GlobalPosition - _anchor.GlobalBasis.Z * PutDownDistance);
+        var ahead = new Transform3D(front.GlobalBasis,
+            _anchor.GlobalPosition - _anchor.GlobalBasis.Z * PutDownDistance);
+        _bodies.SetDown(front, world, Landing(front, _anchor.GlobalPosition, ahead).Origin);
         PositionItems();
         return true;
     }
@@ -184,7 +186,7 @@ public partial class Hand : Node3D, IHand, IDependent
             return false;
 
         _items.Remove(card);
-        _bodies.Drop(card, world);
+        _bodies.Drop(card, world, Landing(card, LineStart(card), card.GlobalTransform).Origin);
         if (_laidForDrop)
             PositionCardsForDrop();
         else
@@ -256,6 +258,17 @@ public partial class Hand : Node3D, IHand, IDependent
             cards[i].GlobalTransform = HandLayout.DropPose(_anchor.GlobalTransform, HoldDistance, i, thickness);
         }
     }
+
+    // Where a body the hand lets go of, meant to lie at the pose, comes to lie: short of anything solid on the line.
+    private Transform3D Landing(RigidBody3D body, Vector3 from, Transform3D at) =>
+        _anchor is Camera3D eye ? SightStop.LetGo(eye, body, from, at) : at;
+
+    // A card hangs on a line from the eye. A card laid for a drop lies on a line along the view that starts above the
+    // eye by its height in the stack, so the stack comes back as one.
+    private Vector3 LineStart(Node3D card) =>
+        _laidForDrop
+            ? card.GlobalPosition + _anchor!.GlobalBasis.Z * HoldDistance
+            : _anchor!.GlobalPosition;
 
     private Node? SpawnerNode()
     {
