@@ -109,8 +109,8 @@ function listFiles(dir, prefix = '') {
   });
 }
 
-/** Publishes the game the way Godot's export does. The intermediate folder is redirected so the shared obj folder
- * (and the Debug package set that later gdUnit builds restore from) stays untouched. */
+/** Publishes the game the way Godot's export does. The restore folder is redirected into the scratch folder, so the
+ * check writes no restore file into the checkout. */
 function publishToScratch() {
   const scratch = mkdtempSync(path.join(tmpdir(), 'export-check-'));
   const out = path.join(scratch, 'pub');

@@ -6,7 +6,7 @@ What does an exported game carry? Two headless checks answer it. Neither needs a
 
 `node tools/export-check/export-check.mjs publish [--dir=<publish folder>]`
 
-Publishes `CardCleaner.csproj` in the `ExportRelease` configuration, the one Godot builds an export in, into a scratch folder, and fails when the output holds an assembly other than `CardCleaner.dll`, `GodotSharp.dll` and `Newtonsoft.Json.dll`, or when `CardCleaner.dll` mentions test code or a test package. `--dir` reads a publish folder that already exists. CI runs it in the `unit-tests` job. It redirects the intermediate folder, so the Debug packages that gdUnit builds restore from stay where they are. Without `--dir` it also asks MSBuild where each configuration restores, and fails when `ExportDebug` or `ExportRelease` restores into the folder of `Debug` or `Release` (see below).
+Publishes `CardCleaner.csproj` in the `ExportRelease` configuration, the one Godot builds an export in, into a scratch folder, and fails when the output holds an assembly other than `CardCleaner.dll`, `GodotSharp.dll` and `Newtonsoft.Json.dll`, or when `CardCleaner.dll` mentions test code or a test package. `--dir` reads a publish folder that already exists. CI runs it in the `unit-tests` job. It redirects the restore folder into the scratch folder, so it writes no restore file into the checkout. Without `--dir` it also asks MSBuild where each configuration restores, and fails when `ExportDebug` or `ExportRelease` restores into the folder of `Debug` or `Release` (see below).
 
 ## pck
 
