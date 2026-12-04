@@ -2,7 +2,8 @@
 // What does an exported game carry? Two checks, both headless. See tools/export-check/README.md.
 //   node tools/export-check/export-check.mjs publish [--dir=<publish folder>]
 //     Publishes CardCleaner.csproj the way Godot's export does (ExportRelease) into a scratch folder, or reads a
-//     publish folder that already exists (--dir), and fails when test code or a test package would ship.
+//     publish folder that already exists (--dir), and fails when test code or a test package would ship. Without
+//     --dir it also fails when an export would restore into the folder the Debug and Release builds restore from.
 //   node tools/export-check/export-check.mjs pck <exported.pck>
 //     Reads the file table of an exported pack and fails when a file of a skipped folder would ship.
 // Exit codes: 0 nothing wrong, 1 problems found, 2 the check could not run.
@@ -42,6 +43,18 @@ export function checkPublish({ files, gameDllText }) {
     if (gameDllText.includes(marker)) problems.push(`CardCleaner.dll contains "${marker}"`);
   }
   return problems;
+}
+
+/** The configurations whose builds keep the test packages, and the ones Godot builds an export in. */
+export const KEPT_CONFIGURATIONS = ['Debug', 'Release'];
+export const EXPORT_CONFIGURATIONS = ['ExportDebug', 'ExportRelease'];
+
+/** Problems with where each configuration restores: `folders` maps a configuration name to its restore folder. An
+ * export restores no test package, so in a shared folder it breaks the next no-restore build of a kept one. */
+export function checkRestoreFolders(folders) {
+  return EXPORT_CONFIGURATIONS.flatMap((exported) => KEPT_CONFIGURATIONS
+    .filter((kept) => folders[exported] === folders[kept])
+    .map((kept) => `${exported} restores into the folder of ${kept}: ${folders[exported]}`));
 }
 
 /** Problems in a pck file table: `entries` are { path, size } with the path as stored (no res:// prefix). */
@@ -111,6 +124,19 @@ function publishToScratch() {
   return out;
 }
 
+/** Asks MSBuild where each configuration restores. It only evaluates the project, so no folder is written. */
+function readRestoreFolders() {
+  return Object.fromEntries([...KEPT_CONFIGURATIONS, ...EXPORT_CONFIGURATIONS].map((configuration) => {
+    const run = spawnSync('dotnet', [
+      'msbuild', 'CardCleaner.csproj', `-p:Configuration=${configuration}`,
+      '-getProperty:MSBuildProjectExtensionsPath', '-nologo',
+    ], { cwd: root, encoding: 'utf8' });
+    const folder = run.stdout?.trim();
+    if (run.status !== 0 || !folder) throw new Error(`dotnet msbuild exited with ${run.status}: ${run.stdout}`);
+    return [configuration, folder];
+  }));
+}
+
 function report(problems, what) {
   if (problems.length === 0) {
     console.log(`export-check: ok, ${what}`);
@@ -126,12 +152,13 @@ function main(argv) {
   try {
     if (command === 'publish') {
       const given = rest.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
+      const restoreProblems = given ? [] : checkRestoreFolders(readRestoreFolders());
       const dir = given ?? publishToScratch();
       const files = listFiles(dir);
       const gameDllText = files.includes('CardCleaner.dll')
         ? readFileSync(path.join(dir, 'CardCleaner.dll')).toString('latin1')
         : '';
-      return report(checkPublish({ files, gameDllText }), `${files.length} files in ${dir}`);
+      return report([...restoreProblems, ...checkPublish({ files, gameDllText })], `${files.length} files in ${dir}`);
     }
     if (command === 'pck' && rest[0]) {
       const entries = readPckEntries(rest[0]);
