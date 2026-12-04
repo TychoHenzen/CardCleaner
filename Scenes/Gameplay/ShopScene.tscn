@@ -1678,7 +1678,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, -7.8)
 [node name="DeliveryPoint" type="Marker3D" parent="World/Markers"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, 9)
 script = ExtResource("DeliveryMarker")
-MaxStackHeight = 3.6
+MaxStackHeight = 3.5
 
 [node name="Sign" type="Node3D" parent="World/Markers/DeliveryPoint"]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.835, 2.4, 0)
