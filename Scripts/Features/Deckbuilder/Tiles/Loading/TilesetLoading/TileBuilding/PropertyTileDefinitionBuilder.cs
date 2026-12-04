@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading.TileProperties;
 using System.Linq;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading.TileBuilding;
@@ -45,7 +45,7 @@ internal static class PropertyTileDefinitionBuilder
             AutoTileVariants = autoTileVariants,
             Variations = ReadVariations(propData, context.Columns),
             VariationMode = ParseHelpers.ParseVariationMode(
-                ParseHelpers.GetString(props, "variationmode", "perinstance")),
+                ParseHelpers.GetString(props, "variationmode", "perinstance"), id),
             Animation = ReadAnimation(propData, context.Columns),
             IsGapTile = ParseHelpers.GetBool(props, "isgaptile", !hasWangSet),
             Probability = ParseHelpers.GetFloat(props, "probability", 1f)

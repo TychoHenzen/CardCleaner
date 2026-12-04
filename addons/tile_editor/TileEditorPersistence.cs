@@ -102,8 +102,8 @@ public partial class TileEditorService
             Name = format.Name,
             BitmaskType = format.BitmaskType switch
             {
-                Features.Worldgen.AutoTiling.BitmaskType.Edge4 => "edge4",
-                Features.Worldgen.AutoTiling.BitmaskType.Full8 => "full8",
+                Scripts.Features.Worldgen.AutoTiling.BitmaskType.Edge4 => "edge4",
+                Scripts.Features.Worldgen.AutoTiling.BitmaskType.Full8 => "full8",
                 _ => "corner4"
             },
             AllowedBitmasks = format.AllowedBitmasks.OrderBy(bitmask => bitmask).ToArray(),

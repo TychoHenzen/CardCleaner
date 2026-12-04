@@ -70,7 +70,7 @@ public partial class TileEditorService
         _tiles.Clear();
         _biomes.Clear();
         _customAutoTileFormats.Clear();
-        Features.Worldgen.AutoTiling.AutoTileFormatRegistry.ClearCustomFormats();
+        Scripts.Features.Worldgen.AutoTiling.AutoTileFormatRegistry.ClearCustomFormats();
     }
 
     private void LoadTileSet()

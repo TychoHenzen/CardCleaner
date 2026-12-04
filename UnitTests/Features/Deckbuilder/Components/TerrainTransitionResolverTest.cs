@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
-using CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;

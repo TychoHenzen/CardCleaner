@@ -51,10 +51,20 @@ $ReadRetries = 10
 $GdUnitExitCodes = @(0, 100, 101, 103, 104, 105)
 $AnsiEscape = [regex]::new([string][char]27 + '\[[0-9;]*m')
 $SuiteStartPattern = [regex]::new('^\s*Run Test Suite: (?<suite>res://\S+)')
-$StatisticsPattern = [regex]::new('^\s*Statistics: (?<cases>\d+) test cases \| (?<errors>\d+) errors \| (?<failures>\d+) failures')
+$StatisticsPattern = [regex]::new(
+    '^\s*Statistics: (?<cases>\d+) test cases \| (?<errors>\d+) errors \| (?<failures>\d+) failures' +
+    '(?:.*\| (?<orphans>\d+) orphans)?')
 # Only GdUnit's own result shapes: a test's PASSED/FAILED line and a suite's Statistics line. Tests print their
 # own lines too (for example "Atlas Mapping Statistics:"), which must not be reported as results.
 $ResultLinePattern = [regex]::new('^\s*res://\S+ > .+ (PASSED|FAILED)\b|^\s*Statistics: \d+ test cases')
+# A test's own result line, which names the test, and the orphan-node report that gdUnit prints for a test that leaves
+# nodes behind.
+# ASSUMPTION: gdUnit4.api prints a test's result line before its orphan report; only the names rest on this.
+$TestLinePattern = [regex]::new('^\s*(?<test>res://\S+ > .+?) (PASSED|FAILED)\b')
+$OrphanPattern = [regex]::new('^\s*Detected <(?<nodes>\d+)> orphan nodes')
+# The heading of a suite's own reports, such as an orphan report for [Before]: gdUnit prints them after the last test,
+# and its "Report:" lands on the same line.
+$SuiteFinalizePattern = [regex]::new('^\s*\S+ > finalize\(\)(\s+Report:)?\s*$')
 # Suite detection, shared with Tests/TestSuiteNamingTest.cs. Test-RunGdUnit.ps1 fails when either copy changes alone.
 $SuiteAttributePattern = '^\s*\[(?:GdUnit4\.)?TestSuite(?:Attribute)?(?:\(\s*\))?\]'
 # Comments and literals, in the same alternation order as the C# pattern. Known gaps: strings nested in an interpolation
@@ -144,17 +154,33 @@ function Read-SuiteProgress {
         Started = New-Object System.Collections.Generic.List[string]
         Finished = New-Object System.Collections.Generic.List[string]
         Results = New-Object System.Collections.Generic.List[object]
+        Leaks = New-Object System.Collections.Generic.List[object]
         Errors = 0
         Failures = 0
         LastResultLine = '<none>'
     }
     $current = $null
+    # What an orphan report belongs to: the test the log last named, or the suite before its first test line and again
+    # under its finalize heading.
+    $test = $null
     foreach ($line in ($AnsiEscape.Replace($LogText, '') -split "`r?`n")) {
         $start = $SuiteStartPattern.Match($line)
         if ($start.Success) {
             $current = $start.Groups['suite'].Value
+            $test = $current
             $progress.Started.Add($current)
             continue
+        }
+        $testLine = $TestLinePattern.Match($line)
+        if ($testLine.Success) {
+            $test = $testLine.Groups['test'].Value
+        }
+        elseif ($SuiteFinalizePattern.IsMatch($line)) {
+            $test = $current
+        }
+        $orphan = $OrphanPattern.Match($line)
+        if ($orphan.Success) {
+            $progress.Leaks.Add([pscustomobject]@{ Test = $test; Nodes = [int]$orphan.Groups['nodes'].Value })
         }
         if ($ResultLinePattern.IsMatch($line)) {
             $progress.LastResultLine = $line.Trim()
@@ -167,6 +193,7 @@ function Read-SuiteProgress {
                 Cases = [int]$statistics.Groups['cases'].Value
                 Errors = [int]$statistics.Groups['errors'].Value
                 Failures = [int]$statistics.Groups['failures'].Value
+                Orphans = [int]$statistics.Groups['orphans'].Value
             })
             $progress.Errors += [int]$statistics.Groups['errors'].Value
             $progress.Failures += [int]$statistics.Groups['failures'].Value
@@ -464,6 +491,28 @@ function Read-ReportTotals {
         }
     }
     return $totals
+}
+
+# Orphan nodes are nodes a test or a suite hook left outside the tree. gdUnit prints a report for them, counts them in
+# the suite's Statistics line and exits with 101, and any one of the three fails the run: the leaks are printed, and
+# the run never passes on a green report alone. Every attempt counts, so a report printed by an interrupted attempt
+# fails a resumed run even when that suite never reached its Statistics line there.
+function Assert-NoOrphans {
+    param($SuiteResults, $Leaks, $ExitCode, [string]$ReportRoot)
+
+    $leaking = @($SuiteResults | Where-Object { $_.Orphans -gt 0 })
+    if ($ExitCode -ne 101 -and $leaking.Count -eq 0 -and $Leaks.Count -eq 0) {
+        return
+    }
+    # Not @($Leaks): Windows PowerShell 5.1 throws "Argument types do not match" when it wraps a List[object].
+    foreach ($leak in $Leaks) {
+        Write-Host "ORPHANS $($leak.Test): $($leak.Nodes) node(s)"
+    }
+    foreach ($suite in $leaking) {
+        Write-Host "ORPHANS $($suite.Suite): $($suite.Orphans) node(s) in the whole suite"
+    }
+    throw "GdUnit run is not green: orphan nodes were left behind, reports under $ReportRoot. A test whose action " +
+        'queues a free ends with await BoundedWait.ForQueuedFrees(), see docs/TESTING.md.'
 }
 
 # Every attempt log of this run (godot.stdout.log, godot.resume<n>.stdout.log), in attempt order. Other godot*.log files
@@ -844,6 +893,7 @@ $finalExitCode = $null
 # targets.
 $targets = if ($requested.Count -gt 0) { $expected } else { @('res://Tests') }
 $suiteResults = New-Object System.Collections.Generic.List[object]
+$leaks = New-Object System.Collections.Generic.List[object]
 $attemptLogs = New-Object System.Collections.Generic.List[string]
 
 # The suite time counts every Godot test attempt: Godot's start, suite discovery, the suites, and the stall wait before
@@ -867,6 +917,9 @@ try {
         foreach ($result in $progress.Results) {
             Write-Host "Suite result: $($result.Suite) cases=$($result.Cases) errors=$($result.Errors) failures=$($result.Failures)"
             $suiteResults.Add($result)
+        }
+        foreach ($leak in $progress.Leaks) {
+            $leaks.Add($leak)
         }
 
         $interruption = Get-Interruption -Run $run -ReportRoot $reportRoot -AttemptStartedAt $attemptStartedAt
@@ -971,12 +1024,10 @@ if ($missing.Count -gt 0) {
     throw "GdUnit never ran $($missing.Count) suite file(s); a class named differently from its file is skipped: $($missing -join ', ')"
 }
 
-if ($finalExitCode -eq 101) {
-    Write-Warning 'GdUnit reported orphan-node warnings (exit code 101); the reports have no test failures or errors.'
-}
-elseif ($null -ne $finalExitCode -and $finalExitCode -ne 0) {
+if ($null -ne $finalExitCode -and @(0, 101) -notcontains $finalExitCode) {
     throw "Godot exited with code $finalExitCode after a green report under $reportRoot"
 }
+Assert-NoOrphans -SuiteResults $suiteResults -Leaks $leaks -ExitCode $finalExitCode -ReportRoot $reportRoot
 
 if ($interruptions.Count -gt 0) {
     Write-Warning (Format-InterruptionSummary -Interruptions $interruptions)

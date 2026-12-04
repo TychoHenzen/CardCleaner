@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using CardCleaner.Features.Deckbuilder.Tiles;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
 using Godot;
@@ -31,9 +30,7 @@ public static partial class TileDataLoader
     };
 
     /// <summary>
-    /// Load tiles from TSX/TMX file, JSON file, or auto-detect based on available files.
-    /// Prefers Tiled format (TMX/TSX) over JSON when both are available.
-    /// Priority: 1) Explicit path argument, 2) TMX/TSX if exists, 3) JSON fallback.
+    /// Loads tiles from the explicit path, else from the Tiled map when it exists, else from the JSON file.
     /// </summary>
     public static TileRegistryResult LoadTileRegistry(IAssetPaths paths, string? path = null)
     {

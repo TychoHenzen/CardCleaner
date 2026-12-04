@@ -1,7 +1,7 @@
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 internal sealed class TileRenderInfoResolver
 {
