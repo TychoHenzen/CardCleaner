@@ -1,19 +1,21 @@
 // Local runner for the dod-guard quality gate that the quality-guard CI job
-// runs. quality-gate-parse.mjs reads the pin, excludes and block level from
-// ci.yml.
+// runs. quality-gate-parse.mjs reads the pin, excludes, block level and other
+// gate flags from ci.yml, and quality-gate-upstream.mjs stops a run whose
+// pull request's check would run other settings.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCRIPTS, ensureCache, fail, git } from "./quality-gate-cache.mjs";
 import { assertClean, gateArgv, parseGate } from "./quality-gate-parse.mjs";
+import { UPSTREAM, upstreamNote } from "./quality-gate-upstream.mjs";
 
 const REPORT = "reports/quality-gate-report.md";
 
 function baseOf(repo, argv) {
   const argument = argv.find((arg) => arg.startsWith("--base="));
   if (argument) return argument.slice("--base=".length);
-  return git(repo, ["merge-base", "HEAD", "origin/master"]).trim();
+  return git(repo, ["merge-base", "HEAD", UPSTREAM]).trim();
 }
 
 function runGate(run) {
@@ -38,6 +40,8 @@ function main(argv) {
   const ciPath = join(repo, ".github", "workflows", "ci.yml");
   const gate = parseGate(readFileSync(ciPath, "utf8"));
   const base = baseOf(repo, argv);
+  const note = upstreamNote(repo, { gate, base });
+  if (note) console.log(`quality-gate-local: ${note}`);
   const cache = ensureCache(repo, gate);
   return runGate({ repo, cache, gate, base });
 }
