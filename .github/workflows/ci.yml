@@ -276,7 +276,9 @@ jobs:
         run: node .github/quality-guard-godot.test.mjs --scanner-root=.dod-guard/packages/quality-guard/skills/quality-refactor/scripts
 
       - name: Test the local quality gate script
-        run: node .github/quality-gate-local.test.mjs
+        run: |
+          node .github/quality-gate-local.test.mjs
+          node .github/quality-gate-upstream.test.mjs
 
       # Every agent session loads CLAUDE.md, so it stays under 16 KB and feature notes go to docs/.
       - name: Check the CLAUDE.md size and its docs index

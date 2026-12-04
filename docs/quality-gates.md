@@ -45,12 +45,19 @@ scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in dod-gua
 as imports, so files that open with the same namespace list are not reported as a duplicate block.
 
 Run the same gate locally with `node .github/quality-gate-local.mjs [--base=<sha>]` on the committed head before
-pushing. It reads the dod-guard pin, `--exclude` flags and block-on setting from the `quality-guard` job in
-`.github/workflows/ci.yml`, keeps a clone of that pin in the system temp directory, and writes
-`reports/quality-gate-report.md`. The gate diffs a base against HEAD, so the command refuses a dirty working tree:
-commit or revert first. `.github/quality-gate-parse.mjs` reads `ci.yml`, `.github/quality-gate-cache.mjs` keeps the
-clone (a hand-edited clone fails the run by name), and `.github/quality-gate-local.test.mjs` pins the reading of
-`ci.yml` and runs in the `quality-guard` job.
+pushing. It reads the dod-guard pin, the `--exclude` flags, the block-on setting and every other flag of the gate step
+from the `quality-guard` job in the committed head's `.github/workflows/ci.yml`, keeps a clone of that pin in the
+system temp directory, and writes `reports/quality-gate-report.md`. A pull request's check runs on the merge of its
+branch with `master` instead: the gate job of that merge's `ci.yml`, with `master`'s `.quality-guard.json`. So while
+the branch does not contain `origin/master` (as last fetched), the command compares first. It stops, naming each
+difference, when `origin/master`'s gate job differs from the branch's or `.quality-guard.json` differs between the merge
+base and `origin/master`; otherwise it runs and prints a note that the check, which scans the merge, can still judge
+differently. Merging `origin/master` into the branch gives the check's verdict. The gate diffs a base against HEAD, so
+the command refuses a dirty working tree: commit or revert first. `.github/quality-gate-parse.mjs` reads `ci.yml`,
+`.github/quality-gate-upstream.mjs` compares the branch with `origin/master`, `.github/quality-gate-cache.mjs` keeps
+the clone (a hand-edited clone fails the run by name), and `.github/quality-gate-local.test.mjs` and
+`.github/quality-gate-upstream.test.mjs` (which builds a throwaway repository in the temp directory) pin them and run
+in the `quality-guard` job.
 
 The `quality-guard` job also runs `node .github/claude-md-size.mjs`, which fails when `CLAUDE.md` passes 16 KB or names
 a `docs/` file that does not exist. Every agent session loads `CLAUDE.md`, so it keeps only rules most tasks need and
