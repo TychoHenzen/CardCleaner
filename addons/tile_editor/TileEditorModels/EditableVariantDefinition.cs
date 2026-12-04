@@ -51,13 +51,13 @@ public class EditableVariantDefinition
     /// <summary>
     /// Converts to the immutable runtime VariantDefinition.
     /// </summary>
-    public Features.Worldgen.AutoTiling.VariantDefinition ToVariantDefinition()
+    public Scripts.Features.Worldgen.AutoTiling.VariantDefinition ToVariantDefinition()
     {
         Vector2I? atlasRegionSize = (AtlasRegionWidth.HasValue || AtlasRegionHeight.HasValue)
             ? new Vector2I(AtlasRegionWidth ?? 0, AtlasRegionHeight ?? 0)
             : null;
 
-        return new Features.Worldgen.AutoTiling.VariantDefinition(
+        return new Scripts.Features.Worldgen.AutoTiling.VariantDefinition(
             AtlasCoords,
             Size,
             Offset,
@@ -69,7 +69,7 @@ public class EditableVariantDefinition
     /// Creates from an immutable runtime VariantDefinition.
     /// </summary>
     public static EditableVariantDefinition FromVariantDefinition(
-        Features.Worldgen.AutoTiling.VariantDefinition def)
+        Scripts.Features.Worldgen.AutoTiling.VariantDefinition def)
     {
         return new EditableVariantDefinition
         {

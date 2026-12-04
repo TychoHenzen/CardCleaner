@@ -2,7 +2,7 @@ using System;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Exploration;
 using Godot;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Services.ExplorationAISupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
 internal sealed class ExplorationStepCallbacks
 {

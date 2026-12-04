@@ -45,7 +45,7 @@ public partial class DualGridAutoTilePreview
     }
 
     private static bool IsVariantAllowed(
-        CardCleaner.Features.Worldgen.AutoTiling.AutoTileFormatDefinition? format,
+        CardCleaner.Scripts.Features.Worldgen.AutoTiling.AutoTileFormatDefinition? format,
         int variantIndex)
     {
         return format == null || format.AllowedBitmasks.Contains(variantIndex);
@@ -85,7 +85,7 @@ public partial class DualGridAutoTilePreview
     }
 
     private static Vector2I GetFormatVariantSize(
-        CardCleaner.Features.Worldgen.AutoTiling.AutoTileFormatDefinition? format,
+        CardCleaner.Scripts.Features.Worldgen.AutoTiling.AutoTileFormatDefinition? format,
         int variantIndex)
     {
         if (format == null)
