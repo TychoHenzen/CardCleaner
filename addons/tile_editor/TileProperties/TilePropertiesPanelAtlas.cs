@@ -62,11 +62,11 @@ public partial class TilePropertiesPanel
 
         var typeDescription = format.BitmaskType switch
         {
-            CardCleaner.Features.Worldgen.AutoTiling.BitmaskType.Corner4
+            CardCleaner.Scripts.Features.Worldgen.AutoTiling.BitmaskType.Corner4
                 => "4-bit corner bitmask (NE, SE, SW, NW)",
-            CardCleaner.Features.Worldgen.AutoTiling.BitmaskType.Edge4
+            CardCleaner.Scripts.Features.Worldgen.AutoTiling.BitmaskType.Edge4
                 => "4-bit edge bitmask (N, E, S, W)",
-            CardCleaner.Features.Worldgen.AutoTiling.BitmaskType.Full8
+            CardCleaner.Scripts.Features.Worldgen.AutoTiling.BitmaskType.Full8
                 => "8-bit full bitmask (8 neighbors)",
             _ => "Unknown bitmask type"
         };

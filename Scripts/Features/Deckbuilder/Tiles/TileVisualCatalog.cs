@@ -1,7 +1,6 @@
 using System.Collections.Generic;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
-namespace CardCleaner.Features.Deckbuilder.Tiles;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
 /// <summary>
 /// The visual side of the tile catalog: the tileset the tiles render from, whether that is the compiled atlas,

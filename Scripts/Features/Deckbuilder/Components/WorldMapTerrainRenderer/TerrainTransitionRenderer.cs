@@ -5,7 +5,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 internal sealed class TerrainTransitionRenderer
 {

@@ -117,6 +117,7 @@ public class ShopShelfStockSceneTest
         AssertThat(((CardController)seat.Cards.Single()).Signature).IsEqual(signature);
         AssertInt(_hand.Count).IsEqual(0);
         AssertThat(target.CollisionLayer).IsEqual(4u);
+        await BoundedWait.ForQueuedFrees();
     }
 
     // A level fills its seats in order: aimed at its last seat, the card still goes into the first free one.
@@ -131,6 +132,7 @@ public class ShopShelfStockSceneTest
 
         AssertBool(target.Level!.Seats[0].HasCards).IsTrue();
         AssertBool(last.HasCards).IsFalse();
+        await BoundedWait.ForQueuedFrees();
     }
 
     [TestCase]
@@ -196,6 +198,7 @@ public class ShopShelfStockSceneTest
         var stocked = seat.Cards.Single();
         AssertThat(((CardContainer)stocked).Kind).IsEqual(CardContainerKind.Booster);
         AssertBool(stocked.Freeze).IsTrue();
+        await BoundedWait.ForQueuedFrees();
     }
 
     [TestCase]

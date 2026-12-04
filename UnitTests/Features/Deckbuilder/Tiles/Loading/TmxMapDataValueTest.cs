@@ -4,7 +4,7 @@ using System.Reflection;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading.TmxMapping;
-using CardCleaner.Features.Deckbuilder.Tiles;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Tiles.Loading;

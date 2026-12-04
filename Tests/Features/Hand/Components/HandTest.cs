@@ -371,7 +371,7 @@ public partial class HandTest
     }
 
     [TestCase]
-    public void DiscardFrontFreesTheFrontItem()
+    public async Task DiscardFrontFreesTheFrontItem()
     {
         var box = Make(BoxScene);
         _hand.TryTake(box);
@@ -380,6 +380,7 @@ public partial class HandTest
 
         AssertThat(_hand.Count).IsEqual(0);
         AssertBool(box.IsQueuedForDeletion()).IsTrue();
+        await BoundedWait.ForQueuedFrees();
     }
 
     [TestCase]
@@ -422,7 +423,6 @@ public partial class HandTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    // A booster in front opens only while its eight cards fit once it has left the hand.
     [TestCase]
     public void ABoosterInFrontFitsOnlyWhileTheHandHasRoomForItsCardsOnceItLeaves()
     {
@@ -465,7 +465,7 @@ public partial class HandTest
     }
 
     [TestCase]
-    public void TakeLastGivesTheFrontAsItsRecordAndFreesItsBody()
+    public async Task TakeLastGivesTheFrontAsItsRecordAndFreesItsBody()
     {
         var card = MakeCard("Card");
         var booster = Make(BoosterScene);
@@ -481,6 +481,7 @@ public partial class HandTest
         AssertBool(booster.IsQueuedForDeletion()).IsTrue();
         AssertThat(booster.GetParent()).IsNull();
         AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { card });
+        await BoundedWait.ForQueuedFrees();
     }
 
     [TestCase]
@@ -538,7 +539,7 @@ public partial class HandTest
     }
 
     [TestCase]
-    public void ACardboardBoxLeavesTheHandAsItsRecordAndComesBackWithItsContentsSeedAndFlaps()
+    public async Task ACardboardBoxLeavesTheHandAsItsRecordAndComesBackWithItsContentsSeedAndFlaps()
     {
         var box = Make(BoxScene);
         var held = new StoredCard(null, 3, null);
@@ -564,6 +565,7 @@ public partial class HandTest
         AssertBool(again.IsLidOpen).IsTrue();
         AssertThat(again.Storage!.Items.ToArray()).ContainsExactly(held);
         AssertBool(again == box).IsFalse();
+        await BoundedWait.ForQueuedFrees();
     }
 
     private CardController MakeCard(string name)

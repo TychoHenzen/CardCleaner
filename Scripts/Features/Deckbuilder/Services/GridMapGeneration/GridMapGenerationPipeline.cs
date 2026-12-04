@@ -52,7 +52,7 @@ internal sealed class GridMapGenerationPipeline
         var variants = SelectVariants();
         var biomeMap = BuildBiomeMap(size);
         var twoPhaseResult = GenerateTwoPhaseWfc(size, cancellationToken);
-        var passableTiles = CollectPassableTiles(size, twoPhaseResult.MergedGrid);
+        var passableTiles = CollectPassableTiles(size, twoPhaseResult);
         var finalTileIds = CopyGrid(twoPhaseResult.MergedGrid);
         var map = new SimpleMapData
         {
@@ -101,10 +101,11 @@ internal sealed class GridMapGenerationPipeline
             return _wfcGenerator.Generate(size, cancellationToken);
     }
 
-    private List<Vector2I> CollectPassableTiles(Vector2I size, string[,] terrainGrid)
+    private List<Vector2I> CollectPassableTiles(Vector2I size, TwoPhaseWfcResult terrain)
     {
         using (_context.Profiler.BeginScope(PassableTilesScope))
         {
+            var terrainGrid = terrain.MergedGrid;
             var passableTiles = new List<Vector2I>();
             for (var y = 0; y < size.Y; y++)
             for (var x = 0; x < size.X; x++)
@@ -118,12 +119,19 @@ internal sealed class GridMapGenerationPipeline
             if (passableTiles.Count == 0)
             {
                 var center = new Vector2I(size.X / 2, size.Y / 2);
-                terrainGrid[center.Y, center.X] = _context.DefaultPassableTileId;
+                MakeCellPassable(terrain, center);
                 passableTiles.Add(center);
             }
 
             return passableTiles;
         }
+    }
+
+    private void MakeCellPassable(TwoPhaseWfcResult terrain, Vector2I cell)
+    {
+        terrain.BackgroundLayer[cell.Y, cell.X] = _context.DefaultPassableTileId;
+        terrain.ForegroundLayer[cell.Y, cell.X] = GridMapWfcGenerator.NoForegroundTile;
+        terrain.MergedGrid[cell.Y, cell.X] = _context.DefaultPassableTileId;
     }
 
     private bool IsPassableTile(string tileId)
