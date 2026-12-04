@@ -55,15 +55,22 @@ internal static class CompiledAtlasTileSetBuilder
             foreach (var (coordKey, rect) in coordMappings)
             {
                 var atlasCoords = new Vector2I(rect.X, rect.Y);
-                var tileSize = new Vector2I(rect.W, rect.H);
                 if (atlasSource.HasTile(atlasCoords))
+                {
                     tilesSkipped++;
-                else if (TryCreateTile(atlasSource, atlasCoords, tileSize))
+                    continue;
+                }
+
+                var tileSize = new Vector2I(rect.W, rect.H);
+                if (TryCreateTile(atlasSource, atlasCoords, tileSize))
+                {
                     tilesCreated++;
-                else
-                    ILog.Warning(
-                        $"[CompiledAtlasLoader] Godot created no tile at {atlasCoords} size {tileSize} " +
-                        $"for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
+                    continue;
+                }
+
+                ILog.Warning(
+                    $"[CompiledAtlasLoader] Godot created no tile at {atlasCoords} size {tileSize} " +
+                    $"for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
             }
         }
 
