@@ -86,7 +86,7 @@ public class NeighbourhoodSceneTest
     }
 
     // Every child of the group sits strictly beyond minZ; returns the nearest and farthest child z.
-    private (float Min, float Max) AssertAllBeyond(string group, float minZ)
+    private ZSpan AssertAllBeyond(string group, float minZ)
     {
         var root = SceneNodes.Require(_neighbourhood, group);
         var zs = new List<float>();
@@ -100,6 +100,8 @@ public class NeighbourhoodSceneTest
         }
 
         AssertThat(zs.Count).OverrideFailureMessage($"{root.GetPath()} has no children").IsGreaterEqual(1);
-        return (zs.Min(), zs.Max());
+        return new ZSpan(zs.Min(), zs.Max());
     }
+
+    private readonly record struct ZSpan(float Min, float Max);
 }
