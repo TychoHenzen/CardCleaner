@@ -147,19 +147,22 @@ function report(problems, what) {
   return 1;
 }
 
+/** The publish command: checks the restore folders and publishes the game, or only reads the folder --dir names. */
+function runPublish(options) {
+  const given = options.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
+  const restoreProblems = given ? [] : checkRestoreFolders(readRestoreFolders());
+  const dir = given ?? publishToScratch();
+  const files = listFiles(dir);
+  const gameDllText = files.includes('CardCleaner.dll')
+    ? readFileSync(path.join(dir, 'CardCleaner.dll')).toString('latin1')
+    : '';
+  return report([...restoreProblems, ...checkPublish({ files, gameDllText })], `${files.length} files in ${dir}`);
+}
+
 function main(argv) {
   const [command, ...rest] = argv;
   try {
-    if (command === 'publish') {
-      const given = rest.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
-      const restoreProblems = given ? [] : checkRestoreFolders(readRestoreFolders());
-      const dir = given ?? publishToScratch();
-      const files = listFiles(dir);
-      const gameDllText = files.includes('CardCleaner.dll')
-        ? readFileSync(path.join(dir, 'CardCleaner.dll')).toString('latin1')
-        : '';
-      return report([...restoreProblems, ...checkPublish({ files, gameDllText })], `${files.length} files in ${dir}`);
-    }
+    if (command === 'publish') return runPublish(rest);
     if (command === 'pck' && rest[0]) {
       const entries = readPckEntries(rest[0]);
       return report(checkPck({ entries }), `${entries.length} entries in ${rest[0]}`);
