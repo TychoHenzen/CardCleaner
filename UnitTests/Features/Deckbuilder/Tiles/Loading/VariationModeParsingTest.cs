@@ -5,26 +5,26 @@ using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Tiles.Loading;
 
 /// <summary>
-/// Pins how both tile loaders read a tile's variation mode: tiles.json through TileDataLoader, Tiled tilesets through
-/// ParseHelpers. A known name loads as before and logs nothing; any other name loads as PerInstance and logs one
-/// warning that names the tile and the value.
+/// Pins how both tile loaders read a tile's variation mode, each from a file it loads: tiles.json and a Tiled tileset.
+/// A known name loads as before and logs nothing; any other name loads as PerInstance and logs one warning that names
+/// the tile and the value.
 /// </summary>
 [TestSuite]
 public class VariationModeParsingTest
 {
     private const string TilesJsonPath = "res://Data/Tiles/tiles.json";
+    private const string TsxPath = "res://modes.tsx";
 
     private const string Modes = "PerInstance,PerInstance,PerInstance,PerInstance," +
                                  "PerGeneration,PerGeneration,PerGeneration,PerInstance,PerInstance";
 
-    // Seven known names (null leaves the field out, and the Tiled builder then passes its default "perinstance"), then
-    // "contextual", whose selector was removed in January 2026, and a typo.
+    // Seven known names (null leaves the field out), then "contextual", whose selector was removed in January 2026,
+    // and a typo.
     private static readonly string?[] Names =
     {
         null, "", "perinstance", "per_instance", "pergeneration", "per_generation", "PerGeneration", "contextual",
@@ -43,12 +43,10 @@ public class VariationModeParsingTest
     [TestCase]
     public static void TiledKeepsKnownModesAndWarnsOncePerUnknownMode()
     {
-        var parsed = Capture("vm_tiled_", () => Names
-            .Select((name, i) => ParseHelpers.ParseVariationMode(name ?? "perinstance", "vm_tiled_" + i))
-            .ToArray());
+        var loaded = Capture("vm_tiled_", () => LoadTsx("vm_tiled_", Names));
 
-        AssertThat(string.Join(",", parsed.Value)).IsEqual(Modes);
-        AssertThat(string.Join("|", parsed.Warnings)).IsEqual(ExpectedWarnings("vm_tiled_"));
+        AssertThat(string.Join(",", loaded.Value)).IsEqual(Modes);
+        AssertThat(string.Join("|", loaded.Warnings)).IsEqual(ExpectedWarnings("vm_tiled_"));
     }
 
     private static string ExpectedWarnings(string idPrefix) =>
@@ -58,16 +56,33 @@ public class VariationModeParsingTest
     // One tile per name, with ids idPrefix0, idPrefix1 and so on; returns their modes in the same order.
     private static VariationMode[] LoadTilesJson(string idPrefix, string?[] names)
     {
+        var tiles = names.Select((name, i) => JsonTile(idPrefix + i, name));
+        var json = "{\"tiles\":[" + string.Join(",", tiles) + "]}";
+        var registry = LoadFromTempRoot(TilesJsonPath, json,
+            paths => TileDataLoader.LoadTileRegistry(paths, TilesJsonPath));
+        return ModesById(registry, idPrefix, names.Length);
+    }
+
+    // The same tiles as LoadTilesJson, as typed Tiled tiles: a tile's type is its id.
+    private static VariationMode[] LoadTsx(string idPrefix, string?[] names)
+    {
+        var tiles = names.Select((name, i) => TsxTile(i, idPrefix + i, name));
+        var tsx = "<tileset>" + string.Concat(tiles) + "</tileset>";
+        var registry = LoadFromTempRoot(TsxPath, tsx, paths => TileDataLoader.LoadFromTsx(paths, TsxPath));
+        return ModesById(registry, idPrefix, names.Length);
+    }
+
+    private static TileRegistryResult LoadFromTempRoot(
+        string resPath, string content, Func<IAssetPaths, TileRegistryResult> load)
+    {
         var root = TempAssetPaths.CreateTempRoot();
         try
         {
-            var tiles = names.Select((name, i) => Tile(idPrefix + i, name));
-            var dataDir = Path.Combine(root, "Data", "Tiles");
-            Directory.CreateDirectory(dataDir);
-            File.WriteAllText(Path.Combine(dataDir, "tiles.json"), "{\"tiles\":[" + string.Join(",", tiles) + "]}");
-            var modes = TileDataLoader.LoadTileRegistry(new TempAssetPaths(root), TilesJsonPath).Tiles
-                .ToDictionary(tile => tile.Id, tile => tile.VariationMode);
-            return names.Select((_, i) => modes[idPrefix + i]).ToArray();
+            var paths = new TempAssetPaths(root);
+            var file = paths.Globalize(resPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, content);
+            return load(paths);
         }
         finally
         {
@@ -76,10 +91,22 @@ public class VariationModeParsingTest
         }
     }
 
-    private static string Tile(string id, string? mode)
+    private static VariationMode[] ModesById(TileRegistryResult registry, string idPrefix, int count)
+    {
+        var modes = registry.Tiles.ToDictionary(tile => tile.Id, tile => tile.VariationMode);
+        return Enumerable.Range(0, count).Select(i => modes[idPrefix + i]).ToArray();
+    }
+
+    private static string JsonTile(string id, string? mode)
     {
         var modeField = mode == null ? "" : $",\"variationMode\":\"{mode}\"";
         return $"{{\"id\":\"{id}\",\"name\":\"{id}\"{modeField}}}";
+    }
+
+    private static string TsxTile(int index, string id, string? mode)
+    {
+        var property = mode == null ? "" : $"<property name=\"variationmode\" value=\"{mode}\"/>";
+        return $"<tile id=\"{index}\" type=\"{id}\"><properties>{property}</properties></tile>";
     }
 
     // ASSUMPTION: ILog.Sink is process-wide, so a suite running at the same time may log into this recorder; only
