@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using CardCleaner.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading.WangSets;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;

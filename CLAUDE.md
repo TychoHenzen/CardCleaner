@@ -69,6 +69,8 @@ The file named after a rule explains it.
 - No `[Before]` hook may await or return a task (`SuiteStartGuardTest`). `docs/VENDORED_ADDONS.md`.
 - A scene test that waits on game time wraps the wait in `using (FastClock.Start())`, never `--fixed-fps`, and a wait
   on frames calls `BoundedWait` instead of a loop of its own. `docs/TESTING.md`.
+- A test whose action queues a node for freeing awaits `BoundedWait.ForQueuedFrees()` last, or the run fails on its
+  orphan nodes (`Run-GdUnit.ps1`). `docs/TESTING.md`.
 - A test writes its files under `user://`, never into the project. `docs/TESTING.md` (the import skip).
 - Every C# class that derives from `Resource` derives from `PinnedResource` instead, and nothing loads on a worker
   thread (`PinnedResourceTest`). `docs/ENGINE_WORKAROUNDS.md`.
@@ -78,6 +80,8 @@ The file named after a rule explains it.
   unless that instance is `[editable]` (`SceneEditorRoundTripSceneTest`). `docs/GODOT_SCENE_RULES.md`.
 - Domain code logs through `ILog`, never `GD`, and calls `CoreMath`, not `Mathf`. Nodes reach services only through
   the `IServiceResolver` they are injected with. `docs/ARCHITECTURE.md`.
+- A file under `Scripts/Features` declares its folder's namespace or a parent's, down to its feature folder
+  (`NamespaceFolderTest`). `docs/FEATURES.md`.
 - `DependencyGateTest` fails when a gated number rises above `Tests/Architecture/dependency-baseline.json`, and when
   one falls, until the baseline is re-recorded with the switch. `docs/DEPENDENCY_GATE.md`.
 - The `quality-guard` check blocks a new line over 120 columns and asks every pull request to remove at least one

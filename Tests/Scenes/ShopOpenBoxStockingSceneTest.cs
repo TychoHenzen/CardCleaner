@@ -189,6 +189,7 @@ public class ShopOpenBoxStockingSceneTest
         AssertThat(stocked.Kind).IsEqual(CardContainerKind.Box);
         AssertBool(stocked.IsOpened).IsFalse();
         AssertBool(stocked.IsLidOpen).IsFalse();
+        await BoundedWait.ForQueuedFrees();
     }
 
     // Orders the cardboard box, picks it up and opens it with the right button,

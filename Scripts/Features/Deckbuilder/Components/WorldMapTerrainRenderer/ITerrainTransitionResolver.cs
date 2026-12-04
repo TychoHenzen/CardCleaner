@@ -1,6 +1,6 @@
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
-namespace CardCleaner.Scripts.Features.Deckbuilder.Components.WorldMapTerrainRendererSupport;
+namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Picks the render coordinates for one dual-grid overlay cell from its base and top tiles and its bitmask.

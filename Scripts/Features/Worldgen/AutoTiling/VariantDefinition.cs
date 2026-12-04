@@ -1,6 +1,6 @@
 using Godot;
 
-namespace CardCleaner.Features.Worldgen.AutoTiling;
+namespace CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 
 /// <summary>
 /// Immutable definition of a single auto-tile variant, specifying its atlas location
