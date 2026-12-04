@@ -14,8 +14,6 @@ namespace CardCleaner.Scripts.Features.Packs.Components;
 ///     slides into the hand, where each card joins the cards already held. Everything happens in the frame of the hand
 ///     anchor (the camera) the booster hangs under, so the reveal follows the player's view and nothing collides.
 /// </summary>
-// ASSUMPTION (Medium): the hand's fan poses are in the same frame as the booster's, because the player's
-// CardHighlighter gives the card holder and the container holder the same camera as their hand anchor.
 internal sealed class BoosterReveal
 {
     private const float SmallestScale = 0.01f;
@@ -169,6 +167,8 @@ internal sealed class BoosterReveal
 
     // Each item, held and revealed alike, slides from where it is to its place in the hand it is about to become: the
     // hand's own pose, front raised, so nothing snaps when the cards join.
+    // ASSUMPTION (Low): the hand's fan poses are in the booster's frame, because the player has one hand with one
+    // anchor, the camera (CardHighlighter._Ready sets it), and a booster opens only as a child of that anchor.
     private void StartSlide()
     {
         _intoHandAt = _time;

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using CardCleaner.Features.Deckbuilder.Tiles;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 

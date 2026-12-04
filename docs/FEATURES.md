@@ -46,3 +46,11 @@ Code is organized by feature under `Scripts/Features/`:
   never takes the name of a class in it (`Restocking`, not `Restocker`): a namespace of that name hides the class.
 
 Core utilities and interfaces are in `Scripts/Core/`.
+
+## Namespaces
+
+A `.cs` file under `Scripts/Features` declares `CardCleaner.` plus its folder path, or a parent folder's namespace
+down to its feature folder: a file in `Worldgen/Wfc/Solving` may declare `CardCleaner.Scripts.Features.Worldgen.Wfc`.
+There is no `Support` suffix, so a folder named like a class in its parent folder uses the parent namespace.
+`NamespaceFolderTest` (pull-request tier) names each file that breaks this. The analyzer rule IDE0130 stays a
+suggestion, because it accepts only an exact match with the folder path.
