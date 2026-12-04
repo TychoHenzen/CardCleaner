@@ -100,9 +100,8 @@ public partial class CardBundler : Node, IDependent
         var deck = CardBundle.Create(CardBundleKind.Deck, records);
         _services.Get<ICardSpawner>().GetNode().AddChild(deck);
         // Turned to the player's heading, so the deck lies square to the view.
-        var ahead = new Transform3D(new Basis(Vector3.Up, eye.GlobalRotation.Y),
-            eye.GlobalPosition - eye.GlobalBasis.Z * SetDownDistance);
-        deck.GlobalTransform = SightStop.LetGo(eye, deck, eye.GlobalPosition, ahead);
+        deck.GlobalBasis = new Basis(Vector3.Up, eye.GlobalRotation.Y);
+        deck.GlobalPosition = SightStop.Ahead(eye, deck, SetDownDistance);
         return deck;
     }
 }

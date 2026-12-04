@@ -8,11 +8,9 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     Where a body the player lets go of comes to lie: where it was meant to, unless something solid the player cannot
-///     walk through stands nearer along the line of sight, a wall or a piece of furniture. Then it lies just in front
-///     of that, whole, on the player's side, and passes through the player until it is clear of them
-///     (<see cref="PlayerPassThrough" />). Loose items are rigid bodies and never stop it. A shelf the body is aimed
-///     into, one of whose seats would take it there, does not stop it either, so a drop onto a shelf still lands on it.
+///     Where a body the player lets go of comes to lie: where it was meant to, or whole just in front of a wall or a
+///     piece of furniture that stands nearer along the line of sight, so it lands on the player's side of it. Loose
+///     items (rigid bodies) never stop it, and nor does a shelf it is aimed into that would take it there.
 /// </summary>
 internal static class SightStop
 {
@@ -21,52 +19,55 @@ internal static class SightStop
     // The gap left between the body and what stopped it.
     private const float Clearance = 0.01f;
 
+    /// <summary>Where <paramref name="body" /> goes when set down that far ahead of the eye.</summary>
+    public static Vector3 Ahead(Node3D eye, RigidBody3D body, float distance) =>
+        LetGo(eye, body, eye.GlobalPosition, eye.GlobalPosition - eye.GlobalBasis.Z * distance);
+
     /// <summary>
-    ///     The pose <paramref name="body" />, meant to lie at <paramref name="at" />, is to be let go of in. When
-    ///     something solid stands on the line from <paramref name="from" />, the pose is pulled back along that line as
-    ///     far as it takes for every collision shape of the body to stay in front of it, and the body starts passing
-    ///     through the player.
+    ///     Where <paramref name="body" />, turned as it is now and meant to lie at <paramref name="to" />, goes.
+    ///     While something solid is on the line from <paramref name="from" />, that is back along the line until every
+    ///     collision shape of the body is in front of it, and the body then passes through the player
+    ///     (<see cref="PlayerPassThrough" />). Only an eye that is a camera, the player's, is stopped.
     /// </summary>
-    public static Transform3D LetGo(Camera3D eye, RigidBody3D body, Vector3 from, Transform3D at)
+    public static Vector3 LetGo(Node3D eye, RigidBody3D body, Vector3 from, Vector3 to)
     {
-        var stopped = Before(eye, body, from, at);
-        if (!stopped.Origin.IsEqualApprox(at.Origin))
-            PlayerPassThrough.Start(body, eye);
+        if (eye is not Camera3D camera)
+            return to;
+
+        var stopped = Before(camera, body, from, new Transform3D(body.GlobalBasis, to));
+        if (!stopped.IsEqualApprox(to))
+            PlayerPassThrough.Start(body, camera);
         return stopped;
     }
 
-    // The pose pulled back short of the first solid thing on the line, or the pose itself when it is in front of it.
-    private static Transform3D Before(Camera3D eye, RigidBody3D body, Vector3 from, Transform3D at)
+    // The pose's position pulled back short of the first solid thing on the line, or as it is when in front of it.
+    private static Vector3 Before(Camera3D eye, RigidBody3D body, Vector3 from, Transform3D at)
     {
         var along = at.Origin - from;
         if (along.IsZeroApprox())
-            return at;
+            return at.Origin;
 
         var corners = CornersOf(body, at);
         var direction = along.Normalized();
         var reach = corners.Select(corner => (corner - at.Origin).Dot(direction)).Append(0f).Max();
-        if (FirstSolid(eye, from, at.Origin + direction * (reach + Clearance), SeatsTaking(eye, body, at))
-            is not var (point, normal))
-            return at;
+        var end = at.Origin + direction * (reach + Clearance);
+        if (FirstSolid(eye, from, end, SeatsTaking(eye, body, at)) is not { } surface)
+            return at.Origin;
 
-        var room = corners.Select(corner => (corner - point).Dot(normal)).Append((at.Origin - point).Dot(normal)).Min();
-        var closing = -along.Dot(normal);
-        if (room >= Clearance || closing <= 0f)
-            return at;
-
-        var kept = Mathf.Max(0f, 1f - (Clearance - room) / closing);
-        return new Transform3D(at.Basis, from + along * kept);
+        // How far the body's nearest point is in front of the surface, and how fast the line closes in on it.
+        var room = corners.Append(at.Origin).Min(corner => (corner - surface.Point).Dot(surface.Normal));
+        var closing = -along.Dot(surface.Normal);
+        return room >= Clearance || closing <= 0f
+            ? at.Origin
+            : from + along * Mathf.Max(0f, 1f - (Clearance - room) / closing);
     }
 
     // The corners, in world space, of the box round each collision shape of the body as it would lie at the pose.
     private static List<Vector3> CornersOf(Node body, Transform3D at)
     {
         var corners = new List<Vector3>();
-        foreach (var node in body.GetChildren().OfType<CollisionShape3D>())
+        foreach (var node in body.GetChildren().OfType<CollisionShape3D>().Where(node => node.Shape != null))
         {
-            if (node.Shape == null)
-                continue;
-
             var bounds = node.Shape.GetDebugMesh().GetAabb();
             var pose = at * node.Transform;
             corners.AddRange(Enumerable.Range(0, 8).Select(i => pose * bounds.GetEndpoint(i)));
@@ -76,8 +77,7 @@ internal static class SightStop
     }
 
     // Where the line first meets something solid and the way that surface faces, or null when nothing stands on it.
-    private static (Vector3 Point, Vector3 Normal)? FirstSolid(Camera3D eye, Vector3 from, Vector3 to,
-        IEnumerable<Rid> passable)
+    private static Surface? FirstSolid(Camera3D eye, Vector3 from, Vector3 to, IEnumerable<Rid> passable)
     {
         var exclude = CameraRay.OwnBodies(eye);
         exclude.AddRange(passable);
@@ -94,7 +94,7 @@ internal static class SightStop
             if (hit.Count == 0)
                 return null;
             if (hit["collider"].Obj is not RigidBody3D)
-                return (hit["position"].AsVector3(), hit["normal"].AsVector3());
+                return new Surface(hit["position"].AsVector3(), hit["normal"].AsVector3());
 
             exclude.Add(hit["rid"].AsRid());
         }
@@ -137,4 +137,6 @@ internal static class SightStop
                 yield return body.GetRid();
         }
     }
+
+    private readonly record struct Surface(Vector3 Point, Vector3 Normal);
 }
