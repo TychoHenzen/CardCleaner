@@ -33,7 +33,7 @@ public partial class ShopSceneServicesTest
     public static void Teardown() => TestServices.Reset();
 
     [TestCase]
-    public async Task TheShopResolvesAndLogsTheSameAfterAResetAsAfterAReinitialize()
+    public static async Task TheShopResolvesAndLogsTheSameAfterAResetAsAfterAReinitialize()
     {
         TestServices.Reset();
         var afterReset = await BuildShop();
@@ -91,10 +91,11 @@ public partial class ShopSceneServicesTest
             .ToList();
     }
 
-    private static string Describe(Node shop, object money, object service) => service switch
+    private static string Describe(Node shop, object money, object service)
     {
-        Node node when shop.IsAncestorOf(node) => $"the shop's {shop.GetPathTo(node)}",
-        _ when ReferenceEquals(service, money) => "the shop's money model",
-        _ => service.GetType().Name,
-    };
+        if (service is Node node && shop.IsAncestorOf(node))
+            return $"the shop's {shop.GetPathTo(node)}";
+
+        return ReferenceEquals(service, money) ? "the shop's money model" : service.GetType().Name;
+    }
 }
