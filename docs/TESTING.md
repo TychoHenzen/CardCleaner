@@ -34,6 +34,10 @@ single `await ISceneRunner.SyncPhysicsFrame;` or `SyncProcessFrame` in a test bo
 frame (`PlayerWalker.WalkTo` steers the body and tracks its height), and a loop bounded by its own wall-clock budget or
 whose counter a failure message reads.
 
+**RecordingLog** (`Tests/TestUtilities/RecordingLog.cs`). A suite that checks a log line, in either tier, sets
+`ILog.Sink` to a `RecordingLog`, reads its `Calls`, `Warnings` or `Errors`, and restores the old sink itself. A suite
+writes a log double of its own only when this one cannot serve it, and its comment says why.
+
 ## gdUnit Report Folders
 
 The vendored gdUnit4 is 6.2.3, which cleans a relative `-rd` report folder correctly: `GdUnitFileAccess.delete_directory`

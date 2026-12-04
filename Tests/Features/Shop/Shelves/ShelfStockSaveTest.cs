@@ -251,21 +251,4 @@ public class ShelfStockSaveTest
             .ToArray();
 
     private static Task SettleAsync() => BoundedWait.SyncPhysicsFrames(SettleFrames);
-
-    private sealed class RecordingLog : ILog
-    {
-        public System.Collections.Generic.List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) => Errors.Add(message);
-    }
 }
