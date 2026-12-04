@@ -57,38 +57,19 @@ public class MockTileRegistry : ITileRegistry, ITileMetadataProvider
     public void AddVariationGroup(VariationGroup group) => _variationGroups.AddGroup(group);
 
     /// <summary>
-    /// Helper to create a simple auto-tile (HasAutoTileVariants = true).
+    /// Helper to create a simple auto-tile (HasAutoTileVariants = true, because its AutoTileVariants is not null).
     /// </summary>
-    public static TileDefinition CreateAutoTile(string id, string name = "")
-    {
-        // Non-null autoTileVariants array makes HasAutoTileVariants return true
-        var variants = new Vector2I?[16];
-        return new TileDefinition(
-            id,
-            string.IsNullOrEmpty(name) ? id : name,
-            TilePassability.Passable,
-            Vector2I.Zero,
-            new TileDefinitionOptions
-            {
-                AutoTileVariants = variants
-            });
-    }
+    public static TileDefinition CreateAutoTile(string id, string name = "") =>
+        CreatePassableTile(id, name, new TileDefinitionOptions { AutoTileVariants = new Vector2I?[16] });
 
     /// <summary>
     /// Helper to create a simple gap/fill tile (IsGapTile = true, HasAutoTileVariants = false).
     /// </summary>
-    public static TileDefinition CreateGapTile(string id, string name = "")
-    {
-        return new TileDefinition(
-            id,
-            string.IsNullOrEmpty(name) ? id : name,
-            TilePassability.Passable,
-            Vector2I.Zero,
-            new TileDefinitionOptions
-            {
-                IsGapTile = true
-            });
-    }
+    public static TileDefinition CreateGapTile(string id, string name = "") =>
+        CreatePassableTile(id, name, new TileDefinitionOptions { IsGapTile = true });
+
+    private static TileDefinition CreatePassableTile(string id, string name, TileDefinitionOptions options) =>
+        new(id, string.IsNullOrEmpty(name) ? id : name, TilePassability.Passable, Vector2I.Zero, options);
 
     /// <summary>
     /// Creates a registry pre-configured with standard test tiles:
