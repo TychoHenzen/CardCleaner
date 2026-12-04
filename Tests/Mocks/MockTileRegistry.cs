@@ -75,16 +75,19 @@ public class MockTileRegistry : ITileRegistry, ITileMetadataProvider
     }
 
     /// <summary>
-    /// Helper to create a simple gap/fill tile (HasAutoTileVariants = false).
+    /// Helper to create a simple gap/fill tile (IsGapTile = true, HasAutoTileVariants = false).
     /// </summary>
     public static TileDefinition CreateGapTile(string id, string name = "")
     {
-        // No autoTileVariants = gap tile
         return new TileDefinition(
             id,
             string.IsNullOrEmpty(name) ? id : name,
             TilePassability.Passable,
-            Vector2I.Zero);
+            Vector2I.Zero,
+            new TileDefinitionOptions
+            {
+                IsGapTile = true
+            });
     }
 
     /// <summary>
