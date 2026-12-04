@@ -56,11 +56,12 @@ internal static class CompiledAtlasTileSetBuilder
             return;
         }
 
-        foreach (var coordMappings in sources.Values)
+        foreach (var (sourceId, coordMappings) in sources)
         {
-            foreach (var rect in coordMappings.Values)
+            foreach (var (coordKey, rect) in coordMappings)
             {
-                AddMappedTile(atlasSource, rect, ref tilesCreated, ref tilesSkipped);
+                var entry = $"source \"{sourceId}\", key \"{coordKey}\"";
+                AddMappedTile(atlasSource, entry, rect, ref tilesCreated, ref tilesSkipped);
             }
         }
 
@@ -69,6 +70,7 @@ internal static class CompiledAtlasTileSetBuilder
 
     private static void AddMappedTile(
         TileSetAtlasSource atlasSource,
+        string entry,
         AtlasMapping.TileAtlasRect rect,
         ref int tilesCreated,
         ref int tilesSkipped)
@@ -82,17 +84,18 @@ internal static class CompiledAtlasTileSetBuilder
             return;
         }
 
-        try
+        // Godot refuses a tile outside the texture or over another one by printing its own error and returning, with
+        // no exception, so only HasTile tells whether the tile now exists.
+        atlasSource.CreateTile(atlasCoords, tileSize);
+        if (atlasSource.HasTile(atlasCoords))
         {
-            atlasSource.CreateTile(atlasCoords, tileSize);
             tilesCreated++;
+            return;
         }
-        catch (Exception tileEx)
-        {
-            ILog.Print(
-                $"[CompiledAtlasLoader] Failed to create tile at {atlasCoords} " +
-                $"size {tileSize}: {tileEx.Message}");
-        }
+
+        ILog.Warning(
+            $"[CompiledAtlasLoader] Godot created no tile at {atlasCoords} size {tileSize} " +
+            $"for the atlas_mapping entry {entry}");
     }
 
     private static void LogMappedTileCounts(int tilesCreated, int tilesSkipped)
