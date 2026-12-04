@@ -4,7 +4,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Tests.TestUtilities;
 
-/// <summary>The tests' shared recording <see cref="ILog" />. It names no Godot type, so the unit tier uses it.</summary>
+/// <summary>The tests' shared recording <see cref="ILog" />. It names no Godot type, so unit tests use it.</summary>
 public sealed class RecordingLog : ILog
 {
     /// <summary>Every call in order, as <c>message:</c>, <c>warning:</c> or <c>error:</c> and its text.</summary>
