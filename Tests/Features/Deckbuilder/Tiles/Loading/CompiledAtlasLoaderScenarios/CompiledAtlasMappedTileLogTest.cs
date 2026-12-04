@@ -45,8 +45,8 @@ public class CompiledAtlasMappedTileLogTest : CompiledAtlasLoaderTestBase
     public void AnEntryOverlappingAnEarlierOneIsNotCountedAndIsNamedInAWarning()
     {
         var load = LoadSmallAtlas(Sources(
-            ("3", "0,0", Rect(0, 0, 2, 2)),
-            ("4", "7,5", Rect(1, 1, 1, 1))));
+            ("3", "0,0", Square(0, 0, side: 2)),
+            ("4", "7,5", Square(1, 1))));
 
         AssertThat(load.CountLine).IsEqual(CountLine(created: 1, skipped: 0));
         AssertThat(load.Problems.Count).IsEqual(1);
@@ -61,9 +61,7 @@ public class CompiledAtlasMappedTileLogTest : CompiledAtlasLoaderTestBase
     [TestCase]
     public void AnEntryWhoseTileAlreadyExistsIsSkippedWithoutAWarning()
     {
-        var load = LoadSmallAtlas(Sources(
-            ("1", "0,0", Rect(0, 0, 1, 1)),
-            ("2", "0,0", Rect(0, 0, 1, 1))));
+        var load = LoadSmallAtlas(Sources(("1", "0,0", Square(0, 0)), ("2", "0,0", Square(0, 0))));
 
         AssertThat(load.CountLine).IsEqual(CountLine(created: 1, skipped: 1));
         AssertThat(string.Join("\n", load.Problems)).IsEmpty();
@@ -88,17 +86,17 @@ public class CompiledAtlasMappedTileLogTest : CompiledAtlasLoaderTestBase
 
     // Tiles at (0, 0) and (1, 0), and one at (10, 0) in an atlas that is 4 tiles wide.
     private static Dictionary<string, Dictionary<string, AtlasMapping.TileAtlasRect>> OneEntryOutsideTheAtlas() =>
-        Sources(
-            ("1", "0,0", Rect(0, 0, 1, 1)),
-            ("1", "1,0", Rect(1, 0, 1, 1)),
-            ("1", "9,0", Rect(10, 0, 1, 1)));
+        Sources(("1", "0,0", Square(0, 0)), ("1", "1,0", Square(1, 0)), ("1", "9,0", Square(10, 0)));
 
     private static Dictionary<string, Dictionary<string, AtlasMapping.TileAtlasRect>> Sources(
         params (string Source, string Key, AtlasMapping.TileAtlasRect Rect)[] entries) =>
         entries.GroupBy(entry => entry.Source)
             .ToDictionary(group => group.Key, group => group.ToDictionary(entry => entry.Key, entry => entry.Rect));
 
-    private static AtlasMapping.TileAtlasRect Rect(int x, int y, int w, int h) => new() { X = x, Y = y, W = w, H = h };
+    private static AtlasMapping.TileAtlasRect Square(int x, int y, int side = 1)
+    {
+        return new AtlasMapping.TileAtlasRect { X = x, Y = y, W = side, H = side };
+    }
 
     private static string CountLine(int created, int skipped) =>
         $"message:[CompiledAtlasLoader] Created {created} tiles from atlas_mapping, skipped {skipped} existing";
@@ -107,7 +105,11 @@ public class CompiledAtlasMappedTileLogTest : CompiledAtlasLoaderTestBase
     {
         var mappingPath = CreateTemporaryPath(".json");
         var atlasPath = CreateTemporaryPath(".png");
-        WriteMapping(mappingPath, atlasPath, sources, SmallAtlasPixels);
+        var atlas = new AtlasMapping.AtlasInfo
+        {
+            Path = atlasPath, Width = SmallAtlasPixels, Height = SmallAtlasPixels, TileSize = 16
+        };
+        WriteMapping(mappingPath, atlas, sources);
         var image = Image.CreateEmpty(SmallAtlasPixels, SmallAtlasPixels, false, Image.Format.Rgba8);
         AssertThat(image.SavePng(ProjectSettings.GlobalizePath(atlasPath))).IsEqual(Error.Ok);
         return Load(mappingPath);

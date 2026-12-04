@@ -50,59 +50,34 @@ internal static class CompiledAtlasTileSetBuilder
         var tilesCreated = 0;
         var tilesSkipped = 0;
 
-        if (sources == null)
-        {
-            LogMappedTileCounts(tilesCreated, tilesSkipped);
-            return;
-        }
-
-        foreach (var (sourceId, coordMappings) in sources)
+        foreach (var (sourceId, coordMappings) in sources ?? [])
         {
             foreach (var (coordKey, rect) in coordMappings)
             {
-                var entry = $"source \"{sourceId}\", key \"{coordKey}\"";
-                AddMappedTile(atlasSource, entry, rect, ref tilesCreated, ref tilesSkipped);
+                var atlasCoords = new Vector2I(rect.X, rect.Y);
+                var tileSize = new Vector2I(rect.W, rect.H);
+                if (atlasSource.HasTile(atlasCoords))
+                    tilesSkipped++;
+                else if (TryCreateTile(atlasSource, atlasCoords, tileSize))
+                    tilesCreated++;
+                else
+                    ILog.Warning(
+                        $"[CompiledAtlasLoader] Godot created no tile at {atlasCoords} size {tileSize} " +
+                        $"for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
             }
         }
 
-        LogMappedTileCounts(tilesCreated, tilesSkipped);
-    }
-
-    private static void AddMappedTile(
-        TileSetAtlasSource atlasSource,
-        string entry,
-        AtlasMapping.TileAtlasRect rect,
-        ref int tilesCreated,
-        ref int tilesSkipped)
-    {
-        var atlasCoords = new Vector2I(rect.X, rect.Y);
-        var tileSize = new Vector2I(rect.W, rect.H);
-
-        if (atlasSource.HasTile(atlasCoords))
-        {
-            tilesSkipped++;
-            return;
-        }
-
-        // Godot refuses a tile outside the texture or over another one by printing its own error and returning, with
-        // no exception, so only HasTile tells whether the tile now exists.
-        atlasSource.CreateTile(atlasCoords, tileSize);
-        if (atlasSource.HasTile(atlasCoords))
-        {
-            tilesCreated++;
-            return;
-        }
-
-        ILog.Warning(
-            $"[CompiledAtlasLoader] Godot created no tile at {atlasCoords} size {tileSize} " +
-            $"for the atlas_mapping entry {entry}");
-    }
-
-    private static void LogMappedTileCounts(int tilesCreated, int tilesSkipped)
-    {
         ILog.Print(
             $"[CompiledAtlasLoader] Created {tilesCreated} tiles from atlas_mapping, " +
             $"skipped {tilesSkipped} existing");
+    }
+
+    // Godot refuses a tile outside the texture or over another one by printing its own error and returning, with no
+    // exception, so only HasTile tells whether the tile now exists.
+    private static bool TryCreateTile(TileSetAtlasSource atlasSource, Vector2I atlasCoords, Vector2I tileSize)
+    {
+        atlasSource.CreateTile(atlasCoords, tileSize);
+        return atlasSource.HasTile(atlasCoords);
     }
 
     // The in-bounds transition-map coordinates that hold no tile yet. None is created here.
