@@ -1,0 +1,17 @@
+<Project>
+    <!--
+      Godot builds an export in the ExportDebug or ExportRelease configuration, and CardCleaner.csproj restores no
+      test package for those two. By default every configuration restores into the same folder, so an export left its
+      smaller package set in the project.assets.json that the next no-restore Debug or Release build read, and that
+      build failed on the missing test packages. An export therefore restores into a folder of its own. It is set here
+      because NuGet's folder is already fixed when MSBuild reaches the properties of the project file.
+      tools/export-check checks it.
+    -->
+    <PropertyGroup Condition="'$(UsingGodotNETSdk)' == 'true'">
+        <ExportBuild
+            Condition="'$(Configuration)' == 'ExportDebug' Or '$(Configuration)' == 'ExportRelease'">true</ExportBuild>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(ExportBuild)' == 'true'">
+        <BaseIntermediateOutputPath>$(GodotProjectDir).godot\mono\temp\obj\export\</BaseIntermediateOutputPath>
+    </PropertyGroup>
+</Project>
