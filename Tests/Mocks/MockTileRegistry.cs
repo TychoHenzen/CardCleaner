@@ -44,27 +44,8 @@ public class MockTileRegistry : ITileRegistry, ITileMetadataProvider
     public VariationGroup? GetVariationGroupByBaseName(string baseName) =>
         _variationGroups.GetGroupByBaseName(baseName);
 
-    public bool AreSameTerrainType(string? tileId1, string? tileId2)
-    {
-        if (string.IsNullOrEmpty(tileId1) && string.IsNullOrEmpty(tileId2))
-            return true;
-        if (string.IsNullOrEmpty(tileId1) || string.IsNullOrEmpty(tileId2))
-            return false;
-        if (tileId1 == tileId2)
-            return true;
-
-        var group1 = _variationGroups.FindGroupContaining(tileId1);
-        var group2 = _variationGroups.FindGroupContaining(tileId2);
-        if (group1 != null && group2 != null)
-            return group1.BaseName == group2.BaseName;
-
-        var tile1 = GetTile(tileId1);
-        var tile2 = GetTile(tileId2);
-        if (tile1?.AutoTileVariants != null && tile2?.AutoTileVariants != null)
-            return ReferenceEquals(tile1.AutoTileVariants, tile2.AutoTileVariants);
-
-        return false;
-    }
+    public bool AreSameTerrainType(string? tileId1, string? tileId2) =>
+        TerrainTypeComparer.AreSame(tileId1, tileId2, _variationGroups, GetTile);
 
     public string? SelectPerMapVariant(string baseName, IRandom rng) => null;
     public IReadOnlyList<VariantWeight> GetInstanceVariants(string baseName) => Array.Empty<VariantWeight>();
