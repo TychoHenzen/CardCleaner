@@ -34,7 +34,6 @@ public class ShopPutDownAtWallSceneTest
     private const float FloorSlop = 0.02f;
     private const float Exact = 0.001f;
 
-    // Just above a seat, inside its trigger.
     private const float AboveSeat = 0.03f;
 
     private PutDownRig _rig = null!;
@@ -129,14 +128,7 @@ public class ShopPutDownAtWallSceneTest
         _rig.PressX();
         AssertAt(single, hung, "X");
 
-        var cards = _rig.HoldCards(3);
-        _rig.PressRight();
-        await BoundedWait.SyncPhysicsFrames(2);
-        var thickness = cards[0].GetNode("Designer").Get("Thickness").AsSingle();
-        var laid = _rig.Eye + _rig.Ahead;
-        _rig.ReleaseRight();
-        for (var i = 0; i < cards.Length; i++)
-            AssertAt(cards[i], laid + Vector3.Up * (i * thickness), "an aimed drop");
+        await AssertAnAimedDropLaysCardsOneMetreAhead();
 
         _rig.HoldCards(2);
         var strapped = _rig.Eye + _rig.Ahead * 1.2f;
@@ -201,8 +193,8 @@ public class ShopPutDownAtWallSceneTest
     [TestCase]
     public async Task AnAimedDropOntoACardShelfStillStocksIt()
     {
-        var (shelf, seat) = ShopShelfSeat("Stands/Slot2");
-        await StandReaching(seat, 1f);
+        var shelf = CardShelf();
+        await StandReaching(SeatOn(shelf, "Stands/Slot2"), 1f);
         var card = _rig.HoldCards(1)[0];
 
         await AimAndDrop();
@@ -215,13 +207,25 @@ public class ShopPutDownAtWallSceneTest
     [TestCase]
     public async Task QIntoALevelBetweenAShelfsBoardsStillStocksIt()
     {
-        var (shelf, seat) = ShopShelfSeat("Rests/Slot6");
-        await StandReaching(seat, 1.5f);
+        var shelf = CardShelf();
+        await StandReaching(SeatOn(shelf, "Rests/Slot6"), 1.5f);
         var card = _rig.HoldCards(1)[0];
 
         _rig.PressQ();
 
         await BoundedWait.Expect(() => shelf.StockedCards.Contains(card), "the card put down landing on the shelf");
+    }
+
+    private async Task AssertAnAimedDropLaysCardsOneMetreAhead()
+    {
+        var cards = _rig.HoldCards(3);
+        _rig.PressRight();
+        await BoundedWait.SyncPhysicsFrames(2);
+        var thickness = cards[0].GetNode("Designer").Get("Thickness").AsSingle();
+        var laid = _rig.Eye + _rig.Ahead;
+        _rig.ReleaseRight();
+        for (var i = 0; i < cards.Length; i++)
+            AssertAt(cards[i], laid + Vector3.Up * (i * thickness), "an aimed drop");
     }
 
     private async Task<Vector3> PressAgainstTheWall()
@@ -237,12 +241,11 @@ public class ShopPutDownAtWallSceneTest
         _rig.ReleaseRight();
     }
 
-    // The shop's card shelf and one of its seats.
-    private (CardShelf Shelf, Vector3 Seat) ShopShelfSeat(string seat)
-    {
-        var shelf = _rig.Shop.GetNode<CardShelf>("World/Furniture/CardShelf/Content");
-        return (shelf, shelf.GetNode<Node3D>(seat).GlobalPosition + Vector3.Up * AboveSeat);
-    }
+    private CardShelf CardShelf() => _rig.Shop.GetNode<CardShelf>("World/Furniture/CardShelf/Content");
+
+    // A point just above one of the shelf's seats, inside its trigger.
+    private static Vector3 SeatOn(CardShelf shelf, string seat) =>
+        shelf.GetNode<Node3D>(seat).GlobalPosition + Vector3.Up * AboveSeat;
 
     // Stands in front of the shop's card shelf (it faces +Z) so that a point the given distance along the view lies
     // on the seat.
