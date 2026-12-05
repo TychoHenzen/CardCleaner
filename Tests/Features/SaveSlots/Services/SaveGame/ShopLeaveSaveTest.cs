@@ -73,7 +73,7 @@ public class ShopLeaveSaveTest
     [TestCase]
     public async Task QuitToMenuAfterALoadKeepsTheLooseItemsInTheSlot()
     {
-        LoadASaveWithFourLooseItems();
+        await LoadASaveWithFourLooseItems();
         var pause = _shop.GetNode<PauseController>("Pause");
         pause.ChangeScene = _ => LeaveTheTree();
         pause._UnhandledInput(ShopPauseRig.EscapeEvent());
@@ -88,7 +88,7 @@ public class ShopLeaveSaveTest
     [TestCase]
     public async Task ClosingTheWindowSavesTheLooseItemsAndLeavingWritesNothing()
     {
-        LoadASaveWithFourLooseItems();
+        await LoadASaveWithFourLooseItems();
         var emptySave = SaveExtension.SerializeObject(new TreeSave());
         _files.Seed(SaveSlotLayout.FileFor(_slot), SaveEnvelope.Write(emptySave, DateTime.UtcNow));
 
@@ -115,8 +115,9 @@ public class ShopLeaveSaveTest
     }
 
     // A booster, a booster box, a deck and a pile on the storefront floor are saved, and the load puts all four under
-    // the scene root, which leaves the tree before the save service does.
-    private void LoadASaveWithFourLooseItems()
+    // the scene root, which leaves the tree before the save service does. The load's deferred steps (the hand) run
+    // while the shop is still in the tree.
+    private async Task LoadASaveWithFourLooseItems()
     {
         var world = _shop.GetNode<Node3D>("World");
         Place(world, SealedContainer("res://Scenes/Shop/Items/Booster.tscn", BoosterSeed), new Vector3(4f, 0.3f, 6f));
@@ -126,6 +127,7 @@ public class ShopLeaveSaveTest
         AssertBool(_saves.ManualSave()).IsTrue();
 
         _saves.LoadGame();
+        await SaveWorld.TwoFrames();
 
         AssertThat(_shop.GetChildren().Count(child => child is CardContainer or CardBundle)).IsEqual(4);
     }
