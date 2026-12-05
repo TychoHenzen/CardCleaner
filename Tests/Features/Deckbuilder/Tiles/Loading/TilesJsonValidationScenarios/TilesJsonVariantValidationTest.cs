@@ -74,6 +74,29 @@ public class TilesJsonVariantValidationTest : TilesJsonValidationTestBase
         AssertThat(invalidVariants.Count).IsEqual(0);
     }
 
+    // ==================== Variation List Loading ====================
+
+    [TestCase]
+    public void TestEveryTileThatListsVariationsLoadsThemAll()
+    {
+        AssertThat(_tilesDoc).IsNotNull();
+        var listed = new System.Collections.Generic.List<string>();
+        var loaded = new System.Collections.Generic.List<string>();
+
+        foreach (var tile in _tilesDoc!.RootElement.GetProperty("tiles").EnumerateArray())
+        {
+            if (!tile.TryGetProperty("variations", out var variations))
+                continue;
+
+            var id = tile.GetProperty("id").GetString()!;
+            listed.Add($"{id}: {variations.GetArrayLength()}");
+            loaded.Add($"{id}: {_registry.GetTile(id)?.Variations?.Count ?? 0}");
+        }
+
+        AssertBool(listed.Count > 0).IsTrue();
+        AssertThat(string.Join("|", loaded)).IsEqual(string.Join("|", listed));
+    }
+
     // ==================== Auto-Tile Variant Count Validation ====================
 
     [TestCase]
