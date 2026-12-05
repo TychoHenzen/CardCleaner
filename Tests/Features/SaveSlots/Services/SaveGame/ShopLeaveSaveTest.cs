@@ -66,7 +66,9 @@ public class ShopLeaveSaveTest
     public void Teardown()
     {
         _tree.CurrentScene = _previousScene;
-        _shop.Free();
+        // A case that left the tree has freed the shop already.
+        if (GodotObject.IsInstanceValid(_shop))
+            _shop.Free();
         ShopPauseRig.Teardown();
     }
 
@@ -103,7 +105,7 @@ public class ShopLeaveSaveTest
     }
 
     [TestCase]
-    public void LeavingWithNoCurrentSceneThrowsNothingAndWritesNothing()
+    public async Task LeavingWithNoCurrentSceneThrowsNothingAndWritesNothing()
     {
         _tree.CurrentScene = null;
 
@@ -112,6 +114,7 @@ public class ShopLeaveSaveTest
 
         AssertThat(_files.WriteCalls).IsEqual(0);
         AssertBool(_files.Exists(SaveSlotLayout.FileFor(_slot))).IsFalse();
+        await BoundedWait.ForQueuedFrees();
     }
 
     // A booster, a booster box, a deck and a pile on the storefront floor are saved, and the load puts all four under
@@ -160,6 +163,11 @@ public class ShopLeaveSaveTest
         item.GlobalPosition = position;
     }
 
-    // What ChangeSceneToFile does to the current scene: it takes the scene out of the tree at once.
-    private void LeaveTheTree() => _shop.GetParent().RemoveChild(_shop);
+    // What ChangeSceneToFile does to the current scene: it takes the scene out of the tree at once and frees it
+    // later. A case that leaves awaits that free as its last line, so the run counts no orphan node.
+    private void LeaveTheTree()
+    {
+        _shop.GetParent().RemoveChild(_shop);
+        _shop.QueueFree();
+    }
 }
