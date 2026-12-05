@@ -5,6 +5,10 @@ keeps only the rules most tasks need. Notes about this area belong here.
 
 Uses the Saveable addon (`addons/saveable/`) with Newtonsoft.Json. Implement `ISaveable` interface with `UniqueID`, `Load(NodeSave)`, and `Save(NodeSave)` methods. The shop's `GameSaveService` (`Scripts/Features/SaveSlots/Services/SaveGame`, with the `Saved*` classes that write and read the cards, containers, decks, piles and hand) autosaves the active slot on a timer and on the pause menu's Save button (`ISaveGameCommand.ManualSave`).
 
+The final save runs on the window's close request (`NotificationWMCloseRequest`), never as the shop leaves the tree:
+Godot takes a scene's later children out first, so that save lost loose items a load had put under the root. Quit to
+menu saves before changing scene; e2e `quit` sends the request.
+
 `GameSaveService.Load` reads and checks the container, deck and pile, and hand records first (`ReadList`,
 `SavedHand.Parse`), so a malformed one throws before anything is freed. Then each part is restored in its own step:
 the hand deferred (`RestoreHand`), containers and decks and piles under the scene (`RestoreUnderWorld`), and the cards
