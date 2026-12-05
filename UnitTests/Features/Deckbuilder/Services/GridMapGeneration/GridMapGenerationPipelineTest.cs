@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
 using CardCleaner.Scripts.Core.Enumeration;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
@@ -12,7 +16,7 @@ using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration;
 
-/// <summary>The grid map pipeline's fallback start cell and its biome map.</summary>
+/// <summary>The grid map pipeline's fallback start cell, its biome map and its biome distribution log.</summary>
 [TestSuite]
 public class GridMapGenerationPipelineTest
 {
@@ -62,6 +66,40 @@ public class GridMapGenerationPipelineTest
         for (var x = 0; x < size.X; x++)
             AssertThat(biomeMap[y, x]).IsEqual(BiomeIds[BandOf(new Vector2I(x, y))]);
     }
+
+    [TestCase]
+    public static void TheBiomeLogCountsEachCellOnceWhenTheMapUsesTheRandomFallback()
+    {
+        var size = new Vector2I(16, 12);
+        var biomes = BiomeSet.From(new[] { Biome(0), Biome(1), Biome(2) });
+        var provider = BiomeMaps.Create(biomes, (cell, _) => Signature(BandOf(cell)), size);
+        // No WFC generator, so the pipeline fills the map with its random fallback.
+        var pipeline = GridTerrainPhase.CreatePipeline(RandomSources.Create(4242), provider, Catalog());
+        var log = Substitute.For<ILog>();
+        var lines = new ConcurrentQueue<string>();
+        log.When(sink => sink.LogMessage(Arg.Any<string>())).Do(call => lines.Enqueue(call.Arg<string>()));
+        var previous = ILog.Sink;
+        ILog.Sink = log;
+        try
+        {
+            pipeline.GenerateTerrain(size);
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
+
+        // ASSUMPTION: ILog.Sink is process-wide, so only lines that name this suite's biomes are kept.
+        var shares = lines.Where(line => BiomeIds.Any(id => line.StartsWith($"  {id}:", StringComparison.Ordinal)));
+        // Bands of BandOf: 40 cells of hills, 80 of marsh and 72 of dunes, 192 in all.
+        AssertThat(shares).ContainsExactlyInAnyOrder(
+            Share("hills", 40, 40f * 100 / 192),
+            Share("marsh", 80, 80f * 100 / 192),
+            Share("dunes", 72, 72f * 100 / 192));
+    }
+
+    private static string Share(string biomeId, int cells, float percentage) =>
+        $"  {biomeId}: {cells} tiles ({percentage:F1}%)";
 
     private static CardSignature Signature(int element)
     {

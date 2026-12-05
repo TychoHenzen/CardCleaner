@@ -66,8 +66,6 @@ public sealed class GridTerrainPhase : IGridTerrainPhase
             request.Progress, GridMapGenerationPipeline.ProgressWeights, cancellationToken));
 
         var map = pipeline.GenerateTerrain(config.Size, cancellationToken);
-
-        biomeProvider.LogBiomeStats();
         return new GridMapTerrain(map);
     }
 
