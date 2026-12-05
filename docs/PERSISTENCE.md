@@ -34,7 +34,9 @@ one, and a standing piece no record keeps is freed. Boxes are always replaced, a
 save without furniture records leaves the scene as authored, and a record with an unknown id or a non-finite coordinate
 is skipped with an error. A record whose pose no longer fits (a piece that grew since the save, a lot not owned, an
 overlap) logs an error and comes back as its box on a free cell of the delivery area
-(`FurnitureBoxSpawn.OnDeliveryArea`), so no update deletes a piece the player bought. `FurnitureSaveService` is an `ILoadsFirst`
+(`FurnitureBoxSpawn.OnDeliveryArea`), so no update deletes a piece the player bought. Those boxes are placed after
+every other furniture record is restored, so none takes the cell of a saved furniture box or piece.
+`FurnitureSaveService` is an `ILoadsFirst`
 (`addons/saveable`), so `SaveSystem` loads it before the rest of the tree and the restored shelves are in the tree when
 their price tags and cards load. A restored piece keeps its saved name under `World/Furniture`
 (`PlacedFurniture.StandUnder`; a new piece takes the first free `Furniture<n>`), which keeps those node-path save ids
