@@ -4,16 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
-using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
-using CardCleaner.Tests.TestUtilities;
+using CardCleaner.Tests.Features.Worldgen.Support;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Worldgen.Pipeline;
@@ -31,14 +25,7 @@ public class SeededMapPinTest
     [TestCase(Timeout = 120000)]
     public static async Task TheGridMapOfAFixedSeedIsUnchanged()
     {
-        var tiles = TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource()));
-        var generator = MapPipeline.GeneratorFor(new GridTerrainPhase(
-            tiles,
-            MeshMapGeneratorFixture.DefaultBiomes(),
-            CompiledTransitionPairs.Load(),
-            new WfcMapGenerator.Factory()));
-
-        var generated = await generator.GenerateAsync(Config(new Vector2I(16, 12)));
+        var generated = await GameGridMapGenerator.Create().GenerateAsync(Config(new Vector2I(16, 12)));
         var hash = Hash(Describe((SimpleMapData)((SimpleGeneratedMap)generated).RawMapData));
 
         GD.Print($"[SeededMapPin] grid {hash}");
