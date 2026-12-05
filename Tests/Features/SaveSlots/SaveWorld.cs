@@ -12,8 +12,8 @@ namespace CardCleaner.Tests.Features.SaveSlots;
 
 /// <summary>
 ///     The scene a save-slot test runs in: a world node that becomes the current scene, a save service in it, and the
-///     bookkeeping to put the previous scene back. <see cref="Dispose" /> removes the service first so its exit save
-///     runs while the cards are still in the tree.
+///     bookkeeping to put the previous scene back. <see cref="Dispose" /> removes the service, which saves nothing as
+///     it leaves the tree, then frees the world.
 /// </summary>
 internal sealed class SaveWorld : IDisposable
 {

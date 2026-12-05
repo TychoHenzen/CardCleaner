@@ -18,7 +18,7 @@ The repository uses a small set of reproducible gates for the C# Godot project. 
 - Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
 - Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
 
-The GdUnit runner requires a newly generated `reports/ci/**/results.xml` and fails when its latest report contains failures or errors. GdUnit exit code `101` is retained as a warning for orphan-node reports; CI uploads `reports/ci` as the `gdunit-reports` artifact when the Windows build/test job fails, on the daily and `full=true` runs, on a pull request that runs every suite because the latest finished daily run on `master` is not a success, and whenever the runner recorded a stall or crash in `reports/ci/interruptions.txt` (so a run that resumed to green keeps its logs). The `if` condition of the `Upload GdUnit reports` step in `.github/workflows/ci.yml` is the complete rule.
+The GdUnit runner requires a newly generated `reports/ci/**/results.xml` and fails when its latest report contains failures or errors. It also fails a run that leaves orphan nodes (GdUnit exit code `101`, see `docs/TESTING.md`); CI uploads `reports/ci` as the `gdunit-reports` artifact when the Windows build/test job fails, on the daily and `full=true` runs, on a pull request that runs every suite because the latest finished daily run on `master` is not a success, and whenever the runner recorded a stall or crash in `reports/ci/interruptions.txt` (so a run that resumed to green keeps its logs). The `if` condition of the `Upload GdUnit reports` step in `.github/workflows/ci.yml` is the complete rule.
 
 ## Quality Gate
 
@@ -45,12 +45,19 @@ scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in dod-gua
 as imports, so files that open with the same namespace list are not reported as a duplicate block.
 
 Run the same gate locally with `node .github/quality-gate-local.mjs [--base=<sha>]` on the committed head before
-pushing. It reads the dod-guard pin, `--exclude` flags and block-on setting from the `quality-guard` job in
-`.github/workflows/ci.yml`, keeps a clone of that pin in the system temp directory, and writes
-`reports/quality-gate-report.md`. The gate diffs a base against HEAD, so the command refuses a dirty working tree:
-commit or revert first. `.github/quality-gate-parse.mjs` reads `ci.yml`, `.github/quality-gate-cache.mjs` keeps the
-clone (a hand-edited clone fails the run by name), and `.github/quality-gate-local.test.mjs` pins the reading of
-`ci.yml` and runs in the `quality-guard` job.
+pushing. It reads the dod-guard pin, the `--exclude` flags, the block-on setting and every other flag of the gate step
+from the `quality-guard` job in the committed head's `.github/workflows/ci.yml`, keeps a clone of that pin in the
+system temp directory, and writes `reports/quality-gate-report.md`. A pull request's check runs on the merge of its
+branch with `master` instead: the gate job of that merge's `ci.yml`, with `master`'s `.quality-guard.json`. So while
+the branch does not contain `origin/master` (as last fetched), the command compares first. It stops, naming each
+difference, when `origin/master`'s gate job differs from the branch's or `.quality-guard.json` differs between the merge
+base and `origin/master`; otherwise it runs and prints a note that the check, which scans the merge, can still judge
+differently. Merging `origin/master` into the branch gives the check's verdict. The gate diffs a base against HEAD, so
+the command refuses a dirty working tree: commit or revert first. `.github/quality-gate-parse.mjs` reads `ci.yml`,
+`.github/quality-gate-upstream.mjs` compares the branch with `origin/master`, `.github/quality-gate-cache.mjs` keeps
+the clone (a hand-edited clone fails the run by name), and `.github/quality-gate-local.test.mjs` and
+`.github/quality-gate-upstream.test.mjs` (which builds a throwaway repository in the temp directory) pin them and run
+in the `quality-guard` job.
 
 The `quality-guard` job also runs `node .github/claude-md-size.mjs`, which fails when `CLAUDE.md` passes 16 KB or names
 a `docs/` file that does not exist. Every agent session loads `CLAUDE.md`, so it keeps only rules most tasks need and
