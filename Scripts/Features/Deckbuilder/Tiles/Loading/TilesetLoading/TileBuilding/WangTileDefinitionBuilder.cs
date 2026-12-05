@@ -25,14 +25,16 @@ internal static class WangTileDefinitionBuilder
         }
 
         var props = MergeProperties(setInfo, tileProperties, representative.TileId);
+        var id = ParseHelpers.ToSnakeCase(setId);
 
         var spec = new TileDefinitionSpec
         {
-            Id = ParseHelpers.ToSnakeCase(setId),
+            Id = id,
             Name = ParseHelpers.GetString(props, "name", setInfo.Name),
             AtlasCoords = ParseHelpers.TileIdToAtlasCoords(representative.TileId, context.Columns),
             SourceId = context.SourceId,
-            Common = TilePropertyReader.ReadCommon(props),
+            Common = TilePropertyReader.ReadCommon(
+                props, $"'{id}' (Wang set '{setId}', Tiled tile {representative.TileId})"),
             Biomes = ParseHelpers.ParseBiomeBooleans(props),
             Size = TilePropertyReader.ReadSize(props),
             // Dual-grid only samples 4 corners, so always use corner16 format
