@@ -1,19 +1,14 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Worldgen.Pipeline;
-using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using CardCleaner.Tests.Features.Worldgen.IrregularMesh;
-using CardCleaner.Tests.TestUtilities;
+using CardCleaner.Tests.Features.Worldgen.Support;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenarios;
@@ -28,48 +23,44 @@ public class GridMapBiomeLogTest
     [TestCase(Timeout = 120000)]
     public static async Task TheBiomeLogCountsEveryCellOfTheFinishedMapOnce()
     {
-        var size = new Vector2I(16, 12);
-        var tiles = TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource()));
-        var generator = MapPipeline.GeneratorFor(new GridTerrainPhase(
-            tiles,
-            MeshMapGeneratorFixture.DefaultBiomes(),
-            CompiledTransitionPairs.Load(),
-            new WfcMapGenerator.Factory()));
+        var log = new RecordingLog();
+
+        var map = await GenerateLoggingTo(log);
+
+        var cells = map.BiomeMap!.Cast<string>().GroupBy(id => id).Select(biome => $"{biome.Key} {biome.Count()}");
+        var lines = log.Lines.Select(line => ShareLine.Match(line)).Where(match => match.Success).ToList();
+        var shares = lines.Sum(
+            match => double.Parse(match.Groups[3].Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+        AssertBool(log.Lines.Any(line => line.EndsWith("Biome distribution:", StringComparison.Ordinal))).IsTrue();
+        AssertThat(Sorted(lines.Select(match => $"{match.Groups[1].Value} {match.Groups[2].Value}")))
+            .IsEqual(Sorted(cells));
+        AssertInt(lines.Sum(match => int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture))).IsEqual(192);
+        // Each line rounds its share to one decimal, so it is off by at most 0.05.
+        AssertBool(Math.Abs(shares - 100.0) <= 0.05 * lines.Count + 1e-9).IsTrue();
+    }
+
+    private static async Task<SimpleMapData> GenerateLoggingTo(ILog log)
+    {
+        var generator = GameGridMapGenerator.Create();
         var config = new MapGenerationConfig
         {
-            Size = size, Seed = 4242, MapSeeds = MeshMapGeneratorFixture.TerrainCards()
+            Size = new Vector2I(16, 12), Seed = 4242, MapSeeds = MeshMapGeneratorFixture.TerrainCards()
         };
-        var log = new RecordingLog();
         var previous = ILog.Sink;
         ILog.Sink = log;
-        IGeneratedMap generated;
         try
         {
-            generated = await generator.GenerateAsync(config);
+            var generated = await generator.GenerateAsync(config);
+            return (SimpleMapData)((SimpleGeneratedMap)generated).RawMapData;
         }
         finally
         {
             ILog.Sink = previous;
         }
-
-        var map = (SimpleMapData)((SimpleGeneratedMap)generated).RawMapData;
-        var cells = map.BiomeMap!.Cast<string>()
-            .GroupBy(id => id)
-            .ToDictionary(biome => biome.Key, biome => biome.Count());
-        var lines = log.Lines.Select(line => ShareLine.Match(line)).Where(match => match.Success).ToList();
-        var logged = lines.ToDictionary(
-            match => match.Groups[1].Value,
-            match => int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture));
-        var shares = lines.Sum(
-            match => double.Parse(match.Groups[3].Value.Replace(',', '.'), CultureInfo.InvariantCulture));
-
-        AssertBool(log.Lines.Any(line => line.EndsWith("Biome distribution:", StringComparison.Ordinal))).IsTrue();
-        AssertThat(string.Join(", ", logged.OrderBy(biome => biome.Key, StringComparer.Ordinal)))
-            .IsEqual(string.Join(", ", cells.OrderBy(biome => biome.Key, StringComparer.Ordinal)));
-        AssertInt(logged.Values.Sum()).IsEqual(192);
-        // Each line rounds its share to one decimal, so it is off by at most 0.05.
-        AssertBool(Math.Abs(shares - 100.0) <= 0.05 * lines.Count + 1e-9).IsTrue();
     }
+
+    private static string Sorted(IEnumerable<string> entries) =>
+        string.Join(", ", entries.Order(StringComparer.Ordinal));
 
     private sealed class RecordingLog : ILog
     {
