@@ -17,13 +17,15 @@ function refuses(text, pattern) {
   );
 }
 
-// 1. The real workflow yields the pin, the excludes and the block level. The
-// gate takes no --root: it scans the whole checkout, minus its own clone.
+// 1. The real workflow yields the pin, the excludes, the block level and no
+// other flag. The gate takes no --root: it scans the whole checkout, minus its
+// own clone.
 const gate = parseGate(ciText);
 assert.equal(gate.repository, "TychoHenzen/dod-guard");
 assert.match(gate.ref, /^[0-9a-f]{40}$/);
 assert.deepEqual(gate.excludes, ["/.dod-guard/"]);
 assert.equal(gate.blockOn, "high");
+assert.deepEqual(gate.flags, []);
 assert.doesNotMatch(ciText, /--root=/);
 
 // 2. Without the ref line the parser names the missing ref.
@@ -50,12 +52,14 @@ assert.throws(
     error.message.includes("x.tmp"),
 );
 
-// 6. The gate arguments keep their order, with one --exclude per fragment.
+// 6. The gate arguments keep their order, with one --exclude per fragment and
+// the other flags after --block-on.
 assert.deepEqual(
   gateArgv({
     base: "abc",
     excludes: ["/.dod-guard/", "/x/"],
     blockOn: "high",
+    flags: ["--fix-low=2"],
     report: "reports/q.md",
   }),
   [
@@ -63,8 +67,17 @@ assert.deepEqual(
     "--exclude=/.dod-guard/",
     "--exclude=/x/",
     "--block-on=high",
+    "--fix-low=2",
     "--report=reports/q.md",
   ],
 );
+
+// 7. Another flag on the gate step is kept as written; the flags the local
+// run sets itself (--base, --report, --comment, --report-link) are not.
+const RULE = "--rule-block-on=line-length:medium";
+const tightened = parseGate(
+  ciText.replace("--block-on=high", `--block-on=high ${RULE}`),
+);
+assert.deepEqual(tightened.flags, [RULE]);
 
 console.log("quality-gate-local ok");

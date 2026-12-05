@@ -7,16 +7,14 @@ internal static class CoherenceNeighborScanner
 {
     internal static CoherenceNeighborScan Scan(WfcConstraintContext context, RegionTracker? regionTracker)
     {
-        // Spatial coherence grows regions through face neighbors. WFC topology adjacency
-        // remains separate because it also covers cells sharing 2x2 windows.
+        // A grid measures the sizes of the same-tile regions among the cell's face neighbors.
         if (context.Topology is WfcGrid grid)
             return ScanGrid(context, grid, regionTracker!);
 
-        // Use precomputed neighbor info if available (optimization) for non-grid topologies.
-        if (context.NeighborInfo.HasValue)
-            return FromNeighborInfo(context.NeighborInfo.Value);
-
-        return ScanTopology(context);
+        // Non-grid topology: the same-type count stands in for the region size (a mesh simplification).
+        return new CoherenceNeighborScan(
+            context.CountSameTypeNeighbors(),
+            context.NeighborInfo?.HasCollapsedNeighbor ?? context.Topology.HasCollapsedNeighbor(context.CellId));
     }
 
     private static CoherenceNeighborScan ScanGrid(
@@ -44,31 +42,5 @@ internal static class CoherenceNeighborScanner
         }
 
         return new CoherenceNeighborScan(largestMatchingRegion, hasAnyCollapsedNeighbor);
-    }
-
-    // Non-grid topology: the same-type count stands in for the region size (a mesh simplification).
-    private static CoherenceNeighborScan FromNeighborInfo(CollapsedNeighborInfo neighborInfo)
-    {
-        var largestMatchingRegion = neighborInfo.SameTypeCount > 0 ? neighborInfo.SameTypeCount : 0;
-        return new CoherenceNeighborScan(largestMatchingRegion, neighborInfo.HasCollapsedNeighbor);
-    }
-
-    private static CoherenceNeighborScan ScanTopology(WfcConstraintContext context)
-    {
-        var hasAnyCollapsedNeighbor = false;
-        var sameTypeNeighborCount = 0;
-
-        foreach (var neighborId in context.Topology.GetNeighbors(context.CellId))
-        {
-            var neighborTile = context.Topology.GetCollapsedTileAt(neighborId);
-            if (neighborTile == null)
-                continue;
-
-            hasAnyCollapsedNeighbor = true;
-            if (neighborTile == context.TileId)
-                sameTypeNeighborCount++;
-        }
-
-        return new CoherenceNeighborScan(sameTypeNeighborCount, hasAnyCollapsedNeighbor);
     }
 }
