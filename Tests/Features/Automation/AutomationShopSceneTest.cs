@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -24,6 +25,12 @@ public class AutomationShopSceneTest
 {
     private static readonly Vector2I RootWindowSize = new(1280, 720);
     private const int WalkClockFactor = 4;
+
+    // Just under the walking speed of 5 m/s, so only an unobstructed player counts.
+    private const float FullSpeed = 4.9f;
+
+    // Far longer than the 32 steps of 1/240 s that the walk clock lets one frame catch up on.
+    private const int StallMilliseconds = 300;
 
     private SceneTree _tree = null!;
     private Node? _previousScene;
@@ -120,19 +127,164 @@ public class AutomationShopSceneTest
     public async Task UseWalksToThePcAndOpensIt()
     {
         await Settle();
-        var terminal = _shop.GetNode<ScreenTerminal>("World/Markers/PcLocation/PcTerminal");
+        var terminal = PcTerminal();
 
         // ASSUMPTION: the walker steers once per process frame, so the clock runs only WalkClockFactor times faster:
-        // about two physics steps per headless frame, close to the game's one step per frame. The default factor
-        // would move the player a metre or more between two steering corrections.
+        // about two physics steps per headless frame on an idle machine, close to the game's one step per frame. The
+        // default factor would move the player a metre or more between two steering corrections.
         JsonNode reply;
         using (FastClock.Start(WalkClockFactor))
-            reply = await Run("use", new JsonObject { ["node"] = terminal.GetPath().ToString(), ["distance"] = 1.2 });
+            reply = await Run("use", UseArgs(terminal));
 
+        AssertWalkedToAndOpened(reply, terminal);
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task ASlowFrameDuringTheWalkToThePcDoesNotFailIt()
+    {
+        await Settle();
+        var terminal = PcTerminal();
+
+        Task<(int Steps, float Meters)>? stall = null;
+        JsonNode reply;
+        int stepCap;
+        using (FastClock.Start(WalkClockFactor))
+        {
+            stepCap = Engine.MaxPhysicsStepsPerFrame;
+            reply = await RunActingPartway("use", UseArgs(terminal), () => stall = StallOneFrame());
+        }
+
+        // The walk met the slow frame: it ran every step the clock allows, farther than 2.5 m between two checks.
+        AssertThat(stall != null).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
+        var (steps, meters) = await stall!;
+        AssertThat(steps).IsEqual(stepCap);
+        AssertFloat(meters).IsGreater(2.5f);
+        AssertWalkedToAndOpened(reply, terminal);
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task AFallOutOfTheWorldDuringAWalkFailsItAsATeleport()
+    {
+        await Settle();
+
+        var reply = await RunActingPartway("walk_to", WalkArgs(PcTerminal()),
+            () => _player.GlobalPosition += Vector3.Down * 100f);
+
+        AssertError(reply, "the player was moved from");
+        // The player controller's out-of-bounds handling brought the player back.
+        AssertFloat(_player.GlobalPosition.Y).IsGreater(0f);
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task AResetThatMovesThePlayerOnlyAShortWayDuringAWalkFailsItAsATeleport()
+    {
+        await Settle();
+
+        // The stuck handling asks the reset service for this; the last safe position lies close behind the player.
+        var wasReset = false;
+        var meters = 0f;
+        var reply = await RunActingPartway("walk_to", WalkArgs(PcTerminal()), () =>
+        {
+            var from = _player.GlobalPosition;
+            wasReset = TestServices.Resolver.Get<IPlayerResetService>().ResetPlayerToSafety();
+            meters = _player.GlobalPosition.DistanceTo(from);
+        });
+
+        AssertBool(wasReset).IsTrue();
+        AssertFloat(meters).IsLess(2.5f);
+        AssertError(reply, "the player was moved from");
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task AWalkAtTheGamesOwnClockReachesThePc()
+    {
+        await Settle();
+
+        var reply = await Run("walk_to", WalkArgs(PcTerminal()));
+
+        AssertOk(reply);
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task AWalkOfAPlayerWhoStopsMovingFailsAsBlocked()
+    {
+        await Settle();
+
+        var reply = await RunActingPartway("walk_to", WalkArgs(PcTerminal()), () => _player.ControlEnabled = false);
+
+        AssertError(reply, "blocked at");
+        AssertError(reply, "no progress for 2.5 s");
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task AWalkThatRunsOutOfTimeFails()
+    {
+        await Settle();
+        var args = WalkArgs(PcTerminal());
+        args["timeout"] = 0.5;
+
+        var reply = await Run("walk_to", args);
+
+        AssertError(reply, "timed out at");
+    }
+
+    private ScreenTerminal PcTerminal() => _shop.GetNode<ScreenTerminal>("World/Markers/PcLocation/PcTerminal");
+
+    private static JsonObject UseArgs(Node node) =>
+        new() { ["node"] = node.GetPath().ToString(), ["distance"] = 1.2 };
+
+    private static JsonObject WalkArgs(Node node) => new() { ["node"] = node.GetPath().ToString(), ["stop"] = 1.2 };
+
+    private static void AssertOk(JsonNode reply) =>
         AssertBool(reply["ok"]!.GetValue<bool>()).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
+
+    private static void AssertError(JsonNode reply, string part) =>
+        AssertThat(reply["error"]?.GetValue<string>() ?? reply.ToJsonString()).Contains(part);
+
+    private void AssertWalkedToAndOpened(JsonNode reply, ScreenTerminal terminal)
+    {
+        AssertOk(reply);
         AssertFloat(reply["result"]!["walk"]!["distance"]!.GetValue<double>()).IsLessEqual(1.2);
         AssertBool(terminal.IsOpen).IsTrue();
         AssertBool(_player.ControlEnabled).IsFalse();
+    }
+
+    /// <summary>
+    ///     Runs a walking command and calls <paramref name="act" /> once, in the first process frame that finds the
+    ///     player at full speed and a metre from the start, before the walker looks at the player in that frame.
+    /// </summary>
+    private async Task<JsonNode> RunActingPartway(string command, JsonObject args, Action act)
+    {
+        var start = _player.GlobalPosition;
+        var acted = false;
+
+        void ActOnce()
+        {
+            var speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+            if (acted || speed < FullSpeed || _player.GlobalPosition.DistanceTo(start) < 1f)
+                return;
+            acted = true;
+            act();
+        }
+
+        _tree.ProcessFrame += ActOnce;
+        try
+        {
+            return await Run(command, args);
+        }
+        finally
+        {
+            _tree.ProcessFrame -= ActOnce;
+        }
+    }
+
+    /// <summary>Holds this frame up and reports the physics steps and the ground the player got in the next.</summary>
+    private async Task<(int Steps, float Meters)> StallOneFrame()
+    {
+        var (from, step) = (_player.GlobalPosition, Engine.GetPhysicsFrames());
+        OS.DelayMsec(StallMilliseconds);
+        await _tree.ToSignal(_tree, SceneTree.SignalName.ProcessFrame);
+        return ((int)(Engine.GetPhysicsFrames() - step), _player.GlobalPosition.DistanceTo(from));
     }
 
     private static async Task Settle()
