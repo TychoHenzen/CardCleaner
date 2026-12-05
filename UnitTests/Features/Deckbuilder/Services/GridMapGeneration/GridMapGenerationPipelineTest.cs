@@ -1,4 +1,5 @@
 using CardCleaner.Scripts.Core.Enumeration;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
@@ -12,7 +13,7 @@ using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration;
 
-/// <summary>The grid map pipeline's fallback start cell and its biome map.</summary>
+/// <summary>The grid map pipeline's fallback start cell, its biome map and what its variant phase draws.</summary>
 [TestSuite]
 public class GridMapGenerationPipelineTest
 {
@@ -61,6 +62,29 @@ public class GridMapGenerationPipelineTest
         for (var y = 0; y < size.Y; y++)
         for (var x = 0; x < size.X; x++)
             AssertThat(biomeMap[y, x]).IsEqual(BiomeIds[BandOf(new Vector2I(x, y))]);
+    }
+
+    [TestCase]
+    public static void ATilesOwnVariationListTakesNoNumberFromTheRandomSource()
+    {
+        var size = new Vector2I(5, 4);
+        var wfc = Substitute.For<IWfcMapGenerator>();
+        wfc.GenerateMultiBiome(null!, null!, default, default)
+            .ReturnsForAnyArgs(Solved(size, "sand"), Solved(size, "sand"));
+        var biomes = BiomeSet.From(new[] { Biome(0) });
+        var provider = BiomeMaps.Create(biomes, (_, _) => Signature(0), size);
+        var rng = Substitute.For<IRandom>();
+        var registry = new MockTileRegistry();
+        var options = new TileDefinitionOptions
+        {
+            Variations = new[] { Vector2I.Right, Vector2I.Down },
+            VariationMode = VariationMode.PerGeneration
+        };
+        registry.RegisterTile(new TileDefinition("sand", "Sand", TilePassability.Passable, Vector2I.Zero, options));
+
+        GridTerrainPhase.CreatePipeline(rng, provider, registry.ToCatalogData(), wfc, biomes).GenerateTerrain(size);
+
+        rng.DidNotReceiveWithAnyArgs().RandiRange(default, default);
     }
 
     private static CardSignature Signature(int element)
