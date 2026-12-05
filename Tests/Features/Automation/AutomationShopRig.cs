@@ -14,11 +14,7 @@ using IServiceProvider = CardCleaner.Scripts.Core.Interfaces.IServiceProvider;
 
 namespace CardCleaner.Tests.Features.Automation;
 
-/// <summary>
-///     Shared harness of the automation suites: the shop scene composed the way the game composes it (as
-///     ShopWorkshopMapSessionSceneTest does), with the automation commands on it. The player's mouse look and movement
-///     need the core InputService and every scene provider, which a hand-registered rig leaves out.
-/// </summary>
+/// <summary>The shop composed as the game composes it: mouse look and movement need every scene provider.</summary>
 public sealed class AutomationShopRig : IDisposable
 {
     // Just under the walking speed of 5 m/s, so only an unobstructed player counts.
