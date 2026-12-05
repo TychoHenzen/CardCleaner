@@ -33,14 +33,27 @@ individual fix. Tighten the policy with the flags on the gate step (`--block-on=
 `--rule-block-on=<rule>:<severity>`, `--fix-medium-high`, `--fix-low`).
 
 `.quality-guard.json` holds the scan settings, and the gate reads it from the merge base, so a pull request cannot
-loosen its own scan. `excludePaths` lists the vendored addons (`asset_manager`, `gdUnit4`, `saveable`), which
-are other people's code; `tile_editor` is ours and is scanned. `registeredAttributes` lists
-`Service`: the service container builds every `[Service]` class by reflection, so the `dead-export` rule counts those
-classes as reached, as it does Godot's `[GlobalClass]`. review-pr's scanner reads the same file, so CI and reviews judge
-the same code the same way. The gate step's `--exclude=/.dod-guard/` keeps the gate's own dod-guard clone out of the
-scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in dod-guard, and then the pin moves.
+loosen its own scan. `excludePaths` keeps copied code out of the scan (see the next paragraph).
+`registeredAttributes` lists `Service`: the service container builds every `[Service]` class by reflection, so the
+`dead-export` rule counts those classes as reached, as it does Godot's `[GlobalClass]`. review-pr's scanner reads the
+same file, so CI and reviews judge the same code the same way. The gate step's `--exclude=/.dod-guard/` keeps the
+gate's own dod-guard clone out of the scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in
+dod-guard, and then the pin moves.
 
-`.github/quality-guard-godot.test.mjs` runs the pinned scanner on fixtures in the `quality-guard` job. It checks that
+**Addon code.** The C# files this project wrote or patched inside the copied addons are scanned:
+`addons/saveable/ILoadsFirst.cs` and `addons/saveable/SaveSystem.cs`, and the four files of `addons/gdUnit4/src/dotnet`
+(`GdUnit4CSharpApi.cs`, `MainThreadSuiteExecutor.cs`, `SuiteDiscoveryCache.cs`, `SuiteStartWatchdog.cs`). A patched
+upstream file is scanned whole, because a finding that was already there never blocks, so its upstream lines only add
+to the report. `excludePaths` leaves out all of `addons/asset_manager`, whose changes are made in its fork
+(`docs/VENDORED_ADDONS.md`), and the other C# files of `addons/saveable`, which came from upstream (some took compiler
+and analyzer cleanups here): `Converters/`, `Extensions/`, `ISaveable.cs`, `NodeSave.cs`, `SaveablePlugin.cs` and
+`TreeSave.cs`. The scanner has no include list, so those are named one by one, and a file added to `addons/saveable`
+outside the two folders is scanned until an entry names it. `addons/gdUnit4` needs no entry: besides the four files it
+holds no code the scanner judges, and the scanner reads its GDScript and scenes only for uses of C# names.
+`addons/tile_editor` is ours and is scanned.
+
+`.github/quality-guard-godot.test.mjs` runs the pinned scanner in the `quality-guard` job. It checks which files of the
+copied addons the repository's settings scan, so a change to that list changes the test too. On fixtures it checks that
 `[GlobalClass]` and `[Service]` classes are reached, so they are no dead exports, and that C# `using` directives count
 as imports, so files that open with the same namespace list are not reported as a duplicate block.
 
