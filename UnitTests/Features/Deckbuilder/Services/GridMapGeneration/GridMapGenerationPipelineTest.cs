@@ -69,20 +69,17 @@ public class GridMapGenerationPipelineTest
     {
         var size = new Vector2I(5, 4);
         var wfc = Substitute.For<IWfcMapGenerator>();
-        wfc.GenerateMultiBiome(null!, null!, default, default)
-            .ReturnsForAnyArgs(Solved(size, "sand"), Solved(size, "sand"));
+        wfc.GenerateMultiBiome(null!, null!, default, default).ReturnsForAnyArgs(Solved(size, "sand"));
         var biomes = BiomeSet.From(new[] { Biome(0) });
         var provider = BiomeMaps.Create(biomes, (_, _) => Signature(0), size);
         var rng = Substitute.For<IRandom>();
-        var registry = new MockTileRegistry();
-        var options = new TileDefinitionOptions
+        var sand = new TileDefinitionOptions
         {
             Variations = new[] { Vector2I.Right, Vector2I.Down },
             VariationMode = VariationMode.PerGeneration
         };
-        registry.RegisterTile(new TileDefinition("sand", "Sand", TilePassability.Passable, Vector2I.Zero, options));
 
-        GridTerrainPhase.CreatePipeline(rng, provider, registry.ToCatalogData(), wfc, biomes).GenerateTerrain(size);
+        GridTerrainPhase.CreatePipeline(rng, provider, Catalog(sand), wfc, biomes).GenerateTerrain(size);
 
         rng.DidNotReceiveWithAnyArgs().RandiRange(default, default);
     }
@@ -99,10 +96,11 @@ public class GridMapGenerationPipelineTest
 
     private static int BandOf(Vector2I cell) => cell.X >= 10 ? 2 : cell.Y < 4 ? 0 : 1;
 
-    private static TileCatalogData Catalog()
+    private static TileCatalogData Catalog(TileDefinitionOptions? sand = null)
     {
         var registry = new MockTileRegistry();
-        registry.RegisterTile(new TileDefinition("sand", "Sand", TilePassability.Passable, Vector2I.Zero));
+        registry.RegisterTile(
+            new TileDefinition("sand", "Sand", TilePassability.Passable, Vector2I.Zero, sand ?? new()));
         registry.RegisterTile(new TileDefinition("cliff", "Cliff", TilePassability.Solid, Vector2I.Zero));
         var autoTile = new TileDefinitionOptions { AutoTileVariants = new Vector2I?[16] };
         registry.RegisterTile(new TileDefinition("lake", "Lake", TilePassability.Solid, Vector2I.Zero, autoTile));
