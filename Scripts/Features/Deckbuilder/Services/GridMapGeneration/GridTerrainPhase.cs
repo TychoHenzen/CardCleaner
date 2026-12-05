@@ -3,13 +3,11 @@ using System.Threading;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 
@@ -60,8 +58,7 @@ public sealed class GridTerrainPhase : IGridTerrainPhase
             _tiles.GetDefaultPassableTileId(),
             _tiles.GetDefaultSolidTileId());
         var wfcGenerator = _wfcFactory.Create(_transitionPairs.Pairs, _tiles);
-        var pipeline = CreatePipeline(
-            rng, biomeProvider, _tiles, wfcGenerator, _biomes, gradient);
+        var pipeline = CreatePipeline(rng, biomeProvider, _tiles, wfcGenerator, _biomes, gradient);
         pipeline.SetProfiler(new CancellableProgressProfiler(
             request.Progress, GridMapGenerationPipeline.ProgressWeights, cancellationToken));
 
@@ -85,10 +82,6 @@ public sealed class GridTerrainPhase : IGridTerrainPhase
         ArgumentNullException.ThrowIfNull(biomeProvider);
         ArgumentNullException.ThrowIfNull(tiles);
 
-        Func<Vector2I, Vector2I, CardSignature>? signatureAt = null;
-        if (gradient != null)
-            signatureAt = gradient.GetSignatureAt;
-
         return new GridMapGenerationPipeline(new GridMapGenerationContext
         {
             Rng = rng,
@@ -96,7 +89,7 @@ public sealed class GridTerrainPhase : IGridTerrainPhase
             Tiles = tiles,
             WfcGenerator = wfcGenerator,
             Biomes = biomes,
-            SignatureAt = signatureAt,
+            SignatureAt = gradient == null ? null : gradient.GetSignatureAt,
             DefaultPassableTileId = tiles.GetDefaultPassableTileId() ?? "floor",
             DefaultSolidTileId = tiles.GetDefaultSolidTileId() ?? "wall"
         });
