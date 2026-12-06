@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Composition;
@@ -23,6 +24,8 @@ namespace CardCleaner.Tests.Scenes;
 public partial class ShopSceneServicesTest
 {
     private const int SettleFrames = 4;
+
+    private sealed class Leftover;
 
     private sealed record ShopRun(List<string> Services, List<string> MissingServiceLines);
 
@@ -48,6 +51,24 @@ public partial class ShopSceneServicesTest
         AssertThat(string.Join("\n", afterReset.MissingServiceLines)).IsEqual("");
         AssertThat(string.Join("\n", afterReinitialize.MissingServiceLines)).IsEqual("");
         await BoundedWait.ForQueuedFrees();
+    }
+
+    [TestCase]
+    public static void EachLayoutSuiteInheritsOneInstanceHookThatEmptiesTheContainer()
+    {
+        foreach (var suite in new[] { typeof(ShopSceneContractTest), typeof(ShopSceneLayoutWalkTest) })
+        {
+            var hooks = suite.GetMethods(
+                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                .Where(method => method.GetCustomAttribute<AfterTestAttribute>() is not null).ToList();
+            AssertThat(string.Join(", ", hooks.Select(hook => $"{hook.DeclaringType!.Name}.{hook.Name}")))
+                .IsEqual("ShopSceneContractTestBase.Teardown");
+            AssertBool(hooks[0].IsStatic).IsFalse();
+
+            TestServices.Container.RegisterSingleton(new Leftover());
+            hooks[0].Invoke(Activator.CreateInstance(suite), null);
+            AssertBool(TestServices.Container.IsRegistered<Leftover>()).IsFalse();
+        }
     }
 
     // Builds the shop through the shared setup, lets it ready and settle, reads what it resolves and frees it, so the

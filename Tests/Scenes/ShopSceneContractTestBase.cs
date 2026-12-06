@@ -35,8 +35,9 @@ public abstract class ShopSceneContractTestBase
         await ISceneRunner.SyncPhysicsFrame;
     }
 
+    // An instance hook, as every other abstract test base declares its own, so the derived suites inherit it.
     [AfterTest]
-    public static void Teardown() => TestServices.Reset();
+    public void Teardown() => TestServices.Reset();
 
     private protected Vector3 MarkerPosition(string marker) =>
         _shop.GetNode<Marker3D>($"World/Markers/{marker}").GlobalPosition;
