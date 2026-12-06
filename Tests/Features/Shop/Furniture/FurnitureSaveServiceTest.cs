@@ -470,21 +470,4 @@ public class FurnitureSaveServiceTest
 
         public PurchaseOutcome TryBuy(string lotId) => PurchaseOutcome.Unknown;
     }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) => Errors.Add(message);
-    }
 }
