@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Expansion;
 using CardCleaner.Scripts.Features.Shop.Furniture;
 using CardCleaner.Scripts.Features.Shop.Ordering;
 using CardCleaner.Tests.TestUtilities;
+using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 using Saveable;
 
@@ -257,6 +259,56 @@ public class FurnitureSaveServiceTest
         AssertBool(placement!.Value.Slot == 0 && placement.Value.Lift == 0f).IsFalse();
     }
 
+    // A save writes the placed pieces first, so a piece that no longer fits is read before every saved box.
+    [TestCase]
+    public void AMisfitPiecesBoxLeavesTheFirstCellToABoxSavedAfterIt()
+    {
+        var first = DefaultDeliveryGrid.SlotOffset(0);
+        var save = SaveWith(
+            new FurnitureRecord("shelf_unit", 0.5f, 0.5f, 0, false),
+            new FurnitureRecord("shelf_unit", first.X, first.Z, 0, true));
+
+        _service.Load(save);
+
+        var boxes = _boxRoot.GetChildren().OfType<FurnitureBox>().ToList();
+        AssertInt(boxes.Count).IsEqual(2);
+        var onTheFirstCell = boxes.Count(box =>
+            Mathf.Abs(box.GlobalPosition.X - first.X) < 0.01f && Mathf.Abs(box.GlobalPosition.Z - first.Z) < 0.01f);
+        AssertInt(onTheFirstCell).IsEqual(1);
+    }
+
+    // The area stands on the shop floor here, so a piece restored by a later record can stand on its first cell.
+    [TestCase]
+    public void AMisfitPiecesBoxStaysClearOfAPieceRestoredAfterIt()
+    {
+        _delivery.Position = new Vector3(8f, 0f, 6f);
+        var first = _delivery.Position + DefaultDeliveryGrid.SlotOffset(0);
+        var save = SaveWith(
+            new FurnitureRecord("shelf_unit", 0.5f, 0.5f, 0, false),
+            new FurnitureRecord("shelf_unit", first.X, first.Z, 0, false));
+
+        _service.Load(save);
+
+        AssertTheBoxStaysClearOfThePiece();
+    }
+
+    // A kept piece is moved by the load, so the physics space still has it where it stood before.
+    [TestCase]
+    public async Task AMisfitPiecesBoxStaysClearOfAStandingPieceTheLoadMoves()
+    {
+        _delivery.Position = new Vector3(8f, 0f, 6f);
+        var first = _delivery.Position + DefaultDeliveryGrid.SlotOffset(0);
+        Place(18f, 9f, 0, "StarterShelf");
+        AssertThat(await BoundedWait.PhysicsFrames(2)).IsNull();
+        var save = SaveWith(
+            new FurnitureRecord("shelf_unit", first.X, first.Z, 0, false, "StarterShelf"),
+            new FurnitureRecord("shelf_unit", 0.5f, 0.5f, 0, false));
+
+        _service.Load(save);
+
+        AssertTheBoxStaysClearOfThePiece();
+    }
+
     [TestCase]
     public void LoadReplacesInsteadOfAdding()
     {
@@ -351,6 +403,21 @@ public class FurnitureSaveServiceTest
         AssertBool(Enumerable.Range(0, 6).Select(DefaultDeliveryGrid.SlotOffset)
                 .Any(cell => Mathf.Abs(cell.X - at.X) < 0.01f && Mathf.Abs(cell.Z - at.Z) < 0.01f))
             .OverrideFailureMessage($"the box stands at {at}, on no delivery cell").IsTrue();
+    }
+
+    // The one restored box and the one standing piece share no floor, seen from above.
+    private void AssertTheBoxStaysClearOfThePiece()
+    {
+        var piece = _furnitureRoot.GetChildren().OfType<PlacedFurniture>().Single();
+        var box = _boxRoot.GetChildren().OfType<FurnitureBox>().Single();
+        var solid = box.GetNode<CollisionShape3D>("CollisionShape3D");
+        var size = ((BoxShape3D)solid.Shape).Size;
+        var at = solid.GlobalPosition;
+        var floor = new FurnitureRect(
+            at.X - size.X / 2f, at.Z - size.Z / 2f, at.X + size.X / 2f, at.Z + size.Z / 2f);
+        AssertBool(floor.Overlaps(piece.Rect))
+            .OverrideFailureMessage($"the box at {at} overlaps the piece at {piece.GlobalPosition}")
+            .IsFalse();
     }
 
     private static NodeSave SaveWith(params FurnitureRecord[] records)
