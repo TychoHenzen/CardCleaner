@@ -29,7 +29,7 @@ public partial class FurnitureSaveService : Node, ILoadsFirst, IDependent
 
     [Export] public ShopNavigationRegion? Navigation { get; set; }
 
-    /// <summary>The delivery area that restored boxes count against, so a new order avoids them.</summary>
+    /// <summary>The delivery area that restored boxes and pieces count against, so a new order avoids them.</summary>
     [Export] public DeliveryMarker? DeliveryPoint { get; set; }
 
     public StringName UniqueID => "furniture";

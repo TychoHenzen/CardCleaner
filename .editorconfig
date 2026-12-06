@@ -150,7 +150,11 @@ dotnet_diagnostic.IDE0052.severity = warning
 dotnet_diagnostic.IDE0060.severity = suggestion
 dotnet_diagnostic.IDE0130.severity = suggestion
 
-# Addons folder - third-party code, be lenient
+# Addons folder - lenient for vendored code. Of the C# addons, asset_manager, gdUnit4 and saveable are vendored
+# copies of other people's code; gdUnit4 and saveable also hold a few patches of this project's own. tile_editor is
+# not vendored: it is this project's own editor plugin (plugin.cfg author CardCleaner). It is still lenient only
+# because this section predates it and its glob covers all of addons/, so every setting below applies to it too.
+# Fix a new tile_editor warning in its code; never add an id here for tile_editor.
 [addons/**/*.cs]
 dotnet_analyzer_diagnostic.severity = none
 # The blanket line above does not outrank per-id severities, so ids that fire in vendored addons are listed here.
@@ -159,11 +163,10 @@ dotnet_diagnostic.CA1822.severity = none
 dotnet_diagnostic.CA1833.severity = none
 dotnet_diagnostic.CA5351.severity = none
 
-# Vendored addons: a pinned copy of the Asset Manager fork and the gdUnit4 package files. A change to them goes to
-# the fork or upstream, so their unused usings and malformed XML comments stay as written there.
+# Vendored addons keep their unused usings: addons/asset_manager changes only in our fork, and the C# files of
+# addons/gdUnit4 are the package's patched API file and this project's patch files (docs/VENDORED_ADDONS.md).
 [addons/{asset_manager,gdUnit4}/**/*.cs]
 dotnet_diagnostic.IDE0005.severity = none
-dotnet_diagnostic.CS1570.severity = none
 
 # Tests (Godot-hosted Tests/ and plain .NET UnitTests/) - allow more flexibility
 [{Tests,UnitTests}/**/*.cs]
