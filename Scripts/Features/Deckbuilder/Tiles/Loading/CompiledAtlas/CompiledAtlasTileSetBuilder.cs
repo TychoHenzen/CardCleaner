@@ -50,49 +50,41 @@ internal static class CompiledAtlasTileSetBuilder
         var tilesCreated = 0;
         var tilesSkipped = 0;
 
-        if (sources == null)
+        foreach (var (sourceId, coordMappings) in sources ?? [])
+        foreach (var (coordKey, rect) in coordMappings)
         {
-            LogMappedTileCounts(tilesCreated, tilesSkipped);
-            return;
-        }
-
-        foreach (var coordMappings in sources.Values)
-        {
-            foreach (var rect in coordMappings.Values)
+            if (atlasSource.HasTile(new Vector2I(rect.X, rect.Y)))
             {
-                AddMappedTile(atlasSource, rect, ref tilesCreated, ref tilesSkipped);
+                tilesSkipped++;
+                continue;
             }
+
+            if (TryCreateTile(atlasSource, rect))
+            {
+                tilesCreated++;
+                continue;
+            }
+
+            WarnRefusedTile(sourceId, coordKey, rect);
         }
 
         LogMappedTileCounts(tilesCreated, tilesSkipped);
     }
 
-    private static void AddMappedTile(
-        TileSetAtlasSource atlasSource,
-        AtlasMapping.TileAtlasRect rect,
-        ref int tilesCreated,
-        ref int tilesSkipped)
+    // Godot refuses a tile outside the texture or over another one by printing its own error and returning, with no
+    // exception, so only HasTile tells whether the tile now exists.
+    private static bool TryCreateTile(TileSetAtlasSource atlasSource, AtlasMapping.TileAtlasRect rect)
     {
         var atlasCoords = new Vector2I(rect.X, rect.Y);
-        var tileSize = new Vector2I(rect.W, rect.H);
+        atlasSource.CreateTile(atlasCoords, new Vector2I(rect.W, rect.H));
+        return atlasSource.HasTile(atlasCoords);
+    }
 
-        if (atlasSource.HasTile(atlasCoords))
-        {
-            tilesSkipped++;
-            return;
-        }
-
-        try
-        {
-            atlasSource.CreateTile(atlasCoords, tileSize);
-            tilesCreated++;
-        }
-        catch (Exception tileEx)
-        {
-            ILog.Print(
-                $"[CompiledAtlasLoader] Failed to create tile at {atlasCoords} " +
-                $"size {tileSize}: {tileEx.Message}");
-        }
+    private static void WarnRefusedTile(string sourceId, string coordKey, AtlasMapping.TileAtlasRect rect)
+    {
+        ILog.Warning(
+            $"[CompiledAtlasLoader] Godot created no tile at {new Vector2I(rect.X, rect.Y)} " +
+            $"size {new Vector2I(rect.W, rect.H)} for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
     }
 
     private static void LogMappedTileCounts(int tilesCreated, int tilesSkipped)

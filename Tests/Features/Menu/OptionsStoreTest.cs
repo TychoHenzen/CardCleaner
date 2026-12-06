@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Menu.Models;
 using CardCleaner.Scripts.Features.Menu.Services;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Menu;
@@ -120,18 +121,5 @@ public class OptionsStoreTest
     {
         if (FileAccess.FileExists(path))
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Calls { get; } = new();
-
-        public void LogMessage(string message) => Calls.Add($"message:{message}");
-
-        public void LogWarning(string message) => Calls.Add($"warning:{message}");
-
-        public void LogError(string message) => Calls.Add($"error:{message}");
-
-        public void LogError(string message, Exception exception) => Calls.Add($"error:{message}");
     }
 }
