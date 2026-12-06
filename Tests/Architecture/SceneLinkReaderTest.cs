@@ -6,6 +6,7 @@ namespace CardCleaner.Tests.Architecture;
 
 /// <summary>Fixture scene for the NodePath links of the dependency gate (#240 AC-7).</summary>
 [TestSuite]
+[RequireGodotRuntime]
 public class SceneLinkReaderTest
 {
     private const string Scene = """

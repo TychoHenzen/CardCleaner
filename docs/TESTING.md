@@ -38,6 +38,12 @@ whose counter a failure message reads.
 `ILog.Sink` to a `RecordingLog`, reads its `Calls`, `Warnings` or `Errors`, and restores the old sink itself. A suite
 writes a log double of its own only when this one cannot serve it, and its comment says why.
 
+**Shop scene services.** A suite that builds the shop scene and has no services of its own to hand over instantiates it
+with `ShopSceneServices.Instantiate` (`Tests/Scenes/ShopSceneServices.cs`) and calls `TestServices.Reset` after the
+test. It empties the container and registers what that shop instance owns, so the suite resolves and logs the same
+whichever suite ran before it (`ShopSceneServicesTest`). A suite that walks every shipped scene instantiates each one
+through the overload that takes the packed scene. A suite or rig that registers its own set keeps doing so.
+
 ## gdUnit Report Folders
 
 The vendored gdUnit4 is 6.2.3, which cleans a relative `-rd` report folder correctly: `GdUnitFileAccess.delete_directory`

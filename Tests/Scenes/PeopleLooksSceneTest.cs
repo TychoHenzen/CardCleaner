@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.People;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -15,9 +16,11 @@ public class PeopleLooksSceneTest
     private const string LooksPath = "res://Data/Shop/PeopleLooks.tres";
     private const string CustomerScene = "res://Scenes/Shop/Customer.tscn";
     private const string RestockerScene = "res://Scenes/Shop/Restocker.tscn";
-    private const string ShopScene = "res://Scenes/Gameplay/ShopScene.tscn";
     private const string CashierFigurePath = "World/Storefront/CheckoutCounter/CashierFigure";
     private const float HeightTolerance = 0.05f;
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public static void ThereAreTwelvePeopleToDrawFrom()
@@ -86,7 +89,7 @@ public class PeopleLooksSceneTest
     [TestCase]
     public static void TheCashierWearsAFixedLookAndFacesTheQueue()
     {
-        var shop = GD.Load<PackedScene>(ShopScene).Instantiate<Node3D>();
+        var shop = ShopSceneServices.Instantiate();
         var figure = shop.GetNode<HumanFigure>(CashierFigurePath);
         var queue = shop.GetNode<Node3D>("World/Storefront/CheckoutCounter/QueueSlot0");
 
