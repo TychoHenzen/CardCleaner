@@ -39,11 +39,6 @@ public class SimpleMapData : IGridMap
     /// </summary>
     public Dictionary<string, string> PerGenerationGroupVariants { get; set; } = new();
 
-    /// <summary>
-    /// Context-selected variation indices for tiles using VariationMode.Contextual.
-    /// </summary>
-    public Dictionary<Vector2I, int> ContextualVariants { get; set; } = new();
-
     // ASSUMPTION (#241): readers get read-only views of the settable collections; the generator keeps writing.
     IReadOnlyList<Vector2I> IGridMap.EnemyPositions => EnemyPositions;
 
