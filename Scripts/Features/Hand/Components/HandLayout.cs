@@ -73,6 +73,16 @@ internal static class HandLayout
         return new Transform3D(pose.Basis, pose.Origin + lean * raise + Vector3.Back * depthStep);
     }
 
+    /// <summary>Lays <paramref name="cards" /> for a drop, each at its <see cref="DropPose" />.</summary>
+    public static void LayForDrop(IReadOnlyList<RigidBody3D> cards, Transform3D eye, float holdDistance)
+    {
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var thickness = cards[i].GetNode("Designer").Get("Thickness").AsSingle();
+            cards[i].GlobalTransform = DropPose(eye, holdDistance, i, thickness);
+        }
+    }
+
     /// <summary>
     ///     Where card <paramref name="index" /> lies while a drop is aimed: <paramref name="holdDistance" /> ahead of
     ///     the eye, face turned back along the view, each card one <paramref name="thickness" /> above the one before.

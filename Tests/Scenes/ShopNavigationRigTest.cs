@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -22,7 +23,7 @@ public class ShopNavigationRigTest
     [BeforeTest]
     public async Task Setup()
     {
-        var shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        var shop = ShopSceneServices.Instantiate();
         _region = shop.GetNode<ShopNavigationRegion>(RegionPath);
 
         // The first bake runs in AddNode once the scene is ready, so read the region id before adding the scene.
@@ -30,6 +31,9 @@ public class ShopNavigationRigTest
         AddNode(shop);
         await ShopNavigationRig.WaitForBakeSync(_region, regionBefore);
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public async Task ARebakeInsideTheBoundReturnsNormally()

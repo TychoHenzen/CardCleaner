@@ -69,12 +69,13 @@ internal sealed class HeldBodies
     }
 
     /// <summary>
-    ///     Lets a card fall where it hangs. Its physics comes back a frame after it moved under
+    ///     Lets a card fall at <paramref name="at" />. Its physics comes back a frame after it moved under
     ///     <paramref name="world" />, so it does not meet the hand's other cards.
     /// </summary>
-    public void Drop(RigidBody3D card, Node world)
+    public void Drop(RigidBody3D card, Node world, Vector3 at)
     {
         card.Reparent(world);
+        card.GlobalPosition = at;
         Callable.From(() =>
         {
             // A card taken back into the hand (or locked into a slot) in the same frame belongs to it now.
