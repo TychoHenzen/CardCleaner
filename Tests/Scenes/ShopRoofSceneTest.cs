@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -26,10 +27,13 @@ public class ShopRoofSceneTest
     [BeforeTest]
     public void Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
         ShopScenePlayer.Sideline(_shop);
         AddNode(_shop);
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void TheCeilingCoversEveryFloorTile()
