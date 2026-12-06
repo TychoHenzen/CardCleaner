@@ -13,7 +13,9 @@ committed mesh differs from the recipe. To change a shape, edit the recipe, rege
 suite again without it:
 
 ```bash
-CARDCLEANER_REGENERATE_CONTAINER_MESHES=1 <godot console exe> --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -c --ignoreHeadlessMode -rd reports/ci -a res://Tests/Features/Packs/Components/ContainerMeshBakeTest.cs
+CARDCLEANER_REGENERATE_CONTAINER_MESHES=1 <godot console exe> --headless --path . \
+  -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -c --ignoreHeadlessMode -rd reports/ci \
+  -a res://Tests/Features/Packs/Components/ContainerMeshBakeTest.cs
 ```
 
 Never edit the mesh `.tres` files by hand. The words printed on a container (brand, count, THIS SIDE UP) are flat,
@@ -23,13 +25,13 @@ nodes: each turns by `OpenRotationDegrees` about its hinge and moves by `OpenOff
 (`StartAt` to `EndAt`), and one that `VanishWhenOpen` (the torn-off strip) shrinks away. The booster box's lid is a
 plain node, since a booster box empties into the hand at once.
 
-Nothing opens on the floor: a container is opened only while the player holds it (see The hand and Opening a booster in hand below). The one
-opening that plays over real time is a booster's in the hand (`BoosterReveal`); `OpeningTime` holds the smoothstep
-`Ease` and the span `Fraction` it and `OpeningPart` share. `FinishOpening` ends it at once (every card in the hand, the
-wrapper freed). `GameSaveService.Save` first finishes every opening (`SavedContainers.FinishOpenings`), so a save made
-mid-opening stores the cards in the hand, never a half-open booster. Tests open containers in a test hand through
-`InHandOpening`, and wait for a booster's opening with `ContainerOpeningWait` (bounded in wall-clock time through
-`BoundedWait`, because a headless frame is not paced at the game's 60 frames a second), or end it with
+Nothing opens on the floor: a container is opened only while the player holds it (see The hand and Opening a booster in
+hand below). The one opening that plays over real time is a booster's in the hand (`BoosterReveal`); `OpeningTime` holds
+the smoothstep `Ease` and the span `Fraction` it and `OpeningPart` share. `FinishOpening` ends it at once (every card in
+the hand, the wrapper freed). `GameSaveService.Save` first finishes every opening (`SavedContainers.FinishOpenings`), so
+a save made mid-opening stores the cards in the hand, never a half-open booster. Tests open containers in a test hand
+through `InHandOpening`, and wait for a booster's opening with `ContainerOpeningWait` (bounded in wall-clock time
+through `BoundedWait`, because a headless frame is not paced at the game's 60 frames a second), or end it with
 `FinishOpening` when only the cards matter.
 
 Sizes: booster 0.35 x 0.045 x 0.53 m, pack 0.38 x 0.20 x 0.55 m, box 0.80 x 0.669 x 0.86 m (`CartonSpace`: 8 mm walls,
@@ -55,6 +57,17 @@ frozen, on no collision layer, under the hand anchor (the player's camera). The 
 marked (`SavedHand`); a reload builds every item, gives it back to the hand in the saved order and makes the saved front
 item the front again (`HandSaveTest`). The scene's own card and container lists leave out what the hand holds.
 
+**Letting go near a wall.** Q, X, an aimed card drop and a strapped deck (V) let their item go through
+`SightStop.LetGo`. It casts the line of sight from the eye to where the item was meant to go (for a card laid for a
+drop, the line along the view through its place in the stack), and when something solid the player cannot walk through
+is nearer, a wall or a piece of furniture (anything on the world layer that is not a rigid body), it pulls the item back
+along that line until all of its collision box is in front. Loose items are rigid bodies, so a pile, deck or box never
+shortens the distance, and a shelf the item is aimed into, one of whose seats would take it there, does not either. In
+open space nothing changes. A player pressed against a wall leaves no room between the two, so an item that was pulled
+back passes through the player (`PlayerPassThrough`, a child of the item) until it is no longer over, under or inside
+them: without that it came to rest on their shoulders or shoved them. The click that sets down an open box's last item
+(`PutOneDown`) aims at a level surface and does not go through this. `ShopPutDownAtWallSceneTest` covers it in the shop.
+
 **Moving items: one rule.** Every move between the hand and a store goes through `ItemTransfer` (Godot-free,
 `Scripts/Features/Hand/Models`) over `IItemStore` (`Scripts/Core/Interfaces`: `Count`, `Peek`, `CanPut`, `Put`,
 `TakeLast`), which the hand, a pile or deck, an open cardboard box (`CartonStorage`) and a shelf level all implement.
@@ -75,38 +88,37 @@ exactly what the click does and a click that would move nothing offers no prompt
 level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. `ItemTransfer.Apply` moves
 records; picking up, setting down and throwing away a body in the world are carried out by the caller.
 
-**Cardboard box storage.** A cardboard box is storage: it never opens whole (`EmptyIntoHand` and `OpenInHand` refuse
-it) and is never freed when it empties. What it holds is its `Storage` child (`CartonStorage`) over the Godot-free, immutable `BoxContents`
-(`Scripts/Features/Packs/Models`): `StoredItem` records in the order they went in (a `StoredCard` keeps the card's
-signature, look seed and price, a `StoredContainer` a booster's or booster box's scene, kind, seed and price), each
-placed by `BoxPacker` inside `CartonSpace.Interior` so no two overlap. Cards go into four pinwheel stacks, filled one
-stack at a time, so an empty box takes at least 512 cards (a sealed box's worth); containers are still placed by a
-corner search, so cards beside containers fit fewer. A delivered box
-holds eight booster boxes and stays fresh (`IsFresh`, no seed drawn) until anything goes in or out; the first change
-makes them items, the i-th seeded with `ChildSeed(seed, i)`; the last in comes out first, so the first out gets
-`ChildSeed(seed, 0)`.
-While a box stands free in the world with its flaps open, a card, a booster or a sealed booster box nothing was taken
-from that lands on its top goes in where the packer finds room (`TryPut`, from a shape query over the box's top every
-physics frame); what does not fit stays where it lies, and a shut box takes nothing in. Items come out last in, first
-out (see Moving items: one rule): a click on an open box standing in the world takes its last item into the hand, and
-Shift+click as many as the hand has room for; with the open box in hand, a click on a shelf level stocks the last item
-that level takes, and a click on nothing sets the last item down; the restocker's `CardShelf.TryUnpack` (`MoveInto`)
-moves items into every free seat that takes one, nothing spilled. Taking
-out an item from under others packs the later ones again, and one that no longer fits is set down beside the box. An
-open box shows what it holds (`CartonView`: a still copy of each container and one block for each of the four card
-stacks, built again on every change, colliding with nothing). An emptied box stays in hand until the player throws it
-in the trash can (`TrashCan`, `World/RightStorage/TrashCan`), which takes only an empty cardboard box. A cardboard box
-moves on and off a rack level as a record (see Moving items: one rule). A save stores a box's list
-under `Contents` once it changed, and a fresh box saves none and reloads fresh (`SealedBoxSaveTest`).
+**Cardboard box storage.** A cardboard box is storage: it never opens whole (`EmptyIntoHand` and `OpenInHand` refuse it)
+and is never freed when it empties. What it holds is its `Storage` child (`CartonStorage`) over the Godot-free,
+immutable `BoxContents` (`Scripts/Features/Packs/Models`): `StoredItem` records in the order they went in (a
+`StoredCard` keeps the card's signature, look seed and price, a `StoredContainer` a booster's or booster box's scene,
+kind, seed and price), each placed by `BoxPacker` inside `CartonSpace.Interior` so no two overlap. Cards go into four
+pinwheel stacks, filled one stack at a time, so an empty box takes at least 512 cards (a sealed box's worth); containers
+are still placed by a corner search, so cards beside containers fit fewer. A delivered box holds eight booster boxes and
+stays fresh (`IsFresh`, no seed drawn) until anything goes in or out; the first change makes them items, the i-th seeded
+with `ChildSeed(seed, i)`; the last in comes out first, so the first out gets `ChildSeed(seed, 0)`. While a box stands
+free in the world with its flaps open, a card, a booster or a sealed booster box nothing was taken from that lands on
+its top goes in where the packer finds room (`TryPut`, from a shape query over the box's top every physics frame); what
+does not fit stays where it lies, and a shut box takes nothing in. Items come out last in, first out (see Moving items:
+one rule): a click on an open box standing in the world takes its last item into the hand, and Shift+click as many as
+the hand has room for; with the open box in hand, a click on a shelf level stocks the last item that level takes, and a
+click on nothing sets the last item down; the restocker's `CardShelf.TryUnpack` (`MoveInto`) moves items into every free
+seat that takes one, nothing spilled. Taking out an item from under others packs the later ones again, and one that no
+longer fits is set down beside the box. An open box shows what it holds (`CartonView`: a still copy of each container
+and one block for each of the four card stacks, built again on every change, colliding with nothing). An emptied box
+stays in hand until the player throws it in the trash can (`TrashCan`, `World/RightStorage/TrashCan`), which takes only
+an empty cardboard box. A cardboard box moves on and off a rack level as a record (see Moving items: one rule). A save
+stores a box's list under `Contents` once it changed, and a fresh box saves none and reloads fresh
+(`SealedBoxSaveTest`).
 
 **Opening a booster in hand.** A booster pack joins the hand's fan beside any cards held (a booster box or cardboard box
 needs an empty hand). The right button on a booster pack in front opens it (`CardContainer.OpenInHand`, run by
-`BoosterReveal` and timed by the Godot-free
-`BoosterRevealPlan`, under two seconds): the booster comes to the middle of the view, its strip tears off, the eight
-cards rise out one at a time into a fan (`CardFan`, the same pose math as the hand's fan), the empty wrapper shrinks
-away, and after a short look the cards slide into the hand's fan after the cards already held, in the order they left
-the booster. The cards come from the booster's seed (`CardGenerator().OpenBooster()`),
-spawned under the camera, frozen and with their `CardCollision` off, so they never touch the world. A booster opens
-only while the hand has room for its eight cards once the booster has left it (`IHand.FrontBoosterFits`). While it runs
-the hand is busy (`IHand.IsOpening`): it takes, gives and uses nothing, no click is routed, and no key chips show. A save finishes the reveal first (`SavedContainers.FinishOpenings`),
-so its cards are saved in the hand and no booster is stored.
+`BoosterReveal` and timed by the Godot-free `BoosterRevealPlan`, under two seconds): the booster comes to the middle of
+the view, its strip tears off, the eight cards rise out one at a time into a fan (`CardFan`, the same pose math as the
+hand's fan), the empty wrapper shrinks away, and after a short look the cards slide into the hand's fan after the cards
+already held, in the order they left the booster. The cards come from the booster's seed
+(`CardGenerator().OpenBooster()`), spawned under the camera, frozen and with their `CardCollision` off, so they never
+touch the world. A booster opens only while the hand has room for its eight cards once the booster has left it
+(`IHand.FrontBoosterFits`). While it runs the hand is busy (`IHand.IsOpening`): it takes, gives and uses nothing, no
+click is routed, and no key chips show. A save finishes the reveal first (`SavedContainers.FinishOpenings`), so its
+cards are saved in the hand and no booster is stored.
