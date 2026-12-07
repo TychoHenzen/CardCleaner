@@ -64,13 +64,26 @@ that was already in those files, so medium cleanups count toward the quota. Ever
 individual fix. Tighten the policy with the flags on the gate step (`--block-on=medium`,
 `--rule-block-on=<rule>:<severity>`, `--fix-medium-high`, `--fix-low`).
 
-`.quality-guard.json` holds the scan settings, and the gate reads it from the merge base, so a pull request cannot
-loosen its own scan. `excludePaths` lists the vendored addons (`asset_manager`, `gdUnit4`, `saveable`), which
-are other people's code; `tile_editor` is ours and is scanned. `registeredAttributes` lists
-`Service`: the service container builds every `[Service]` class by reflection, so the `dead-export` rule counts those
-classes as reached, as it does Godot's `[GlobalClass]`. review-pr's scanner reads the same file, so CI and reviews judge
-the same code the same way. The gate step's `--exclude=/.dod-guard/` keeps the gate's own dod-guard clone out of the
-scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in dod-guard, and then the pin moves.
+`.quality-guard.json` holds the scan settings (excluded paths and registered attributes), and the gate reads it from
+the merge base, so a pull request cannot loosen those settings by editing that file. `excludePaths` lists the vendored
+addons (`asset_manager`, `gdUnit4`, `saveable`), which are other people's code; `tile_editor` is ours and is scanned.
+`registeredAttributes` lists `Service`: the service container builds every `[Service]` class by reflection, so the
+`dead-export` rule counts those classes as reached, as it does Godot's `[GlobalClass]`. review-pr's scanner reads the
+same file, so CI and reviews judge the same code the same way. The gate step's `--exclude=/.dod-guard/` keeps the
+gate's own dod-guard clone out of the scan. The scanner runs unpatched: a Godot case it gets wrong is fixed in
+dod-guard, and then the pin moves.
+
+The dod-guard pin and the flags of the gate step (such as `--exclude` and `--block-on`) come from the pull request's
+own `.github/workflows/ci.yml`, because GitHub runs a `pull_request` workflow from the pull request's merge commit.
+So an edit to the pin or to the gate step judges the pull request that makes it: an added `--exclude` or a moved pin
+already applies to that pull request's check and can hide its new findings. A reviewer should read such an edit
+closely.
+
+The line-length limit comes from the pull request's own tree too: the scan of HEAD reads `max_line_length` from that
+tree's `.editorconfig`, and for a JavaScript or TypeScript file a `biome.json` or `biome.jsonc` there can set the width
+instead. So raising the width applies to that pull request's check: new lines over 120 columns stop blocking up to the
+new width, and old long lines in its changed files count as removed for the cleanup quota. A reviewer should read such
+an edit closely too.
 
 `.github/quality-guard-godot.test.mjs` runs the pinned scanner on fixtures in the `quality-guard` job. It checks that
 `[GlobalClass]` and `[Service]` classes are reached, so they are no dead exports, and that C# `using` directives count
