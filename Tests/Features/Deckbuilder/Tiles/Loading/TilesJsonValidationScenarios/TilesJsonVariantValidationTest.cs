@@ -74,74 +74,63 @@ public class TilesJsonVariantValidationTest : TilesJsonValidationTestBase
         AssertThat(invalidVariants.Count).IsEqual(0);
     }
 
+    // ==================== Variation List Loading ====================
+
+    [TestCase]
+    public void TestEveryTileThatListsVariationsLoadsThemAll()
+    {
+        AssertThat(_tilesDoc).IsNotNull();
+        var listed = new System.Collections.Generic.List<string>();
+        var loaded = new System.Collections.Generic.List<string>();
+
+        foreach (var tile in _tilesDoc!.RootElement.GetProperty("tiles").EnumerateArray())
+        {
+            if (!tile.TryGetProperty("variations", out var variations))
+                continue;
+
+            var id = tile.GetProperty("id").GetString()!;
+            listed.Add($"{id}: {variations.GetArrayLength()}");
+            loaded.Add($"{id}: {_registry.GetTile(id)?.Variations?.Count ?? 0}");
+        }
+
+        AssertBool(listed.Count > 0).IsTrue();
+        AssertThat(string.Join("|", loaded)).IsEqual(string.Join("|", listed));
+    }
+
     // ==================== Auto-Tile Variant Count Validation ====================
 
     [TestCase]
     public void TestCorner16TilesHave16Variants()
     {
-        AssertThat(_tilesDoc).IsNotNull();
-        var tiles = _tilesDoc!.RootElement.GetProperty("tiles");
-
-        var incorrectCounts = new System.Collections.Generic.List<string>();
-
-        foreach (var tile in tiles.EnumerateArray())
-        {
-            var id = tile.GetProperty("id").GetString();
-
-            if (!tile.TryGetProperty("autoTileVariants", out var variants))
-                continue;
-
-            // Get format, default to corner16
-            var format = "corner16";
-            if (tile.TryGetProperty("autoTileFormat", out var formatProp))
-                format = formatProp.GetString() ?? "corner16";
-
-            if (format == "corner16")
-            {
-                var count = variants.GetArrayLength();
-                if (count != 16)
-                    incorrectCounts.Add($"{id}: corner16 format has {count} variants (expected 16)");
-            }
-        }
-
-        if (incorrectCounts.Count > 0)
-            GD.PrintErr($"Incorrect variant counts:\n{string.Join("\n", incorrectCounts)}");
-
-        AssertThat(incorrectCounts.Count).IsEqual(0);
+        AssertThat(WrongVariantCounts("corner16", 16)).IsEqual("");
     }
 
     [TestCase]
     public void TestBlob47TilesHave47Variants()
     {
+        AssertThat(WrongVariantCounts("blob47", 47)).IsEqual("");
+    }
+
+    // The tiles of one format whose auto-tile variant list has another length. A tile that names no format is corner16.
+    private string WrongVariantCounts(string format, int expected)
+    {
         AssertThat(_tilesDoc).IsNotNull();
-        var tiles = _tilesDoc!.RootElement.GetProperty("tiles");
+        var wrong = new System.Collections.Generic.List<string>();
 
-        var incorrectCounts = new System.Collections.Generic.List<string>();
-
-        foreach (var tile in tiles.EnumerateArray())
+        foreach (var tile in _tilesDoc!.RootElement.GetProperty("tiles").EnumerateArray())
         {
-            var id = tile.GetProperty("id").GetString();
-
-            if (!tile.TryGetProperty("autoTileVariants", out var variants))
+            if (!tile.TryGetProperty("autoTileVariants", out var variants) || FormatOf(tile) != format)
                 continue;
 
-            if (!tile.TryGetProperty("autoTileFormat", out var formatProp))
-                continue;
-
-            var format = formatProp.GetString();
-            if (format == "blob47")
-            {
-                var count = variants.GetArrayLength();
-                if (count != 47)
-                    incorrectCounts.Add($"{id}: blob47 format has {count} variants (expected 47)");
-            }
+            if (variants.GetArrayLength() != expected)
+                wrong.Add($"{tile.GetProperty("id").GetString()}: {variants.GetArrayLength()} variants");
         }
 
-        if (incorrectCounts.Count > 0)
-            GD.PrintErr($"Incorrect blob47 variant counts:\n{string.Join("\n", incorrectCounts)}");
-
-        AssertThat(incorrectCounts.Count).IsEqual(0);
+        return string.Join("|", wrong);
     }
+
+    private static string FormatOf(JsonElement tile) =>
+        tile.TryGetProperty("autoTileFormat", out var format) ? format.GetString() ?? "corner16" : "corner16";
 
     // ==================== Variant Index 0 Validation ====================
 

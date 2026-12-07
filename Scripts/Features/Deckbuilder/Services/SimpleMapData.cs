@@ -30,11 +30,6 @@ public class SimpleMapData : IGridMap
     public List<Vector2I> PassableTiles { get; set; } = new();
 
     /// <summary>
-    /// Pre-selected variation indices for tiles using VariationMode.PerGeneration.
-    /// </summary>
-    public Dictionary<string, int> PerGenerationVariants { get; set; } = new();
-
-    /// <summary>
     /// Pre-selected tile IDs for variation groups using PerGeneration mode.
     /// </summary>
     public Dictionary<string, string> PerGenerationGroupVariants { get; set; } = new();

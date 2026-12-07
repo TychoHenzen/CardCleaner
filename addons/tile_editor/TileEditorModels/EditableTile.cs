@@ -53,12 +53,11 @@ public class EditableTile
     public float DecorationDensity { get; set; } = 1.0f;
 
     /// <summary>
-    /// Visual variations for this tile (different atlas coordinates for the same tile type).
-    /// Null means no variations (always use base AtlasCoords).
+    /// Atlas cells listed as variations of this tile, or null. They are saved, but no map draws them.
     /// </summary>
     public Vector2I[]? Variations { get; set; }
 
-    /// <summary>Variation mode: perinstance randomizes placements; pergeneration shares one choice.</summary>
+    /// <summary>Variation mode, perinstance or pergeneration. It is saved, but no map picks a variant by it.</summary>
     public string VariationMode { get; set; } = "perinstance";
 
     /// <summary>

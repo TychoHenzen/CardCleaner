@@ -49,7 +49,7 @@ internal sealed class GridMapGenerationPipeline
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during a WFC solve.</exception>
     public SimpleMapData GenerateTerrain(Vector2I size, CancellationToken cancellationToken = default)
     {
-        var variants = SelectVariants();
+        var groupVariants = SelectVariants();
         var biomeMap = BuildBiomeMap(size);
         var twoPhaseResult = GenerateTwoPhaseWfc(size, cancellationToken);
         var passableTiles = CollectPassableTiles(size, twoPhaseResult);
@@ -62,8 +62,7 @@ internal sealed class GridMapGenerationPipeline
             BiomeMap = biomeMap,
             Size = size,
             PassableTiles = passableTiles,
-            PerGenerationVariants = variants.PerGenerationVariants,
-            PerGenerationGroupVariants = variants.PerGenerationGroupVariants
+            PerGenerationGroupVariants = groupVariants
         };
 
         ILog.Print($"Grid terrain generated: {size.X}x{size.Y}, {passableTiles.Count} passable tiles");
@@ -73,14 +72,13 @@ internal sealed class GridMapGenerationPipeline
         return map;
     }
 
-    private VariantSelection SelectVariants()
+    private Dictionary<string, string> SelectVariants()
     {
         using (_context.Profiler.BeginScope(VariantSelectionScope))
         {
-            var perGenerationVariants = SelectPerGenerationVariants();
-            var perGenerationGroupVariants = SelectPerGenerationGroupVariants();
-            _context.WfcGenerator?.SetSelectedVariants(perGenerationGroupVariants);
-            return new VariantSelection(perGenerationVariants, perGenerationGroupVariants);
+            var groupVariants = SelectPerGenerationGroupVariants();
+            _context.WfcGenerator?.SetSelectedVariants(groupVariants);
+            return groupVariants;
         }
     }
 
@@ -139,25 +137,6 @@ internal sealed class GridMapGenerationPipeline
     {
         var tile = _context.Tiles.GetTile(tileId);
         return tile?.IsPassable ?? false;
-    }
-
-    private Dictionary<string, int> SelectPerGenerationVariants()
-    {
-        var variants = new Dictionary<string, int>();
-
-        foreach (var tile in _context.Tiles.GetAllTiles())
-        {
-            if (tile.VariationMode == VariationMode.PerGeneration && tile.HasVariations)
-            {
-                var variantIndex = _context.Rng.RandiRange(0, tile.Variations!.Count - 1);
-                variants[tile.Id] = variantIndex;
-            }
-        }
-
-        if (variants.Count > 0)
-            ILog.Print($"Selected per-generation variants for {variants.Count} tile types");
-
-        return variants;
     }
 
     private Dictionary<string, string> SelectPerGenerationGroupVariants()
