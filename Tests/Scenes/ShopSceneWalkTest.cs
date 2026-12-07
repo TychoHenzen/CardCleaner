@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Scenes;
@@ -18,7 +19,7 @@ public class ShopSceneWalkTest
     [BeforeTest]
     public async Task Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
 
         // The sweeps move a capsule through the level, so the live body must not be in the way.
         var player = ShopScenePlayer.Sideline(_shop);
@@ -30,6 +31,9 @@ public class ShopSceneWalkTest
         await ISceneRunner.SyncPhysicsFrame;
         await ISceneRunner.SyncPhysicsFrame;
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void CapsuleCanSweepEveryRouteBetweenTheAreas()
