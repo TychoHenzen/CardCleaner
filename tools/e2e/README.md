@@ -37,7 +37,7 @@ while it is one of those 5, so copy a screenshot or a save you want to keep out 
 | `run <script.json>` | Runs a JSON array of `{"cmd": ..., ...args}` steps and stops at the first error. A `screenshot` step may give `name` instead of `path`. |
 | `status` | Prints the session record, whether the launcher is still running, and any breaches. |
 | `log [n]` | Tail of the session's `godot.log`. |
-| `stop` | Sends `quit`, then kills the launcher (which kills Godot with it). |
+| `stop` | Sends `quit`, then kills the launcher (which kills Godot with it). `quit` sends the window's close request before it quits, so the shop saves. |
 
 The Godot binary is `%GODOT%`, or `C:\Development\Godot_v4.7.1-stable_mono_win64\Godot_v4.7.1-stable_mono_win64_console.exe`.
 

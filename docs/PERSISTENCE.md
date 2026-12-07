@@ -5,6 +5,10 @@ keeps only the rules most tasks need. Notes about this area belong here.
 
 Uses the Saveable addon (`addons/saveable/`) with Newtonsoft.Json. Implement `ISaveable` interface with `UniqueID`, `Load(NodeSave)`, and `Save(NodeSave)` methods. The shop's `GameSaveService` (`Scripts/Features/SaveSlots/Services/SaveGame`, with the `Saved*` classes that write and read the cards, containers, decks, piles and hand) autosaves the active slot on a timer and on the pause menu's Save button (`ISaveGameCommand.ManualSave`).
 
+The final save runs on the window's close request (`NotificationWMCloseRequest`), never as the shop leaves the tree:
+Godot takes a scene's later children out first, so that save lost loose items a load had put under the root. Quit to
+menu saves before changing scene; e2e `quit` sends the request.
+
 `GameSaveService.Load` reads and checks the container, deck and pile, and hand records first (`ReadList`,
 `SavedHand.Parse`), so a malformed one throws before anything is freed. Then each part is restored in its own step:
 the hand deferred (`RestoreHand`), containers and decks and piles under the scene (`RestoreUnderWorld`), and the cards
@@ -34,7 +38,9 @@ one, and a standing piece no record keeps is freed. Boxes are always replaced, a
 save without furniture records leaves the scene as authored, and a record with an unknown id or a non-finite coordinate
 is skipped with an error. A record whose pose no longer fits (a piece that grew since the save, a lot not owned, an
 overlap) logs an error and comes back as its box on a free cell of the delivery area
-(`FurnitureBoxSpawn.OnDeliveryArea`), so no update deletes a piece the player bought. `FurnitureSaveService` is an `ILoadsFirst`
+(`FurnitureBoxSpawn.OnDeliveryArea`), so no update deletes a piece the player bought. Those boxes are placed after
+every other furniture record is restored, so none takes the cell of a saved furniture box or piece.
+`FurnitureSaveService` is an `ILoadsFirst`
 (`addons/saveable`), so `SaveSystem` loads it before the rest of the tree and the restored shelves are in the tree when
 their price tags and cards load. A restored piece keeps its saved name under `World/Furniture`
 (`PlacedFurniture.StandUnder`; a new piece takes the first free `Furniture<n>`), which keeps those node-path save ids

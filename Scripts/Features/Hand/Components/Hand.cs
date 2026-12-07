@@ -172,7 +172,7 @@ public partial class Hand : Node3D, IHand, IDependent
             return false;
 
         _items.Remove(front);
-        _bodies.SetDown(front, world, _anchor.GlobalPosition - _anchor.GlobalBasis.Z * PutDownDistance);
+        _bodies.SetDown(front, world, SightStop.Ahead(_anchor, front, PutDownDistance));
         PositionItems();
         return true;
     }
@@ -184,11 +184,11 @@ public partial class Hand : Node3D, IHand, IDependent
             return false;
 
         _items.Remove(card);
-        _bodies.Drop(card, world);
-        if (_laidForDrop)
-            PositionCardsForDrop();
-        else
-            PositionItems();
+        // A card laid for a drop lies on a line along the view through its place in the stack, a hanging one on a line
+        // from the eye.
+        var from = _laidForDrop ? card.GlobalPosition + _anchor!.GlobalBasis.Z * HoldDistance : _anchor!.GlobalPosition;
+        _bodies.Drop(card, world, SightStop.LetGo(_anchor, card, from, card.GlobalPosition));
+        LayOutAgain();
         return true;
     }
 
@@ -249,12 +249,16 @@ public partial class Hand : Node3D, IHand, IDependent
             return;
 
         _laidForDrop = true;
-        var cards = Cards;
-        for (var i = 0; i < cards.Count; i++)
-        {
-            var thickness = cards[i].GetNode("Designer").Get("Thickness").AsSingle();
-            cards[i].GlobalTransform = HandLayout.DropPose(_anchor.GlobalTransform, HoldDistance, i, thickness);
-        }
+        HandLayout.LayForDrop(Cards, _anchor.GlobalTransform, HoldDistance);
+    }
+
+    // Lays the held items out again the way they lie now: for the drop being aimed, or as the hand carries them.
+    private void LayOutAgain()
+    {
+        if (_laidForDrop)
+            PositionCardsForDrop();
+        else
+            PositionItems();
     }
 
     private Node? SpawnerNode()
@@ -281,10 +285,7 @@ public partial class Hand : Node3D, IHand, IDependent
             _bodies.Forget(body);
         }
 
-        if (_laidForDrop)
-            PositionCardsForDrop();
-        else
-            PositionItems();
+        LayOutAgain();
         return _items;
     }
 
