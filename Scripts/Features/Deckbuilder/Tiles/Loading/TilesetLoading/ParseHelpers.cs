@@ -7,7 +7,8 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
 
 /// <summary>
-/// Shared parsing helper methods for Tiled tileset loading.
+/// Shared parsing helper methods for Tiled tileset loading, plus the tile property names that the tiles.json loader
+/// reads by the same rules.
 /// </summary>
 internal static class ParseHelpers
 {
@@ -50,27 +51,46 @@ internal static class ParseHelpers
         return new Vector2I(tileId % columns, tileId / columns);
     }
 
-    public static TilePassability ParsePassability(string value)
+    /// <summary>
+    /// Reads a tile's passability for both tile loaders, ignoring case. A missing or empty name is Passable; an unknown
+    /// name loads as Passable and logs a warning that names the tile, as tileLabel writes it, and the value.
+    /// </summary>
+    public static TilePassability ParsePassability(string? value, string tileLabel)
     {
-        return value.ToLowerInvariant() switch
+        switch (value?.ToLowerInvariant())
         {
-            "passable" => TilePassability.Passable,
-            "solid" => TilePassability.Solid,
-            "partially_passable" or "partial" => TilePassability.PartiallyPassable,
-            _ => TilePassability.Passable
-        };
+            case null or "" or "passable":
+                return TilePassability.Passable;
+            case "solid":
+                return TilePassability.Solid;
+            case "partially_passable":
+                return TilePassability.PartiallyPassable;
+            default:
+                ILog.Warning($"Tile {tileLabel} has unknown passability '{value}'; it loads as passable");
+                return TilePassability.Passable;
+        }
     }
 
-    public static TileLayer ParseLayer(string value)
+    /// <summary>
+    /// Reads a tile's layer for both tile loaders, ignoring case. A missing or empty name is Terrain; an unknown name
+    /// loads as Terrain and logs a warning that names the tile, as tileLabel writes it, and the value.
+    /// </summary>
+    public static TileLayer ParseLayer(string? value, string tileLabel)
     {
-        return value.ToLowerInvariant() switch
+        switch (value?.ToLowerInvariant())
         {
-            "terrain" => TileLayer.Terrain,
-            "decoration" => TileLayer.Decoration,
-            "structure" => TileLayer.Structure,
-            "effects" => TileLayer.Effects,
-            _ => TileLayer.Terrain
-        };
+            case null or "" or "terrain":
+                return TileLayer.Terrain;
+            case "decoration":
+                return TileLayer.Decoration;
+            case "structure":
+                return TileLayer.Structure;
+            case "effects":
+                return TileLayer.Effects;
+            default:
+                ILog.Warning($"Tile {tileLabel} has unknown layer '{value}'; it loads as terrain");
+                return TileLayer.Terrain;
+        }
     }
 
     /// <summary>

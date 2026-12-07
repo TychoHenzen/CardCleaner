@@ -1,11 +1,6 @@
-using System;
-using System.Collections.Concurrent;
-using System.IO;
 using System.Linq;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Tiles.Loading;
 
@@ -34,7 +29,8 @@ public class VariationModeParsingTest
     [TestCase]
     public static void TilesJsonKeepsKnownModesAndWarnsOncePerUnknownMode()
     {
-        var loaded = Capture("vm_json_", () => LoadTilesJson("vm_json_", Names));
+        var loaded = TileFileLoading.Capture(
+            TileFileLoading.AboutTiles("vm_json_"), () => LoadTilesJson("vm_json_", Names));
 
         AssertThat(string.Join(",", loaded.Value)).IsEqual(Modes);
         AssertThat(string.Join("|", loaded.Warnings)).IsEqual(ExpectedWarnings("vm_json_"));
@@ -43,7 +39,8 @@ public class VariationModeParsingTest
     [TestCase]
     public static void TiledKeepsKnownModesAndWarnsOncePerUnknownMode()
     {
-        var loaded = Capture("vm_tiled_", () => LoadTsx("vm_tiled_", Names));
+        var loaded = TileFileLoading.Capture(
+            TileFileLoading.AboutTiles("vm_tiled_"), () => LoadTsx("vm_tiled_", Names));
 
         AssertThat(string.Join(",", loaded.Value)).IsEqual(Modes);
         AssertThat(string.Join("|", loaded.Warnings)).IsEqual(ExpectedWarnings("vm_tiled_"));
@@ -58,7 +55,7 @@ public class VariationModeParsingTest
     {
         var tiles = names.Select((name, i) => JsonTile(idPrefix + i, name));
         var json = "{\"tiles\":[" + string.Join(",", tiles) + "]}";
-        var registry = LoadFromTempRoot(TilesJsonPath, json,
+        var registry = TileFileLoading.LoadFromTempRoot(TilesJsonPath, json,
             paths => TileDataLoader.LoadTileRegistry(paths, TilesJsonPath));
         return ModesById(registry, idPrefix, names.Length);
     }
@@ -68,27 +65,9 @@ public class VariationModeParsingTest
     {
         var tiles = names.Select((name, i) => TsxTile(i, idPrefix + i, name));
         var tsx = "<tileset>" + string.Concat(tiles) + "</tileset>";
-        var registry = LoadFromTempRoot(TsxPath, tsx, paths => TileDataLoader.LoadFromTsx(paths, TsxPath));
+        var registry = TileFileLoading.LoadFromTempRoot(
+            TsxPath, tsx, paths => TileDataLoader.LoadFromTsx(paths, TsxPath));
         return ModesById(registry, idPrefix, names.Length);
-    }
-
-    private static TileRegistryResult LoadFromTempRoot(
-        string resPath, string content, Func<IAssetPaths, TileRegistryResult> load)
-    {
-        var root = TempAssetPaths.CreateTempRoot();
-        try
-        {
-            var paths = new TempAssetPaths(root);
-            var file = paths.Globalize(resPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, content);
-            return load(paths);
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
-        }
     }
 
     private static VariationMode[] ModesById(TileRegistryResult registry, string idPrefix, int count)
@@ -107,50 +86,5 @@ public class VariationModeParsingTest
     {
         var property = mode == null ? "" : $"<property name=\"variationmode\" value=\"{mode}\"/>";
         return $"<tile id=\"{index}\" type=\"{id}\"><properties>{property}</properties></tile>";
-    }
-
-    // ASSUMPTION: ILog.Sink is process-wide, so a suite running at the same time may log into this recorder; only
-    // warnings that name a tile id starting with idPrefix, which no other suite uses, are kept.
-    private static Captured<T> Capture<T>(string idPrefix, Func<T> act)
-    {
-        var previous = ILog.Sink;
-        var log = new RecordingLog();
-        ILog.Sink = log;
-        try
-        {
-            var value = act();
-            var ownWarnings = log.Warnings
-                .Where(line => line.Contains("'" + idPrefix, StringComparison.Ordinal))
-                .ToArray();
-            return new Captured<T>(value, ownWarnings);
-        }
-        finally
-        {
-            ILog.Sink = previous;
-        }
-    }
-
-    private sealed record Captured<T>(T Value, string[] Warnings);
-
-    // Kept apart from the shared Tests/TestUtilities/RecordingLog: that one stores calls in plain lists, which are not
-    // safe to write from two threads. ILog.Sink is process-wide, so another suite may log into this recorder while
-    // Capture reads it, and a ConcurrentQueue takes those writes safely.
-    private sealed class RecordingLog : ILog
-    {
-        private const string WarningTag = "warning:";
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        public string[] Warnings => _lines
-            .Where(line => line.StartsWith(WarningTag, StringComparison.Ordinal))
-            .Select(line => line[WarningTag.Length..])
-            .ToArray();
-
-        public void LogMessage(string message) => _lines.Enqueue($"message:{message}");
-
-        public void LogWarning(string message) => _lines.Enqueue(WarningTag + message);
-
-        public void LogError(string message) => _lines.Enqueue($"error:{message}");
-
-        public void LogError(string message, Exception exception) => _lines.Enqueue($"error:{message}");
     }
 }

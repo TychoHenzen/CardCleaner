@@ -38,7 +38,7 @@ internal static class PropertyTileDefinitionBuilder
             Name = ParseHelpers.GetString(props, "name", id),
             AtlasCoords = ParseHelpers.TileIdToAtlasCoords(baseTileId, context.Columns),
             SourceId = context.SourceId,
-            Common = TilePropertyReader.ReadCommon(props),
+            Common = TilePropertyReader.ReadCommon(props, $"'{id}' (Tiled tile {baseTileId})"),
             Biomes = ParseHelpers.ParseBiomeBooleans(props),
             Size = TilePropertyReader.ReadSize(props),
             AutoTileFormat = autoTileFormat,

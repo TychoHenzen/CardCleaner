@@ -80,9 +80,11 @@ The project uses a custom DI container with no static service state: an instance
   `Scripts/Features/Deckbuilder/Services` or `Scripts/Features/Worldgen/IrregularMesh` names `TileCatalogData`.
   The tile loaders (`TileCatalogLoad`, `TileDataLoader`, `TiledTilesetLoader`, `CompiledAtlasLoader`, `TileRegistry` and
   the TMX, Wang and atlas code behind them) live in `Scripts/Features/Deckbuilder/Tiles/Loading`, so `Scripts/Core`
-  names no Deckbuilder type (`CoreDeckbuilderBoundaryTest`). The compiled atlas is loaded by the stateless
-  `TileVisualLoader`, which returns a `TileVisualCatalog` that `TileRegistry` exposes as `Visuals` (UI users read the
-  tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no static cache: `Load` reads its file on
+  names no Deckbuilder type (`CoreDeckbuilderBoundaryTest`). The `tiles.json` and Tiled loaders read passability, layer
+  and variation mode names through `ParseHelpers`, ignoring case: a missing or empty name loads the default (passable,
+  terrain, per instance) quietly, and an unknown one loads it with a warning that names the tile and the value. The
+  compiled atlas is loaded by the stateless `TileVisualLoader`, which returns a `TileVisualCatalog` that `TileRegistry`
+  exposes as `Visuals` (UI users read the tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no static cache: `Load` reads its file on
   every call, and `WorldMapComponents` passes the loaded mapping to `TerrainTransitions.Create`. The compiled
   atlas's TileSet (`CompiledAtlasLoader`, one per mapping file) creates its 25,700 transition tiles only when a cell
   first shows one (`CompiledAtlasTiles`), because creating them all took about 18 s: every cell painted on a world-map
