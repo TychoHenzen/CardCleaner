@@ -1,0 +1,32 @@
+using System;
+using System.Collections.Generic;
+using CardCleaner.Scripts.Core.Interfaces;
+
+namespace CardCleaner.Tests.TestUtilities;
+
+/// <summary>The tests' shared recording <see cref="ILog" />. It names no Godot type, so unit tests use it.</summary>
+public sealed class RecordingLog : ILog
+{
+    /// <summary>Every call in order, as <c>message:</c>, <c>warning:</c> or <c>error:</c> and its text.</summary>
+    public List<string> Calls { get; } = new();
+
+    public List<string> Warnings { get; } = new();
+
+    public List<string> Errors { get; } = new();
+
+    public void LogMessage(string message) => Calls.Add($"message:{message}");
+
+    public void LogWarning(string message)
+    {
+        Calls.Add($"warning:{message}");
+        Warnings.Add(message);
+    }
+
+    public void LogError(string message)
+    {
+        Calls.Add($"error:{message}");
+        Errors.Add(message);
+    }
+
+    public void LogError(string message, Exception exception) => LogError(message);
+}

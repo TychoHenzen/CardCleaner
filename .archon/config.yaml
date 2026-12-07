@@ -12,5 +12,10 @@
 # ASSUMPTION: CardCleaner's default branch stays master. Pinning it here means
 # a run no longer asks GitHub for it at launch (git ls-remote), which failed
 # 4 runs in 3 days in November 2026 on transient network errors.
+# ASSUMPTION: CardCleaner's GitHub remote stays origin. Pinning it too means a
+# run no longer lists remotes (git remote) at launch or when Archon judges a
+# worktree merged; that command timed out and failed run 261a8252 on
+# 2026-12-05 while the laptop was short of memory.
 worktree:
   baseBranch: master
+  remote: origin

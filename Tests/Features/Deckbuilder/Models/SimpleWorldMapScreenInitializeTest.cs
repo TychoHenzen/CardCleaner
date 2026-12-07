@@ -123,21 +123,21 @@ public class SimpleWorldMapScreenInitializeTest
     [TestCase]
     public static void ACompiledAtlasRegistryGivesTheLayersTheLoadersTileSet()
     {
-        var errors = new List<string>();
+        var log = new RecordingLog();
         var previousSink = ILog.Sink;
         var registry = TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource());
         var layer = new TileMapLayer();
         var screen = new SimpleWorldMapScreen { TerrainLayer = layer };
         try
         {
-            ILog.Sink = new ErrorRecorder(errors);
+            ILog.Sink = log;
 
             new WorldMapComponents(screen).Initialize(registry, () => GameTransitionResolver.Shared);
 
             AssertBool(registry.Visuals.UsingCompiledAtlas).IsTrue();
             AssertThat(layer.TileSet).IsNotNull();
             AssertThat(layer.TileSet).IsSame(CompiledAtlasLoader.LoadCompiledTileSet());
-            AssertThat(errors).IsEmpty();
+            AssertThat(log.Errors).IsEmpty();
         }
         finally
         {
@@ -206,20 +206,5 @@ public class SimpleWorldMapScreenInitializeTest
             Calls++;
             return new TaskCompletionSource<IGeneratedMap>().Task;
         }
-    }
-
-    private sealed class ErrorRecorder(List<string> errors) : ILog
-    {
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => errors.Add(message);
-
-        public void LogError(string message, Exception exception) => errors.Add(message);
     }
 }
