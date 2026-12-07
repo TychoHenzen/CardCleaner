@@ -110,24 +110,11 @@ public class FallenItemReturnTest
         {
             AutoLoadOnStart = false
         };
-        // The service's exit save reads the current scene, which the test runner leaves unset, so the world stands in
-        // for it until the service has left, as SaveWorld does.
-        var tree = _world.GetTree();
-        var previousScene = tree.CurrentScene;
-        tree.CurrentScene = _world;
         _world.AddChild(TestServices.Inject(service));
         var save = new NodeSave();
-        try
-        {
-            AssertThat(await BoundedWait.PhysicsFrames(3)).IsNull();
-            service.Save(save);
-        }
-        finally
-        {
-            _world.RemoveChild(service);
-            service.Free();
-            tree.CurrentScene = previousScene;
-        }
+
+        AssertThat(await BoundedWait.PhysicsFrames(3)).IsNull();
+        service.Save(save);
 
         var heights = JToken.Parse(SaveExtension.SerializeObject(save.Properties)).SelectTokens("$..y")
             .Select(token => token.Value<float>()).ToList();

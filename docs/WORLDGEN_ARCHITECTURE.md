@@ -9,8 +9,8 @@ This document describes the architecture for CardCleaner's procedural world gene
 - Both run the same phases: off the main thread, one RNG from the seed, the form's terrain phase, `MapPopulation` for
   start and enemies, progress 1.0; a cancellation surfaces as `MapGenerationCancelledException`.
 - A terrain phase (`GridTerrainPhase`, `MeshTerrainPhase`) reports progress below 1 and returns an `IMapTerrain`,
-  which the pipeline populates. The grid draws variants, gradient and terrain from the pipeline's RNG before placement;
-  the mesh draws none from it.
+  which the pipeline populates. The grid draws its variation group picks, gradient and terrain from the pipeline's RNG
+  before placement; the mesh draws none from it.
 
 ## Quick Reference
 
@@ -340,7 +340,7 @@ The current system uses a **two-phase Wave Function Collapse** approach that sep
 TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
 
   1. VARIANTS AND BIOMES
-     - Select the per-generation tile variants
+     - Pick one tile for each per-generation variation group
      - Build the biome map: IBiomeProvider.GetBiomeAt for every cell
 
   2. BACKGROUND LAYER (simple tiles only)
@@ -363,6 +363,8 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
      - Collect the passable tiles
      - GridMapDiagnostics logs the spatial coherence of the map,
        measured by RegionAnalyzer
+     - GridMapDiagnostics logs each biome's cells and share, counted
+       on the finished biome map (biome lookups repeat per cell)
      - MapPipeline then populates the terrain: MapPopulation.Place
        picks the player start and the enemies
 ```
@@ -572,6 +574,16 @@ Each value ranges from -1.0 to 1.0. See Appendix for signature element meanings.
 | Volcanic | Hot (Febris++), chaotic (Ordinem-), harmful (Subsidium-) |
 | Magical | Chaotic (Ordinem-), bright (Lumines+), spatial (Varias+) |
 
+### Tile Variations
+
+A tile's `variations` list and its own `variationMode` load but are not drawn on the grid map. Map generation picks no
+variant from them and the map stores none. Loading a list logs no warning, because tile authors write them on purpose.
+
+Variation groups are separate, and map generation does use them. `VariationGroupBuilder` forms them from tile ids, not
+from a tile's `variationMode`: two or more tiles with a numbered suffix (`grass1`, `grass2`) make a per-generation
+group, of which each map gets one tile, and a lettered suffix (`flower_a`, `flower_b`) makes a per-instance group,
+whose tiles mix on one map.
+
 ### Defining Auto-Tile Configurations
 
 #### Custom Auto-Tile Formats
@@ -686,7 +698,6 @@ public interface IBiomeProvider
 {
     BiomeDefinition GetBiomeAt(Vector2I position);
     CardSignature GetSignatureAt(Vector2I position);
-    void LogBiomeStats();
 }
 
 /// <summary>

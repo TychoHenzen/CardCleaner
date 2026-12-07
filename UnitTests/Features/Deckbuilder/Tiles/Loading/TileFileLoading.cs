@@ -56,6 +56,9 @@ internal static class TileFileLoading
 
     internal sealed record Captured<T>(T Value, string[] Warnings);
 
+    // Kept apart from the shared Tests/TestUtilities/RecordingLog: that one stores calls in plain lists, which are not
+    // safe to write from two threads. ILog.Sink is process-wide, so another suite may log into this recorder while
+    // Capture reads it, and a ConcurrentQueue takes those writes safely.
     private sealed class RecordingLog : ILog
     {
         private const string WarningTag = "warning:";

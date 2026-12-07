@@ -177,20 +177,4 @@ public class StaffAppTest
     private const int FrameLimit = 60;
 
     private static Task WaitUntil(Func<bool> done) => BoundedWait.ProcessFramesUntil(done, FrameLimit);
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Warnings { get; } = new();
-        public List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message) => Warnings.Add(message);
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) => Errors.Add(message);
-    }
 }

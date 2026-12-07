@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -23,9 +24,12 @@ public class ShopSceneArtSlotTest
     public void Setup()
     {
         _packed = GD.Load<PackedScene>(ShopSceneProbe.ScenePath);
-        _shop = _packed.Instantiate<Node3D>();
+        _shop = (Node3D)ShopSceneServices.Instantiate(_packed);
         AddNode(_shop);
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void ArtSlotsPointAtPackMeshesForWallsFloorDoorsAndCounter()

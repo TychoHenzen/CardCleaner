@@ -30,6 +30,9 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
     /// </summary>
     public bool ControlEnabled { get; set; } = true;
 
+    /// <summary>How many times <see cref="ResetToPosition" /> has teleported the player.</summary>
+    public int ResetCount { get; private set; }
+
     public void Inject(IServiceResolver services) => _services = services;
 
     public void Save(NodeSave save)
@@ -260,6 +263,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
     {
         GlobalPosition = position;
         Velocity = Vector3.Zero;
+        ResetCount++;
         ILog.Print($"Player reset to position: {position}");
     }
 }
