@@ -2,61 +2,13 @@
 // for that run: which runs take the quality-guard job, what the gate compares
 // with, which run comments, and which runs skip the Daily gdUnit suites.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
-const ciPath = fileURLToPath(new URL("./workflows/ci.yml", import.meta.url));
-const ciLines = readFileSync(ciPath, "utf8").split(/\r?\n/);
-
-// The lines indented deeper than `header`, without comments.
-function block(header) {
-  const start = ciLines.indexOf(header);
-  assert.notEqual(start, -1, `ci.yml has no line "${header}"`);
-  const depth = header.search(/\S/);
-  const rest = ciLines.slice(start + 1);
-  const end = rest.findIndex((line) => {
-    const indent = line.search(/\S/);
-    return indent >= 0 && indent <= depth;
-  });
-  return rest
-    .slice(0, end < 0 ? rest.length : end)
-    .filter((line) => !line.trim().startsWith("#"))
-    .join("\n");
-}
-
-const step = (name) => block(`      - name: ${name}`);
-
-function found(text, pattern) {
-  const match = text.match(pattern);
-  assert.ok(match, `ci.yml has nothing like ${pattern}`);
-  return match[1];
-}
-
-// These expressions use only names, strings, !, ==, !=, && and ||, which
-// JavaScript reads as GitHub does.
-function evaluate(expression, context) {
-  const evaluator = new Function(
-    ...Object.keys(context),
-    `return (${expression});`,
-  );
-  return evaluator(...Object.values(context));
-}
-
-function runOf(event, { ref = "refs/heads/master", full, pr, daily } = {}) {
-  const pullRequest = pr ? { number: 7, base: { sha: "pr-base" } } : {};
-  return {
-    github: {
-      event_name: event,
-      ref,
-      event: { pull_request: { base: {}, ...pullRequest } },
-    },
-    inputs: { full },
-    env: { DAILY_RED: daily },
-    steps: { merge_base: { outputs: { sha: pr ? "" : "merge-base" } } },
-    always: () => true,
-    hashFiles: () => "a hash",
-  };
-}
+import {
+  block,
+  evaluate,
+  found,
+  runOf,
+  step,
+} from "./ci-workflow-reader.mjs";
 
 const PULL = runOf("pull_request", { ref: "refs/pull/7/merge", pr: true });
 const BRANCH = runOf("workflow_dispatch", { ref: "refs/heads/codex/a" });
