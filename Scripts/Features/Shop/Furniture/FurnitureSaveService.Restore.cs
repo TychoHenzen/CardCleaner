@@ -30,6 +30,7 @@ public partial class FurnitureSaveService
 
         var standing = StandingByName();
         var placedRects = new List<FurnitureRect>();
+        var misfits = new List<FurnitureRecord>();
         var floor = CurrentFloor();
         foreach (var record in records)
         {
@@ -41,12 +42,15 @@ public partial class FurnitureSaveService
 
             if (record.IsBox)
                 RestoreBox(record);
-            else
-                RestorePlaced(record, TakeStanding(standing, record), placedRects, floor);
+            else if (!RestorePlaced(record, TakeStanding(standing, record), placedRects, floor))
+                misfits.Add(record);
         }
 
         foreach (var unclaimed in standing.Values)
             Discard(unclaimed);
+        // Last, so the search of the delivery area sees every restored box and piece, and none that is gone.
+        foreach (var record in misfits)
+            BoxSpawn.OnDeliveryArea(record.Id, new Vector2(record.X, record.Z));
         Navigation?.Rebake();
     }
 
@@ -101,10 +105,11 @@ public partial class FurnitureSaveService
 
     /// <summary>
     ///     Puts the record's piece on the floor: <paramref name="kept" /> moved to the saved pose when the scene
-    ///     already has it, else a new piece. A record that is not in the catalog is skipped with an error, and one that
-    ///     no longer fits comes back as its box on the delivery area; the kept piece goes either way.
+    ///     already has it, else a new piece. A record that is not in the catalog is skipped with an error. False for
+    ///     one that no longer fits: it gets no piece, and the caller owes the player its box. The kept piece goes
+    ///     in both cases.
     /// </summary>
-    private void RestorePlaced(
+    private bool RestorePlaced(
         FurnitureRecord record, PlacedFurniture? kept, List<FurnitureRect> placedRects, FurnitureFloorArea floor)
     {
         var item = Furniture!.Find(record.Id);
@@ -112,7 +117,7 @@ public partial class FurnitureSaveService
         {
             ILog.Error($"Furniture record '{record.Id}' is not in the furniture catalog; skipped");
             DiscardIfAny(kept);
-            return;
+            return true;
         }
 
         var pose = new FurniturePose(record.X, record.Z, record.QuarterTurns);
@@ -122,27 +127,35 @@ public partial class FurnitureSaveService
             // owned (yet), must not delete it. It comes back packed on the delivery area, to be placed again.
             ILog.Error($"Furniture record '{record.Id}' no longer fits the shop floor; it is back in its box");
             DiscardIfAny(kept);
-            BoxSpawn.OnDeliveryArea(record.Id, new Vector2(record.X, record.Z));
-            return;
+            return false;
         }
 
         if (kept != null)
         {
             kept.SetCarried(false);
             kept.Place(pose);
-            placedRects.Add(kept.Rect);
-            return;
+            CountAsRestored(kept, placedRects);
+            return true;
         }
 
         var placed = PlacedFurniture.Create(item, pose);
         if (placed == null)
         {
             ILog.Error($"Furniture record '{record.Id}' could not be instanced; skipped");
-            return;
+            return true;
         }
 
         placed.StandUnder(FurnitureRoot!, record.Name);
-        placedRects.Add(placed.Rect);
+        CountAsRestored(placed, placedRects);
+        return true;
+    }
+
+    // Takes up its floor for the later records, and counts on the delivery area at once: a moved piece is still at
+    // its old spot in the physics space until the load has returned.
+    private void CountAsRestored(PlacedFurniture piece, List<FurnitureRect> placedRects)
+    {
+        placedRects.Add(piece.Rect);
+        DeliveryPoint?.Track(piece);
     }
 
     private static void DiscardIfAny(PlacedFurniture? piece)

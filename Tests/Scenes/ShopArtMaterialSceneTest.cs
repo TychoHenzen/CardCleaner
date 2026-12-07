@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Building;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -23,7 +24,7 @@ public class ShopArtMaterialSceneTest
     [BeforeTest]
     public async Task Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
 
         // The player is not needed to look at the art, so it must not move or take input meanwhile.
         ShopScenePlayer.Sideline(_shop);
@@ -32,6 +33,9 @@ public class ShopArtMaterialSceneTest
         await ISceneRunner.SyncPhysicsFrame;
         await ISceneRunner.SyncPhysicsFrame;
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void EveryPackSlotInTheShopLoadsItsMeshAndIsTextured()

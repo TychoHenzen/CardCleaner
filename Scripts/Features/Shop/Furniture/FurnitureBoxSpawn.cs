@@ -40,7 +40,7 @@ internal readonly struct FurnitureBoxSpawn
 
         Root.AddChild(box);
         box.GlobalPosition = new Vector3(spot.X, BoxHeight, spot.Y);
-        // Only OrderingService tracks a box it delivers; a box put down any other way must count as an occupant too.
+        // The marker sees a body only once the physics space reports it, so tracking counts this box at once.
         Marker?.Track(box);
         return box;
     }

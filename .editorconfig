@@ -150,7 +150,11 @@ dotnet_diagnostic.IDE0052.severity = warning
 dotnet_diagnostic.IDE0060.severity = suggestion
 dotnet_diagnostic.IDE0130.severity = suggestion
 
-# Addons folder - third-party code, be lenient
+# Addons folder - lenient for vendored code. Of the C# addons, asset_manager, gdUnit4 and saveable are vendored
+# copies of other people's code; gdUnit4 and saveable also hold a few patches of this project's own. tile_editor is
+# not vendored: it is this project's own editor plugin (plugin.cfg author CardCleaner). It is still lenient only
+# because this section predates it and its glob covers all of addons/, so every setting below applies to it too.
+# Fix a new tile_editor warning in its code; never add an id here for tile_editor.
 [addons/**/*.cs]
 dotnet_analyzer_diagnostic.severity = none
 # The blanket line above does not outrank per-id severities, so ids that fire in vendored addons are listed here.

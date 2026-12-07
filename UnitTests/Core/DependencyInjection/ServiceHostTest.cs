@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Tests.Mocking;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Core.DependencyInjection;
 
@@ -398,23 +399,5 @@ public class ServiceHostTest
         host.ExecutePendingCallbacks();
 
         Assertions.AssertInt(laterRuns).IsEqual(0);
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) =>
-            Errors.Add(message);
     }
 }
