@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Shop.Building;
 using CardCleaner.Scripts.Features.Shop.Furniture;
+using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 
@@ -49,7 +50,7 @@ public class ShopNavigationSceneTest
     [BeforeTest]
     public async Task Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
         _region = _shop.GetNode<ShopNavigationRegion>(RegionPath);
 
         // The first bake runs during AddNode, once the scene is ready, so read the region's iteration id before adding
@@ -64,6 +65,9 @@ public class ShopNavigationSceneTest
         _despawn = Marker("CustomerDespawn");
         _delivery = Marker("DeliveryPoint");
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void BakesMeshWithPolygons()

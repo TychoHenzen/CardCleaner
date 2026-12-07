@@ -1,7 +1,7 @@
-using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Furniture;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Features.Shop.Furniture;
 
@@ -70,22 +70,5 @@ public class FurnitureSaveCodecTest
         {
             ILog.Sink = previous;
         }
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) => Errors.Add(message);
     }
 }

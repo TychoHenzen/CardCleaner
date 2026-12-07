@@ -7,14 +7,8 @@ using CardCleaner.Scripts.Features.Shop.Progression;
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
 /// <summary>
-///     Charges the <see cref="IMoneyService" /> and instances the ordered scene at a <see cref="DeliveryMarker" />.
-///     The marker decides where each delivery goes: it tracks its own occupancy, fills its ground slots first, then
-///     stacks on the lowest stack. It skips a slot where the item would leave its floor clearance or overlap an
-///     occupant, and refuses the order when no slot is left under its ceiling clearance. Each marker keeps its own
-///     slots and its own grid (<see cref="DeliveryMarker.Columns" />, <see cref="DeliveryMarker.CellSize" />), so two
-///     terminals with different markers never share a grid, and small stock can get cells of its own size.
-///     An item is refused as <see cref="OrderStatus.Locked" /> before anything is charged when the shop level is below
-///     its unlock level, its id has no unlock row, or no progression service is present.
+///     Charges the <see cref="IMoneyService" /> and instances the ordered scene where its delivery area finds room
+///     (<see cref="DeliveryMarker.FindPlacement(Node3D)" />). A locked item is refused before anything is charged.
 /// </summary>
 [Service(typeof(IOrderingService))]
 public partial class OrderingService : Node, IOrderingService, IDependent
