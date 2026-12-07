@@ -47,6 +47,12 @@ So an edit to the pin or to the gate step judges the pull request that makes it:
 already applies to that pull request's check and can hide its new findings. A reviewer should read such an edit
 closely.
 
+The line-length limit comes from the pull request's own tree too: the scan of HEAD reads `max_line_length` from that
+tree's `.editorconfig`, and for a JavaScript or TypeScript file a `biome.json` or `biome.jsonc` there can set the width
+instead. So raising the width applies to that pull request's check: new lines over 120 columns stop blocking up to the
+new width, and old long lines in its changed files count as removed for the cleanup quota. A reviewer should read such
+an edit closely too.
+
 `.github/quality-guard-godot.test.mjs` runs the pinned scanner on fixtures in the `quality-guard` job. It checks that
 `[GlobalClass]` and `[Service]` classes are reached, so they are no dead exports, and that C# `using` directives count
 as imports, so files that open with the same namespace list are not reported as a duplicate block.
