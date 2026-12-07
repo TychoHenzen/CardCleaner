@@ -68,6 +68,7 @@ internal sealed class GridMapGenerationPipeline
 
         ILog.Print($"Grid terrain generated: {size.X}x{size.Y}, {passableTiles.Count} passable tiles");
         GridMapDiagnostics.ValidateSpatialCoherence(finalTileIds, size);
+        GridMapDiagnostics.LogBiomeDistribution(biomeMap);
 
         return map;
     }

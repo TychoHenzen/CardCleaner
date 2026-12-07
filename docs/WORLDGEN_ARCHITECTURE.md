@@ -363,6 +363,8 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
      - Collect the passable tiles
      - GridMapDiagnostics logs the spatial coherence of the map,
        measured by RegionAnalyzer
+     - GridMapDiagnostics logs each biome's cells and share, counted
+       on the finished biome map (biome lookups repeat per cell)
      - MapPipeline then populates the terrain: MapPopulation.Place
        picks the player start and the enemies
 ```
@@ -686,7 +688,6 @@ public interface IBiomeProvider
 {
     BiomeDefinition GetBiomeAt(Vector2I position);
     CardSignature GetSignatureAt(Vector2I position);
-    void LogBiomeStats();
 }
 
 /// <summary>
