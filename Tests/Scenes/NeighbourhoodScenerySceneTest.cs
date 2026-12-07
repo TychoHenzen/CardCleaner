@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Scenes;
@@ -22,11 +23,14 @@ public class NeighbourhoodScenerySceneTest
     [BeforeTest]
     public async Task Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
         AddNode(_shop);
         await ShopPauseRig.SettleAsync();
         _neighbourhood = SceneNodes.Require(_shop, "Neighbourhood");
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void ScenerySolidnessAndFootprint()

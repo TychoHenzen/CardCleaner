@@ -2,9 +2,10 @@
 #
 # The runner runs against a fake Godot executable, compiled here with the in-box .NET Framework csc.exe, inside a
 # temporary fake repository. The build wait (a build that leaves a worker running), a failed build, the import stamp
-# (skip, -ForceImport, a new script, a failed import), the build, import and suite time lines, the watchdog,
-# process-tree kill, resume targets, repeated-stall failure, crash handling, interruption marker, report
-# aggregation, the failure reasons on FAILED lines and orphan nodes are therefore checked without a real Godot.
+# (skip, -ForceImport, a new script, a failed import), the build, import and suite time lines, the Daily skip and
+# the Including line, the watchdog, process-tree kill, resume targets, repeated-stall failure, crash handling,
+# interruption marker, report aggregation, the failure reasons on FAILED lines and orphan nodes are therefore checked
+# without a real Godot.
 # Windows PowerShell 5.1 runs it locally; CI passes -RunnerShell pwsh so the runner itself runs under PowerShell 7.
 #
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-RunGdUnit.ps1 [-Only <check>] [-KeepTemp]
@@ -1337,6 +1338,49 @@ function Test-SkipDailyResumes {
     Assert-That $tests[1].EndsWith('-i ' + $SuiteGamma) 'the resume skips the Daily suite too'
 }
 
+# A run of the whole set without -SkipDaily names the Daily suites it includes.
+function Test-IncludeDaily {
+    param($Context)
+
+    Write-DailyFixtures -Context $Context
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteDelta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteGamma), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 0 -Message 'a run without -SkipDaily exits 0'
+    Assert-Line $result.Stdout ('Including 1 Daily suite(s): ' + $SuiteGamma) 'the run names the included suite'
+    Assert-Line $result.Stdout 'GdUnit passed: 5 of 5 suite files ran.' 'the Daily suite is expected with the rest'
+}
+
+# A -SkipDaily run says what it skips and a -Suite run names its own suites, so neither prints an Including line. The
+# -Suite run names the Daily suite, so there is one it could report.
+function Test-NoIncludingLine {
+    param($Context)
+
+    Write-DailyFixtures -Context $Context
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteDelta), (Get-SuiteStats),
+        'report r0 0 0',
+        'exit 0')
+    $skipping = Invoke-Runner -Context $Context -SkipDaily
+    Assert-ExitCode -Result $skipping -Expected 0 -Message 'a -SkipDaily run exits 0'
+    Assert-That (-not $skipping.Stdout.Contains('Including ')) 'a -SkipDaily run prints no Including line'
+
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteGamma), (Get-SuiteStats), 'report r1 0 0', 'exit 0')
+    $named = Invoke-Runner -Context $Context -Suite @($SuiteGamma)
+    Assert-ExitCode -Result $named -Expected 0 -Message 'a -Suite run exits 0'
+    Assert-That (-not $named.Stdout.Contains('Including ')) 'a -Suite run prints no Including line'
+}
+
 function Test-StallResumes {
     param($Context)
 
@@ -1855,7 +1899,7 @@ function Test-UserDataSandboxLink {
 $AllChecks = @(
     'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'BuildFailsWithoutErrorLine', 'BuildFailsSilently',
     'ImportStamp', 'ImportInputs', 'ImportFails',
-    'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'StallResumes',
+    'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'IncludeDaily', 'NoIncludingLine', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
     'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'OrphansBeforeResume',

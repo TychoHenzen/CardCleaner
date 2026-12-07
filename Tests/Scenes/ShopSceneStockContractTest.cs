@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Portal.Components;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Customers;
 using CardCleaner.Scripts.Features.Shop.Furniture;
@@ -30,13 +31,16 @@ public class ShopSceneStockContractTest
     [BeforeTest]
     public async Task Setup()
     {
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
+        _shop = ShopSceneServices.Instantiate();
         ShopScenePlayer.Sideline(_shop);
 
         AddNode(_shop);
         await ISceneRunner.SyncPhysicsFrame;
         await ISceneRunner.SyncPhysicsFrame;
     }
+
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
 
     [TestCase]
     public void SidelinedPlayerStaysTheLiveTargetOfBothSeams()

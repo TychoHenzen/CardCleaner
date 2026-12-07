@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
@@ -82,24 +81,12 @@ public class ILogSinkTest
         }
     }
 
-    // The real LoggingService formatting and caller lookup, with the formatted lines recorded instead of printed.
+    // Its own double, not the shared RecordingLog: this suite needs the real LoggingService formatting and caller
+    // lookup, with the formatted lines recorded instead of printed.
     private sealed class RecordingLoggingService : LoggingService
     {
         public List<string> Lines { get; } = new();
 
         protected override void Write(string line, bool isError) => Lines.Add(line);
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Calls { get; } = new();
-
-        public void LogMessage(string message) => Calls.Add($"message:{message}");
-
-        public void LogWarning(string message) => Calls.Add($"warning:{message}");
-
-        public void LogError(string message) => Calls.Add($"error:{message}");
-
-        public void LogError(string message, Exception exception) => Calls.Add($"error:{message}");
     }
 }

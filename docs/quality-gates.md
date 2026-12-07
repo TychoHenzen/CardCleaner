@@ -6,17 +6,49 @@ The repository uses a small set of reproducible gates for the C# Godot project. 
 
 | Language | Format | Lint/static analysis | Type/build | Test | Coverage | Dependency | CodeQL |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C# | Skipped: no repository formatter is configured. | `dotnet build CardCleaner.csproj --no-restore --configuration Release /p:EnableNETAnalyzers=true /p:EnforceCodeStyleInBuild=true` runs the enabled .NET analyzers and code-style checks; `actionlint` validates workflow files. | The same analyzer-enabled build is the type/build gate. | `Scripts/ci/Run-GdUnit.ps1` runs the GdUnit4 suite at `res://Tests` with Godot headless. | Skipped: no coverage collector or threshold is configured. | `dotnet list CardCleaner.csproj package --vulnerable --include-transitive` checks the complete NuGet graph after restore; the project relies on `net8.0` framework HTTP APIs rather than a direct `System.Net.Http` package. | The CodeQL workflow initializes, autobuilds, and analyzes C#. |
+| C# | Skipped: no repository formatter is configured. | `dotnet build CardCleaner.csproj --no-restore --configuration Release /p:EnableNETAnalyzers=true /p:EnforceCodeStyleInBuild=true -warnaserror -p:EmitAssetsLogMessages=false` runs the enabled .NET analyzers and code-style checks; `actionlint` validates workflow files. | The same analyzer-enabled build is the type/build gate. | `dotnet test UnitTests` runs the plain .NET unit tier with no Godot process; `Scripts/ci/Run-GdUnit.ps1` runs the GdUnit4 suite at `res://Tests` with Godot headless. | Skipped: no coverage collector or threshold is configured. | `dotnet list CardCleaner.csproj package --vulnerable --include-transitive` checks the complete NuGet graph after restore; the project relies on `net8.0` framework HTTP APIs rather than a direct `System.Net.Http` package. | The CodeQL workflow initializes, autobuilds, and analyzes C#. |
 | GDScript | Skipped: no repository formatter is configured. | Skipped: no standalone GDScript linter is configured; `actionlint` does not inspect GDScript. | Skipped: no independent GDScript type/build gate is configured. | Skipped: the configured GdUnit command targets the repository's `res://Tests` suite rather than a separate GDScript suite. | Skipped: no GDScript coverage collector or threshold is configured. | Not applicable: no GDScript package manifest is used. | Not applicable: CodeQL is configured for C# only. |
 
 ## Commands
 
-- Restore before building with `dotnet restore CardCleaner.csproj`.
-- Build with analyzers using `dotnet build CardCleaner.csproj --no-restore --configuration Release /p:EnableNETAnalyzers=true /p:EnforceCodeStyleInBuild=true`.
-- Run GdUnit locally with `Scripts/ci/Run-GdUnit.ps1 -GodotBinary <path-to-Godot_v4.7.1-stable_mono_win64.exe>` or set `GODOT_BIN`; the runner uses the sibling console executable when available so Windows waits for the actual headless process.
-- Download Godot in CI with `Scripts/ci/Install-Godot.ps1`, which retries a failed download or unzip for up to 3 attempts (15 s, then 30 s apart); `Scripts/ci/Test-InstallGodot.ps1` proves it against a local server.
-- Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
-- Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
+`.github/workflows/ci.yml` is the complete list of CI jobs. Each one is named below by its check name, with the commands
+that run it locally from the repository root. CodeQL has a workflow of its own, `.github/workflows/codeql.yml` (check
+`Analyze C#`), and no local command here. Add `--no-incremental` to a local build: one that compiles nothing prints no
+warnings, so `-warnaserror` passes it.
+
+- `Unit tests (.NET, no Godot)`:
+  - Restore the unit test project with `dotnet restore UnitTests/CardCleaner.UnitTests.csproj`.
+  - Build it with
+    `dotnet build UnitTests/CardCleaner.UnitTests.csproj --no-restore --configuration Debug -warnaserror -p:EmitAssetsLogMessages=false`.
+  - Run the unit tier with `dotnet test UnitTests`.
+  - Check what an export carries with `node tools/export-check/export-check.mjs publish`.
+- `Build and test (Windows)`:
+  - Restore before building with `dotnet restore CardCleaner.csproj`.
+  - Build with analyzers using
+    `dotnet build CardCleaner.csproj --no-restore --configuration Release /p:EnableNETAnalyzers=true /p:EnforceCodeStyleInBuild=true -warnaserror -p:EmitAssetsLogMessages=false`.
+  - Run GdUnit locally with `Scripts/ci/Run-GdUnit.ps1 -GodotBinary <path-to-Godot_v4.7.1-stable_mono_win64.exe>` or set `GODOT_BIN`; the runner uses the sibling console executable when available so Windows waits for the actual headless process.
+  - Download Godot in CI with `Scripts/ci/Install-Godot.ps1`, which retries a failed download or unzip for up to 3 attempts (15 s, then 30 s apart); `Scripts/ci/Test-InstallGodot.ps1` proves it against a local server.
+- `GdUnit runner fixture`:
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-RunGdUnit.ps1` runs the GdUnit runner against a
+    fake Godot. CI adds `-RunnerShell pwsh`, which runs the runner under PowerShell 7.
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-InstallGodot.ps1` runs the Godot download
+    fixture.
+  - `node tools/asset-manager/sync.test.mjs` runs the Asset Manager sync fixture.
+  - `node tools/e2e/e2e.test.mjs` runs the e2e session prune fixture.
+  - `node tools/export-check/export-check.test.mjs` runs the export check fixture.
+- `NuGet vulnerability check`:
+  - Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
+- `GitHub Actions lint`:
+  - Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
+- `quality-guard` (pull requests only):
+  - Run the gate on the committed head with `node .github/quality-gate-local.mjs` (see Quality Gate below).
+  - Test the local gate script with `node .github/quality-gate-local.test.mjs` and
+    `node .github/quality-gate-upstream.test.mjs`.
+  - Check the size of `CLAUDE.md` and its docs index with `node .github/claude-md-size.mjs`.
+  - Test the pinned scanner with
+    `node .github/quality-guard-godot.test.mjs --scanner-root=<clone>/packages/quality-guard/skills/quality-refactor/scripts`,
+    where `<clone>` is the `cardcleaner-quality-gate/<pinned SHA>` folder the local gate keeps in the system temp
+    directory.
 
 The GdUnit runner requires a newly generated `reports/ci/**/results.xml` and fails when its latest report contains failures or errors. It also fails a run that leaves orphan nodes (GdUnit exit code `101`, see `docs/TESTING.md`); CI uploads `reports/ci` as the `gdunit-reports` artifact when the Windows build/test job fails, on the daily and `full=true` runs, on a pull request that runs every suite because the latest finished daily run on `master` is not a success, and whenever the runner recorded a stall or crash in `reports/ci/interruptions.txt` (so a run that resumed to green keeps its logs). The `if` condition of the `Upload GdUnit reports` step in `.github/workflows/ci.yml` is the complete rule.
 

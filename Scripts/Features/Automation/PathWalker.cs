@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Features.Player.Controllers;
 using Godot;
 using static System.FormattableString;
 
@@ -8,7 +9,9 @@ namespace CardCleaner.Scripts.Features.Automation;
 /// <summary>
 ///     Walks the player along a navigation path by holding the forward action and steering with mouse motion. It
 ///     stops when the player is within the stop distance of the goal, and fails when the player stops making
-///     progress, is teleported (the player controller's stuck and out-of-bounds resets do that) or time runs out.
+///     progress, is reset (the player controller's stuck and out-of-bounds handling teleports it) or time runs out.
+///     The controller says when it reset the player: the ground covered between two process frames cannot, because
+///     one slow frame runs many physics steps.
 /// </summary>
 public sealed class PathWalker
 {
@@ -16,14 +19,12 @@ public sealed class PathWalker
     public const string ForwardAction = "ui_up";
     private const float WaypointReachedMeters = 0.35f;
     private const float WalkWhileTurnedDegrees = 35f;
-    private const float TeleportMeters = 2.5f;
     private const float ProgressMeters = 0.15f;
     private const double StuckSeconds = 2.5;
 
     private readonly ViewAim _aim;
 
     // The progress of the walk in hand; commands run one at a time, so one walker serves every walk.
-    private Vector3 _last;
     private Vector3 _anchor;
     private ulong _anchorTime;
     private ulong _deadline;
@@ -43,7 +44,8 @@ public sealed class PathWalker
 
     public async Task<JsonNode?> Walk(AutomationCommands commands, Vector3 target, float stop, double timeout)
     {
-        var player = AutomationView.RequirePlayer(commands.Tree);
+        var player = AutomationView.RequirePlayer(commands.Tree) as PlayerController
+                     ?? throw new AutomationException("only a PlayerController can walk");
         var path = PathFor(player, target);
         var started = Time.GetTicksMsec();
         try
@@ -64,12 +66,12 @@ public sealed class PathWalker
         };
     }
 
-    private async Task Follow(AutomationCommands commands, Node3D player, Vector3[] path, Vector3 target, float stop,
-        ulong deadline)
+    private async Task Follow(AutomationCommands commands, PlayerController player, Vector3[] path, Vector3 target,
+        float stop, ulong deadline)
     {
         var index = 0;
-        (_last, _anchor, _anchorTime, _deadline) =
-            (player.GlobalPosition, player.GlobalPosition, Time.GetTicksMsec(), deadline);
+        var resets = player.ResetCount;
+        (_anchor, _anchorTime, _deadline) = (player.GlobalPosition, Time.GetTicksMsec(), deadline);
         while (!Arrived(player.GlobalPosition, path[^1], target, stop))
         {
             var at = player.GlobalPosition;
@@ -77,7 +79,10 @@ public sealed class PathWalker
             while (index < path.Length - 1 && Flat(path[index] - at).Length() < WaypointReachedMeters)
                 index++;
             await Steer(commands, at, path[index]);
-            _last = at;
+            // Checked before the next arrival test, so a reset that lands near the goal does not count as arriving.
+            if (player.ResetCount != resets)
+                throw new AutomationException(
+                    $"the player was moved from {at} to {player.GlobalPosition} (a stuck or bounds reset?)");
         }
     }
 
@@ -89,12 +94,10 @@ public sealed class PathWalker
         Flat(target - at).Length() <= stop
         || Flat(pathEnd - at).Length() <= Mathf.Min(stop, WaypointReachedMeters);
 
-    /// <summary>Fails the walk when the player was teleported, time ran out, or it stopped getting anywhere.</summary>
+    /// <summary>Fails the walk when time ran out or the player stopped getting anywhere.</summary>
     private void CheckProgress(Vector3 at, Vector3 target)
     {
         var now = Time.GetTicksMsec();
-        if (at.DistanceTo(_last) > TeleportMeters)
-            throw new AutomationException($"the player was moved from {_last} to {at} (a stuck or bounds reset?)");
         if (now > _deadline)
             throw new AutomationException(
                 Invariant($"timed out at {at}, {Flat(target - at).Length():F2} m from the goal"));

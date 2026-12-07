@@ -1,16 +1,12 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Automation;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Shop.Screens;
 using CardCleaner.Tests.Scenes;
-using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
-using IServiceProvider = CardCleaner.Scripts.Core.Interfaces.IServiceProvider;
 
 namespace CardCleaner.Tests.Features.Automation;
 
@@ -22,68 +18,28 @@ namespace CardCleaner.Tests.Features.Automation;
 [RequireGodotRuntime]
 public class AutomationShopSceneTest
 {
-    private static readonly Vector2I RootWindowSize = new(1280, 720);
     private const int WalkClockFactor = 4;
 
-    private SceneTree _tree = null!;
-    private Node? _previousScene;
-    private Node3D _shop = null!;
-    private PlayerController _player = null!;
-    private AutomationCommands _commands = null!;
-    private Vector2I _originalRootSize;
-    private readonly List<Node> _coreServiceNodes = new();
+    // Far longer than the 32 steps of 1/240 s that the walk clock lets one frame catch up on.
+    private const int StallMilliseconds = 300;
 
-    // Composed the way the game composes the shop (as ShopWorkshopMapSessionSceneTest does): the player's mouse look
-    // and movement need the core InputService and every scene provider, which a hand-registered rig leaves out.
+    private AutomationShopRig _rig = null!;
+
     [BeforeTest]
-    public void Setup()
-    {
-        _tree = (SceneTree)Engine.GetMainLoop();
-        _previousScene = _tree.CurrentScene;
-        _originalRootSize = _tree.Root.Size;
-        _tree.Root.Size = RootWindowSize;
-
-        TestServices.Reinitialize();
-        _coreServiceNodes.Add((Node)TestServices.Resolver.Get<IInputService>());
-        _coreServiceNodes.Add((Node)TestServices.Resolver.Get<IPlayerResetService>());
-
-        _shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
-        _tree.Root.AddChild(_shop);
-        _tree.CurrentScene = _shop;
-        foreach (var node in _tree.GetNodesInGroup("service_providers"))
-        {
-            if (node is IServiceProvider provider)
-                provider.RegisterServices(TestServices.Container);
-        }
-
-        TestServices.ExecutePendingCallbacks();
-        _player = _shop.GetNode<PlayerController>("Player");
-        _commands = new AutomationCommands(_shop);
-    }
+    public void Setup() => _rig = new AutomationShopRig();
 
     [AfterTest]
-    public void Teardown()
-    {
-        Input.ParseInputEvent(new InputEventAction { Action = PathWalker.ForwardAction, Pressed = false });
-        TestServices.Reset();
-        _tree.CurrentScene = _previousScene;
-        _tree.Root.RemoveChild(_shop);
-        _shop.Free();
-        foreach (var node in _coreServiceNodes.Where(GodotObject.IsInstanceValid))
-            node.QueueFree();
-        _coreServiceNodes.Clear();
-        _tree.Root.Size = _originalRootSize;
-    }
+    public void Teardown() => _rig.Dispose();
 
     [TestCase]
     public async Task LookTurnsThePlayerThroughMouseMotion()
     {
         await Settle();
 
-        var reply = await Run("look", new JsonObject { ["yaw"] = 90, ["pitch"] = -20 });
+        var reply = await _rig.Run("look", new JsonObject { ["yaw"] = 90, ["pitch"] = -20 });
 
-        AssertBool(reply["ok"]!.GetValue<bool>()).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
-        var angles = ViewAim.Angles(_commands);
+        AutomationShopRig.AssertOk(reply);
+        var angles = ViewAim.Angles(_rig.Commands);
         AssertFloat(Mathf.Abs(AutomationView.AngleDelta(angles.X, 90))).IsLessEqual(1.01f);
         AssertFloat(angles.Y).IsEqualApprox(-20, 1.01f);
     }
@@ -91,8 +47,8 @@ public class AutomationShopSceneTest
     [TestCase]
     public async Task UnknownCommandAndMissingNodeAreErrorReplies()
     {
-        var unknown = await Run("fly", new JsonObject());
-        var missing = await Run("walk_to", new JsonObject { ["node"] = "/root/Nowhere" });
+        var unknown = await _rig.Run("fly", new JsonObject());
+        var missing = await _rig.Run("walk_to", new JsonObject { ["node"] = "/root/Nowhere" });
 
         AssertThat(unknown["error"]!.GetValue<string>()).Contains("unknown command");
         AssertThat(missing["error"]!.GetValue<string>()).Contains("no node at /root/Nowhere");
@@ -101,11 +57,11 @@ public class AutomationShopSceneTest
     [TestCase]
     public async Task FindByScriptTypeReturnsTheNodesThatCarryThatScript()
     {
-        var reply = await Run("find", new JsonObject { ["type"] = nameof(PlayerController) });
+        var reply = await _rig.Run("find", new JsonObject { ["type"] = nameof(PlayerController) });
 
-        AssertBool(reply["ok"]!.GetValue<bool>()).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
+        AutomationShopRig.AssertOk(reply);
         AssertThat(reply["result"]!.AsArray().Select(path => path!.GetValue<string>()).ToList())
-            .Contains(_player.GetPath().ToString());
+            .Contains(_rig.Player.GetPath().ToString());
     }
 
     [TestCase]
@@ -120,19 +76,39 @@ public class AutomationShopSceneTest
     public async Task UseWalksToThePcAndOpensIt()
     {
         await Settle();
-        var terminal = _shop.GetNode<ScreenTerminal>("World/Markers/PcLocation/PcTerminal");
+        var terminal = _rig.PcTerminal;
 
         // ASSUMPTION: the walker steers once per process frame, so the clock runs only WalkClockFactor times faster:
-        // about two physics steps per headless frame, close to the game's one step per frame. The default factor
-        // would move the player a metre or more between two steering corrections.
+        // about two physics steps per headless frame on an idle machine, close to the game's one step per frame. The
+        // default factor would move the player a metre or more between two steering corrections.
         JsonNode reply;
         using (FastClock.Start(WalkClockFactor))
-            reply = await Run("use", new JsonObject { ["node"] = terminal.GetPath().ToString(), ["distance"] = 1.2 });
+            reply = await _rig.Run("use", UseArgs(terminal));
 
-        AssertBool(reply["ok"]!.GetValue<bool>()).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
-        AssertFloat(reply["result"]!["walk"]!["distance"]!.GetValue<double>()).IsLessEqual(1.2);
-        AssertBool(terminal.IsOpen).IsTrue();
-        AssertBool(_player.ControlEnabled).IsFalse();
+        AssertWalkedToAndOpened(reply, terminal);
+    }
+
+    [TestCase(Timeout = 60000)]
+    public async Task ASlowFrameDuringTheWalkToThePcDoesNotFailIt()
+    {
+        await Settle();
+        var terminal = _rig.PcTerminal;
+
+        Task<(int Steps, float Meters)>? stall = null;
+        JsonNode reply;
+        int stepCap;
+        using (FastClock.Start(WalkClockFactor))
+        {
+            stepCap = Engine.MaxPhysicsStepsPerFrame;
+            reply = await _rig.RunActingPartway("use", UseArgs(terminal), () => stall = StallOneFrame());
+        }
+
+        // The walk met the slow frame: it ran every step the clock allows, farther than 2.5 m between two checks.
+        AssertThat(stall != null).OverrideFailureMessage(reply.ToJsonString()).IsTrue();
+        var (steps, meters) = await stall!;
+        AssertThat(steps).IsEqual(stepCap);
+        AssertFloat(meters).IsGreater(2.5f);
+        AssertWalkedToAndOpened(reply, terminal);
     }
 
     private static async Task Settle()
@@ -140,9 +116,23 @@ public class AutomationShopSceneTest
         await WorkshopSceneRig.Settle();
     }
 
-    private async Task<JsonNode> Run(string command, JsonObject args)
+    private static JsonObject UseArgs(Node node) =>
+        new() { ["node"] = node.GetPath().ToString(), ["distance"] = 1.2 };
+
+    private void AssertWalkedToAndOpened(JsonNode reply, ScreenTerminal terminal)
     {
-        var line = new JsonObject { ["id"] = 1, ["cmd"] = command, ["args"] = args }.ToJsonString();
-        return JsonNode.Parse(await _commands.Execute(AutomationProtocol.Parse(line)))!;
+        AutomationShopRig.AssertOk(reply);
+        AssertFloat(reply["result"]!["walk"]!["distance"]!.GetValue<double>()).IsLessEqual(1.2);
+        AssertBool(terminal.IsOpen).IsTrue();
+        AssertBool(_rig.Player.ControlEnabled).IsFalse();
+    }
+
+    /// <summary>Holds this frame up and reports the physics steps and the ground the player got in the next.</summary>
+    private async Task<(int Steps, float Meters)> StallOneFrame()
+    {
+        var (from, step) = (_rig.Player.GlobalPosition, Engine.GetPhysicsFrames());
+        OS.DelayMsec(StallMilliseconds);
+        await _rig.Tree.ToSignal(_rig.Tree, SceneTree.SignalName.ProcessFrame);
+        return ((int)(Engine.GetPhysicsFrames() - step), _rig.Player.GlobalPosition.DistanceTo(from));
     }
 }
