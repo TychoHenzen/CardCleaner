@@ -88,6 +88,12 @@ runs on the daily schedule, on a pull request while the latest daily run is red 
 dispatch with `full=true`. A green pull request therefore does not prove the Daily suites; dispatch `full=true` on the
 branch (or tag) whose head needs them, e.g. `gh workflow run ci.yml --ref <branch> -f full=true`.
 
+The log of the `Run GdUnit tests` step tells which kind of run it was. GitHub prints a step's script at the top of its
+log with the `${{ }}` expressions filled in, so an expression picks the runner's skip switch: the script names one
+command, with `-SkipDaily` only on a run that skips the Daily suites. Do not turn it back into a branch inside the
+script, or name the switch in a script comment, because the log would then show the switch on every run. Further down,
+the runner's `Including` or `Skipping` line names the Daily suites (see The gdUnit Runner below).
+
 The Godot download in CI goes through `Scripts/ci/Install-Godot.ps1`. It retries a failed download or unzip (an HTTP 5xx such
 as the 504 that failed the 2026-11-08 weekly run, a connection error, a truncated archive) for 3 attempts in all, waiting 15 s
 and then 30 s, and writes `Godot download attempt <n> of 3 failed: <error>` as a warning for each failure, so the retry shows in
@@ -134,7 +140,8 @@ daily and `full=true` runs, on a pull request that runs every suite, and wheneve
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
 worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
 interruption-marker, report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt
-and on a resume), the build, import and suite time lines, and the import skip
+and on a resume), the `Including` line (and its absence on `-SkipDaily` and `-Suite` runs), the build, import and suite
+time lines, and the import skip
 (an unchanged project, `-ForceImport`, a missing `.godot/imported`, an edited `.cs`, a new script, a changed resource
 and a failed import). It also checks that the suite-detection and Daily patterns in `Run-GdUnit.ps1` match the ones in
 `TestSuiteNamingTest.cs`.
@@ -163,7 +170,17 @@ its atlas there and fails when the committed atlas in `Data/CompiledAtlas` is re
 every project file untouched). `reports/.gdignore` is committed (with `git add -f`, since
 `.gitignore` ignores `reports`), so neither Godot's scan nor the fingerprint reads the reports.
 
-The runner prints its results to the job log, so no artifact download is needed for them: one `Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. It also prints `Build time: <n> s`, `Import time: <n> s` and `Suite time: <n> s`, each in whole seconds on a line of its own before the `Run summary:` line, the suite time even when an interruption fails the run. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`. `-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls twice fails the run and is named.
+The runner prints its results to the job log, so no artifact download is needed for them: one
+`Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an
+attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it
+throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. It also prints
+`Build time: <n> s`, `Import time: <n> s` and `Suite time: <n> s`, each in whole seconds on a line of its own before the
+`Run summary:` line, the suite time even when an interruption fails the run. Before the build, it says what the run
+does with the Daily suites: a `-SkipDaily` run prints `Skipping <n> Daily suite(s): <suites>`, a run with neither
+`-SkipDaily` nor `-Suite` prints `Including <n> Daily suite(s): <suites>`, and a `-Suite` run prints neither, because
+it names its own suites. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`.
+`-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls
+twice fails the run and is named.
 
 ## Driving the Rendered Game (e2e)
 
