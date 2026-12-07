@@ -66,11 +66,15 @@ public interface IHand : IItemStore
     /// </summary>
     bool HandOver(Node3D body);
 
-    /// <summary>Sets the front item down in front of the player (Q); the next item becomes the front.</summary>
+    /// <summary>
+    ///     Sets the front item down in front of the player (Q), short of any wall or furniture nearer than that; the
+    ///     next item becomes the front.
+    /// </summary>
     bool PutFrontDown();
 
     /// <summary>
-    ///     Lets go of a held card where it hangs, so it falls (X on the front card, and a completed drop).
+    ///     Lets go of a held card where it hangs, so it falls (X on the front card, and a completed drop). A card that
+    ///     hangs behind a wall or furniture is first brought in front of it.
     /// </summary>
     bool ReleaseCard(RigidBody3D card);
 

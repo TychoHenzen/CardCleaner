@@ -1,7 +1,7 @@
 // Runs the export check's rules on small fixtures, so it needs no dotnet publish, no Godot and no pck file.
 // Usage: node tools/export-check/export-check.test.mjs
 import assert from 'node:assert/strict';
-import { ALLOWED_ASSEMBLIES, checkPck, checkPublish, parsePckTable } from './export-check.mjs';
+import { ALLOWED_ASSEMBLIES, checkPck, checkPublish, checkRestoreFolders, parsePckTable } from './export-check.mjs';
 
 let cases = 0;
 function check(name, run) {
@@ -86,6 +86,19 @@ check('a folder whose name only starts like a skipped one is not a problem', () 
   assert.deepEqual(checkPck({ entries }), []);
 });
 
+
+check('export configurations that restore into a folder of their own pass', () => {
+  const folders = { Debug: 'obj/', Release: 'obj/', ExportDebug: 'obj/export/', ExportRelease: 'obj/export/' };
+  assert.deepEqual(checkRestoreFolders(folders), []);
+});
+
+check('an export configuration that restores where Debug and Release do is named', () => {
+  const folders = { Debug: 'obj/', Release: 'obj/', ExportDebug: 'obj/export/', ExportRelease: 'obj/' };
+  assert.deepEqual(checkRestoreFolders(folders), [
+    'ExportRelease restores into the folder of Debug: obj/',
+    'ExportRelease restores into the folder of Release: obj/',
+  ]);
+});
 
 check('the file table reader returns every path and size, whatever the padding', () => {
   const entries = [{ path: 'a.gd', size: 1 }, { path: 'dir/b.tscn', size: 22 }, { path: 'c/d/e.cs', size: 0 }];

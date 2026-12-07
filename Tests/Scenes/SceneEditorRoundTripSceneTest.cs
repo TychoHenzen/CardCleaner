@@ -22,6 +22,9 @@ public class SceneEditorRoundTripSceneTest
 {
     private const string ScenesRoot = "res://Scenes";
 
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
+
     [TestCase]
     public static void PackingAnySceneTheWayTheEditorDoesKeepsEveryStoredValue()
     {
@@ -42,7 +45,7 @@ public class SceneEditorRoundTripSceneTest
     internal static List<string> LostValues(string scenePath)
     {
         var file = GD.Load<PackedScene>(scenePath);
-        var original = file.Instantiate<Node>(PackedScene.GenEditState.Main);
+        var original = ShopSceneServices.Instantiate(file, PackedScene.GenEditState.Main);
         var packed = new PackedScene();
         var error = packed.Pack(original);
         if (error != Error.Ok)
