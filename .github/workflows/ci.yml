@@ -247,13 +247,17 @@ jobs:
 
   quality-guard:
     name: quality-guard
-    if: github.event_name == 'pull_request'
+    # quality-guard is a required check, and GitHub counts a job that its condition skipped as passing. So a
+    # hand-started run on a branch runs the gate too. On master it is skipped: master is never a pull request's head.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One gate run per pull request: a newer push cancels the older run, so an older run cannot overwrite the single
-    # quality gate comment with findings from a head that is no longer current.
+    # One gate run per pull request, and one per branch for hand-started runs: a newer run cancels the older one, so an
+    # older run cannot overwrite the single quality gate comment with findings from a head that is no longer current.
     concurrency:
-      group: quality-guard-${{ github.event.pull_request.number }}
+      group: quality-guard-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -281,6 +285,9 @@ jobs:
           node .github/quality-gate-local.test.mjs
           node .github/quality-gate-upstream.test.mjs
 
+      - name: Test what each kind of CI run does
+        run: node .github/ci-workflow.test.mjs
+
       # Every agent session loads CLAUDE.md, so it stays under 16 KB and feature notes go to docs/.
       - name: Check the CLAUDE.md size and its docs index
         run: node .github/claude-md-size.mjs
@@ -292,10 +299,19 @@ jobs:
       # The gate scans the whole checkout. Vendored addons and registered attributes come from the merge base's
       # .quality-guard.json; --exclude keeps the gate's own .dod-guard clone out of the scan.
       # Tighten later with --block-on=medium, or per rule with --rule-block-on=<rule>:medium.
+      # A hand-started run has no pull request, so its base is the branch head's merge base with master, which is the
+      # base a pull request into master gets.
+      - name: Find the merge base with master
+        id: merge_base
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          sha=$(git merge-base origin/master HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Block new findings in changed files
         run: >-
           node .dod-guard/packages/quality-guard/skills/quality-refactor/scripts/quality-pr-gate.mjs
-          --base=${{ github.event.pull_request.base.sha }} --exclude=/.dod-guard/
+          --base=${{ github.event.pull_request.base.sha || steps.merge_base.outputs.sha }} --exclude=/.dod-guard/
           --block-on=high
           --report=quality-gate-report.md --comment=quality-gate-comment.md
           --report-link=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -308,9 +324,10 @@ jobs:
           path: quality-gate-report.md
           if-no-files-found: ignore
 
-      # Best effort: a token that cannot comment (forks, Dependabot) only logs a warning.
+      # Best effort: a token that cannot comment (forks, Dependabot) only logs a warning. A hand-started run posts no
+      # comment, because the pull request run owns the one gate comment.
       - name: Update the quality gate comment
-        if: always() && hashFiles('quality-gate-comment.md') != ''
+        if: always() && github.event_name == 'pull_request' && hashFiles('quality-gate-comment.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
