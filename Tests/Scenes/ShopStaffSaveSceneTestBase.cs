@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Randomness;
@@ -103,24 +102,5 @@ public abstract class ShopStaffSaveSceneTestBase
         public LogCapture(ILog log) => ILog.Sink = log;
 
         public void Dispose() => ILog.Sink = _previous;
-    }
-
-    private protected sealed class RecordingLog : ILog
-    {
-        public List<string> Warnings { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message) => Warnings.Add(message);
-
-        public void LogError(string message)
-        {
-        }
-
-        public void LogError(string message, Exception exception)
-        {
-        }
     }
 }

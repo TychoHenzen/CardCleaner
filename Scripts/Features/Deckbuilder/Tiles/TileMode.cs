@@ -1,8 +1,7 @@
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 
 /// <summary>
-/// Determines the rendering and behavior mode for a tile definition.
-/// Controls which features (variations, auto-tiling, animation) are active.
+/// The kinds of tile the tile editor offers and saves as tileMode. Game code does not read the mode.
 /// </summary>
 public enum TileMode
 {
@@ -12,14 +11,12 @@ public enum TileMode
     PlainTile = 0,
 
     /// <summary>
-    /// Tile with visual variations selected randomly per placement.
-    /// Each tile instance can display a different variant.
+    /// Tile that lists visual variations with the per-instance mode. No map draws them.
     /// </summary>
     PerTileVariations = 1,
 
     /// <summary>
-    /// Tile with visual variations where one variant is selected at map generation.
-    /// All instances of this tile use the same variant throughout the map.
+    /// Tile that lists visual variations with the per-generation mode. No map draws them.
     /// </summary>
     PerMapVariations = 2,
 
@@ -30,8 +27,7 @@ public enum TileMode
     AutoTile = 3,
 
     /// <summary>
-    /// Combines auto-tiling with per-map variations.
-    /// One variation set is selected at generation, then auto-tiling applies within that set.
+    /// Auto-tile that also lists variations with the per-generation mode. No map draws the variations.
     /// </summary>
     PerMapVariationAutoTile = 4,
 

@@ -9,13 +9,14 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading.
 /// </summary>
 internal static class TilePropertyReader
 {
-    internal static TileCommonProperties ReadCommon(Dictionary<string, string> props)
+    internal static TileCommonProperties ReadCommon(Dictionary<string, string> props, string tileLabel)
     {
-        var passability = ParseHelpers.ParsePassability(ParseHelpers.GetString(props, "passability", "passable"));
+        var passability = ParseHelpers.ParsePassability(
+            ParseHelpers.GetStringOrNull(props, "passability"), tileLabel);
         return new TileCommonProperties
         {
             Passability = passability,
-            Layer = ParseHelpers.ParseLayer(ParseHelpers.GetString(props, "layer", "terrain")),
+            Layer = ParseHelpers.ParseLayer(ParseHelpers.GetStringOrNull(props, "layer"), tileLabel),
             Elevation = ParseHelpers.GetFloat(props, "elevation", 0f),
             IsTransparent = ParseHelpers.GetBool(props, "istransparent", passability == TilePassability.Passable),
             Dominance = ParseHelpers.GetInt(props, "dominance", 0),

@@ -850,8 +850,13 @@ if ($unknown.Count -gt 0) {
 # Daily suites are skipped by name on every attempt, so a resume that compacts to a folder still leaves them out.
 $skipped = @(if ($SkipDaily) { Get-DailySuites -RepositoryRoot $repositoryRoot -Suites $allSuites })
 $expected = if ($requested.Count -gt 0) { @($requested | Sort-Object -Unique) } else { @($allSuites | Where-Object { $skipped -notcontains $_ }) }
+# A run of the whole set says what it does with the Daily suites. A -Suite run names its own suites, so it says nothing.
 if ($SkipDaily) {
     Write-Host "Skipping $($skipped.Count) Daily suite(s): $($skipped -join ' ')"
+}
+elseif ($requested.Count -eq 0) {
+    $included = @(Get-DailySuites -RepositoryRoot $repositoryRoot -Suites $expected)
+    Write-Host "Including $($included.Count) Daily suite(s): $($included -join ' ')"
 }
 if ($expected.Count -eq 0) {
     throw 'GdUnit found no [TestSuite] files to run.'

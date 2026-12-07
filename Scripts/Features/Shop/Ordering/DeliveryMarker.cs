@@ -7,13 +7,8 @@ using CardCleaner.Scripts.Features.Shop.Furniture;
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
 /// <summary>
-///     A delivery area for a room with a ceiling. Each footprint shape of a delivered item takes the slot cells it
-///     covers from above, and a shape past the last row takes none. An item fits a slot when its shapes stay inside
-///     <see cref="FloorClearance" /> (when one is set) and overlap no shape of an item in the same height range. It
-///     goes on the first free ground slot it fits, otherwise on the lowest stack it fits that keeps it under
-///     <see cref="MaxStackHeight" /> and holds up its whole footprint, and is refused when there is none. The
-///     footprint is the solid shapes plus the triggers under a node in <see cref="FootprintGroup" />, less every
-///     shape under a node in <see cref="NoFootprintGroup" />; other triggers take no space.
+///     A delivery area of slot cells under a ceiling: an item goes on the first free ground cell it fits, else on the
+///     lowest stack that holds up its whole footprint, and never into a body already standing on the cells.
 /// </summary>
 public partial class DeliveryMarker : Marker3D
 {
@@ -39,6 +34,9 @@ public partial class DeliveryMarker : Marker3D
     // How far a stacked item may overhang its support, and how far a support's top may sit below the stack top, in
     // metres. Delivered bodies settle by a few millimetres, so equal items still stack on each other.
     private const float SupportTolerance = 0.05f;
+
+    // ASSUMPTION: no delivery area holds more shapes than this; the space query reports one hit per shape.
+    private const int MostAreaHits = 1024;
 
     /// <summary>Slot columns along X of a marker that sets no grid of its own.</summary>
     public const int DefaultColumns = 3;
@@ -114,27 +112,20 @@ public partial class DeliveryMarker : Marker3D
 
     /// <summary>
     ///     Where the next item should go: the first free ground slot <paramref name="item" /> fits on, otherwise the
-    ///     lowest stack it fits on under <see cref="MaxStackHeight" />. Null when no slot is left. Items that no longer
-    ///     touch any cell are forgotten, so only live occupants are ever retained.
+    ///     lowest stack it fits on under <see cref="MaxStackHeight" />. Null when no slot is left. The occupants are
+    ///     what this area delivered and every body standing on its cells (see <see cref="Occupants" />).
     /// </summary>
     /// <param name="slotCount">How many slots the area has.</param>
     /// <param name="slotOffset">Offset of a slot's centre from this marker.</param>
     /// <param name="cellSize">Width (X) and depth (Z) of one slot's cell.</param>
     /// <param name="item">
-    ///     The item about to be delivered, not yet placed in the world. Its origin is taken to be at its feet.
+    ///     The item to put on the area, its origin taken to be at its feet. It is not in the world yet, or lies below
+    ///     the cells (a fallen item), where the area's search for standing bodies does not reach it.
     /// </param>
     public Placement? FindPlacement(int slotCount, Func<int, Vector3> slotOffset, Vector2 cellSize, Node3D item)
     {
         var stackTop = new float[slotCount];
-        var occupants = new List<Occupant>();
-        foreach (var delivered in _delivered.ToArray())
-        {
-            if (Absorb(delivered, stackTop, slotOffset, cellSize) is { } occupant)
-                occupants.Add(occupant);
-            else
-                _delivered.Remove(delivered);
-        }
-
+        var occupants = Occupants(stackTop, slotOffset, cellSize);
         var local = LocalShapeBounds(item);
         var localBounds = Union(local);
         for (var slot = 0; slot < slotCount; slot++)
@@ -155,6 +146,70 @@ public partial class DeliveryMarker : Marker3D
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Every occupant of the cells, each raising <paramref name="stackTop" /> under it: the items this area
+    ///     delivered, less those that touch no cell any more, and every body standing on the cells.
+    /// </summary>
+    private List<Occupant> Occupants(float[] stackTop, Func<int, Vector3> slotOffset, Vector2 cellSize)
+    {
+        var occupants = new List<Occupant>();
+        var counted = new HashSet<Node3D>();
+        var standing = BodiesOn(stackTop.Length, slotOffset, cellSize);
+        foreach (var item in _delivered.ToArray().Concat(standing))
+        {
+            if (!counted.Add(item))
+                continue;
+            if (Absorb(item, stackTop, slotOffset, cellSize) is not { } occupant)
+            {
+                _delivered.Remove(item);
+                continue;
+            }
+
+            occupants.Add(occupant);
+        }
+
+        return occupants;
+    }
+
+    /// <summary>
+    ///     The bodies on the cells that something can move: an item (a RigidBody3D, frozen or not) or a character on
+    ///     a collision layer, such as the player. The room's static bodies never count.
+    /// </summary>
+    private Node3D[] BodiesOn(int slotCount, Func<int, Vector3> slotOffset, Vector2 cellSize)
+    {
+        // The space has no state before its first physics frame, and a marker outside the tree has no world.
+        var space = IsInsideTree() ? GetWorld3D().DirectSpaceState : null;
+        if (space == null)
+            return [];
+
+        var area = CellsBounds(slotCount, slotOffset, cellSize);
+        if (!area.HasVolume())
+            return [];
+
+        var query = new PhysicsShapeQueryParameters3D
+        {
+            Shape = new BoxShape3D { Size = area.Size },
+            Transform = new Transform3D(Basis.Identity, area.GetCenter()),
+            CollisionMask = uint.MaxValue,
+            CollideWithAreas = false,
+        };
+        return space.IntersectShape(query, MostAreaHits)
+            .Select(hit => hit["collider"].AsGodotObject())
+            .OfType<Node3D>()
+            .Where(body => body is RigidBody3D or CharacterBody3D)
+            .Distinct()
+            .ToArray();
+    }
+
+    /// <summary>The world box over every cell, from the marker's ground up to <see cref="MaxStackHeight" />.</summary>
+    private Aabb CellsBounds(int slotCount, Func<int, Vector3> slotOffset, Vector2 cellSize)
+    {
+        var size = new Vector3(cellSize.X, MaxStackHeight, cellSize.Y);
+        var corner = new Vector3(cellSize.X / 2f, 0f, cellSize.Y / 2f);
+        return Union(Enumerable.Range(0, slotCount)
+            .Select(slot => new Aabb(GlobalPosition + slotOffset(slot) - corner, size)));
     }
 
     /// <summary>
@@ -180,7 +235,10 @@ public partial class DeliveryMarker : Marker3D
         && shape.Position.Z >= support.Position.Z - SupportTolerance
         && shape.End.Z <= support.End.Z + SupportTolerance;
 
-    /// <summary>Starts treating <paramref name="item" /> as an occupant of this area.</summary>
+    /// <summary>
+    ///     Counts <paramref name="item" /> as an occupant at once: the physics space may not report a body added in
+    ///     this frame yet, and never reports an item without a body.
+    /// </summary>
     public void Track(Node3D item) => _delivered.Add(item);
 
     /// <summary>
