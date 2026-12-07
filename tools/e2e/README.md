@@ -58,7 +58,8 @@ absolute path needs `MSYS_NO_PATHCONV=1` in front of the command.
 
 Motion goes through the player's real controls, so it tests them: `look` sends relative mouse motion and learns the
 degrees-per-pixel gain from how far the camera actually turned; `walk_to` takes a path from the navigation map, holds
-`ui_up` and steers with mouse motion, and fails with `blocked at ...` when the player makes no progress for 2.5 s;
+`ui_up` and steers with mouse motion, and fails with `blocked at ...` when the player makes no progress for 2.5 s, or
+with `the player was moved from ...` when the player controller resets the player (a slow frame never causes that);
 `use` walks within `distance`, aims at the node and clicks, as the interact input does. Yaw 0 looks along -Z and
 positive yaw turns left; pitch is positive up.
 

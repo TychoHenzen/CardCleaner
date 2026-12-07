@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Tests.TestUtilities;
 using Saveable;
 
 namespace CardCleaner.Tests.Features.Shop.Staff;
@@ -81,24 +81,5 @@ public class StaffServiceSaveTest : StaffServiceTestBase
         }
 
         return log.Warnings.Count;
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Warnings { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message) => Warnings.Add(message);
-
-        public void LogError(string message)
-        {
-        }
-
-        public void LogError(string message, Exception exception)
-        {
-        }
     }
 }

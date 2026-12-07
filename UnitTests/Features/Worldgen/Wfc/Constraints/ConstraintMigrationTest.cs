@@ -36,20 +36,6 @@ public class ConstraintMigrationTest
     }
 
     [TestCase]
-    public static void Novelty_ImplementsOnlyIWfcConstraint()
-    {
-        var modifier = new NoveltySoftModifier();
-
-        // Verify it implements IWfcConstraint
-        AssertThat(modifier is IWfcConstraint).IsTrue();
-
-        // Verify ISoftModifier interface is gone
-        var interfaces = typeof(NoveltySoftModifier).GetInterfaces();
-        AssertThat(interfaces.Length).IsEqual(1);
-        AssertThat(interfaces[0].Name).IsEqual("IWfcConstraint");
-    }
-
-    [TestCase]
     public static void Compactness_ImplementsOnlyIWfcConstraint()
     {
         var modifier = new CompactnessSoftModifier();

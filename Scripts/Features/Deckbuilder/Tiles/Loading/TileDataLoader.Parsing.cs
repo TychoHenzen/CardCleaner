@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
-using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.TilesetLoading;
 using Godot;
 
@@ -99,16 +98,17 @@ public static partial class TileDataLoader
     {
         var formatName = NormalizeAutoTileFormatName(data.AutoTileFormat);
         var shape = TileShapeFacts.Resolve(formatName);
+        var tileLabel = $"'{data.Id}'";
 
         return new TileDefinition(
             data.Id!,
             data.Name!,
-            ParsePassability(data.Passability),
+            ParseHelpers.ParsePassability(data.Passability, tileLabel),
             GetVector2OrDefault(data.AtlasCoords, Vector2I.Zero),
             new TileDefinitionOptions
             {
                 SourceId = GetValueOrDefault(data.SourceId, 4),
-                Layer = ParseLayer(data.Layer),
+                Layer = ParseHelpers.ParseLayer(data.Layer, tileLabel),
                 Elevation = GetValueOrDefault(data.Elevation, 0f),
                 IsTransparent = data.IsTransparent,
                 AllowedBiomes = ParseBiomes(data.Biomes),
@@ -178,29 +178,6 @@ public static partial class TileDataLoader
         }
 
         return new TileAnimation(frames, data.FrameDuration);
-    }
-
-    private static TilePassability ParsePassability(string? value)
-    {
-        return value?.ToLowerInvariant() switch
-        {
-            "passable" => TilePassability.Passable,
-            "solid" => TilePassability.Solid,
-            "partially_passable" => TilePassability.PartiallyPassable,
-            _ => TilePassability.Passable
-        };
-    }
-
-    private static TileLayer ParseLayer(string? value)
-    {
-        return value?.ToLowerInvariant() switch
-        {
-            "terrain" => TileLayer.Terrain,
-            "decoration" => TileLayer.Decoration,
-            "structure" => TileLayer.Structure,
-            "effects" => TileLayer.Effects,
-            _ => TileLayer.Terrain
-        };
     }
 
     private static HashSet<string>? ParseBiomes(List<string>? biomes)

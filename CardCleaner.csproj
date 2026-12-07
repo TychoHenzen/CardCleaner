@@ -37,11 +37,9 @@
         <None Remove="UnitTests/**" />
         <InternalsVisibleTo Include="CardCleaner.UnitTests" />
     </ItemGroup>
-    <PropertyGroup>
-        <!-- Godot builds an export in the ExportDebug or ExportRelease configuration. Everything an editor, gdUnit or CI build
-             uses (Debug, Release) keeps the tests and their packages. tools/export-check checks the result. -->
-        <ExportBuild Condition="'$(Configuration)' == 'ExportDebug' Or '$(Configuration)' == 'ExportRelease'">true</ExportBuild>
-    </PropertyGroup>
+    <!-- Directory.Build.props sets ExportBuild for the configurations Godot builds an export in. Everything an editor,
+         gdUnit or CI build uses (Debug, Release) keeps the tests and their packages. tools/export-check checks the
+         result. -->
     <ItemGroup Condition="'$(ExportBuild)' == 'true'">
         <Compile Remove="Tests/**" />
         <Compile Remove="addons/gdUnit4/**" />

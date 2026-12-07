@@ -18,6 +18,9 @@ public class NoFloatingTextSceneTest
     private const string ScenesRoot = "res://Scenes";
     private const string DebugScenes = "res://Scenes/Debug/";
 
+    [AfterTest]
+    public static void Teardown() => TestServices.Reset();
+
     [TestCase]
     public static void NoShippedSceneHoldsALabelThatFacesTheCamera()
     {
@@ -50,7 +53,7 @@ public class NoFloatingTextSceneTest
         var found = new List<string>();
         foreach (var scenePath in scenes)
         {
-            var root = GD.Load<PackedScene>(scenePath).Instantiate<Node>();
+            var root = ShopSceneServices.Instantiate(GD.Load<PackedScene>(scenePath));
             found.AddRange(probe(root).Select(item => $"{scenePath}: {item}"));
             root.Free();
         }
