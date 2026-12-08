@@ -27,7 +27,7 @@ public class SignatureCardHelperTest
     // One pure element: Uncommon.
     [TestCase(new[] { 0.9f, 0f, 0f, 0f, 0f, 0f, 0f, 0f }, CardRarity.Uncommon)]
     [TestCase(new[] { 0.5f, 0.5f, 0.5f, -0.95f, 0.5f, 0.5f, 0.5f, 0.5f }, CardRarity.Uncommon)]
-    // Two: Rare (the spec's scenario).
+    // Two: Rare.
     [TestCase(new[] { 0.95f, -0.92f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f }, CardRarity.Rare)]
     // Three: Epic.
     [TestCase(new[] { 1f, 1f, -1f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f }, CardRarity.Epic)]

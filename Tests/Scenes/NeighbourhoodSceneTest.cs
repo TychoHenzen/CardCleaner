@@ -55,7 +55,7 @@ public class NeighbourhoodSceneTest
             .IsGreaterEqual(4);
     }
 
-    // Acceptance row AC-1: the street lies beyond the storefront (larger z), with the kerb between the shop
+    // The street lies beyond the storefront (larger z), with the kerb between the shop
     // and the road, the far sidewalk past the road and the facades past the sidewalk, across from the shop.
     [TestCase]
     public void StreetRunsAcrossTheRoadInFrontOfTheStorefront()

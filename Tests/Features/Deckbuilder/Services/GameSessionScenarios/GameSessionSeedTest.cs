@@ -14,7 +14,7 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Services.GameSessionScenarios;
 [RequireGodotRuntime]
 public class GameSessionSeedTest : GameSessionServiceTestBase
 {
-    // ======== Deterministic RNG Seeding Tests (Phase 1.1) ========
+    // ======== Deterministic RNG Seeding Tests ========
 
     [TestCase]
     public static void ComputeSeedFromCards_SameCards_ReturnsSameSeed()
