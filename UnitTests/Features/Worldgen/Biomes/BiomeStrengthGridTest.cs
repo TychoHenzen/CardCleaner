@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Diagnostics;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Worldgen;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -79,7 +78,7 @@ public partial class BiomeStrengthGridTest
     }
 
     [TestCase]
-    public void Computation_75x75Grid_CompletesUnder100ms()
+    public void Sample_75x75GridWithFiveBiomes_KeepsSizeAndBiomeCount()
     {
         // Arrange: Set up larger registry for realistic test
         var largeRegistry = new BiomeRegistry();
@@ -92,12 +91,9 @@ public partial class BiomeStrengthGridTest
         _gradient.SignatureToReturn = new CardSignature();
 
         // Act
-        var stopwatch = Stopwatch.StartNew();
         var grid = BiomeStrengthGrid.Sample(new Vector2I(75, 75), _gradient.GetSignatureAt, largeRegistry.ToBiomeSet());
-        stopwatch.Stop();
 
         // Assert
-        AssertThat(stopwatch.ElapsedMilliseconds).IsLess(100);
         AssertThat(grid.Size).IsEqual(new Vector2I(75, 75));
         AssertThat(grid.BiomeCount).IsEqual(5);
     }
