@@ -148,23 +148,17 @@ public class FurnitureSlotSaveSceneTest
     public async Task AnUnreadableFurnitureListSurvivesTheNextAutosave()
     {
         var damaged = SaveWithAnUnreadableFurnitureList();
+        // The teardown clears the sink again.
         var sink = new RecordingLog();
-        var previous = ILog.Sink;
         ILog.Sink = sink;
-        try
-        {
-            _saves.LoadGame();
-            await NextAutosave();
 
-            AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
-            AssertBool(sink.Errors.Any(error => error.Contains("Furniture save is unreadable"))).IsTrue();
-            AssertBool(sink.Warnings.Any(warning => warning.Contains("was not saved"))).IsTrue();
-            AssertBool(_saves.ManualSave()).IsFalse();
-        }
-        finally
-        {
-            ILog.Sink = previous;
-        }
+        _saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(sink.Errors.Any(error => error.Contains("Furniture save is unreadable"))).IsTrue();
+        AssertBool(sink.Warnings.Any(warning => warning.Contains("was not saved"))).IsTrue();
+        AssertBool(_saves.ManualSave()).IsFalse();
     }
 
     [TestCase]

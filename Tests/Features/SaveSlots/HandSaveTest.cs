@@ -180,6 +180,20 @@ public class HandSaveTest
     public static async Task AHandItemThatCannotBeBuiltIsLoggedAndTheRestComeBack()
     {
         using var rig = new Rig("UnbuildableHandItemWorld");
+        // Disposing the rig clears the sink again.
+        var sink = new RecordingLog();
+        ILog.Sink = sink;
+
+        rig.Scene.Service!.Load(SaveHoldingAnUnbuildableItemThenACard());
+        await SaveWorld.TwoFrames();
+
+        AssertThat(rig.Hand.Items.Count).IsEqual(1);
+        AssertBool(rig.Hand.Items[0] is CardController).IsTrue();
+        AssertBool(sink.Errors.Any(error => error.Contains("item 0 could not be built"))).IsTrue();
+    }
+
+    private static NodeSave SaveHoldingAnUnbuildableItemThenACard()
+    {
         var unbuildable = new Dictionary<string, object>
         {
             ["Container"] = new Dictionary<string, object>
@@ -198,22 +212,7 @@ public class HandSaveTest
             ["Front"] = 1,
             ["Items"] = new List<object> { unbuildable, card },
         });
-        var sink = new RecordingLog();
-        var previous = ILog.Sink;
-        ILog.Sink = sink;
-        try
-        {
-            rig.Scene.Service!.Load(save);
-            await SaveWorld.TwoFrames();
-
-            AssertThat(rig.Hand.Items.Count).IsEqual(1);
-            AssertBool(rig.Hand.Items[0] is CardController).IsTrue();
-            AssertBool(sink.Errors.Any(error => error.Contains("item 0 could not be built"))).IsTrue();
-        }
-        finally
-        {
-            ILog.Sink = previous;
-        }
+        return save;
     }
 
     [TestCase]

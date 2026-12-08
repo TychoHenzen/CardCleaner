@@ -10,8 +10,7 @@ namespace CardCleaner.Scripts.Features.Shop.Furniture;
 /// <summary>
 ///     The load half of <see cref="FurnitureSaveService" />: makes the furniture match the records. A load keeps each
 ///     standing piece whose record has its name and item and puts it at the saved pose, so its price tags and stock
-///     load onto the same nodes, and frees every piece no record keeps. Boxes are always replaced. A list that cannot
-///     be read throws before any piece or box is touched, which fails the load.
+///     load onto the same nodes, and frees every piece no record keeps. Boxes are always replaced.
 /// </summary>
 public partial class FurnitureSaveService
 {

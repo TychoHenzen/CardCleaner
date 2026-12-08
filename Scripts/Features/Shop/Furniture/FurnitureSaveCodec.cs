@@ -25,11 +25,13 @@ public static class FurnitureSaveCodec
         var records = new List<FurnitureRecord>();
         for (var index = 0; index < entries.Count; index++)
         {
-            var record = TryRead(entries[index], serializer);
-            if (record == null)
-                ILog.Error($"Furniture record {index} is unreadable; skipped");
-            else
+            if (TryRead(entries[index], serializer) is { } record)
+            {
                 records.Add(record);
+                continue;
+            }
+
+            ILog.Error($"Furniture record {index} is unreadable; skipped");
         }
 
         return records;

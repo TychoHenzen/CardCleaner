@@ -62,6 +62,19 @@ public class GameSaveServiceLoadTest
             { AutoLoadOnStart = false });
         AddNode(scene.World, autoFree: false);
         scene.Enter();
+        // Disposing the world clears the sink again.
+        var sink = new RecordingLog();
+        ILog.Sink = sink;
+
+        service.Load(SaveWithOneReadableCardAmongBadEntries());
+        await SaveWorld.TwoFrames();
+
+        AssertThat(scene.Spawner.Spawned).HasSize(1);
+        AssertThat(sink.Errors.Count).IsEqual(2);
+    }
+
+    private static NodeSave SaveWithOneReadableCardAmongBadEntries()
+    {
         var save = new NodeSave();
         save.SetOrAddProperty("cards", new List<object>
         {
@@ -72,21 +85,7 @@ public class GameSaveServiceLoadTest
                 ["position"] = new Vector3(1f, 2f, 3f), ["rotation"] = Vector3.Zero, ["parentPath"] = "",
             },
         });
-        var sink = new RecordingLog();
-        var previous = ILog.Sink;
-        ILog.Sink = sink;
-        try
-        {
-            service.Load(save);
-            await SaveWorld.TwoFrames();
-
-            AssertThat(scene.Spawner.Spawned).HasSize(1);
-            AssertThat(sink.Errors.Count).IsEqual(2);
-        }
-        finally
-        {
-            ILog.Sink = previous;
-        }
+        return save;
     }
 
     [TestCase]
