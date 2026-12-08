@@ -196,6 +196,9 @@ jobs:
       - name: Run the export check fixture
         run: node tools/export-check/export-check.test.mjs
 
+      - name: Run the model .psd strip fixture
+        run: node tools/strip-psd/strip-psd.test.mjs
+
   dependency-audit:
     name: NuGet vulnerability check
     runs-on: windows-latest

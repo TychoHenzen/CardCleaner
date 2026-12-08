@@ -36,6 +36,7 @@ warnings, so `-warnaserror` passes it.
   - `node tools/asset-manager/sync.test.mjs` runs the Asset Manager sync fixture.
   - `node tools/e2e/e2e.test.mjs` runs the e2e session prune fixture.
   - `node tools/export-check/export-check.test.mjs` runs the export check fixture.
+  - `node tools/strip-psd/strip-psd.test.mjs` runs the fixture of the tool that strips `.psd` names from models.
 - `NuGet vulnerability check`:
   - Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
 - `GitHub Actions lint`:
