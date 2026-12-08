@@ -200,8 +200,6 @@ var selectedBiome = biomes
 - `AutoTileFormatDefinition.cs` - Complete format specification with allowed bitmasks and variant mappings
 - `AutoTileFormatRegistry.cs` - Thread-safe registry for format definitions
 - `BuiltInAutoTileFormats.cs` - Factory methods for Corner16, Edge16, Blob47
-- `NeighborBitmaskCorner.cs` - 4-bit corner bitmask utility (NE=1, SE=2, SW=4, NW=8)
-- `NeighborBitmask.cs` - 4-bit edge bitmask utility (N=1, E=2, S=4, W=8)
 - `NeighborBitmask8.cs` - 8-bit blob bitmask utility for Blob47 format
 - `DualGridAutoTile.cs` - Dual-grid technique for terrain transitions
 
@@ -778,11 +776,8 @@ Scripts/Features/Worldgen/
 |   |-- CompiledTransitionResolver.cs
 |   |-- DualGridAutoTile.cs          # Dual-grid visual tile computation
 |   |-- ITransitionResolver.cs
-|   |-- Neighbor4.cs
 |   |-- Neighbor8.cs
-|   |-- NeighborBitmask.cs           # Edge16 (NESW cardinal)
 |   |-- NeighborBitmask8.cs          # Blob47 (8-direction)
-|   |-- NeighborBitmaskCorner.cs     # Corner16 (diagonal)
 |   |-- NeighborCorner.cs
 |   |-- TileAutoTileFormats.cs
 |   |-- TransitionResolvers.cs

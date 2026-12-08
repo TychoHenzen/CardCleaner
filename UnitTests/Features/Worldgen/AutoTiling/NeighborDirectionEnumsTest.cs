@@ -3,7 +3,7 @@ using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 namespace CardCleaner.Tests.Features.Worldgen.AutoTiling;
 
 /// <summary>
-/// The Neighbor8, NeighborCorner and Neighbor4 flags enums carry the same bit values as the constants they replace.
+/// The Neighbor8 and NeighborCorner flags enums carry the same bit values as the constants they replace.
 /// </summary>
 [TestSuite]
 public class NeighborDirectionEnumsTest
@@ -22,8 +22,6 @@ public class NeighborDirectionEnumsTest
         AssertThat((int)Neighbor8.AllEdges).IsEqual(85);
         AssertThat((int)Neighbor8.AllCorners).IsEqual(170);
         AssertThat((int)Neighbor8.All).IsEqual(255);
-        AssertThat((int)Neighbor8.All).IsEqual(255);
-        AssertThat((int)Neighbor8.AllEdges).IsEqual(85);
     }
 
     [TestCase]
@@ -33,16 +31,5 @@ public class NeighborDirectionEnumsTest
         AssertThat((int)NeighborCorner.SouthEast).IsEqual(2);
         AssertThat((int)NeighborCorner.SouthWest).IsEqual(4);
         AssertThat((int)NeighborCorner.NorthWest).IsEqual(8);
-        AssertThat((int)NeighborCorner.NorthWest).IsEqual(8);
-    }
-
-    [TestCase]
-    public static void Neighbor4_ValuesEqualTheConstantsTheyReplace()
-    {
-        AssertThat((int)Neighbor4.North).IsEqual(1);
-        AssertThat((int)Neighbor4.East).IsEqual(2);
-        AssertThat((int)Neighbor4.South).IsEqual(4);
-        AssertThat((int)Neighbor4.West).IsEqual(8);
-        AssertThat((int)Neighbor4.West).IsEqual(8);
     }
 }
