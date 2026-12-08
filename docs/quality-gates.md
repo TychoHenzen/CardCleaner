@@ -40,10 +40,12 @@ warnings, so `-warnaserror` passes it.
   - Audit the complete dependency graph with `dotnet list CardCleaner.csproj package --vulnerable --include-transitive`.
 - `GitHub Actions lint`:
   - Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
-- `quality-guard` (pull requests only):
+- `quality-guard` (pull requests, and hand-started runs on a branch other than `master`):
   - Run the gate on the committed head with `node .github/quality-gate-local.mjs` (see Quality Gate below).
   - Test the local gate script with `node .github/quality-gate-local.test.mjs` and
     `node .github/quality-gate-upstream.test.mjs`.
+  - Test what each kind of CI run does with `node .github/ci-workflow.test.mjs`. It reads `ci.yml` and checks which
+    runs take this job, the commit the gate compares with, which run comments and which runs skip the Daily suites.
   - Check the size of `CLAUDE.md` and its docs index with `node .github/claude-md-size.mjs`.
   - Test the pinned scanner with
     `node .github/quality-guard-godot.test.mjs --scanner-root=<clone>/packages/quality-guard/skills/quality-refactor/scripts`,
@@ -63,6 +65,14 @@ that was already in those files, so medium cleanups count toward the quota. Ever
 `quality-gate-report` artifact, linked from the pull request's single quality gate comment, so none of them needs an
 individual fix. Tighten the policy with the flags on the gate step (`--block-on=medium`,
 `--rule-block-on=<rule>:<severity>`, `--fix-medium-high`, `--fix-low`).
+
+A hand-started run on a branch (`gh workflow run ci.yml --ref <branch>`) runs `quality-guard` against `master`: the
+gate compares the branch head with its merge base with `master`, fails on the same findings as on a pull request,
+uploads the `quality-gate-report` artifact and posts no pull request comment. It runs because GitHub counts a job that
+its condition skipped as a passing required check. The run takes the branch's own `ci.yml` and scans the branch head,
+not its merge with `master`, so while the branch does not contain `master` its verdict can differ from the pull request
+run's. On `master` the job is skipped, as it is on push and daily runs, because `master` is never the head of a pull
+request into `master`.
 
 `.quality-guard.json` holds the scan settings (excluded paths and registered attributes), and the gate reads it from
 the merge base, so a pull request cannot loosen those settings by editing that file. `excludePaths` keeps copied code
