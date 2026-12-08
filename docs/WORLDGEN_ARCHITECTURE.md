@@ -204,7 +204,6 @@ var selectedBiome = biomes
 - `NeighborBitmask.cs` - 4-bit edge bitmask utility (N=1, E=2, S=4, W=8)
 - `NeighborBitmask8.cs` - 8-bit blob bitmask utility for Blob47 format
 - `DualGridAutoTile.cs` - Dual-grid technique for terrain transitions
-- `AutoTileHelper.cs` - Convenience methods for auto-tile coordinate lookup
 
 #### Flexible Auto-Tile Format System
 
@@ -772,7 +771,6 @@ Scripts/Features/Worldgen/
 |-- AutoTiling/
 |   |-- AutoTileFormatDefinition.cs  # Complete format specification
 |   |-- AutoTileFormatRegistry.cs    # Thread-safe format registry
-|   |-- AutoTileHelper.cs
 |   |-- BitmaskConsistencyValidator.cs # Validates dual-grid bitmask agreement
 |   |-- BitmaskType.cs               # Enum: Corner4, Edge4, Full8
 |   |-- BuiltInAutoTileFormats.cs    # Factory for Corner16, Edge16, Blob47

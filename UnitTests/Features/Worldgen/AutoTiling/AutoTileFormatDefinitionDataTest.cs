@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using CardCleaner.Scripts.Core.Enumeration;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
@@ -33,20 +31,6 @@ public class AutoTileFormatDefinitionDataTest
         AssertBool(baseline.Equals(otherName)).IsFalse();
         AssertBool(baseline.Equals(otherBitmasks)).IsFalse();
         AssertBool(baseline.Equals(otherVariant)).IsFalse();
-    }
-
-    [TestCase]
-    public void ATileWithoutAFormatIsComputedAsCorner4()
-    {
-        var tile = new TileDefinition("grass", "grass", TilePassability.Passable, new Vector2I(0, 0));
-        var position = new Vector2I(5, 5);
-        var sameTerrain = new HashSet<Vector2I> { new(5, 4), new(6, 5) };
-
-        var viaHelper = AutoTileHelper.ComputeBitmask(
-            position, tile, p => sameTerrain.Contains(p) ? "grass" : null);
-        var viaCorner4 = NeighborBitmaskCorner.Compute(position, sameTerrain.Contains);
-
-        AssertInt(viaHelper).IsEqual(viaCorner4);
     }
 
     private static Dictionary<int, VariantDefinition> Variants(Vector2I third) => new()
