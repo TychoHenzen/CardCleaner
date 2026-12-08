@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Scenes;
@@ -23,7 +24,7 @@ public abstract class ShopSceneContractTestBase
     public async Task Setup()
     {
         _packed = GD.Load<PackedScene>(ShopSceneProbe.ScenePath);
-        _shop = _packed.Instantiate<Node3D>();
+        _shop = (Node3D)ShopSceneServices.Instantiate(_packed);
 
         // The walk checks sweep the player capsule through the level, so the live body must not be in the way.
         var player = ShopScenePlayer.Sideline(_shop);
@@ -33,6 +34,10 @@ public abstract class ShopSceneContractTestBase
         await ISceneRunner.SyncPhysicsFrame;
         await ISceneRunner.SyncPhysicsFrame;
     }
+
+    // An instance hook, as every other abstract test base declares its own, so the derived suites inherit it.
+    [AfterTest]
+    public void Teardown() => TestServices.Reset();
 
     private protected Vector3 MarkerPosition(string marker) =>
         _shop.GetNode<Marker3D>($"World/Markers/{marker}").GlobalPosition;

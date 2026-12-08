@@ -133,15 +133,16 @@ jobs:
           }
           Write-Host "Latest daily GdUnit run passed: $($latest.id)"
 
+      # Every suite, Daily ones included, runs on the schedule, on a dispatch with full=true and on a pull request while
+      # DAILY_RED is true; every other run skips the Daily suites. GitHub prints a step's script at the top of its log
+      # with the expressions filled in, so an expression picks the skip switch: the log names one command, with the
+      # switch only on a run that skips. A branch inside the script, or the switch's name in a script comment, would
+      # print it on every run.
       - name: Run GdUnit tests
         shell: pwsh
-        run: |
-          if ('${{ github.event_name }}' -eq 'schedule' -or '${{ inputs.full }}' -eq 'true' -or $env:DAILY_RED -eq 'true') {
-            ./Scripts/ci/Run-GdUnit.ps1 -GodotBinary $env:GODOT_BIN
-          }
-          else {
-            ./Scripts/ci/Run-GdUnit.ps1 -GodotBinary $env:GODOT_BIN -SkipDaily
-          }
+        run: >-
+          ./Scripts/ci/Run-GdUnit.ps1 -GodotBinary $env:GODOT_BIN
+          ${{ !(github.event_name == 'schedule' || inputs.full || env.DAILY_RED == 'true') && '-SkipDaily' || '' }}
 
       - name: Show the dependency gate report
         # DependencyGateTest prints its report to Godot's stdout, which Run-GdUnit.ps1 keeps in reports/ci. Echo it so
@@ -195,6 +196,9 @@ jobs:
       - name: Run the export check fixture
         run: node tools/export-check/export-check.test.mjs
 
+      - name: Run the model .psd strip fixture
+        run: node tools/strip-psd/strip-psd.test.mjs
+
   dependency-audit:
     name: NuGet vulnerability check
     runs-on: windows-latest
@@ -236,23 +240,29 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The repository has no go.mod, so setup-go's default cache has nothing to key on and warns on every run.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.25.0
+          cache: false
 
       - name: Run actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   quality-guard:
     name: quality-guard
-    if: github.event_name == 'pull_request'
+    # quality-guard is a required check, and GitHub counts a job that its condition skipped as passing. So a
+    # hand-started run on a branch runs the gate too. On master it is skipped: master is never a pull request's head.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One gate run per pull request: a newer push cancels the older run, so an older run cannot overwrite the single
-    # quality gate comment with findings from a head that is no longer current.
+    # One gate run per pull request, and one per branch for hand-started runs: a newer run cancels the older one, so an
+    # older run cannot overwrite the single quality gate comment with findings from a head that is no longer current.
     concurrency:
-      group: quality-guard-${{ github.event.pull_request.number }}
+      group: quality-guard-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -276,7 +286,12 @@ jobs:
         run: node .github/quality-guard-godot.test.mjs --scanner-root=.dod-guard/packages/quality-guard/skills/quality-refactor/scripts
 
       - name: Test the local quality gate script
-        run: node .github/quality-gate-local.test.mjs
+        run: |
+          node .github/quality-gate-local.test.mjs
+          node .github/quality-gate-upstream.test.mjs
+
+      - name: Test what each kind of CI run does
+        run: node .github/ci-workflow.test.mjs
 
       # Every agent session loads CLAUDE.md, so it stays under 16 KB and feature notes go to docs/.
       - name: Check the CLAUDE.md size and its docs index
@@ -289,10 +304,19 @@ jobs:
       # The gate scans the whole checkout. Vendored addons and registered attributes come from the merge base's
       # .quality-guard.json; --exclude keeps the gate's own .dod-guard clone out of the scan.
       # Tighten later with --block-on=medium, or per rule with --rule-block-on=<rule>:medium.
+      # A hand-started run has no pull request, so its base is the branch head's merge base with master, which is the
+      # base a pull request into master gets.
+      - name: Find the merge base with master
+        id: merge_base
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          sha=$(git merge-base origin/master HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Block new findings in changed files
         run: >-
           node .dod-guard/packages/quality-guard/skills/quality-refactor/scripts/quality-pr-gate.mjs
-          --base=${{ github.event.pull_request.base.sha }} --exclude=/.dod-guard/
+          --base=${{ github.event.pull_request.base.sha || steps.merge_base.outputs.sha }} --exclude=/.dod-guard/
           --block-on=high
           --report=quality-gate-report.md --comment=quality-gate-comment.md
           --report-link=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -305,9 +329,10 @@ jobs:
           path: quality-gate-report.md
           if-no-files-found: ignore
 
-      # Best effort: a token that cannot comment (forks, Dependabot) only logs a warning.
+      # Best effort: a token that cannot comment (forks, Dependabot) only logs a warning. A hand-started run posts no
+      # comment, because the pull request run owns the one gate comment.
       - name: Update the quality gate comment
-        if: always() && hashFiles('quality-gate-comment.md') != ''
+        if: always() && github.event_name == 'pull_request' && hashFiles('quality-gate-comment.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-

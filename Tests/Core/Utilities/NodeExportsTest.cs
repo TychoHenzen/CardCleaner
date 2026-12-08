@@ -1,7 +1,7 @@
-using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Core.Utilities;
@@ -54,22 +54,5 @@ public class NodeExportsTest
             ILog.Sink = previous;
             target.Free();
         }
-    }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Errors { get; } = new();
-
-        public void LogMessage(string message)
-        {
-        }
-
-        public void LogWarning(string message)
-        {
-        }
-
-        public void LogError(string message) => Errors.Add(message);
-
-        public void LogError(string message, Exception exception) => Errors.Add(message);
     }
 }

@@ -34,6 +34,16 @@ single `await ISceneRunner.SyncPhysicsFrame;` or `SyncProcessFrame` in a test bo
 frame (`PlayerWalker.WalkTo` steers the body and tracks its height), and a loop bounded by its own wall-clock budget or
 whose counter a failure message reads.
 
+**RecordingLog** (`Tests/TestUtilities/RecordingLog.cs`). A suite that checks a log line, in either tier, sets
+`ILog.Sink` to a `RecordingLog`, reads its `Calls`, `Warnings` or `Errors`, and restores the old sink itself. A suite
+writes a log double of its own only when this one cannot serve it, and its comment says why.
+
+**Shop scene services.** A suite that builds the shop scene and has no services of its own to hand over instantiates it
+with `ShopSceneServices.Instantiate` (`Tests/Scenes/ShopSceneServices.cs`) and calls `TestServices.Reset` after the
+test. It empties the container and registers what that shop instance owns, so the suite resolves and logs the same
+whichever suite ran before it (`ShopSceneServicesTest`). A suite that walks every shipped scene instantiates each one
+through the overload that takes the packed scene. A suite or rig that registers its own set keeps doing so.
+
 ## gdUnit Report Folders
 
 The vendored gdUnit4 is 6.2.3, which cleans a relative `-rd` report folder correctly: `GdUnitFileAccess.delete_directory`
@@ -77,6 +87,12 @@ CI scope: pull requests and pushes to `master` run the unit tier and the pull-re
 runs on the daily schedule, on a pull request while the latest daily run is red (see Test tiers in CLAUDE.md), and on a manual
 dispatch with `full=true`. A green pull request therefore does not prove the Daily suites; dispatch `full=true` on the
 branch (or tag) whose head needs them, e.g. `gh workflow run ci.yml --ref <branch> -f full=true`.
+
+The log of the `Run GdUnit tests` step tells which kind of run it was. GitHub prints a step's script at the top of its
+log with the `${{ }}` expressions filled in, so an expression picks the runner's skip switch: the script names one
+command, with `-SkipDaily` only on a run that skips the Daily suites. Do not turn it back into a branch inside the
+script, or name the switch in a script comment, because the log would then show the switch on every run. Further down,
+the runner's `Including` or `Skipping` line names the Daily suites (see The gdUnit Runner below).
 
 The Godot download in CI goes through `Scripts/ci/Install-Godot.ps1`. It retries a failed download or unzip (an HTTP 5xx such
 as the 504 that failed the 2026-11-08 weekly run, a connection error, a truncated archive) for 3 attempts in all, waiting 15 s
@@ -122,12 +138,22 @@ to `reports/ci/interruptions.txt` (a marker left by an earlier run is removed at
 as the `gdunit-reports` artifact on failure, on the
 daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside a run that resumed to green keeps its
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
-worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, interruption-marker,
-report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt and on a resume),
-the build, import and suite time lines, and the import skip
+worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
+interruption-marker, report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt
+and on a resume), the `Including` line (and its absence on `-SkipDaily` and `-Suite` runs), the build, import and suite
+time lines, and the import skip
 (an unchanged project, `-ForceImport`, a missing `.godot/imported`, an edited `.cs`, a new script, a changed resource
 and a failed import). It also checks that the suite-detection and Daily patterns in `Run-GdUnit.ps1` match the ones in
 `TestSuiteNamingTest.cs`.
+
+**Orphan nodes fail the run.** gdUnit counts the nodes a test left outside the tree the moment the test returns. The
+run fails when gdUnit exits with 101 after a green report, when any attempt prints an orphan report (an interrupted
+one included, even before the suite's `Statistics:` line), or when the `Statistics:` line of any finished suite,
+resumed attempts included, counts one. Before it fails, the runner prints `ORPHANS <suite> > <test>: <n> node(s)` for
+each report, or `ORPHANS <suite>: <n> node(s)` for one from a suite-level hook such as `[Before]`, and
+`ORPHANS <suite>: <n> node(s) in the whole suite` for each leaking suite. A test whose action takes a node out of the
+tree and queues it for freeing therefore awaits `BoundedWait.ForQueuedFrees()` as its last line; an `[AfterTest]` hook
+runs too late.
 
 **The import skip.** Before the tests, `Run-GdUnit.ps1` runs Godot's editor import (`--headless --editor
 --recovery-mode --import`), which cost 16 to 24 s of every local run even when nothing had changed. It now runs only
@@ -144,7 +170,17 @@ its atlas there and fails when the committed atlas in `Data/CompiledAtlas` is re
 every project file untouched). `reports/.gdignore` is committed (with `git add -f`, since
 `.gitignore` ignores `reports`), so neither Godot's scan nor the fingerprint reads the reports.
 
-The runner prints its results to the job log, so no artifact download is needed for them: one `Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. It also prints `Build time: <n> s`, `Import time: <n> s` and `Suite time: <n> s`, each in whole seconds on a line of its own before the `Run summary:` line, the suite time even when an interruption fails the run. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`. `-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls twice fails the run and is named.
+The runner prints its results to the job log, so no artifact download is needed for them: one
+`Suite result: <suite> cases=<n> errors=<e> failures=<f>` line per finished suite (also for suites finished in an
+attempt that later stalled or crashed), a `FAILED <suite> > <case>: <message>` line for each failing case before it
+throws, every `dependency gate:` line from all attempt logs, and a `Run summary:` line. It also prints
+`Build time: <n> s`, `Import time: <n> s` and `Suite time: <n> s`, each in whole seconds on a line of its own before the
+`Run summary:` line, the suite time even when an interruption fails the run. Before the build, it says what the run
+does with the Daily suites: a `-SkipDaily` run prints `Skipping <n> Daily suite(s): <suites>`, a run with neither
+`-SkipDaily` nor `-Suite` prints `Including <n> Daily suite(s): <suites>`, and a `-Suite` run prints neither, because
+it names its own suites. `-Suite` takes res:// paths of `[TestSuite]` files and cannot be combined with `-SkipDaily`.
+`-ReportDirectory` is relative and must lie below `reports/` (default `reports\ci`, which CI uses). A suite that stalls
+twice fails the run and is named.
 
 ## Driving the Rendered Game (e2e)
 

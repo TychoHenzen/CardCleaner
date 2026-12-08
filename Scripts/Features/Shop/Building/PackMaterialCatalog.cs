@@ -6,7 +6,7 @@ namespace CardCleaner.Scripts.Features.Shop.Building;
 
 /// <summary>
 ///     Which colour atlas belongs to which Synty pack folder. Every mesh of a pack shares one palette texture, and
-///     the FBX files point at source texture files that do not ship, so the atlas has to be applied by us.
+///     the FBX files carry no usable texture of their own, so the atlas has to be applied by us.
 ///     The atlas files sit next to the meshes in the Assets submodule. A pack has a folder under
 ///     <c>res://Assets/Synty/</c> from the first exports, and the asset manager's Send to Project puts later exports
 ///     under <c>res://Assets/Models/</c> at their path in the asset library, so one pack can have a folder in each.

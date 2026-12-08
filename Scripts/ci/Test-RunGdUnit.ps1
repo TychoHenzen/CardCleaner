@@ -2,10 +2,11 @@
 #
 # The runner runs against a fake Godot executable, compiled here with the in-box .NET Framework csc.exe, inside a
 # temporary fake repository. The build wait (a build that leaves a worker running), a failed build, the import stamp
-# (skip, -ForceImport, a new script, a failed import), the build, import and suite time lines, the watchdog,
-# process-tree kill, resume targets, repeated-stall failure, crash handling, interruption marker, report
-# aggregation and the failure reasons on FAILED lines are therefore checked without a real Godot. Windows
-# PowerShell 5.1 runs it locally; CI passes -RunnerShell pwsh so the runner itself runs under PowerShell 7.
+# (skip, -ForceImport, a new script, a failed import), the build, import and suite time lines, the Daily skip and
+# the Including line, the watchdog, process-tree kill, resume targets, repeated-stall failure, crash handling,
+# interruption marker, report aggregation, the failure reasons on FAILED lines and orphan nodes are therefore checked
+# without a real Godot.
+# Windows PowerShell 5.1 runs it locally; CI passes -RunnerShell pwsh so the runner itself runs under PowerShell 7.
 #
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-RunGdUnit.ps1 [-Only <check>] [-KeepTemp]
 # Exit code 0 when every check passes, 1 otherwise.
@@ -638,9 +639,22 @@ function Get-SuiteStart {
 }
 
 function Get-SuiteStats {
-    param([int]$Cases = 0, [int]$ErrorCount = 0, [int]$FailureCount = 0)
+    param([int]$Cases = 0, [int]$ErrorCount = 0, [int]$FailureCount = 0, [int]$OrphanCount = 0)
 
-    return "print Statistics: $Cases test cases | $ErrorCount errors | $FailureCount failures"
+    return "print Statistics: $Cases test cases | $ErrorCount errors | $FailureCount failures" +
+        " | 0 flaky | 0 skipped | $OrphanCount orphans"
+}
+
+# One suite whose test leaves three orphan nodes, in the order gdUnit prints them: the test's result line, then its
+# orphan report, then the suite's Statistics line.
+function Get-LeakySuiteLines {
+    param([string]$Suite)
+
+    return @(
+        (Get-SuiteStart $Suite),
+        ('print   ' + $Suite + ' > Leaky PASSED 1ms'),
+        'print     Detected <3> orphan nodes during test execution!',
+        (Get-SuiteStats -Cases 1 -OrphanCount 3))
 }
 
 function Get-FakeCalls {
@@ -816,6 +830,14 @@ function Assert-Contains {
     if (-not $Text.Contains($Needle)) {
         throw "Check failed: $Message (missing [$Needle])"
     }
+}
+
+function Assert-OrphansFail {
+    param($Result, [string]$Message)
+
+    Assert-ExitCode -Result $Result -Expected 1 -Message $Message
+    Assert-Contains $Result.Stderr 'RUNNER-ERROR: GdUnit run is not green: orphan nodes were left behind' `
+        'the error names the orphan nodes'
 }
 
 function Assert-ProcessesGone {
@@ -1316,6 +1338,49 @@ function Test-SkipDailyResumes {
     Assert-That $tests[1].EndsWith('-i ' + $SuiteGamma) 'the resume skips the Daily suite too'
 }
 
+# A run of the whole set without -SkipDaily names the Daily suites it includes.
+function Test-IncludeDaily {
+    param($Context)
+
+    Write-DailyFixtures -Context $Context
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteDelta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteGamma), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-ExitCode -Result $result -Expected 0 -Message 'a run without -SkipDaily exits 0'
+    Assert-Line $result.Stdout ('Including 1 Daily suite(s): ' + $SuiteGamma) 'the run names the included suite'
+    Assert-Line $result.Stdout 'GdUnit passed: 5 of 5 suite files ran.' 'the Daily suite is expected with the rest'
+}
+
+# A -SkipDaily run says what it skips and a -Suite run names its own suites, so neither prints an Including line. The
+# -Suite run names the Daily suite, so there is one it could report.
+function Test-NoIncludingLine {
+    param($Context)
+
+    Write-DailyFixtures -Context $Context
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteDelta), (Get-SuiteStats),
+        'report r0 0 0',
+        'exit 0')
+    $skipping = Invoke-Runner -Context $Context -SkipDaily
+    Assert-ExitCode -Result $skipping -Expected 0 -Message 'a -SkipDaily run exits 0'
+    Assert-That (-not $skipping.Stdout.Contains('Including ')) 'a -SkipDaily run prints no Including line'
+
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteGamma), (Get-SuiteStats), 'report r1 0 0', 'exit 0')
+    $named = Invoke-Runner -Context $Context -Suite @($SuiteGamma)
+    Assert-ExitCode -Result $named -Expected 0 -Message 'a -Suite run exits 0'
+    Assert-That (-not $named.Stdout.Contains('Including ')) 'a -Suite run prints no Including line'
+}
+
 function Test-StallResumes {
     param($Context)
 
@@ -1556,10 +1621,20 @@ function Test-GdUnitExitCodes {
     $notGreen = 'RUNNER-ERROR: GdUnit run is not green: failures=1, errors=0'
     Assert-Contains $result.Stderr $notGreen 'exit 100 fails from its report'
 
-    $result = Invoke-ExitScenario -Context $Context -Name 'Exit101' -Lines ($suites + @('report r1 0 0', 'exit 101'))
-    Assert-ExitCode -Result $result -Expected 0 -Message 'exit 101 with a green report passes'
-    $orphanWarning = 'WARNING: GdUnit reported orphan-node warnings (exit code 101)'
-    Assert-Contains (Get-FlatRunnerOutput $result) $orphanWarning 'exit 101 keeps its orphan-node warning'
+    # Exit 101 is gdUnit's orphan-node code. A green report with a counted leak fails the run and names the test.
+    $leaky = @(Get-LeakySuiteLines $SuiteAlpha)
+    $result = Invoke-ExitScenario -Context $Context -Name 'Exit101' -Lines ($leaky + @(
+            (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+            (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+            'report r1 0 0', 'exit 101'))
+    Assert-OrphansFail -Result $result -Message 'exit 101 with a green report fails the run'
+    Assert-Line $result.Stdout "ORPHANS $SuiteAlpha > Leaky: 3 node(s)" 'the leaking test is named'
+    Assert-Line $result.Stdout "ORPHANS ${SuiteAlpha}: 3 node(s) in the whole suite" 'the leaking suite is named'
+
+    # Exit 101 with no counted node is still refused: the code alone is not a green run.
+    $bare = $suites + @('report r1 0 0', 'exit 101')
+    $result = Invoke-ExitScenario -Context $Context -Name 'Exit101Bare' -Lines $bare
+    Assert-OrphansFail -Result $result -Message 'exit 101 without a counted node fails the run'
 
     foreach ($code in @(103, 104)) {
         $result = Invoke-ExitScenario -Context $Context -Name ('Exit' + $code) -Lines @("exit $code")
@@ -1578,6 +1653,65 @@ function Test-GdUnitExitCodes {
     Assert-ExitCode -Result $result -Expected 1 -Message 'an abnormal exit after a green report fails the run'
     $afterGreen = 'RUNNER-ERROR: Godot exited with code -1073741795 after a green report'
     Assert-Contains $result.Stderr $afterGreen 'the abnormal exit after a green report is named'
+}
+
+# Orphans counted in a suite that finished before a stall still fail the run after the resume passes green, so a leak
+# in an interrupted attempt is not lost when the rest of the run is clean.
+function Test-OrphansBeforeResume {
+    param($Context)
+
+    Set-FakePlan -Context $Context -Index 0 -Lines (@(Get-LeakySuiteLines $SuiteAlpha) + @(
+            (Get-SuiteStart $SuiteAlphaTwo), 'stall'))
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-OrphansFail -Result $result -Message "orphans from an interrupted run's finished suite fail the run"
+    Assert-Line $result.Stdout "ORPHANS $SuiteAlpha > Leaky: 3 node(s)" 'the leaking test is named after the resume'
+    Assert-ProcessesGone -Context $Context
+}
+
+# An orphan report from an attempt that stalls before the suite's Statistics line fails the run too. No suite counts
+# that leak, and the resume reruns the suite without it.
+function Test-OrphanReportBeforeStall {
+    param($Context)
+
+    $cutShort = @(Get-LeakySuiteLines $SuiteAlpha | Select-Object -First 3) + 'stall'
+    Set-FakePlan -Context $Context -Index 0 -Lines $cutShort
+    Set-FakePlan -Context $Context -Index 1 -Lines @(
+        (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 0')
+    $result = Invoke-Runner -Context $Context
+    Assert-OrphansFail -Result $result -Message 'an orphan report from a suite without Statistics fails the run'
+    Assert-Line $result.Stdout "ORPHANS $SuiteAlpha > Leaky: 3 node(s)" 'the leaking test is named'
+    Assert-ProcessesGone -Context $Context
+}
+
+# gdUnit prints a suite hook's orphan report after the last test, under "<suite name> > finalize()" with the report
+# heading on the same line. The runner files it under the suite, never under that last test.
+function Test-SuiteHookOrphans {
+    param($Context)
+
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteAlpha),
+        ('print   ' + $SuiteAlpha + ' > Innocent PASSED 1ms'),
+        'print   AlphaTest > finalize()  Report:',
+        'print   WARNING:',
+        'print     Detected <1> orphan nodes during test suite setup stage!',
+        (Get-SuiteStats -Cases 1 -OrphanCount 1),
+        (Get-SuiteStart $SuiteAlphaTwo), (Get-SuiteStats),
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats),
+        'report r1 0 0',
+        'exit 101')
+    $result = Invoke-Runner -Context $Context
+    Assert-OrphansFail -Result $result -Message "a suite hook's orphan report fails the run"
+    Assert-Line $result.Stdout "ORPHANS ${SuiteAlpha}: 1 node(s)" 'the report is filed under the suite'
+    Assert-That (-not $result.Stdout.Contains('> Innocent: ')) 'the last test is not blamed'
 }
 
 function Test-ReportAggregation {
@@ -1765,10 +1899,11 @@ function Test-UserDataSandboxLink {
 $AllChecks = @(
     'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'BuildFailsWithoutErrorLine', 'BuildFailsSilently',
     'ImportStamp', 'ImportInputs', 'ImportFails',
-    'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'StallResumes',
+    'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'IncludeDaily', 'NoIncludingLine', 'StallResumes',
     'RepeatedStallFails',
     'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
-    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'ReportAggregation', 'FailureReasons',
+    'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'OrphansBeforeResume',
+    'OrphanReportBeforeStall', 'SuiteHookOrphans', 'ReportAggregation', 'FailureReasons',
     'GateAndSummary',
     'PatternLockstep', 'SingleSuite', 'OldReportFoldersPruned', 'CommaSuiteList', 'InvalidSuiteParameters',
     'SingleSuiteStall', 'UserDataSandbox', 'UserDataSandboxLink')

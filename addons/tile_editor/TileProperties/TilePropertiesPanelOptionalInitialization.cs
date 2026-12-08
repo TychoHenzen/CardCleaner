@@ -26,15 +26,14 @@ public partial class TilePropertiesPanel
     {
         var row = CreateRow("Mode:");
         _variationModeDropdown = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _variationModeDropdown.AddItem("Per Instance (random each tile)", 0);
-        _variationModeDropdown.AddItem("Per Generation (one for whole map)", 1);
+        _variationModeDropdown.AddItem("Per Instance (not drawn)", 0);
+        _variationModeDropdown.AddItem("Per Generation (not drawn)", 1);
         _variationModeDropdown.ItemSelected += OnVariationModeChanged;
         row.AddChild(_variationModeDropdown);
         _variationsFoldout!.Content.AddChild(row);
         var note = new Label
         {
-            Text = "Per Instance: Each tile placement uses random variant.\n"
-                + "Per Generation: One variant chosen at map start.",
+            Text = "Variations and their mode are saved and loaded, but the grid map does not draw them.",
             AutowrapMode = TextServer.AutowrapMode.Word,
             Modulate = new Color(0.7f, 0.7f, 0.7f)
         };

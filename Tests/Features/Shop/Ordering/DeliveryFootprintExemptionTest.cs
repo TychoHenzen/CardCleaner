@@ -109,6 +109,9 @@ public class DeliveryFootprintExemptionTest
 
             AssertBool(Mathf.Abs(withTags - withoutTags) < Tolerance).IsTrue();
             AssertBool(withTags >= DeliveryMarker.StackGap).IsTrue();
+            // Each shelf is measured alone: an area also counts every body standing on its cells.
+            _world.RemoveChild(shelf);
+            shelf.Free();
         }
     }
 

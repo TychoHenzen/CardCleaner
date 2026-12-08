@@ -91,17 +91,4 @@ public class ILogFallbackTest
             ILog.Sink = previousSink;
         }
     }
-
-    private sealed class RecordingLog : ILog
-    {
-        public List<string> Calls { get; } = new();
-
-        public void LogMessage(string message) => Calls.Add($"message:{message}");
-
-        public void LogWarning(string message) => Calls.Add($"warning:{message}");
-
-        public void LogError(string message) => Calls.Add($"error:{message}");
-
-        public void LogError(string message, Exception exception) => Calls.Add($"error:{message}");
-    }
 }

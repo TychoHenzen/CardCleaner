@@ -15,6 +15,9 @@ internal sealed class GridMapWfcGenerator
     private const string SolveStep = "MultiBiomeWfcSolve";
     private const string MapDataConversionStep = "MultiBiomeMapDataConversion";
 
+    /// <summary>The foreground layer's value for a cell that draws no auto-tile over its background.</summary>
+    internal const string NoForegroundTile = "";
+
     private readonly GridMapGenerationContext _context;
 
     public GridMapWfcGenerator(GridMapGenerationContext context)
@@ -52,7 +55,7 @@ internal sealed class GridMapWfcGenerator
             var biome = _context.BiomeProvider.GetBiomeAt(new Vector2I(x, y));
             var tile = TilePoolSelection.SelectPassableTile(biome, _context.Rng) ?? _context.DefaultPassableTileId;
             layers.BackgroundLayer[y, x] = tile;
-            layers.ForegroundLayer[y, x] = "";
+            layers.ForegroundLayer[y, x] = NoForegroundTile;
             layers.MergedGrid[y, x] = tile;
         }
     }
@@ -113,7 +116,7 @@ internal sealed class GridMapWfcGenerator
         ILog.Print(
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
-        FillLayer(layers.ForegroundLayer, size, "");
+        FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
     }
 
     /// <summary>
@@ -136,16 +139,10 @@ internal sealed class GridMapWfcGenerator
         for (var x = 0; x < size.X; x++)
         {
             var tileId = source[y, x];
-            var tile = _context.Tiles.GetTile(tileId);
-            if (tile?.HasAutoTileVariants == true)
-            {
-                destination[y, x] = tileId;
+            var isAutoTile = _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == true;
+            destination[y, x] = isAutoTile ? tileId : NoForegroundTile;
+            if (isAutoTile)
                 autoTileCount++;
-            }
-            else
-            {
-                destination[y, x] = "";
-            }
         }
 
         ILog.Print($"[WFC] Foreground contains {autoTileCount} auto-tile cells");

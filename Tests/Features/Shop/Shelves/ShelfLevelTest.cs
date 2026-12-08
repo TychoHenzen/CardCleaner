@@ -65,7 +65,7 @@ public class ShelfLevelTest
     }
 
     [TestCase]
-    public void AnEmptiedLevelTakesANewKind()
+    public async Task AnEmptiedLevelTakesANewKind()
     {
         var level = Shelf(ProductShelfScene).Levels.First();
         AssertBool(level.Put(Booster(1))).IsTrue();
@@ -75,6 +75,7 @@ public class ShelfLevelTest
         AssertObject(level.Holds).IsNull();
         AssertBool(level.Put(BoosterBox(2))).IsTrue();
         AssertThat(level.Holds).IsEqual(StockKind.Pack);
+        await BoundedWait.ForQueuedFrees();
     }
 
     // Four boosters stack on a seat, so the fifth starts the next seat.
@@ -93,7 +94,7 @@ public class ShelfLevelTest
     }
 
     [TestCase]
-    public void ATakeGivesBackTheLastItemPutOn()
+    public async Task ATakeGivesBackTheLastItemPutOn()
     {
         var level = Shelf(ProductShelfScene).Levels.First();
         AssertBool(level.Put(Booster(11))).IsTrue();
@@ -104,6 +105,7 @@ public class ShelfLevelTest
         AssertBool(taken is StoredContainer { Seed: 22 }).IsTrue();
         AssertThat(level.Count).IsEqual(1);
         AssertBool(((CardContainer)level.Last!).ContentSeed == 11).IsTrue();
+        await BoundedWait.ForQueuedFrees();
     }
 
     // The first booster on an empty level sets its price; every later one asks that price, whatever it had.
