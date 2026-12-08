@@ -19,8 +19,11 @@ using Godot;
 namespace CardCleaner.Tests.Features.Deckbuilder.Services;
 
 /// <summary>
-/// Phase 5.3/6.1 connectivity tests: Verify WFC-native connectivity works reliably.
-/// Includes reflection tests to confirm corridor system has been removed.
+/// Grid terrain checks with the WFC connectivity constraint on. For each of two seed series, at least 10 of 10 seeded
+/// 10x10 sample maps must come out fully connected. The grid generator does not guarantee connected maps
+/// (<c>WfcMapGenerator.GenerateMultiBiome</c> can return a disconnected one), and the test tiles are all passable, so
+/// these samples hold no walls and say nothing about maps that do. The suite also bounds the time of one 25x25 map and
+/// checks that the removed corridor members stay removed.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -133,52 +136,57 @@ public class ConnectivityVerificationTest
         return visited.Count == passablePositions.Count;
     }
 
-    // ========== Test Case 1: GenerateSampledMaps_WithoutCorridor_AllConnected ==========
+    // ========== Test Case 1: sampled connectivity, two seed series ==========
 
     [TestCase]
-    public async Task GenerateSampledMaps_WithoutCorridor_AllConnected()
+    public async Task GenerateSampledMaps_FirstSeedSeries_AtLeast10Of10FullyConnected()
     {
-        // GATE TEST: Generate a deterministic sample with corridor fallback disabled
-        // Verify WFC-native connectivity maintains connection
+        var connectedMaps = await CountConnectedSampleMaps(seedStep: 12345, seedOffset: 7);
 
+        // These 10 seeds gave 10 of 10 fully connected maps when this bar was set. The grid generator does not
+        // guarantee connected maps, so the bar records what it reaches: one disconnected sample fails the test.
+        AssertInt(connectedMaps).IsGreaterEqual(10);
+    }
+
+    [TestCase]
+    public async Task GenerateSampledMaps_SecondSeedSeries_AtLeast10Of10FullyConnected()
+    {
+        var connectedMaps = await CountConnectedSampleMaps(seedStep: 54321, seedOffset: 13);
+
+        // These 10 seeds gave 10 of 10 fully connected maps when this bar was set. The grid generator does not
+        // guarantee connected maps, so the bar records what it reaches: one disconnected sample fails the test.
+        AssertInt(connectedMaps).IsGreaterEqual(10);
+    }
+
+    /// <summary>
+    /// Generates one 10x10 map per sample index i, seeded <c>i * seedStep + seedOffset</c>, and counts the fully
+    /// connected ones.
+    /// </summary>
+    private async Task<int> CountConnectedSampleMaps(int seedStep, int seedOffset)
+    {
         var mapSize = new Vector2I(10, 10); // Sample connectivity without duplicating the performance gate
-        var disconnectedMaps = new List<int>();
+        var connectedMaps = 0;
 
         for (var i = 0; i < ConnectivitySampleCount; i++)
         {
             var rng = RandomSources.Create();
-            rng.Seed = (ulong)(i * 12345 + 7);
+            rng.Seed = (ulong)(i * seedStep + seedOffset);
 
             var generator = CreateGeneratorWithWfcConnectivity(mapSize, rng);
 
             var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
 
-            if (!IsFullyConnected(mapData))
-            {
-                disconnectedMaps.Add(i);
+            if (IsFullyConnected(mapData))
+                connectedMaps++;
+            else
                 GD.Print($"Map {i} (seed {rng.Seed}) is disconnected! Passable: {mapData.PassableTiles.Count}");
-            }
         }
 
-        var connectedMaps = ConnectivitySampleCount - disconnectedMaps.Count;
-        var successRate = connectedMaps / (float)ConnectivitySampleCount * 100;
-        GD.Print(
-            $"Connectivity success rate: {successRate}% " +
-            $"({connectedMaps}/{ConnectivitySampleCount})");
-
-        if (disconnectedMaps.Count > 0)
-        {
-            GD.Print($"Disconnected maps: {string.Join(", ", disconnectedMaps)}");
-        }
-
-        // NOTE: WFC connectivity constraint does not guarantee 100% connectivity.
-        // It encourages connectivity through soft constraints but cannot prevent
-        // all disconnected maps. This threshold reflects realistic expectations.
-        // For guaranteed connectivity, consider post-processing with flood-fill repair.
-        AssertFloat(successRate).IsGreaterEqual(10.0f); // At least 10% connected maps
+        GD.Print($"Connected sample maps: {connectedMaps}/{ConnectivitySampleCount}");
+        return connectedMaps;
     }
 
-    // ========== Test Case 2: GenerateMap_WithFlagDisabled_SkipsEnsureConnectivity ==========
+    // ========== Test Case 2: the corridor system stays removed ==========
 
     [TestCase]
     public static void EnsureConnectivity_MethodDoesNotExist()
@@ -220,41 +228,7 @@ public class ConnectivityVerificationTest
         AssertThat(property).IsNull();
     }
 
-    // ========== Test Case 3: ConnectivityRate_Above99Percent ==========
-
-    [TestCase]
-    public async Task ConnectivityRate_Above99Percent()
-    {
-        // Statistical verification test - calculate exact success rate
-        var mapSize = new Vector2I(10, 10);
-        var totalTests = ConnectivitySampleCount;
-        var connectedCount = 0;
-
-        for (var i = 0; i < totalTests; i++)
-        {
-            var rng = RandomSources.Create();
-            rng.Seed = (ulong)(i * 54321 + 13); // Different seed series than main test
-
-            var generator = CreateGeneratorWithWfcConnectivity(mapSize, rng);
-
-            var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
-
-            if (IsFullyConnected(mapData))
-            {
-                connectedCount++;
-            }
-        }
-
-        var successRate = connectedCount / (float)totalTests * 100;
-        GD.Print($"Statistical connectivity rate: {successRate:F1}% ({connectedCount}/{totalTests})");
-
-        // NOTE: WFC connectivity constraint is a soft constraint that encourages but
-        // doesn't guarantee connectivity. Current implementation achieves variable rates.
-        // This test verifies connectivity is non-zero, not that it meets a specific threshold.
-        AssertFloat(successRate).IsGreaterEqual(5.0f); // At least some connectivity
-    }
-
-    // ========== Test Case 4: Performance Regression Test ==========
+    // ========== Test Case 3: Performance Regression Test ==========
 
     /// <summary>
     /// Performance regression test to prevent future slowdowns.
