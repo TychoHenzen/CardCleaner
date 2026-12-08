@@ -78,7 +78,7 @@ internal static class SavedCardReader
             }
         }
 
-        ILog.Print($"Could not convert card data object, skipping");
+        ILog.Error("Could not convert card data object, skipping");
         return null;
     }
 
