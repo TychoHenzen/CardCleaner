@@ -15,7 +15,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 public class BiomeStrengthGridBenchmarkTest
 {
     [TestCase]
-    public void Sample_75x75GridWithFiveBiomes_TakesUnder100ms()
+    public static void Sample_75x75GridWithFiveBiomes_TakesUnder100ms()
     {
         var registry = new BiomeRegistry();
         for (var i = 0; i < 5; i++)
