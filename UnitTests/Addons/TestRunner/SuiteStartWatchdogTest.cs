@@ -13,9 +13,11 @@ namespace CardCleaner.Tests.Addons.TestRunner;
 [TestSuite]
 public class SuiteStartWatchdogTest
 {
-    // Every silent attempt waits out the whole bound, so the bound is kept short; 100 ms is still far longer than an
-    // attempt that starts takes to send its first event (one Task.Yield).
+    // Every silent attempt waits out the whole bound, so the bound is kept short. A busy machine can stall for longer
+    // than that, so an attempt that must start under it sends its event before it returns (StartsAtOnce).
     private static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(100);
+    // For a case in which the bound must not run out: the bound the addon runs with, which no case waits for.
+    private static readonly TimeSpan UnreachedBound = SuiteStartWatchdog.DefaultPolicy.StartBound;
     private const int Attempts = 3;
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(50);
 
@@ -24,7 +26,7 @@ public class SuiteStartWatchdogTest
     {
         var bridge = new FakeBridge(Starts);
 
-        await bridge.Run(Attempts);
+        await bridge.Run(Attempts, UnreachedBound);
 
         AssertThat(bridge.AttemptsStarted).IsEqual(1);
         AssertThat(bridge.LostStarts).IsEmpty();
@@ -34,7 +36,7 @@ public class SuiteStartWatchdogTest
     [TestCase]
     public static async Task ASilentAttemptIsAbandonedAndTheSuiteStartsAgain()
     {
-        var bridge = new FakeBridge(StaysSilent, Starts);
+        var bridge = new FakeBridge(StaysSilent, StartsAtOnce);
 
         await bridge.Run(Attempts);
 
@@ -47,7 +49,7 @@ public class SuiteStartWatchdogTest
     [TestCase]
     public static async Task AnEventFromAnAbandonedAttemptIsDropped()
     {
-        var bridge = new FakeBridge(StaysSilent, Starts);
+        var bridge = new FakeBridge(StaysSilent, StartsAtOnce);
         await bridge.Run(Attempts);
 
         bridge.Receivers[0]("late event 1");
@@ -71,7 +73,7 @@ public class SuiteStartWatchdogTest
     [TestCase]
     public static async Task AnAttemptThatIgnoresItsCancellationDoesNotBlockTheNextAttempt()
     {
-        var bridge = new FakeBridge(IgnoresCancellation, Starts);
+        var bridge = new FakeBridge(IgnoresCancellation, StartsAtOnce);
 
         await bridge.Run(Attempts);
 
@@ -88,7 +90,7 @@ public class SuiteStartWatchdogTest
         using var cancellation = new CancellationTokenSource();
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(10));
 
-        await bridge.Run(Attempts, cancellation.Token);
+        await bridge.Run(Attempts, UnreachedBound, cancellation.Token);
 
         AssertThat(bridge.AttemptsStarted).IsEqual(1);
         AssertThat(bridge.LostStarts).IsEmpty();
@@ -100,6 +102,13 @@ public class SuiteStartWatchdogTest
     {
         await Task.Yield();
         receive($"event {attempt}");
+    }
+
+    // The attempt sends its event before it returns and finishes later, so no bound can run out ahead of its start.
+    private static async Task StartsAtOnce(int attempt, Action<string> receive, CancellationToken token)
+    {
+        receive($"event {attempt}");
+        await Task.Yield();
     }
 
     // The attempt sends its event only after two start bounds, well past the bound, then finishes.
@@ -138,11 +147,11 @@ public class SuiteStartWatchdogTest
         public List<string> Forwarded { get; } = new();
         public List<string> Dropped { get; } = new();
 
-        public Task Run(int maxAttempts, CancellationToken cancellation = default) =>
+        public Task Run(int maxAttempts, TimeSpan? startBound = null, CancellationToken cancellation = default) =>
             SuiteStartWatchdog.Run<string>(
                 Start,
                 new SuiteStartWatchdog.Callbacks<string>(Forwarded.Add, LostStarts.Add, Dropped.Add, Unsettled.Add),
-                new SuiteStartWatchdog.Policy(Bound, maxAttempts, Settle),
+                new SuiteStartWatchdog.Policy(startBound ?? Bound, maxAttempts, Settle),
                 cancellation);
 
         private Task Start(Action<string> receive, CancellationToken token)
