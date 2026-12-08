@@ -332,6 +332,35 @@ public class FurnitureSaveServiceTest
     }
 
     [TestCase]
+    public void ASaveWithoutTheKeyLeavesTheStandingPieceAndBox()
+    {
+        var starter = Place(8f, 6f, 0, "StarterShelf");
+        var box = GD.Load<PackedScene>(BoxScenePath).Instantiate<FurnitureBox>();
+        _boxRoot.AddChild(box);
+
+        _service.Load(new NodeSave());
+
+        AssertBool(GodotObject.IsInstanceValid(starter) && starter.GetParent() == _furnitureRoot).IsTrue();
+        AssertBool(starter.Pose == new FurniturePose(8f, 6f, 0)).IsTrue();
+        AssertBool(GodotObject.IsInstanceValid(box) && box.GetParent() == _boxRoot).IsTrue();
+    }
+
+    [TestCase]
+    public void AnUnreadableListThrowsBeforeAnyPieceOrBoxIsTouched()
+    {
+        var starter = Place(8f, 6f, 0, "StarterShelf");
+        var box = GD.Load<PackedScene>(BoxScenePath).Instantiate<FurnitureBox>();
+        _boxRoot.AddChild(box);
+        var save = new NodeSave();
+        save.SetOrAddProperty(FurnitureSaveService.RecordsKey, "not a list");
+
+        AssertThrown(() => _service.Load(save)).IsInstanceOf<FormatException>();
+
+        AssertBool(GodotObject.IsInstanceValid(starter) && starter.GetParent() == _furnitureRoot).IsTrue();
+        AssertBool(GodotObject.IsInstanceValid(box) && box.GetParent() == _boxRoot).IsTrue();
+    }
+
+    [TestCase]
     public void EveryPieceKeepsItsNameThroughASaveAndLoad()
     {
         var first = Place(4f, 3f, 0);
