@@ -26,7 +26,6 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
     private readonly WfcTileSetBuilder _tileSetBuilder;
     private readonly BlobSizeTracker _blobTracker;
     private readonly DiminishingReturnsSoftModifier _diminishingReturns;
-    private readonly NoveltySoftModifier _novelty;
     private readonly CompactnessSoftModifier _compactness;
     private readonly SpatialCoherenceConstraint _spatialCoherence;
     private readonly WfcConstraintSet _constraintSet;
@@ -60,15 +59,8 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
     }
 
     public bool EnableDiminishingReturns { get; set; } = true;
-    public bool EnableNovelty { get; set; } = true;
 
     public bool EnableSpatialCoherence { get; set; } = true;
-
-    public float NoveltyBoost
-    {
-        get => _novelty.NoveltyBoost;
-        set => _novelty.NoveltyBoost = value;
-    }
 
     public bool EnableCompactness { get; set; } = true;
 
@@ -115,7 +107,6 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
         _tileCatalog = tileCatalog;
         _blobTracker = new BlobSizeTracker();
         _diminishingReturns = new DiminishingReturnsSoftModifier(_blobTracker);
-        _novelty = new NoveltySoftModifier();
         _compactness = new CompactnessSoftModifier(_tileCatalog);
         _spatialCoherence = new SpatialCoherenceConstraint(_tileCatalog);
         _constraintSet = new WfcConstraintSet(_diminishingReturns, _spatialCoherence, _compactness, _tileCatalog);

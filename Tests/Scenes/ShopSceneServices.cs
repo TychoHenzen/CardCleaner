@@ -17,6 +17,23 @@ namespace CardCleaner.Tests.Scenes;
 /// </summary>
 public static class ShopSceneServices
 {
+    private const ulong SharedSeed = 556;
+
+    // The shared setup: the container is emptied first, so nothing depends on the suite that ran before.
+    // Callers reset it again after the test.
+    public static Node3D Instantiate() => (Node3D)Instantiate(GD.Load<PackedScene>(ShopSceneProbe.ScenePath));
+
+    // Any other scene gets the emptied container alone, so a walk over all scenes keeps no freed shop's services.
+    public static Node Instantiate(
+        PackedScene scene, PackedScene.GenEditState editState = PackedScene.GenEditState.Disabled)
+    {
+        var instance = scene.Instantiate(editState);
+        TestServices.Reset();
+        if (scene.ResourcePath == ShopSceneProbe.ScenePath)
+            RegisterWithCardSpawner((Node3D)instance, SharedSeed);
+        return instance;
+    }
+
     public static void Register(Node3D shop, ulong seed)
     {
         TestServices.Reset();

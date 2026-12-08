@@ -66,19 +66,23 @@ public abstract class CompiledAtlasLoaderTestBase
         return path;
     }
 
-    protected static void WriteMapping(string mappingPath, string atlasPath)
+    // A mapping for a one-tile atlas that names no tile.
+    protected static void WriteMapping(string mappingPath, string atlasPath) =>
+        WriteMapping(
+            mappingPath,
+            new AtlasMapping.AtlasInfo { Path = atlasPath, Width = 16, Height = 16, TileSize = 16 },
+            new Dictionary<string, Dictionary<string, AtlasMapping.TileAtlasRect>>());
+
+    protected static void WriteMapping(
+        string mappingPath,
+        AtlasMapping.AtlasInfo atlas,
+        Dictionary<string, Dictionary<string, AtlasMapping.TileAtlasRect>> sources)
     {
         var mapping = new AtlasMapping.AtlasMappingData
         {
             Version = "test",
-            Atlas = new AtlasMapping.AtlasInfo
-            {
-                Path = atlasPath,
-                Width = 16,
-                Height = 16,
-                TileSize = 16
-            },
-            Sources = new Dictionary<string, Dictionary<string, AtlasMapping.TileAtlasRect>>()
+            Atlas = atlas,
+            Sources = sources
         };
 
         File.WriteAllText(

@@ -1,8 +1,12 @@
 {
   "excludePaths": [
     "/addons/asset_manager/",
-    "/addons/gdUnit4/",
-    "/addons/saveable/"
+    "/addons/saveable/Converters/",
+    "/addons/saveable/Extensions/",
+    "/addons/saveable/ISaveable.cs",
+    "/addons/saveable/NodeSave.cs",
+    "/addons/saveable/SaveablePlugin.cs",
+    "/addons/saveable/TreeSave.cs"
   ],
   "registeredAttributes": ["Service"]
 }

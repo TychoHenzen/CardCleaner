@@ -97,12 +97,12 @@ public sealed record TileDefinition
     public (Vector2I Size, Vector2I Offset)? MultiCellBounds { get; }
 
     /// <summary>
-    /// Visual variations for this tile; null means the base AtlasCoords is always used.
+    /// Atlas cells the tile data lists as variations, or null. They load, but no map draws them.
     /// </summary>
     public IReadOnlyList<Vector2I>? Variations { get; }
 
     /// <summary>
-    /// How variations are selected during map generation, per instance or per generation.
+    /// The mode the tile data sets for Variations. It loads, but map generation selects no variation by it.
     /// </summary>
     public VariationMode VariationMode { get; }
 
