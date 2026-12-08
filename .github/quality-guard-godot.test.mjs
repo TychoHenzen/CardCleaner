@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scannerArgument = process.argv.find((arg) =>
@@ -20,6 +20,7 @@ const [
   { buildConfig },
   { checkDuplication },
   { loadRepoConfig },
+  { collectFiles },
 ] = await Promise.all([
   import(moduleAt("lib/rules-reachability.mjs")),
   import(moduleAt("lib/strip.mjs")),
@@ -27,14 +28,31 @@ const [
   import(moduleAt("lib/config.mjs")),
   import(moduleAt("lib/rules-duplicate.mjs")),
   import(moduleAt("lib/exclusion-config.mjs")),
+  import(moduleAt("lib/walk.mjs")),
 ]);
 
 // This repository's own .quality-guard.json, which the CI gate and review-pr
 // read too. It registers [Service], because the service container builds
 // those classes by reflection and nothing else references them.
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const { registeredAttributes } = loadRepoConfig(repoRoot);
+const { excludePaths, registeredAttributes } = loadRepoConfig(repoRoot);
 assert.deepEqual(registeredAttributes, ["Service"]);
+
+// Of the addons copied from other projects, the scan takes only the C# files
+// this project wrote or patched (docs/quality-gates.md).
+const copiedAddon = /^addons\/(asset_manager|gdUnit4|saveable)\//;
+const addonRoot = join(repoRoot, "addons");
+const scannedCopies = collectFiles([addonRoot], repoRoot, excludePaths)
+  .map((file) => file.rel)
+  .filter((rel) => copiedAddon.test(rel));
+assert.deepEqual(scannedCopies.sort(), [
+  "addons/gdUnit4/src/dotnet/GdUnit4CSharpApi.cs",
+  "addons/gdUnit4/src/dotnet/MainThreadSuiteExecutor.cs",
+  "addons/gdUnit4/src/dotnet/SuiteDiscoveryCache.cs",
+  "addons/gdUnit4/src/dotnet/SuiteStartWatchdog.cs",
+  "addons/saveable/ILoadsFirst.cs",
+  "addons/saveable/SaveSystem.cs",
+]);
 
 function fileAt(rel, source, isTest = false) {
   return { rel, source, lang: "cs", isTest };
@@ -109,7 +127,10 @@ assert.equal(godotScan.code.includes("[Godot.GlobalClass]"), true);
 assert.equal(godotScan.code.includes('AttributeText = "'), false);
 assert.equal(godotScan.code.includes("[Godot.GlobalClass]\n*/"), false);
 
-const testOnlyFile = fileAt("Scripts/TestOnlyThing.cs", "public class TestOnlyThing {}\n");
+const testOnlyFile = fileAt(
+  "Scripts/TestOnlyThing.cs",
+  "public class TestOnlyThing {}\n",
+);
 const testReferenceFile = fileAt(
   "Tests/TestOnlyThingUsage.cs",
   "public class TestOnlyThingUsage { private TestOnlyThing _value = new(); }\n",
@@ -120,8 +141,9 @@ assert.equal(testOnlyViolations.length, 1);
 assert.equal(testOnlyViolations[0].rule, "test-only-export");
 assert.equal(testOnlyViolations[0].severity, "medium");
 
-// C# using directives count as imports in the duplicate-block rule: three files that open with the same namespace
-// list are not duplicated code, while three files that share a block of statements still are.
+// C# using directives count as imports in the duplicate-block rule: three
+// files that open with the same namespace list are not duplicated code, while
+// three files that share a block of statements still are.
 const sharedUsings = [
   "using System;",
   "using System.Collections.Generic;",
@@ -144,8 +166,9 @@ const usingOnly = ["A", "B", "C"].map((name) =>
 );
 assert.deepEqual(checkDuplication(usingOnly, buildConfig()), []);
 
-// The shared body includes a `using var` statement, which is code, not an import: blanking it would empty a line of
-// every window and hide this duplicate.
+// The shared body includes a `using var` statement, which is code, not an
+// import: blanking it would empty a line of every window and hide this
+// duplicate.
 const bodyShared = ["D", "E", "F"].map((name) =>
   duplicateFile(`Scripts/${name}.cs`, [`public class ${name}`, ...sharedBody]),
 );
@@ -153,4 +176,6 @@ const bodyFindings = checkDuplication(bodyShared, buildConfig());
 assert.equal(bodyFindings.length, 3);
 for (const finding of bodyFindings) assert.equal(finding.rule, "duplicate-block");
 
-process.stdout.write("quality-guard-godot: reachability and duplicate fixtures passed\n");
+process.stdout.write(
+  "quality-guard-godot: scope, reachability and duplicate fixtures passed\n",
+);
