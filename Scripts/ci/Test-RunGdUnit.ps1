@@ -6,6 +6,9 @@
 # the Including line, the watchdog, process-tree kill, resume targets, repeated-stall failure, crash handling,
 # interruption marker, report aggregation, the failure reasons on FAILED lines and orphan nodes are therefore checked
 # without a real Godot.
+# A busy machine must not fail it, so the runner reads its clock from a file that only the fakes move (-ClockFile): a
+# fake that stalls lets time pass, one that is merely slow to start or finish does not. RealClockStall alone leaves the
+# runner on the machine's clock.
 # Windows PowerShell 5.1 runs it locally; CI passes -RunnerShell pwsh so the runner itself runs under PowerShell 7.
 #
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-RunGdUnit.ps1 [-Only <check>] [-KeepTemp]
@@ -35,6 +38,8 @@ $RealRunner = Join-Path $PSScriptRoot 'Run-GdUnit.ps1'
 # the same string that is passed to the runner, so the comparison does not depend on how the path is spelled.
 $TempBase = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { $env:TEMP } else { $env:RUNNER_TEMP }
 $FixtureRoot = Join-Path $TempBase ('RunGdUnitFixture\' + [guid]::NewGuid().ToString('N'))
+# Only a hang reaches this: it turns a runner or a fake process that never ends into a failed check.
+$HangGuardSeconds = 120
 
 $SuiteAlpha = 'res://Tests/Alpha/AlphaTest.cs'
 $SuiteAlphaTwo = 'res://Tests/Alpha/AlphaTwoTest.cs'
@@ -81,10 +86,19 @@ internal static class FakeGodot
         return RunGodot(args, self, state, Environment.GetEnvironmentVariable("FAKE_GODOT_PLAN"));
     }
 
+    // The runner's clock is the last write time of the file FAKE_GODOT_CLOCK names, so time passes only when a fake
+    // says so.
+    private static void PassTime(int milliseconds)
+    {
+        string clock = Environment.GetEnvironmentVariable("FAKE_GODOT_CLOCK");
+        File.SetLastWriteTimeUtc(clock, File.GetLastWriteTimeUtc(clock).AddMilliseconds(milliseconds));
+    }
+
     // build.txt in the plan folder, when a scenario writes it, replayed line by line: "print <text>" writes a line to
     // stdout, where the real dotnet build writes its errors, "printerr <text>" writes one to stderr, where a failing
-    // dotnet host writes, "linger" leaves a worker running after the build exits, as MSBuild node reuse does, and
-    // "exit <n>" ends the build with exit code n. Without the file the build succeeds.
+    // dotnet host writes, "linger" leaves a worker running after the build exits, as MSBuild node reuse does,
+    // "pass <ms>" lets that long pass on the runner's clock, and "exit <n>" ends the build with exit code n. Without
+    // the file the build succeeds.
     private static int RunBuild(string state, string plan)
     {
         string planPath = Path.Combine(plan, "build.txt");
@@ -108,6 +122,10 @@ internal static class FakeGodot
             else if (line == "linger")
             {
                 Linger(state);
+            }
+            else if (line.StartsWith("pass ", StringComparison.Ordinal))
+            {
+                PassTime(int.Parse(line.Substring(5)));
             }
             else if (line.StartsWith("exit ", StringComparison.Ordinal))
             {
@@ -187,17 +205,22 @@ internal static class FakeGodot
             }
             else if (line == "stall")
             {
+                // A hung Godot: it prints nothing more while time goes by, until the runner kills it.
                 Stall(state, self);
-                Thread.Sleep(Timeout.Infinite);
+                while (true)
+                {
+                    Thread.Sleep(100);
+                    PassTime(1000);
+                }
             }
             else if (line.StartsWith("exit ", StringComparison.Ordinal))
             {
                 Console.Out.Flush();
                 return int.Parse(line.Substring(5));
             }
-            else if (line.StartsWith("wait ", StringComparison.Ordinal))
+            else if (line.StartsWith("pass ", StringComparison.Ordinal))
             {
-                Thread.Sleep(int.Parse(line.Substring(5)));
+                PassTime(int.Parse(line.Substring(5)));
             }
             else if (line.Length > 0)
             {
@@ -212,7 +235,7 @@ internal static class FakeGodot
 
     // Every import leaves .godot\imported, as a real one does. import.txt in the plan folder, when a scenario writes
     // it: "create <path>" writes that file (a sidecar the import adds), "exit <n>" fails the import with exit code n,
-    // "wait <ms>" pauses that long.
+    // "pass <ms>" lets that long pass on the runner's clock, "hang" never prints and never ends.
     private static int RunImport(string plan)
     {
         string repo = Directory.GetCurrentDirectory();
@@ -235,9 +258,13 @@ internal static class FakeGodot
                 Console.Error.Flush();
                 return int.Parse(line.Substring(5));
             }
-            else if (line.StartsWith("wait ", StringComparison.Ordinal))
+            else if (line.StartsWith("pass ", StringComparison.Ordinal))
             {
-                Thread.Sleep(int.Parse(line.Substring(5)));
+                PassTime(int.Parse(line.Substring(5)));
+            }
+            else if (line == "hang")
+            {
+                Thread.Sleep(Timeout.Infinite);
             }
             else if (line.Length > 0)
             {
@@ -377,7 +404,8 @@ param(
     [switch]$SkipDaily,
     [string[]]$Suite = @(),
     [string]$ReportDirectory = '',
-    [switch]$ForceImport
+    [switch]$ForceImport,
+    [string]$ClockFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -396,6 +424,9 @@ try {
     }
     if ($ReportDirectory) {
         $splat['ReportDirectory'] = $ReportDirectory
+    }
+    if ($ClockFile) {
+        $splat['ClockFile'] = $ClockFile
     }
     & $RunnerPath @splat
     exit 0
@@ -586,6 +617,7 @@ function New-ScenarioContext {
         Plan = Join-Path $root 'plan'
         State = Join-Path $root 'state'
         Wrapper = Join-Path $root 'run-runner.ps1'
+        Clock = Join-Path $root 'clock'
     }
     foreach ($directory in @($context.Plan, $context.State, $context.Bin, (Join-Path $repo 'Tests'))) {
         New-Item -ItemType Directory -Path $directory -Force | Out-Null
@@ -605,6 +637,7 @@ function New-ScenarioContext {
     Write-FileText -Path (Join-Path $repo 'Tests\Phantom\InterpolatedVerbatim.cs') -Text $PhantomInterpolatedVerbatim
     Write-FileText -Path (Join-Path $repo 'Tests\Phantom\Raw.cs') -Text $PhantomRaw
     Write-FileText -Path $context.Wrapper -Text $WrapperSource
+    Write-FileText -Path $context.Clock -Text ''
     # The real repository commits this empty file, so Godot and the import stamp both leave reports/ out.
     Write-FileText -Path (Join-Path $repo 'reports\.gdignore') -Text ''
     return $context
@@ -617,15 +650,16 @@ function Set-FakePlan {
 }
 
 # The fake build's own plan: 'print <text>' and 'printerr <text>' write a line to stdout or stderr, 'linger' leaves a
-# worker running after the build exits, 'exit <n>' ends the build with that exit code.
+# worker running after the build exits, 'pass <ms>' lets that long pass on the runner's clock, 'exit <n>' ends the
+# build with that exit code.
 function Set-FakeBuildPlan {
     param($Context, [string[]]$Lines)
 
     [IO.File]::WriteAllLines((Join-Path $Context.Plan 'build.txt'), [string[]]$Lines)
 }
 
-# The fake import's own plan: 'create <path>' adds that file, 'exit <n>' fails the import, 'wait <ms>' pauses.
-# No lines: it succeeds.
+# The fake import's own plan: 'create <path>' adds that file, 'exit <n>' fails the import, 'pass <ms>' lets that long
+# pass on the runner's clock, 'hang' never ends. No lines: it succeeds.
 function Set-FakeImportPlan {
     param($Context, [string[]]$Lines = @())
 
@@ -721,7 +755,7 @@ function Get-FlatRunnerOutput {
 function Invoke-Runner {
     param(
         $Context, [switch]$SkipDaily, [int]$MaxResumes = 3, [string[]]$Suite = @(), [string]$ReportDirectory = '',
-        [switch]$ForceImport, [string]$AppData = ''
+        [switch]$ForceImport, [string]$AppData = '', [switch]$RealClock
     )
 
     $runnerArguments = @(
@@ -741,6 +775,9 @@ function Invoke-Runner {
     if ($ReportDirectory) {
         $runnerArguments += '-ReportDirectory', $ReportDirectory
     }
+    if (-not $RealClock) {
+        $runnerArguments += '-ClockFile', $Context.Clock
+    }
     $argumentLine = (@($runnerArguments) | ForEach-Object { ConvertTo-ProcessArgument -Value ([string]$_) }) -join ' '
     $stdoutPath = Join-Path $Context.Root 'runner.stdout.txt'
     $stderrPath = Join-Path $Context.Root 'runner.stderr.txt'
@@ -748,6 +785,7 @@ function Invoke-Runner {
     $savedPath = $env:PATH
     $savedPlan = $env:FAKE_GODOT_PLAN
     $savedState = $env:FAKE_GODOT_STATE
+    $savedClock = $env:FAKE_GODOT_CLOCK
     $savedAppData = $env:APPDATA
     try {
         # The runner takes the first dotnet on PATH, so the fake comes first, and every folder holding a real
@@ -758,6 +796,7 @@ function Invoke-Runner {
         $env:PATH = (@($Context.Bin) + $entries) -join ';'
         $env:FAKE_GODOT_PLAN = $Context.Plan
         $env:FAKE_GODOT_STATE = $Context.State
+        $env:FAKE_GODOT_CLOCK = $Context.Clock
         if ($AppData) { $env:APPDATA = $AppData }
         $startArguments = @{
             FilePath = $RunnerShell
@@ -769,10 +808,10 @@ function Invoke-Runner {
         }
         $process = Start-Process @startArguments
         $null = $process.Handle
-        if (-not $process.WaitForExit(120000)) {
+        if (-not $process.WaitForExit($HangGuardSeconds * 1000)) {
             $killArguments = @('/PID', [string]$process.Id, '/T', '/F')
             Invoke-NativeQuiet -FilePath 'taskkill.exe' -Arguments $killArguments -Directory $Context.Root | Out-Null
-            throw "Runner did not finish within 120 s in $($Context.Name); its process tree was killed."
+            throw "Runner did not finish within $HangGuardSeconds s in $($Context.Name); its process tree was killed."
         }
         $exitCode = $process.ExitCode
     }
@@ -780,6 +819,7 @@ function Invoke-Runner {
         $env:PATH = $savedPath
         $env:FAKE_GODOT_PLAN = $savedPlan
         $env:FAKE_GODOT_STATE = $savedState
+        $env:FAKE_GODOT_CLOCK = $savedClock
         $env:APPDATA = $savedAppData
     }
     return [pscustomobject]@{
@@ -840,24 +880,29 @@ function Assert-OrphansFail {
         'the error names the orphan nodes'
 }
 
+# The recorded fake processes that are still running. The name check passes over a process ID that was reused.
+function Get-LiveFakeProcesses {
+    param($Context)
+
+    return @(Get-FakeProcessRecords -Context $Context | Where-Object {
+            $live = Get-Process -Id $_.Id -ErrorAction SilentlyContinue
+            $null -ne $live -and $live.ProcessName -eq $_.Name
+        })
+}
+
 function Assert-ProcessesGone {
     param($Context)
 
-    $records = @(Get-FakeProcessRecords -Context $Context)
-    Assert-That ($records.Count -gt 0) 'a fake recorded its process IDs'
-    $alive = @()
-    for ($attempt = 0; $attempt -lt 10; $attempt++) {
-        $alive = @($records | Where-Object {
-                $live = Get-Process -Id $_.Id -ErrorAction SilentlyContinue
-                $null -ne $live -and $live.ProcessName -eq $_.Name
-            })
-        if ($alive.Count -eq 0) {
-            return
-        }
-        Start-Sleep -Milliseconds 500
+    Assert-That (@(Get-FakeProcessRecords -Context $Context).Count -gt 0) 'a fake recorded its process IDs'
+    $alive = @(Get-LiveFakeProcesses -Context $Context)
+    if ($alive.Count -gt 0) {
+        # A killed process takes a moment to go, longer on a busy machine, so this waits for the exit itself.
+        $ids = @($alive | ForEach-Object { $_.Id })
+        Wait-Process -Id $ids -Timeout $HangGuardSeconds -ErrorAction SilentlyContinue
+        $alive = @(Get-LiveFakeProcesses -Context $Context)
     }
     $survivors = @($alive | ForEach-Object { "$($_.Id) $($_.Name)" }) -join ', '
-    throw "Check failed: fake process(es) are still running: $survivors"
+    Assert-That ($alive.Count -eq 0) "no fake process is still running: $survivors"
 }
 
 # Stops every fake process a scenario recorded that is still running. A worker a build leaves running is meant to
@@ -865,11 +910,8 @@ function Assert-ProcessesGone {
 function Stop-FakeProcesses {
     param($Context)
 
-    foreach ($record in @(Get-FakeProcessRecords -Context $Context)) {
-        $live = Get-Process -Id $record.Id -ErrorAction SilentlyContinue
-        if ($null -ne $live -and $live.ProcessName -eq $record.Name) {
-            Stop-Process -Id $record.Id -Force -ErrorAction SilentlyContinue
-        }
+    foreach ($record in @(Get-LiveFakeProcesses -Context $Context)) {
+        Stop-Process -Id $record.Id -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -1067,7 +1109,7 @@ function Test-BuildLeavesWorkerRunning {
     param($Context)
 
     # A build that exits 0 but leaves a worker running (MSBuild node reuse) must not hold the runner until that worker
-    # exits: the runner waits on dotnet itself. The fixture's 120 s runner timeout turns a tree wait into a failure.
+    # exits: the runner waits on dotnet itself. The worker never ends, so a tree wait hangs and trips the hang guard.
     Set-FakeBuildPlan -Context $Context -Lines @('linger', 'exit 0')
     Set-FakePlan -Context $Context -Index 0 -Lines @(
         (Get-SuiteStart $SuiteAlpha), (Get-SuiteStats),
@@ -1262,17 +1304,22 @@ function Get-PhaseSeconds {
     return [int]$found[0].Groups[1].Value
 }
 
-# Each phase's time lands on its own line, in run order before the summary: a 2 s import shows on the Import time line
-# and not on the Suite time line, and a 2 s test attempt shows on the Suite time line. Each wait stays under the
-# fixture's 3 s stall limit, so the watchdog never fires.
+# Each phase's time lands on its own line, in run order before the summary. Only the fakes move the runner's clock, so
+# the times are exact on any machine: a 1 s build, a 2 s import and a 1 s test attempt print as 1, 2 and 1, so the
+# suite time holds neither the import nor the build. A skipped import adds nothing. Each pass stays under the fixture's
+# 3 s stall limit, so the watchdog never fires.
 function Test-PhaseTimes {
     param($Context)
 
-    Set-FakeImportPlan -Context $Context -Lines @('wait 2000')
-    $slowImport = Invoke-PassingRun -Context $Context -Index 0
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Build') -ge 0) 'the build time is printed'
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Import') -ge 2) 'the import time counts the 2 s import'
-    Assert-That ((Get-PhaseSeconds $slowImport.Stdout 'Suite') -le 1) 'the suite time leaves the import out'
+    Set-FakeBuildPlan -Context $Context -Lines @('pass 1000', 'exit 0')
+    Set-FakeImportPlan -Context $Context -Lines @('pass 2000')
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteBeta), 'pass 1000', (Get-SuiteStats -Cases 1), 'report r0 0 0', 'exit 0')
+    $slowImport = Invoke-Runner -Context $Context -Suite @($SuiteBeta)
+    Assert-ExitCode -Result $slowImport -Expected 0 -Message 'the run with a 2 s import exits 0'
+    Assert-Equal 1 (Get-PhaseSeconds $slowImport.Stdout 'Build') 'the build time counts the 1 s build'
+    Assert-Equal 2 (Get-PhaseSeconds $slowImport.Stdout 'Import') 'the import time counts the 2 s import'
+    Assert-Equal 1 (Get-PhaseSeconds $slowImport.Stdout 'Suite') 'the suite time leaves the import out'
     $positions = @(@('Build time: ', 'Import time: ', 'Suite time: ', 'Run summary: ') |
             ForEach-Object { $slowImport.Stdout.IndexOf($_) })
     $inOrder = $positions[0] -ge 0 -and $positions[0] -lt $positions[1] -and $positions[1] -lt $positions[2] -and
@@ -1280,12 +1327,12 @@ function Test-PhaseTimes {
     Assert-That $inOrder 'the build, import and suite times come in run order before the summary'
 
     Set-FakePlan -Context $Context -Index 1 -Lines @(
-        (Get-SuiteStart $SuiteBeta), 'wait 2000', (Get-SuiteStats -Cases 1), 'report r1 0 0', 'exit 0')
+        (Get-SuiteStart $SuiteBeta), 'pass 2000', (Get-SuiteStats -Cases 1), 'report r1 0 0', 'exit 0')
     $slowSuite = Invoke-Runner -Context $Context -Suite @($SuiteBeta)
     Assert-ExitCode -Result $slowSuite -Expected 0 -Message 'the run with a 2 s suite exits 0'
     Assert-Line $slowSuite.Stdout $ImportSkippedLine 'the second run skips the import'
-    Assert-That ((Get-PhaseSeconds $slowSuite.Stdout 'Import') -le 1) 'a skipped import adds no import time'
-    Assert-That ((Get-PhaseSeconds $slowSuite.Stdout 'Suite') -ge 2) 'the suite time counts the 2 s test attempt'
+    Assert-Equal 0 (Get-PhaseSeconds $slowSuite.Stdout 'Import') 'a skipped import adds no import time'
+    Assert-Equal 2 (Get-PhaseSeconds $slowSuite.Stdout 'Suite') 'the suite time counts the 2 s test attempt'
 }
 
 function Write-DailyFixtures {
@@ -1438,6 +1485,21 @@ function Test-RepeatedStallFails {
     Assert-ProcessesGone -Context $Context
     $stalledSeconds = Get-PhaseSeconds $result.Stdout 'Suite'
     Assert-That ($stalledSeconds -ge 6) 'a run that fails after two 3 s stalls still prints its suite time'
+}
+
+# The other checks move the runner's clock themselves. This one leaves the runner on the machine's clock, which real
+# runs use: a Godot that never prints is stopped after the stall limit. The silent import is the only Godot step, so it
+# ends the same way however slow the machine is.
+function Test-RealClockStall {
+    param($Context)
+
+    Set-FakeImportPlan -Context $Context -Lines @('hang')
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    $result = Invoke-Runner -Context $Context -Suite @($SuiteBeta) -RealClock
+    Assert-ExitCode -Result $result -Expected 1 -Message 'a Godot that stays silent fails the run'
+    $stalled = 'RUNNER-ERROR: Godot project import stalled (no output for 3 s)'
+    Assert-Contains $result.Stderr $stalled 'the watchdog stopped the silent import'
+    Assert-That ($elapsed.Elapsed.TotalSeconds -ge 3) 'the watchdog waited out the stall limit'
 }
 
 function Test-CrashNoReport {
@@ -1901,7 +1963,7 @@ $AllChecks = @(
     'ImportStamp', 'ImportInputs', 'ImportFails',
     'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'IncludeDaily', 'NoIncludingLine', 'StallResumes',
     'RepeatedStallFails',
-    'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
+    'RealClockStall', 'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',
     'CrashResumeNoProgressFails', 'InterruptionBudget', 'GdUnitExitCodes', 'OrphansBeforeResume',
     'OrphanReportBeforeStall', 'SuiteHookOrphans', 'ReportAggregation', 'FailureReasons',
     'GateAndSummary',

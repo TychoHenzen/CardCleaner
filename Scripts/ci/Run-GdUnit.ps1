@@ -10,7 +10,7 @@ param(
 
     # Seconds without new GdUnit output before Godot counts as stalled. Healthy suites print a line every few
     # seconds and the slowest single cases take about 3 s; the upper bound keeps a typo from disabling the watchdog.
-    # The runner fixture uses a few seconds so its stall scenarios stay short; real runs keep the default.
+    # The runner fixture uses a few seconds, mostly on its own clock (-ClockFile); real runs keep the default.
     [Parameter()]
     [ValidateRange(2, 3600)]
     [int]$StallSeconds = 180,
@@ -32,7 +32,12 @@ param(
     # Import even when no file the import reads changed since the last import here, for example after the imported
     # files were damaged by hand.
     [Parameter()]
-    [switch]$ForceImport
+    [switch]$ForceImport,
+
+    # For the runner fixture only: a file whose last write time is the runner's clock, so the fixture decides when time
+    # passes and its results do not depend on how fast the machine is. Real runs leave it empty and measure real time.
+    [Parameter()]
+    [string]$ClockFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -306,6 +311,15 @@ function Read-SharedText {
     }
 }
 
+# The clock the stall watchdog and the phase times read, in seconds; only the difference between two readings means
+# anything.
+function Get-ClockSeconds {
+    if ($ClockFile) {
+        return [IO.File]::GetLastWriteTimeUtc($ClockFile).Ticks / [TimeSpan]::TicksPerSecond
+    }
+    return [Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency
+}
+
 # Starts Godot and waits for it, killing the whole process tree once its stdout stops growing for $StallSeconds.
 function Invoke-GodotWatched {
     param(
@@ -332,14 +346,14 @@ function Invoke-GodotWatched {
     }
     $null = $process.Handle # keeps ExitCode readable after exit
     $lastLength = -1
-    $quietSince = Get-Date
+    $quietSince = Get-ClockSeconds
     while (-not $process.WaitForExit($PollMilliseconds)) {
         $length = (Get-Item -LiteralPath $StdoutPath).Length
         if ($length -ne $lastLength) {
             $lastLength = $length
-            $quietSince = Get-Date
+            $quietSince = Get-ClockSeconds
         }
-        elseif (((Get-Date) - $quietSince).TotalSeconds -ge $StallSeconds) {
+        elseif ((Get-ClockSeconds) - $quietSince -ge $StallSeconds) {
             Stop-ProcessTree -Process $process
             return [pscustomobject]@{ Stalled = $true; ExitCode = $null }
         }
@@ -561,9 +575,9 @@ function Format-BuildFailure {
 # import, plus the import when it runs) and Suite (every Godot test attempt). CLAUDE.md's pull-request tier budget is
 # the Suite time line. Whole seconds print no decimal separator, so the line reads the same in every culture.
 function Write-PhaseTime {
-    param([string]$Phase, [Diagnostics.Stopwatch]$Clock)
+    param([string]$Phase, [double]$StartedAt)
 
-    $seconds = [int][Math]::Round($Clock.Elapsed.TotalSeconds)
+    $seconds = [int][Math]::Round((Get-ClockSeconds) - $StartedAt)
     Write-Host "$Phase time: $seconds s"
 }
 
@@ -864,13 +878,13 @@ if ($expected.Count -eq 0) {
 # After every argument check, so a mistyped -Suite removes nothing.
 Remove-OldReportFolders -ReportsRoot (Join-Path $repositoryRoot 'reports') -CurrentFolder $reportSegments[1] -Keep 10
 
-$buildClock = [Diagnostics.Stopwatch]::StartNew()
+$buildStarted = Get-ClockSeconds
 Invoke-Build -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot
-Write-PhaseTime -Phase 'Build' -Clock $buildClock
-$importClock = [Diagnostics.Stopwatch]::StartNew()
+Write-PhaseTime -Phase 'Build' -StartedAt $buildStarted
+$importStarted = Get-ClockSeconds
 Invoke-ImportWhenChanged -GodotPath $godotPath -RepositoryRoot $repositoryRoot -ReportRoot $reportRoot `
     -Force $ForceImport.IsPresent
-Write-PhaseTime -Phase 'Import' -Clock $importClock
+Write-PhaseTime -Phase 'Import' -StartedAt $importStarted
 # Every test attempt keeps its user:// here (see Reset-UserDataSandbox); the import above ran with the real environment.
 $userDataRoot = Reset-UserDataSandbox -ReportRoot $reportRoot
 Write-Host ("Godot user data for the tests: $userDataRoot " +
@@ -903,7 +917,7 @@ $attemptLogs = New-Object System.Collections.Generic.List[string]
 
 # The suite time counts every Godot test attempt: Godot's start, suite discovery, the suites, and the stall wait before
 # a resume. finally prints it even when an interruption fails the run inside the loop.
-$suiteClock = [Diagnostics.Stopwatch]::StartNew()
+$suiteStarted = Get-ClockSeconds
 try {
     for ($attempt = 0; ; $attempt++) {
         $suffix = if ($attempt -eq 0) { '' } else { ".resume$attempt" }
@@ -987,7 +1001,7 @@ try {
     }
 }
 finally {
-    Write-PhaseTime -Phase 'Suite' -Clock $suiteClock
+    Write-PhaseTime -Phase 'Suite' -StartedAt $suiteStarted
 }
 
 foreach ($gateLine in (Get-GateLines -StdoutPaths $attemptLogs.ToArray())) {
