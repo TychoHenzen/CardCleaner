@@ -175,6 +175,47 @@ public class HandSaveTest
         AssertThrown(() => SavedHand.Parse(raw)).IsInstanceOf<FormatException>();
     }
 
+    // A hand item that reads but cannot be built, here a "container" whose scene is none, costs only itself.
+    [TestCase]
+    public static async Task AHandItemThatCannotBeBuiltIsLoggedAndTheRestComeBack()
+    {
+        using var rig = new Rig("UnbuildableHandItemWorld");
+        var unbuildable = new Dictionary<string, object>
+        {
+            ["Container"] = new Dictionary<string, object>
+            {
+                ["ScenePath"] = "res://Scenes/UI/CardSlot.tscn", ["Kind"] = "Booster", ["Position"] = Vector3.Zero,
+                ["Rotation"] = Vector3.Zero,
+            },
+        };
+        var card = new Dictionary<string, object>
+        {
+            ["Card"] = new Dictionary<string, object> { ["Type"] = "card", ["LookSeed"] = 1 },
+        };
+        var save = new NodeSave();
+        save.SetOrAddProperty("hand", new Dictionary<string, object>
+        {
+            ["Front"] = 1,
+            ["Items"] = new List<object> { unbuildable, card },
+        });
+        var sink = new RecordingLog();
+        var previous = ILog.Sink;
+        ILog.Sink = sink;
+        try
+        {
+            rig.Scene.Service!.Load(save);
+            await SaveWorld.TwoFrames();
+
+            AssertThat(rig.Hand.Items.Count).IsEqual(1);
+            AssertBool(rig.Hand.Items[0] is CardController).IsTrue();
+            AssertBool(sink.Errors.Any(error => error.Contains("item 0 could not be built"))).IsTrue();
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
+    }
+
     [TestCase]
     public static async Task ABoxOnTheFloorComesBackOnTheFloor()
     {
