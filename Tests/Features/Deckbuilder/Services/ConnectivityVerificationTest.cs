@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
@@ -19,11 +20,10 @@ using Godot;
 namespace CardCleaner.Tests.Features.Deckbuilder.Services;
 
 /// <summary>
-/// Grid terrain checks with the WFC connectivity constraint on. For each of two seed series, at least 10 of 10 seeded
-/// 10x10 sample maps must come out fully connected. The grid generator does not guarantee connected maps
-/// (<c>WfcMapGenerator.GenerateMultiBiome</c> can return a disconnected one), and the test tiles are all passable, so
-/// these samples hold no walls and say nothing about maps that do. The suite also bounds the time of one 25x25 map and
-/// checks that the removed corridor members stay removed.
+/// Grid terrain checks with the WFC connectivity constraint on. For each of two seed series, at least 4 of 10 seeded
+/// 10x10 sample maps with walls must come out fully connected. The grid generator does not guarantee connected maps
+/// (<c>WfcMapGenerator.GenerateMultiBiome</c> can return a disconnected one). The suite also bounds the time of one
+/// 25x25 map, whose tiles are all passable, and checks that the removed corridor members stay removed.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -139,31 +139,34 @@ public class ConnectivityVerificationTest
     // ========== Test Case 1: sampled connectivity, two seed series ==========
 
     [TestCase]
-    public async Task GenerateSampledMaps_FirstSeedSeries_AtLeast10Of10FullyConnected()
+    public async Task GenerateSampledMaps_FirstSeedSeries_AtLeast4Of10FullyConnected()
     {
         var connectedMaps = await CountConnectedSampleMaps(seedStep: 12345, seedOffset: 7);
 
-        // These 10 seeds gave 10 of 10 fully connected maps when this bar was set. The grid generator does not
-        // guarantee connected maps, so the bar records what it reaches: one disconnected sample fails the test.
-        AssertInt(connectedMaps).IsGreaterEqual(10);
+        // These 10 seeds gave 4 of 10 fully connected maps when this bar was set. The grid generator does not
+        // guarantee connected maps, so the bar records what it reaches: fewer than 4 fails the test.
+        AssertInt(connectedMaps).IsGreaterEqual(4);
     }
 
     [TestCase]
-    public async Task GenerateSampledMaps_SecondSeedSeries_AtLeast10Of10FullyConnected()
+    public async Task GenerateSampledMaps_SecondSeedSeries_AtLeast4Of10FullyConnected()
     {
         var connectedMaps = await CountConnectedSampleMaps(seedStep: 54321, seedOffset: 13);
 
-        // These 10 seeds gave 10 of 10 fully connected maps when this bar was set. The grid generator does not
-        // guarantee connected maps, so the bar records what it reaches: one disconnected sample fails the test.
-        AssertInt(connectedMaps).IsGreaterEqual(10);
+        // These 10 seeds gave 4 of 10 fully connected maps when this bar was set. The grid generator does not
+        // guarantee connected maps, so the bar records what it reaches: fewer than 4 fails the test.
+        AssertInt(connectedMaps).IsGreaterEqual(4);
     }
 
     /// <summary>
     /// Generates one 10x10 map per sample index i, seeded <c>i * seedStep + seedOffset</c>, and counts the fully
-    /// connected ones.
+    /// connected ones. It first adds a solid tile to this test's catalog, so that the sample maps have walls.
     /// </summary>
     private async Task<int> CountConnectedSampleMaps(int seedStep, int seedOffset)
     {
+        // The id is one of the plains biome's blocked tiles in tiles.json
+        _tileRegistry.RegisterTile(
+            new TileDefinition("plains_small_rock", "Small Rock", TilePassability.Solid, Vector2I.Zero));
         var mapSize = new Vector2I(10, 10); // Sample connectivity without duplicating the performance gate
         var connectedMaps = 0;
 
