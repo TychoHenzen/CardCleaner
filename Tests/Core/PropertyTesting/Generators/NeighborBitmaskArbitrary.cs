@@ -7,22 +7,10 @@ namespace CardCleaner.Tests.Core.PropertyTesting.Generators;
 
 /// <summary>
 ///     FsCheck generators for neighbor bitmask values used in auto-tiling.
-///     Provides format-aware generators that only produce valid values for each auto-tile format.
+///     Provides generators for valid and raw Blob47 values.
 /// </summary>
 public static class NeighborBitmaskArbitrary
 {
-    /// <summary>
-    ///     Generator for Corner16 (4-bit diagonal) bitmasks in range [0, 15].
-    /// </summary>
-    public static Gen<int> Corner16 =>
-        Gen.Choose(0, 15);
-
-    /// <summary>
-    ///     Generator for Edge16 (4-bit cardinal) bitmasks in range [0, 15].
-    /// </summary>
-    public static Gen<int> Edge16 =>
-        Gen.Choose(0, 15);
-
     /// <summary>
     ///     Generator for valid Blob47 bitmasks (only the 47 valid values).
     /// </summary>
@@ -35,28 +23,8 @@ public static class NeighborBitmaskArbitrary
     public static Gen<int> Blob47Raw =>
         Gen.Choose(0, 255);
 
-    public static Arbitrary<int> Corner16Arbitrary =>
-        Arb.From(Corner16, ShrinkBitmask4);
-
-    public static Arbitrary<int> Edge16Arbitrary =>
-        Arb.From(Edge16, ShrinkBitmask4);
-
     public static Arbitrary<int> Blob47Arbitrary =>
         Arb.From(Blob47, ShrinkBlob47);
-
-    private static IEnumerable<int> ShrinkBitmask4(int bitmask)
-    {
-        if (bitmask == 0) yield break;
-
-        yield return 0;
-
-        for (var i = 0; i < 4; i++)
-        {
-            var bit = 1 << i;
-            if ((bitmask & bit) != 0)
-                yield return bitmask & ~bit;
-        }
-    }
 
     private static IEnumerable<int> ShrinkBlob47(int bitmask)
     {
@@ -82,8 +50,6 @@ public static class NeighborBitmaskArbitrary
 
     private sealed class NeighborBitmaskArbitraryProvider
     {
-        public static Arbitrary<int> Corner16Bitmask() => Corner16Arbitrary;
-        public static Arbitrary<int> Edge16Bitmask() => Edge16Arbitrary;
         public static Arbitrary<int> Blob47Bitmask() => Blob47Arbitrary;
     }
 }

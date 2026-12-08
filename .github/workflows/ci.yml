@@ -273,13 +273,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Pinned to the dod-guard commit that releases quality-guard 0.8.7, the first to read registeredAttributes
-      # from .quality-guard.json. The scanner runs unpatched, the same as review-pr's.
+      # Pinned to a release commit: the dod-guard commit that releases quality-guard 0.8.8, the newest release when
+      # pinned. It holds TychoHenzen/dod-guard#1331, so the scanner reads no call such as nameof() as a method.
+      # The scanner runs unpatched, the same as review-pr's.
       - name: Check out dod-guard quality-guard gate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: TychoHenzen/dod-guard
-          ref: bf6a8a6de57095cd45ec91bfccbb0a958237baa9
+          ref: c151822681e0b268d00af6706aa2ba2972e330b0
           path: .dod-guard
 
       - name: Test Godot quality-guard reachability and duplicate compatibility

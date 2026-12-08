@@ -426,7 +426,7 @@ public class CardHighlighterContainerTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    // Task 7.5: Shift on an open cardboard box standing in the world takes as many items as the hand has room for.
+    // Shift on an open cardboard box standing in the world takes as many items as the hand has room for.
     [TestCase]
     public async Task AShiftClickOnAnOpenBoxInTheWorldTakesAsManyBoosterPacksAsFit()
     {
@@ -451,7 +451,7 @@ public class CardHighlighterContainerTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    // Task 7.7: a Shift-click on an open box of 300 cards fills an empty hand with 100, and a hand with room for 30
+    // A Shift-click on an open box of 300 cards fills an empty hand with 100, and a hand with room for 30
     // takes 30; the rest stays in the box.
     [TestCase(0, 100)]
     [TestCase(70, 30)]

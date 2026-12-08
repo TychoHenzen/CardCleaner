@@ -68,11 +68,10 @@ public partial class BiomeGridInfluenceTest : BiomeGridIntegrationTestBase
     }
 
     [TestCase]
-    public void BiomeAffinityEnum_HasThreeValues()
+    public void BiomeAffinityConstraint_BoostsPenalizesOrStaysNeutral()
     {
-        // Per plan spec, BiomeAffinity should have Positive, Neutral, Negative values
-        // However, Phase 4.1 already implemented tile-to-biome lookup via TilePool membership
-        // This test verifies the existing mechanism works correctly
+        // Under a fire gradient the constraint boosts a tile allowed only in the fire biome, penalizes one allowed
+        // only in the water biome and leaves a tile with no biome restriction at 1.
 
         // Arrange
         var gradient = new FixedGradient(new CardSignature(new[] { 0f, 1f, 0f, 0f, 0f, 0f, 0f, 0f }));

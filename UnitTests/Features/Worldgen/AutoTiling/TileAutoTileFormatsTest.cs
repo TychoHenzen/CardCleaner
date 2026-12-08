@@ -30,6 +30,7 @@ public class TileAutoTileFormatsTest
 
         AssertBool(AutoTileFormatRegistry.TryGet("blob47", out var expected)).IsTrue();
         AssertThat(tile.GetAutoTileFormat()).IsSame(expected);
+        AssertThat(tile.GetVariantDefinition(0)).IsNotNull();
         AssertInt(tile.GetExpectedVariantCount()).IsEqual(47);
     }
 

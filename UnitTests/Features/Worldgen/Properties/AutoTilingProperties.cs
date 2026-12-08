@@ -8,7 +8,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Properties;
 
 /// <summary>
 ///     Property-based tests for auto-tiling bitmask computation.
-///     Validates Corner16, Edge16, and Blob47 formats.
+///     Validates the Blob47 format.
 /// </summary>
 [TestSuite]
 public partial class AutoTilingProperties : PropertyTestBase
@@ -18,123 +18,6 @@ public partial class AutoTilingProperties : PropertyTestBase
     {
         base.SetupPropertyTest();
     }
-
-    #region Corner16 Properties
-
-    [TestCase]
-    public void Corner16_BitmaskIsInValidRange()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(NeighborBitmaskArbitrary.Corner16),
-                expectedMask =>
-                {
-                    var predicate = CreatePredicateFromBitmask(expectedMask, NeighborBitmaskCorner.Directions);
-                    var computed = NeighborBitmaskCorner.Compute(Vector2I.Zero, predicate);
-                    return computed >= 0 && computed <= 15;
-                })
-            .Iterations(100));
-    }
-
-    [TestCase]
-    public void Corner16_ComputeMatchesExpectedBitmask()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(NeighborBitmaskArbitrary.Corner16),
-                expectedMask =>
-                {
-                    var predicate = CreatePredicateFromBitmask(expectedMask, NeighborBitmaskCorner.Directions);
-                    var computed = NeighborBitmaskCorner.Compute(Vector2I.Zero, predicate);
-                    return computed == expectedMask;
-                })
-            .Iterations(100));
-    }
-
-    [TestCase]
-    public void Corner16_IsolatedTileHasZeroMask()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(TilePositionArbitrary.Small),
-                position =>
-                {
-                    var mask = NeighborBitmaskCorner.Compute(position, _ => false);
-                    return mask == 0;
-                })
-            .Iterations(50));
-    }
-
-    [TestCase]
-    public void Corner16_SurroundedTileHasMaxMask()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(TilePositionArbitrary.Small),
-                position =>
-                {
-                    var mask = NeighborBitmaskCorner.Compute(position, _ => true);
-                    return mask == 15;
-                })
-            .Iterations(50));
-    }
-
-    [TestCase]
-    public void Corner16_IsDeterministic()
-    {
-        var combinedGen =
-            from mask in NeighborBitmaskArbitrary.Corner16
-            from pos in TilePositionArbitrary.Small
-            select (Mask: mask, Pos: pos);
-
-        Property(p => p
-            .ForAll(
-                Arb.From(combinedGen),
-                args =>
-                {
-                    var predicate = CreatePredicateFromBitmask(args.Mask, NeighborBitmaskCorner.Directions);
-                    var mask1 = NeighborBitmaskCorner.Compute(args.Pos, predicate);
-                    var mask2 = NeighborBitmaskCorner.Compute(args.Pos, predicate);
-                    return mask1 == mask2;
-                })
-            .Iterations(100));
-    }
-
-    #endregion
-
-    #region Edge16 Properties
-
-    [TestCase]
-    public void Edge16_BitmaskIsInValidRange()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(NeighborBitmaskArbitrary.Edge16),
-                expectedMask =>
-                {
-                    var predicate = CreatePredicateFromBitmask(expectedMask, NeighborBitmask.Directions);
-                    var computed = NeighborBitmask.Compute(Vector2I.Zero, predicate);
-                    return computed >= 0 && computed <= 15;
-                })
-            .Iterations(100));
-    }
-
-    [TestCase]
-    public void Edge16_ComputeMatchesExpectedBitmask()
-    {
-        Property(p => p
-            .ForAll(
-                Arb.From(NeighborBitmaskArbitrary.Edge16),
-                expectedMask =>
-                {
-                    var predicate = CreatePredicateFromBitmask(expectedMask, NeighborBitmask.Directions);
-                    var computed = NeighborBitmask.Compute(Vector2I.Zero, predicate);
-                    return computed == expectedMask;
-                })
-            .Iterations(100));
-    }
-
-    #endregion
 
     #region Blob47 Properties
 

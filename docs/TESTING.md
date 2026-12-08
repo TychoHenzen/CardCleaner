@@ -146,6 +146,13 @@ time lines, and the import skip
 and a failed import). It also checks that the suite-detection and Daily patterns in `Run-GdUnit.ps1` match the ones in
 `TestSuiteNamingTest.cs`.
 
+**The fixture does not depend on how fast the machine is.** The stall watchdog and the three time lines read one
+clock, and `-ClockFile` replaces the machine's clock with the last write time of a file. The fixture passes it,
+and only its fakes move that file: a fake that stalls lets time pass, one that is merely slow to start or finish
+does not, and the time lines come out exact. `RealClockStall` alone leaves the runner on the machine's clock, with
+a Godot that never prints. A new check keeps this shape: it moves time with `pass <ms>` or `stall` in a fake's
+plan, never with a real wait or a bound on elapsed time. Real runs never pass `-ClockFile`.
+
 **Orphan nodes fail the run.** gdUnit counts the nodes a test left outside the tree the moment the test returns. The
 run fails when gdUnit exits with 101 after a green report, when any attempt prints an orphan report (an interrupted
 one included, even before the suite's `Statistics:` line), or when the `Statistics:` line of any finished suite,

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 /// </summary>
 public interface IMeshQuad
 {
-    // Corner16 bitmask constants (matching NeighborBitmaskCorner.cs)
+    // Corner16 bitmask constants (matching the NeighborCorner enum)
     const int NE = 1;  // 0b0001
     const int SE = 2;  // 0b0010
     const int SW = 4;  // 0b0100
