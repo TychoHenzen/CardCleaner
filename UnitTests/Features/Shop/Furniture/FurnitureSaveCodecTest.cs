@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Furniture;
@@ -32,12 +33,24 @@ public class FurnitureSaveCodecTest
         AssertBool(decoded[1].IsBox).IsTrue();
     }
 
-    [TestCase]
-    public static void NullAndGarbageDecodeToEmpty()
+    // A furniture entry that is no JSON list fails the load. Read as an empty list, it would clear the shop.
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("not a list")]
+    [TestCase("{not json")]
+    [TestCase("null")]
+    [TestCase("{}")]
+    [TestCase("[{\"Id\": \"shelf_unit\"},")]
+    [TestCase("[] and more")]
+    public static void TextThatIsNoListFailsTheDecode(string? json)
     {
-        AssertInt(FurnitureSaveCodec.Decode(null).Count).IsEqual(0);
-        AssertInt(FurnitureSaveCodec.Decode("").Count).IsEqual(0);
-        AssertInt(FurnitureSaveCodec.Decode("{not json").Count).IsEqual(0);
+        AssertThrown(() => FurnitureSaveCodec.Decode(json)).IsInstanceOf<FormatException>();
+    }
+
+    [TestCase]
+    public static void AnEmptyListDecodesToNoRecords()
+    {
+        AssertInt(FurnitureSaveCodec.Decode("[]").Count).IsEqual(0);
     }
 
     [TestCase]

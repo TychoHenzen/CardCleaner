@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 using Saveable;
 
@@ -49,6 +51,41 @@ public class GameSaveServiceLoadTest
         AssertSpawn(scene.Spawner.Spawned[1], SavedCardFixture.PlacedElements, SavedCardFixture.PlacedPosition,
             SavedCardFixture.PlacedRotation);
         AssertObject(scene.Spawner.Spawned[1].Card.GetParent()).IsSame(scene.World);
+    }
+
+    // A card entry that is no record, and one that lacks its pose, cost only themselves.
+    [TestCase]
+    public static async Task AnUnreadableCardEntryIsLoggedAndTheOtherCardsComeBack()
+    {
+        using var scene = new SaveWorld("GameSaveUnreadableCardWorld");
+        var service = scene.Add(new GameSaveService(new InMemorySlotFileSystem(), SaveWorld.SlotNamed("a"))
+            { AutoLoadOnStart = false });
+        AddNode(scene.World, autoFree: false);
+        scene.Enter();
+        // Disposing the world clears the sink again.
+        var sink = new RecordingLog();
+        ILog.Sink = sink;
+
+        service.Load(SaveWithOneReadableCardAmongBadEntries());
+        await SaveWorld.TwoFrames();
+
+        AssertThat(scene.Spawner.Spawned).HasSize(1);
+        AssertThat(sink.Errors.Count).IsEqual(2);
+    }
+
+    private static NodeSave SaveWithOneReadableCardAmongBadEntries()
+    {
+        var save = new NodeSave();
+        save.SetOrAddProperty("cards", new List<object>
+        {
+            "not a card",
+            new Dictionary<string, object> { ["parentPath"] = "" },
+            new Dictionary<string, object>
+            {
+                ["position"] = new Vector3(1f, 2f, 3f), ["rotation"] = Vector3.Zero, ["parentPath"] = "",
+            },
+        });
+        return save;
     }
 
     [TestCase]
