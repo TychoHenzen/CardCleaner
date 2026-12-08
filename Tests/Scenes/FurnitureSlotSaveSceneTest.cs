@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
@@ -10,13 +12,16 @@ using CardCleaner.Tests.Features.SaveSlots.Services;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
+using Saveable;
+using Saveable.Extensions;
 
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
 ///     Furniture through the real save path of the shop: the shop tree is written to a slot file by
 ///     <see cref="GameSaveService" /> (an in-memory file system) and loaded back with the shelf removed, so the
-///     furniture record, the slot envelope and the tree loader are all in the round trip.
+///     furniture record, the slot envelope and the tree loader are all in the round trip. A slot whose furniture list
+///     cannot be read fails to load, so it is not written over and the shop keeps its starting furniture.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -27,6 +32,7 @@ public class FurnitureSlotSaveSceneTest
     private const string FurnitureRootPath = "World/Furniture";
     private const string BoxScenePath = "res://Scenes/Shop/Items/ShelfBox.tscn";
     private const int SettleFrames = 10;
+    private const double ShortAutosaveSeconds = 0.05;
 
     private SceneTree _tree = null!;
     private Node? _previousScene;
@@ -35,6 +41,8 @@ public class FurnitureSlotSaveSceneTest
     private FurniturePlacementController _controller = null!;
     private GameSaveService _saves = null!;
     private Node3D _furnitureRoot = null!;
+    private InMemorySlotFileSystem _files = null!;
+    private string _slotFile = null!;
 
     // The shop's starting furniture, standing under the furniture root before a case places a piece.
     private int _standing;
@@ -46,16 +54,17 @@ public class FurnitureSlotSaveSceneTest
         _previousScene = _tree.CurrentScene;
         _shop = ShopOrderingRig.LoadShopWithServices();
 
-        var files = new InMemorySlotFileSystem();
+        _files = new InMemorySlotFileSystem();
         var slots = new ActiveSaveSlot();
         if (!SaveSlotName.TryCreate("furniture", out var slot, out var reason))
             throw new InvalidOperationException(reason);
         slots.Activate(slot);
+        _slotFile = SaveSlotLayout.FileFor(slot);
 
         _saves = _shop.GetNode<GameSaveService>("Services/GameSaveService");
         TestServices.Container.RegisterSingleton<IActiveSaveSlot>(slots);
-        TestServices.Container.RegisterSingleton<ISlotFileSystem>(files);
-        TestServices.Container.RegisterSingleton<SlotStore>(new SlotStore(files));
+        TestServices.Container.RegisterSingleton<ISlotFileSystem>(_files);
+        TestServices.Container.RegisterSingleton<SlotStore>(new SlotStore(_files));
         TestServices.Container.RegisterSingleton<ISaveGameCommand>(_saves);
 
         _region = _shop.GetNode<ShopNavigationRegion>(RegionPath);
@@ -133,6 +142,77 @@ public class FurnitureSlotSaveSceneTest
         var restored = (PlacedFurniture)_furnitureRoot.GetChild(_standing);
         AssertBool(restored.IsCarried).IsFalse();
         AssertBool(restored.Pose.X == 4f && restored.Pose.Z == 8f).IsTrue();
+    }
+
+    [TestCase]
+    public async Task AnUnreadableFurnitureListSurvivesTheNextAutosave()
+    {
+        var damaged = SaveWithAnUnreadableFurnitureList();
+        var sink = new RecordingLog();
+        var previous = ILog.Sink;
+        ILog.Sink = sink;
+        try
+        {
+            _saves.LoadGame();
+            await NextAutosave();
+
+            AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+            AssertBool(sink.Errors.Any(error => error.Contains("Furniture save is unreadable"))).IsTrue();
+            AssertBool(sink.Warnings.Any(warning => warning.Contains("was not saved"))).IsTrue();
+            AssertBool(_saves.ManualSave()).IsFalse();
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
+    }
+
+    [TestCase]
+    public async Task TheStartingFurnitureStandsAfterAnUnreadableFurnitureList()
+    {
+        var starting = StandingPoses();
+        AssertInt(starting.Count).IsGreater(0);
+        SaveWithAnUnreadableFurnitureList();
+
+        _saves.LoadGame();
+        await Settle();
+
+        var standing = StandingPoses();
+        AssertInt(standing.Count).IsEqual(starting.Count);
+        foreach (var (piece, pose) in starting)
+        {
+            AssertBool(standing.TryGetValue(piece, out var now) && now == pose)
+                .OverrideFailureMessage($"a starting piece at {pose.Origin} no longer stands there")
+                .IsTrue();
+        }
+    }
+
+    // The furniture standing under the furniture root, each piece with where it stands.
+    private Dictionary<PlacedFurniture, Transform3D> StandingPoses() =>
+        _furnitureRoot.GetChildren().OfType<PlacedFurniture>().ToDictionary(piece => piece, piece => piece.Transform);
+
+    /// <summary>
+    ///     Writes a slot of the shop as it stands, then replaces its furniture list with text that is no list. Returns
+    ///     the slot file's new text.
+    /// </summary>
+    private string SaveWithAnUnreadableFurnitureList()
+    {
+        AssertBool(_saves.ManualSave()).IsTrue();
+        var payload = SaveEnvelope.Read(_files.Peek(_slotFile)).Envelope!.Payload;
+        var tree = SaveExtension.DeserializeObject<TreeSave>(payload)!;
+        tree.GetCollection("furniture")!.SetOrAddProperty(FurnitureSaveService.RecordsKey, "not a list");
+        var damaged = SaveEnvelope.Write(SaveExtension.SerializeObject(tree), DateTime.UtcNow);
+        _files.Seed(_slotFile, damaged);
+        return damaged;
+    }
+
+    // The shop's own autosave timer, restarted short so the case does not wait out the scene's interval. Its handler
+    // was connected before this await, so the save has run when it returns.
+    private async Task NextAutosave()
+    {
+        var timer = _saves.GetChildren().OfType<Timer>().Single();
+        timer.Start(ShortAutosaveSeconds);
+        await _saves.ToSignal(timer, Timer.SignalName.Timeout);
     }
 
     private async Task<PlacedFurniture> PlaceShelf(float x, float z)

@@ -13,26 +13,14 @@ public static class FurnitureSaveCodec
     public static string Encode(IReadOnlyList<FurnitureRecord> records) => SaveExtension.SerializeObject(records);
 
     /// <summary>
-    ///     The records in <paramref name="json" />, or an empty list when the text is missing, empty or not a JSON
-    ///     list. A list that cannot be read as a whole logs a warning. A record inside it that cannot be read (wrong
-    ///     type, no id, null) logs an error naming its index and is skipped, so it never costs the other records.
+    ///     The records in <paramref name="json" />. Throws <see cref="FormatException" /> when the text is not a JSON
+    ///     list (null, empty or damaged), so a load fails instead of taking it for a shop without furniture. A record
+    ///     inside the list that cannot be read (wrong type, no id, null) logs an error naming its index and is skipped,
+    ///     so it never costs the other records.
     /// </summary>
     public static IReadOnlyList<FurnitureRecord> Decode(string? json)
     {
-        if (string.IsNullOrEmpty(json))
-            return [];
-
-        JArray entries;
-        try
-        {
-            entries = JArray.Parse(json);
-        }
-        catch (JsonException)
-        {
-            ILog.Warning("Furniture save is unreadable");
-            return [];
-        }
-
+        var entries = ReadEntries(json);
         var serializer = JsonSerializer.Create(SaveExtension.Settings);
         var records = new List<FurnitureRecord>();
         for (var index = 0; index < entries.Count; index++)
@@ -45,6 +33,19 @@ public static class FurnitureSaveCodec
         }
 
         return records;
+    }
+
+    private static JArray ReadEntries(string? json)
+    {
+        try
+        {
+            return JArray.Parse(json ?? "");
+        }
+        catch (JsonException ex)
+        {
+            // The parser's words go into the message, because the failed load logs nothing but the message.
+            throw new FormatException($"Furniture save is unreadable: {ex.Message}");
+        }
     }
 
     private static FurnitureRecord? TryRead(JToken entry, JsonSerializer serializer)

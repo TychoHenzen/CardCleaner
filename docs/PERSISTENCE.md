@@ -21,6 +21,9 @@ A slot whose save was refused, or whose load threw, is not written until it load
 fresh or partly loaded scene never replaces that file (`SaveSlotAutosaveTest`). The autosave and the Save button then
 fail, and Quit to menu, which leaves only after a save went through, stays in the shop. Closing the window leaves the
 file as it was. A load that only skips a record with a log line, such as an unreadable card, is not a failed load.
+A furniture entry that is present but is not a JSON list does fail it (`FurnitureSaveCodec.Decode` throws before any
+piece or box is touched), so the shop keeps its starting furniture and the slot keeps the list
+(`FurnitureSlotSaveSceneTest`).
 
 Save slots (`Scripts/Features/SaveSlots`) live under `user://saves/<slot>/save.json` (`SaveSlotLayout`). Each file is a `SaveEnvelope` at version 1. `SlotStore` writes `save.json.tmp` first and renames it into place, so a crash leaves the previous save intact. `SlotStore` also implements `ISaveSlotCatalog`, and a slot without a readable `save.json` is listed as unreadable. Slot names (`SaveSlotName`) are 1 to 32 characters of letters, digits, spaces, `-` and `_`, and cannot be `con`, `prn`, `aux` or `nul` (compared without case). `ActiveSaveSlot` starts on the `default` slot until one is selected. A first save that fails removes the slot it started. A booster still opening in the hand when the game saves is finished first, so its cards are saved instead of it. A `CardContainer` draws a content seed only when a save asks for one (`SeedForSave`); the seed is saved with the slot, so the same seed opens the same cards after a reload, and an unseeded booster box or booster opens from the shared random source as before. Each later stateful slice adds its own saved state to the envelope and a round-trip test that saves, reloads and compares it. Prices live with the stock, never with a price tag: a card's own price (`CardController.ShopPrice`) is saved with the card (`price` in its record) and a booster's or pack's (`CardContainer.ShopPrice`) with the container (`Price` in its `SavedContainers` record), and each comes back with its item into its slot. A save that still holds an old tag markup (an id starting `slot_price:`) loads with that entry ignored, so its stock asks the market price, and a corrupt price logs a warning and falls back to the market price.
 
@@ -35,9 +38,9 @@ placed piece with its pose and node name, the scene's starting pieces included, 
 position. A load makes the furniture match the records: a standing piece whose record has its name and item is kept and
 moved to the saved pose (so its price tags and stock load onto the same nodes), a record with no such piece makes a new
 one, and a standing piece no record keeps is freed. Boxes are always replaced, and the navigation mesh is rebaked once. A
-save without furniture records leaves the scene as authored, and a record with an unknown id or a non-finite coordinate
-is skipped with an error. A record whose pose no longer fits (a piece that grew since the save, a lot not owned, an
-overlap) logs an error and comes back as its box on a free cell of the delivery area
+save without furniture records leaves the scene as authored, and a record that cannot be read, or has an unknown id or a
+non-finite coordinate, is skipped with an error. A record whose pose no longer fits (a piece that grew since the save, a
+lot not owned, an overlap) logs an error and comes back as its box on a free cell of the delivery area
 (`FurnitureBoxSpawn.OnDeliveryArea`), so no update deletes a piece the player bought. Those boxes are placed after
 every other furniture record is restored, so none takes the cell of a saved furniture box or piece.
 `FurnitureSaveService` is an `ILoadsFirst`
