@@ -854,8 +854,7 @@ Scripts/Features/Worldgen/
     |   |-- BlobSizeTracker.cs
     |   `-- Soft/
     |       |-- CompactnessSoftModifier.cs
-    |       |-- DiminishingReturnsSoftModifier.cs
-    |       `-- NoveltySoftModifier.cs
+    |       `-- DiminishingReturnsSoftModifier.cs
     |-- Selectors/
     |   |-- WfcConstraintModifierApplier.cs
     |   |-- WfcTileWeightContext.cs
