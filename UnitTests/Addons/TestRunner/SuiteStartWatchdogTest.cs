@@ -84,9 +84,10 @@ public class SuiteStartWatchdogTest
     {
         var bridge = new FakeSuiteBridge(StaysSilent, Starts);
         using var cancellation = new CancellationTokenSource();
-        cancellation.CancelAfter(TimeSpan.FromMilliseconds(10));
-
-        await bridge.Run(Attempts, UnreachedBound, cancellation.Token);
+        // Run returns once the watchdog is waiting on the attempt, so the cancel always lands in that wait.
+        var run = bridge.Run(Attempts, UnreachedBound, cancellation.Token);
+        cancellation.Cancel();
+        await run;
 
         AssertThat(bridge.AttemptsStarted).IsEqual(1);
         AssertThat(bridge.LostStarts).IsEmpty();
