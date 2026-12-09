@@ -28,7 +28,9 @@ public static class SuiteStartWatchdog
     /// <summary>Bounds of a run: silence before a start is lost, attempts in all, wait for a cancelled run.</summary>
     public sealed record Policy(TimeSpan StartBound, int MaxAttempts, TimeSpan SettleBound);
 
-    /// <summary>Where a run reports: the started attempt's events, lost starts, dropped events, unsettled runs.</summary>
+    /// <summary>
+    ///     Where a run reports: the started attempt's events, lost starts, dropped events, unsettled runs.
+    /// </summary>
     public sealed record Callbacks<TEvent>(
         Action<TEvent> Forward,
         Action<int> ReportLostStart,
@@ -38,7 +40,9 @@ public static class SuiteStartWatchdog
     /// <summary>The policy the addon runs with: three attempts, a 30 s start bound, a 5 s settle bound.</summary>
     public static readonly Policy DefaultPolicy = new(TimeSpan.FromSeconds(30), 3, TimeSpan.FromSeconds(5));
 
-    /// <summary>Runs a suite through <paramref name="startAttempt" />, starting it again while its start is lost.</summary>
+    /// <summary>
+    ///     Runs a suite through <paramref name="startAttempt" />, starting it again while its start is lost.
+    /// </summary>
     /// <param name="startAttempt">Starts one attempt, given the receiver for its events and its token.</param>
     /// <param name="callbacks">Where the events and the reports go.</param>
     /// <param name="policy">The bounds of the run; the last attempt is never abandoned.</param>
