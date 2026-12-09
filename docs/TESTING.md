@@ -118,6 +118,11 @@ tier beside `DependencyGateTest`, which loads Roslyn anyway (#514).
 Tests use the gdUnit4 framework. The suites in `Tests/` require the Godot runtime (`[RequireGodotRuntime]` attribute);
 the suites in `UnitTests/` run without it. Both mirror the `Scripts/` structure.
 
+**A new clone or worktree restores first.** `Run-GdUnit.ps1` builds `CardCleaner.csproj` with `--no-restore`, so it needs
+no network, but a checkout that was never restored has no `project.assets.json` and the build stops with `error
+NETSDK1004`. Run `dotnet restore CardCleaner.csproj` in a new clone or worktree before `Scripts/ci/Run-GdUnit.ps1`. CI
+restores in its own step before the runner.
+
 gdUnit finds a C# suite by its file name, so a `[TestSuite]` class must be named after its file (`TestSuiteNamingTest`
 enforces this). `Run-GdUnit.ps1` fails when a `[TestSuite]` file never runs. When Godot prints nothing for
 `-StallSeconds` (180 by default) it kills Godot, names the suite it stalled in, and reruns only the unfinished suites
