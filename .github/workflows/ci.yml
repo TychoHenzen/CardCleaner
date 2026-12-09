@@ -290,6 +290,7 @@ jobs:
         run: |
           node .github/quality-gate-local.test.mjs
           node .github/quality-gate-upstream.test.mjs
+          node .github/quality-gate-cache.test.mjs
 
       - name: Test what each kind of CI run does
         run: node .github/ci-workflow.test.mjs

@@ -43,8 +43,8 @@ warnings, so `-warnaserror` passes it.
   - Lint workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
 - `quality-guard` (pull requests, and hand-started runs on a branch other than `master`):
   - Run the gate on the committed head with `node .github/quality-gate-local.mjs` (see Quality Gate below).
-  - Test the local gate script with `node .github/quality-gate-local.test.mjs` and
-    `node .github/quality-gate-upstream.test.mjs`.
+  - Test the local gate script with `node .github/quality-gate-local.test.mjs`,
+    `node .github/quality-gate-upstream.test.mjs` and `node .github/quality-gate-cache.test.mjs`.
   - Test what each kind of CI run does with `node .github/ci-workflow.test.mjs`. It reads `ci.yml` and checks which
     runs take this job, the commit the gate compares with, which run comments and which runs skip the Daily suites.
   - Check the size of `CLAUDE.md` and its docs index with `node .github/claude-md-size.mjs`.
@@ -123,10 +123,12 @@ difference, when `origin/master`'s gate job differs from the branch's or `.quali
 base and `origin/master`; otherwise it runs and prints a note that the check, which scans the merge, can still judge
 differently. Merging `origin/master` into the branch gives the check's verdict. The gate diffs a base against HEAD, so
 the command refuses a dirty working tree: commit or revert first. `.github/quality-gate-parse.mjs` reads `ci.yml`,
-`.github/quality-gate-upstream.mjs` compares the branch with `origin/master`, `.github/quality-gate-cache.mjs` keeps
-the clone (a hand-edited clone fails the run by name), and `.github/quality-gate-local.test.mjs` and
-`.github/quality-gate-upstream.test.mjs` (which builds a throwaway repository in the temp directory) pin them and run
-in the `quality-guard` job.
+`.github/quality-gate-upstream.mjs` compares the branch with `origin/master` and `.github/quality-gate-cache.mjs` keeps
+the clone. A hand-edited clone fails the run by name, and so does one that git cannot use, such as a half deleted one:
+the message names its folder under the temp directory, and removing that folder makes the next run clone again.
+`.github/quality-gate-local.test.mjs`, `.github/quality-gate-upstream.test.mjs` and
+`.github/quality-gate-cache.test.mjs` (the last two build throwaway repositories in the temp directory) pin the three
+modules and run in the `quality-guard` job.
 
 The `quality-guard` job also runs `node .github/claude-md-size.mjs`, which fails when `CLAUDE.md` passes 16 KB or names
 a `docs/` file that does not exist. Every agent session loads `CLAUDE.md`, so it keeps only rules most tasks need and
