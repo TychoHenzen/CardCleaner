@@ -12,6 +12,10 @@ namespace CardCleaner.Addons.TileEditor;
 [Tool]
 public partial class BiomePoolPanel : VBoxContainer
 {
+    // The id the panel files its universal tiles section under, next to the sections of the biomes. A biome with
+    // this id would replace that entry, so the add-biome dialog refuses it.
+    private const string UniversalSectionId = "universal";
+
     private readonly TileEditorService? _service;
     private ScrollContainer? _scrollContainer;
     private VBoxContainer? _biomesContainer;
@@ -115,9 +119,9 @@ public partial class BiomePoolPanel : VBoxContainer
         }
 
         // Universal tiles section (tiles with no biome restrictions)
-        var universalSection = new BiomeSection("universal", _service, isUniversal: true);
+        var universalSection = new BiomeSection(UniversalSectionId, _service, isUniversal: true);
         _biomesContainer.AddChild(universalSection);
-        _biomeSections["universal"] = universalSection;
+        _biomeSections[UniversalSectionId] = universalSection;
 
         // Refresh tile display after sections are built
         CallDeferred(nameof(RefreshDisplay));
@@ -203,6 +207,9 @@ public partial class BiomePoolPanel : VBoxContainer
 
         if (!Regex.IsMatch(id, @"^[a-z][a-z0-9_]*$"))
             return new BiomeIdValidation(false, "ID must be snake_case starting with a letter");
+
+        if (id == UniversalSectionId)
+            return new BiomeIdValidation(false, $"ID '{id}' is reserved for the Universal tiles section");
 
         if (_service == null)
             return new BiomeIdValidation(false, "The tile editor service is not available");
