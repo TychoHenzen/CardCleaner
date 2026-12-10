@@ -46,7 +46,9 @@ internal sealed class WorldMapCameraRig
         var usedRect = terrainLayer.GetUsedRect();
         if (usedRect.Size == Vector2I.Zero) return;
 
-        var mapCenter = new Vector2(
+        // The terrain layer sits half a tile up and left of the grid (TerrainTransitionRenderer), so the drawn
+        // map's centre moves with the layer's position.
+        var mapCenter = terrainLayer.Position + new Vector2(
             (usedRect.Position.X * tileSize) + (usedRect.Size.X * tileSize / 2f),
             (usedRect.Position.Y * tileSize) + (usedRect.Size.Y * tileSize / 2f)
         );

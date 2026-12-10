@@ -53,10 +53,15 @@ shares. A null sampler on the mesh path means fallback terrain.
 - Any entropy optimization must preserve full constraint weight calculation
 
 **Dual-Grid Auto-Tiling**:
-- Visual tiles offset by half a cell from data grid
+- Visual tiles sit half a cell up and left of the data grid: `TerrainTransitionRenderer` moves the terrain layer by
+  half a tile, so a lone cell's pieces centre on that cell, and `WorldMapCameraRig.FitToMap` follows the layer
 - Each visual tile samples 4 data corners -> 4-bit bitmask (Corner16 format)
 - The gap constraint ensures each visual tile sees at most ONE auto-tile type
 - `Dominance` property on tiles determines which terrain renders "on top"
+- A visual tile's base ground (`BaseGroundRule.Pick`): a walkable ground beats a blocked one, then the ground on more
+  of the four cells wins, then the higher `Dominance`, then the id that sorts first, so the pick never depends on which
+  corner comes first. A lone walkable cell shows as a patch two cells wide, and a lone blocked cell in walkable ground
+  does not show (#679)
 
 **Gradient Systems**:
 - `CardBasedGradient`: Creates gradients from input cards (sphere/capsule/Bezier)
@@ -373,11 +378,13 @@ The dual grid is not part of generation. `TerrainTransitionRenderer.Render` runs
 ```
   - DualGridOverlayBuilder builds one overlay per visual tile:
     it samples 4 data corners -> 4-bit Corner16 bitmask, and the
-    Dominance property selects the top terrain
+    Dominance property selects the top terrain; walkable first, then
+    the ground on most corners, then Dominance and id select the base
   - DualGridDiagnostics logs the overlay summary
   - BitmaskConsistencyValidator (through DualGridDiagnostics) checks
     that adjacent visual tiles agree
-  - Each overlay is then resolved to atlas coordinates and drawn
+  - Each overlay is then resolved to atlas coordinates and drawn on
+    the terrain layer, which sits half a tile up and left
 ```
 
 ### The Gap Constraint

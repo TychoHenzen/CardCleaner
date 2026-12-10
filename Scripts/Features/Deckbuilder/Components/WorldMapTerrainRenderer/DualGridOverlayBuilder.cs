@@ -8,7 +8,8 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Turns the two WFC layers of a grid map into the dual-grid overlays the terrain renderer draws: one entry per
-/// visual tile, holding its base tile, its top auto-tile and its Corner16 bitmask.
+/// visual tile, holding its base tile, its top auto-tile and its Corner16 bitmask. Visual tile (x, y) covers the
+/// corner that data cells (x - 1, y - 1) to (x, y) share, so the renderer draws it half a cell up and left.
 /// </summary>
 internal sealed class DualGridOverlayBuilder
 {
@@ -47,10 +48,10 @@ internal sealed class DualGridOverlayBuilder
         for (var vx = 0; vx < visualWidth; vx++)
         {
             var visualPosition = new Vector2I(vx, vy);
-            var foregroundCorners = SampleCorners(foregroundLayer, size, vx, vy);
-            var backgroundCorners = SampleCorners(backgroundLayer, size, vx, vy);
+            var foregroundCorners = SampleCorners(foregroundLayer, size, visualPosition);
+            var backgroundCorners = SampleCorners(backgroundLayer, size, visualPosition);
             var topTerrain = FindDominantAutoTile(foregroundCorners);
-            var baseTerrain = FindDominantBaseTile(backgroundCorners);
+            var baseTerrain = BaseGroundRule.Pick(backgroundCorners, _registry);
 
             baseTerrain ??= _defaultPassableTileId;
             topTerrain ??= baseTerrain;
@@ -62,14 +63,15 @@ internal sealed class DualGridOverlayBuilder
         return overlays;
     }
 
-    private static string[] SampleCorners(string[,] grid, Vector2I size, int vx, int vy)
+    // The corners in the order north-west, north-east, south-west, south-east.
+    private static string[] SampleCorners(string[,] grid, Vector2I size, Vector2I visual)
     {
         return new[]
         {
-            GetCellSafe(grid, size, vx - 1, vy - 1),
-            GetCellSafe(grid, size, vx, vy - 1),
-            GetCellSafe(grid, size, vx - 1, vy),
-            GetCellSafe(grid, size, vx, vy)
+            GetCellSafe(grid, size, visual + new Vector2I(-1, -1)),
+            GetCellSafe(grid, size, visual + new Vector2I(0, -1)),
+            GetCellSafe(grid, size, visual + new Vector2I(-1, 0)),
+            GetCellSafe(grid, size, visual)
         };
     }
 
@@ -94,27 +96,6 @@ internal sealed class DualGridOverlayBuilder
         return topTerrain;
     }
 
-    private string? FindDominantBaseTile(IReadOnlyList<string> corners)
-    {
-        string? baseTerrain = null;
-        var baseDominance = int.MaxValue;
-
-        foreach (var corner in corners)
-        {
-            if (string.IsNullOrEmpty(corner))
-                continue;
-
-            var tile = _registry.GetTile(corner);
-            if (tile != null && tile.Dominance < baseDominance)
-            {
-                baseTerrain = corner;
-                baseDominance = tile.Dominance;
-            }
-        }
-
-        return baseTerrain;
-    }
-
     private int ComputeTransitionBitmask(IReadOnlyList<string> foregroundCorners, string topTerrain)
     {
         var bitmask = 0;
@@ -129,10 +110,8 @@ internal sealed class DualGridOverlayBuilder
         return bitmask;
     }
 
-    private static string GetCellSafe(string[,] grid, Vector2I size, int x, int y)
+    private static string GetCellSafe(string[,] grid, Vector2I size, Vector2I cell)
     {
-        x = Math.Clamp(x, 0, size.X - 1);
-        y = Math.Clamp(y, 0, size.Y - 1);
-        return grid[y, x];
+        return grid[Math.Clamp(cell.Y, 0, size.Y - 1), Math.Clamp(cell.X, 0, size.X - 1)];
     }
 }
