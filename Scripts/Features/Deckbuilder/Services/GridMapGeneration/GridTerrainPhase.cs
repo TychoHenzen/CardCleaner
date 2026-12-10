@@ -90,8 +90,7 @@ public sealed class GridTerrainPhase : IGridTerrainPhase
             WfcGenerator = wfcGenerator,
             Biomes = biomes,
             SignatureAt = gradient == null ? null : gradient.GetSignatureAt,
-            DefaultPassableTileId = tiles.GetDefaultPassableTileId() ?? "floor",
-            DefaultSolidTileId = tiles.GetDefaultSolidTileId() ?? "wall"
+            DefaultPassableTileId = tiles.GetDefaultPassableTileId() ?? "floor"
         });
     }
 }
