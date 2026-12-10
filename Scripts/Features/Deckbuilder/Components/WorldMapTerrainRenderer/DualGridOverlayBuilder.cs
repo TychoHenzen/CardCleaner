@@ -8,7 +8,8 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Turns the two WFC layers of a grid map into the dual-grid overlays the terrain renderer draws: one entry per
-/// visual tile, holding its base tile, its top auto-tile and its Corner16 bitmask.
+/// visual tile, holding its base tile, its top auto-tile and its Corner16 bitmask. Visual tile (x, y) covers the
+/// corner that data cells (x - 1, y - 1) to (x, y) share, so the renderer draws it half a cell up and left.
 /// </summary>
 internal sealed class DualGridOverlayBuilder
 {
@@ -50,7 +51,7 @@ internal sealed class DualGridOverlayBuilder
             var foregroundCorners = SampleCorners(foregroundLayer, size, vx, vy);
             var backgroundCorners = SampleCorners(backgroundLayer, size, vx, vy);
             var topTerrain = FindDominantAutoTile(foregroundCorners);
-            var baseTerrain = FindDominantBaseTile(backgroundCorners);
+            var baseTerrain = FindBaseGround(backgroundCorners);
 
             baseTerrain ??= _defaultPassableTileId;
             topTerrain ??= baseTerrain;
@@ -94,25 +95,71 @@ internal sealed class DualGridOverlayBuilder
         return topTerrain;
     }
 
-    private string? FindDominantBaseTile(IReadOnlyList<string> corners)
+    /// <summary>
+    /// Picks the ground a visual tile shows under its auto-tile. A walkable ground beats a blocked one, so a lone
+    /// walkable cell shows as a patch and a lone blocked cell in walkable ground does not show. Between two grounds
+    /// that are both walkable or both blocked, the one on more of the four cells wins, and on an equal count the
+    /// fixed order of <see cref="CoversBorder"/> decides, so the pick never depends on which corner comes first.
+    /// </summary>
+    private string? FindBaseGround(IReadOnlyList<string> corners)
     {
-        string? baseTerrain = null;
-        var baseDominance = int.MaxValue;
+        string? baseGround = null;
+        TileDefinition? baseTile = null;
+        var baseCount = 0;
 
         foreach (var corner in corners)
         {
-            if (string.IsNullOrEmpty(corner))
+            if (string.IsNullOrEmpty(corner) || corner == baseGround)
                 continue;
 
             var tile = _registry.GetTile(corner);
-            if (tile != null && tile.Dominance < baseDominance)
+            if (tile == null)
+                continue;
+
+            var count = CountCorners(corners, corner);
+            if (baseTile == null || CoversBorder(corner, tile, count, baseGround!, baseTile, baseCount))
             {
-                baseTerrain = corner;
-                baseDominance = tile.Dominance;
+                baseGround = corner;
+                baseTile = tile;
+                baseCount = count;
             }
         }
 
-        return baseTerrain;
+        return baseGround;
+    }
+
+    /// <summary>
+    /// Whether ground <paramref name="candidate"/>, on <paramref name="candidateCount"/> of a visual tile's corners,
+    /// covers the tile rather than ground <paramref name="current"/>: walkable first, then the larger count, then the
+    /// higher Dominance (the tile data's "higher renders on top"), then the id that sorts first.
+    /// </summary>
+    private static bool CoversBorder(
+        string candidate,
+        TileDefinition candidateTile,
+        int candidateCount,
+        string current,
+        TileDefinition currentTile,
+        int currentCount)
+    {
+        if (candidateTile.IsPassable != currentTile.IsPassable)
+            return candidateTile.IsPassable;
+        if (candidateCount != currentCount)
+            return candidateCount > currentCount;
+        if (candidateTile.Dominance != currentTile.Dominance)
+            return candidateTile.Dominance > currentTile.Dominance;
+        return string.CompareOrdinal(candidate, current) < 0;
+    }
+
+    private static int CountCorners(IReadOnlyList<string> corners, string ground)
+    {
+        var count = 0;
+        foreach (var corner in corners)
+        {
+            if (corner == ground)
+                count++;
+        }
+
+        return count;
     }
 
     private int ComputeTransitionBitmask(IReadOnlyList<string> foregroundCorners, string topTerrain)
