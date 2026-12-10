@@ -6,6 +6,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Tests.Mocks;
 using Godot;
+using static CardCleaner.Tests.Features.Deckbuilder.Components.GridMapExampleMaps;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
@@ -18,20 +19,10 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 [TestSuite]
 public class DualGridOverlayBuilderBaseGroundTest
 {
-    private const string Grass = "grass";
-    private const string Snow = "tundra_snow";
-    private const string DeepWater = "water_deep";
-    private const string Dirt = "dirt";
-    private static readonly Vector2I MapSize = new(9, 7);
-    private static readonly Vector2I LoneCell = new(4, 3);
-
     [TestCase]
     public static void LoneWalkableCellCoversTheFourTilesThatTouchIt()
     {
-        var background = Filled(DeepWater);
-        background[LoneCell.Y, LoneCell.X] = Grass;
-
-        var overlays = Build(background, Filled(string.Empty));
+        var overlays = Build(LoneCellIn(DeepWater, Grass), Filled(string.Empty));
 
         AssertThat(Positions(overlays, Grass)).IsEqual(Positions(TouchingTiles(LoneCell)));
         AssertThat(overlays.Count(overlay => overlay.Value.BaseTileId == DeepWater)).IsEqual(overlays.Count - 4);
@@ -40,10 +31,7 @@ public class DualGridOverlayBuilderBaseGroundTest
     [TestCase]
     public static void LoneBlockedCellInWalkableGroundShowsNowhere()
     {
-        var background = Filled(Grass);
-        background[LoneCell.Y, LoneCell.X] = DeepWater;
-
-        var overlays = Build(background, Filled(string.Empty));
+        var overlays = Build(LoneCellIn(Grass, DeepWater), Filled(string.Empty));
 
         AssertThat(Positions(overlays, DeepWater)).IsEmpty();
         AssertThat(overlays.Count(overlay => overlay.Value.BaseTileId == Grass)).IsEqual(overlays.Count);
@@ -55,7 +43,7 @@ public class DualGridOverlayBuilderBaseGroundTest
         var grassWest = Build(Halves(Grass, Snow), Filled(string.Empty));
         var snowWest = Build(Halves(Snow, Grass), Filled(string.Empty));
 
-        for (var y = 0; y <= MapSize.Y; y++)
+        for (var y = 0; y <= Size.Y; y++)
         {
             // Visual column 3 touches data columns 2 and 3, column 5 touches 4 and 5, and column 4 sits on the border.
             AssertThat(grassWest[new Vector2I(3, y)].BaseTileId).IsEqual(Grass);
@@ -97,17 +85,14 @@ public class DualGridOverlayBuilderBaseGroundTest
     {
         var overlays = Build(Filled(string.Empty), Filled(string.Empty));
 
-        AssertThat(overlays.Count).IsEqual((MapSize.X + 1) * (MapSize.Y + 1));
+        AssertThat(overlays.Count).IsEqual((Size.X + 1) * (Size.Y + 1));
         AssertThat(overlays.Count(overlay => overlay.Value.BaseTileId == Grass)).IsEqual(overlays.Count);
     }
 
     [TestCase]
     public static void LoneBlendedCellKeepsItsFourAgreeingEdgePieces()
     {
-        var foreground = Filled(string.Empty);
-        foreground[LoneCell.Y, LoneCell.X] = Dirt;
-
-        var overlays = Build(Filled(Grass), foreground);
+        var overlays = Build(Filled(Grass), LoneCellIn(string.Empty, Dirt));
 
         // Each of the four pieces shows dirt in the corner that touches the dirt cell, so together they make one patch.
         var touching = TouchingTiles(LoneCell);
@@ -119,7 +104,7 @@ public class DualGridOverlayBuilderBaseGroundTest
             (int)NeighborCorner.NorthWest);
         AssertThat(Positions(overlays.Where(overlay => overlay.Value.TopTileId == Dirt))).IsEqual(Positions(touching));
         AssertThat(touching.All(position => overlays[position].BaseTileId == Grass)).IsTrue();
-        var violations = BitmaskConsistencyValidator.ValidateConsistency(overlays, MapSize.X + 1, MapSize.Y + 1);
+        var violations = BitmaskConsistencyValidator.ValidateConsistency(overlays, Size.X + 1, Size.Y + 1);
         AssertThat(violations.Count).IsEqual(0);
     }
 
@@ -127,7 +112,7 @@ public class DualGridOverlayBuilderBaseGroundTest
         string[,] background,
         string[,] foreground)
     {
-        return new DualGridOverlayBuilder(Registry(), Grass).Build(background, foreground, MapSize);
+        return new DualGridOverlayBuilder(Registry(), Grass).Build(background, foreground, Size);
     }
 
     // The corners of a 2 by 2 map in the order north-west, north-east, south-west, south-east; visual tile (1, 1)
@@ -170,23 +155,4 @@ public class DualGridOverlayBuilderBaseGroundTest
 
     private static string Positions(IEnumerable<Vector2I> positions) =>
         string.Join(" ", positions.OrderBy(position => position.Y).ThenBy(position => position.X));
-
-    private static string[,] Filled(string ground)
-    {
-        var grid = new string[MapSize.Y, MapSize.X];
-        for (var y = 0; y < MapSize.Y; y++)
-        for (var x = 0; x < MapSize.X; x++)
-            grid[y, x] = ground;
-        return grid;
-    }
-
-    // Columns 0 to 3 hold the western ground and columns 4 to 8 the eastern one.
-    private static string[,] Halves(string west, string east)
-    {
-        var grid = Filled(east);
-        for (var y = 0; y < MapSize.Y; y++)
-        for (var x = 0; x < 4; x++)
-            grid[y, x] = west;
-        return grid;
-    }
 }

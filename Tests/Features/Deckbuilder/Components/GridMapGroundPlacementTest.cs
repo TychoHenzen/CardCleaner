@@ -7,6 +7,7 @@ using CardCleaner.Scripts.Features.Deckbuilder.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using Godot;
+using static CardCleaner.Tests.Features.Deckbuilder.Components.GridMapExampleMaps;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
@@ -20,17 +21,11 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 [RequireGodotRuntime]
 public class GridMapGroundPlacementTest
 {
-    // ASSUMPTION: these grounds are defined only in Data/Tiles/tiles.json, the catalog the game loads when the Tiled
-    // map is absent, and the compiled atlas has no art for them, so the test draws them as the screen does when no
-    // compiled atlas is in use. The layer gets an empty tile set of the game's tile size, because this suite checks
+    // ASSUMPTION: the example grounds are defined only in Data/Tiles/tiles.json, the catalog the game loads when the
+    // Tiled map is absent, and the compiled atlas has no art for them, so the test draws them as the screen does when
+    // no compiled atlas is in use. The layer gets an empty tile set of the game's tile size, because this suite checks
     // where tiles land, and loading that catalog's 5 MB tile set took a minute.
     private const string JsonCatalog = "res://Data/Tiles/tiles.json";
-    private const string Grass = "grass";
-    private const string Snow = "tundra_snow";
-    private const string DeepWater = "water_deep";
-    private const string Dirt = "dirt";
-    private static readonly Vector2I MapSize = new(9, 7);
-    private static readonly Vector2I LoneCell = new(4, 3);
     private static readonly Vector2I GameTileSize = new(16, 16);
     private static TileRegistry? _registry;
 
@@ -61,9 +56,7 @@ public class GridMapGroundPlacementTest
     [TestCase]
     public static void LoneGrassCellInDeepWaterShowsAsAGrassSquareTwoCellsWideCentredOnTheCell()
     {
-        var background = Filled(MapSize, DeepWater);
-        background[LoneCell.Y, LoneCell.X] = Grass;
-        var layer = Render(MapSize, background, Filled(MapSize, string.Empty));
+        var layer = Render(Size, LoneCellIn(DeepWater, Grass), Filled(string.Empty));
         try
         {
             var tile = TileSize(layer);
@@ -85,9 +78,7 @@ public class GridMapGroundPlacementTest
     [TestCase]
     public static void LoneDeepWaterCellInGrassLeavesNoDeepWaterOnScreen()
     {
-        var background = Filled(MapSize, Grass);
-        background[LoneCell.Y, LoneCell.X] = DeepWater;
-        var layer = Render(MapSize, background, Filled(MapSize, string.Empty));
+        var layer = Render(Size, LoneCellIn(Grass, DeepWater), Filled(string.Empty));
         try
         {
             AssertThat(TilesShowing(layer, PaintedFill(DeepWater)).Count).IsEqual(0);
@@ -102,14 +93,14 @@ public class GridMapGroundPlacementTest
     [TestCase]
     public static void GrassAndSnowBorderLiesWhereTheColumnsMeetWhicheverSideIsWhich()
     {
-        var grassWest = Render(MapSize, Halves(Grass, Snow), Filled(MapSize, string.Empty));
-        var snowWest = Render(MapSize, Halves(Snow, Grass), Filled(MapSize, string.Empty));
+        var grassWest = Render(Size, Halves(Grass, Snow), Filled(string.Empty));
+        var snowWest = Render(Size, Halves(Snow, Grass), Filled(string.Empty));
         try
         {
-            var grass = PaintedFill(Grass);
-            var snow = PaintedFill(Snow);
+            var grass = PaintedFill(Grass).ToString();
+            var snow = PaintedFill(Snow).ToString();
             var tile = TileSize(grassWest);
-            for (var row = 0; row < MapSize.Y; row++)
+            for (var row = 0; row < Size.Y; row++)
             {
                 // Column 3 spans 3 to 4 tiles from the map's left edge, column 4 spans 4 to 5.
                 var y = (row + 0.5f) * tile.Y;
@@ -117,11 +108,11 @@ public class GridMapGroundPlacementTest
                 var eastHalfOfColumn4 = new Vector2(4.75f * tile.X, y);
                 var border = new Vector2(4f * tile.X, y);
 
-                AssertThat(GroundAt(grassWest, westHalfOfColumn3)).IsEqual(grass);
-                AssertThat(GroundAt(grassWest, eastHalfOfColumn4)).IsEqual(snow);
-                AssertThat(GroundAt(snowWest, westHalfOfColumn3)).IsEqual(snow);
-                AssertThat(GroundAt(snowWest, eastHalfOfColumn4)).IsEqual(grass);
-                AssertThat(GroundAt(snowWest, border)).IsEqual(GroundAt(grassWest, border));
+                AssertString(GroundAt(grassWest, westHalfOfColumn3)).IsEqual(grass);
+                AssertString(GroundAt(grassWest, eastHalfOfColumn4)).IsEqual(snow);
+                AssertString(GroundAt(snowWest, westHalfOfColumn3)).IsEqual(snow);
+                AssertString(GroundAt(snowWest, eastHalfOfColumn4)).IsEqual(grass);
+                AssertString(GroundAt(snowWest, border)).IsEqual(GroundAt(grassWest, border));
             }
         }
         finally
@@ -134,13 +125,11 @@ public class GridMapGroundPlacementTest
     [TestCase]
     public static void LoneDirtCellPatchIsCentredOnItsOwnSquare()
     {
-        var foreground = Filled(MapSize, string.Empty);
-        foreground[LoneCell.Y, LoneCell.X] = Dirt;
-        var layer = Render(MapSize, Filled(MapSize, Grass), foreground);
+        var layer = Render(Size, Filled(Grass), LoneCellIn(string.Empty, Dirt));
         try
         {
             var grass = PaintedFill(Grass);
-            var dirtPieces = layer.GetUsedCells().Where(cell => Painted(layer, cell) != grass).ToList();
+            var dirtPieces = layer.GetUsedCells().Where(cell => PaintedTile.Of(layer, cell) != grass).ToList();
 
             AssertThat(dirtPieces.Count).IsEqual(4);
             AssertThat(ScreenBounds(layer, dirtPieces).GetCenter()).IsEqual(CellCentre(LoneCell, TileSize(layer)));
@@ -154,7 +143,7 @@ public class GridMapGroundPlacementTest
     [TestCase]
     public static void CameraCentresOnTheDrawnGround()
     {
-        var layer = Render(MapSize, Filled(MapSize, Grass), Filled(MapSize, string.Empty));
+        var layer = Render(Size, Filled(Grass), Filled(string.Empty));
         var viewport = new SubViewport();
         var camera = new Camera2D { Name = "Camera2D" };
         viewport.AddChild(camera);
@@ -162,11 +151,11 @@ public class GridMapGroundPlacementTest
         {
             var tile = TileSize(layer);
             var rig = new WorldMapCameraRig(viewport);
-            rig.ResizeViewport(MapSize, (int)tile.X);
+            rig.ResizeViewport(Size, (int)tile.X);
             rig.FitToMap(layer, (int)tile.X);
 
             // The ground reaches half a tile past the outer cells on every side, so its centre is the grid's centre.
-            AssertThat(camera.Position).IsEqual(new Vector2(MapSize.X * tile.X / 2f, MapSize.Y * tile.Y / 2f));
+            AssertThat(camera.Position).IsEqual(new Vector2(Size.X * tile.X / 2f, Size.Y * tile.Y / 2f));
         }
         finally
         {
@@ -190,13 +179,13 @@ public class GridMapGroundPlacementTest
         return layer;
     }
 
-    private static (int Source, Vector2I Atlas, int Alternative) PaintedFill(string ground)
+    private static PaintedTile PaintedFill(string ground)
     {
         var size = new Vector2I(2, 2);
         var layer = Render(size, Filled(size, ground), Filled(size, string.Empty));
         try
         {
-            return Painted(layer, Vector2I.Zero);
+            return PaintedTile.Of(layer, Vector2I.Zero);
         }
         finally
         {
@@ -204,14 +193,12 @@ public class GridMapGroundPlacementTest
         }
     }
 
-    private static (int Source, Vector2I Atlas, int Alternative) Painted(TileMapLayer layer, Vector2I cell) =>
-        (layer.GetCellSourceId(cell), layer.GetCellAtlasCoords(cell), layer.GetCellAlternativeTile(cell));
+    private static List<Vector2I> TilesShowing(TileMapLayer layer, PaintedTile painted) =>
+        layer.GetUsedCells().Where(cell => PaintedTile.Of(layer, cell) == painted).ToList();
 
-    private static List<Vector2I> TilesShowing(TileMapLayer layer, (int, Vector2I, int) painted) =>
-        layer.GetUsedCells().Where(cell => Painted(layer, cell) == painted).ToList();
-
-    private static (int Source, Vector2I Atlas, int Alternative) GroundAt(TileMapLayer layer, Vector2 screenPoint) =>
-        Painted(layer, layer.LocalToMap(screenPoint - layer.Position));
+    // The tile under a point of the screen, as text so a failed comparison names both tiles.
+    private static string GroundAt(TileMapLayer layer, Vector2 screenPoint) =>
+        PaintedTile.Of(layer, layer.LocalToMap(screenPoint - layer.Position)).ToString();
 
     private static Rect2 ScreenBounds(TileMapLayer layer, IEnumerable<Vector2I> cells)
     {
@@ -224,23 +211,11 @@ public class GridMapGroundPlacementTest
 
     private static Vector2 CellCentre(Vector2I cell, Vector2 tile) => ((Vector2)cell * tile) + (tile / 2);
 
-    private static string[,] Filled(Vector2I size, string ground)
+    /// <summary>The tile a layer paints into a cell.</summary>
+    private readonly record struct PaintedTile(int Source, Vector2I Atlas, int Alternative)
     {
-        var grid = new string[size.Y, size.X];
-        for (var y = 0; y < size.Y; y++)
-        for (var x = 0; x < size.X; x++)
-            grid[y, x] = ground;
-        return grid;
-    }
-
-    // Columns 0 to 3 hold the western ground and columns 4 to 8 the eastern one.
-    private static string[,] Halves(string west, string east)
-    {
-        var grid = Filled(MapSize, east);
-        for (var y = 0; y < MapSize.Y; y++)
-        for (var x = 0; x < 4; x++)
-            grid[y, x] = west;
-        return grid;
+        public static PaintedTile Of(TileMapLayer layer, Vector2I cell) =>
+            new(layer.GetCellSourceId(cell), layer.GetCellAtlasCoords(cell), layer.GetCellAlternativeTile(cell));
     }
 
     private sealed class NoCompiledAtlas : ICompiledAtlasSource

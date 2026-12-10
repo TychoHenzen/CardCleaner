@@ -58,10 +58,10 @@ shares. A null sampler on the mesh path means fallback terrain.
 - Each visual tile samples 4 data corners -> 4-bit bitmask (Corner16 format)
 - The gap constraint ensures each visual tile sees at most ONE auto-tile type
 - `Dominance` property on tiles determines which terrain renders "on top"
-- A visual tile's base ground (`DualGridOverlayBuilder.FindBaseGround`): a walkable ground beats a blocked one, then
-  the ground on more of the four cells wins, then the higher `Dominance`, then the id that sorts first, so the pick
-  never depends on which corner comes first. A lone walkable cell shows as a patch two cells wide, and a lone blocked
-  cell in walkable ground does not show (#679)
+- A visual tile's base ground (`BaseGroundRule.Pick`): a walkable ground beats a blocked one, then the ground on more
+  of the four cells wins, then the higher `Dominance`, then the id that sorts first, so the pick never depends on which
+  corner comes first. A lone walkable cell shows as a patch two cells wide, and a lone blocked cell in walkable ground
+  does not show (#679)
 
 **Gradient Systems**:
 - `CardBasedGradient`: Creates gradients from input cards (sphere/capsule/Bezier)
