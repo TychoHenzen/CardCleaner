@@ -13,7 +13,9 @@ using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration;
 
-/// <summary>The grid map pipeline's fallback start cell, its biome map and what its variant phase draws.</summary>
+/// <summary>
+/// The grid map pipeline's fallback start cell, its biome map, what its variant phase draws and its WFC retry count.
+/// </summary>
 [TestSuite]
 public class GridMapGenerationPipelineTest
 {
@@ -82,6 +84,21 @@ public class GridMapGenerationPipelineTest
         GridTerrainPhase.CreatePipeline(rng, provider, Catalog(sand), wfc, biomes).GenerateTerrain(size);
 
         rng.DidNotReceiveWithAnyArgs().RandiRange(default, default);
+    }
+
+    [TestCase]
+    public static void TheGridMapSolvesWithFiveWfcRetries()
+    {
+        var size = new Vector2I(5, 4);
+        var wfc = Substitute.For<IWfcMapGenerator>();
+        wfc.GenerateMultiBiome(null!, null!, default, default).ReturnsForAnyArgs(Solved(size, "sand"));
+        var biomes = BiomeSet.From(new[] { Biome(0) });
+        var provider = BiomeMaps.Create(biomes, (_, _) => Signature(0), size);
+
+        GridTerrainPhase.CreatePipeline(RandomSources.Create(3), provider, Catalog(), wfc, biomes)
+            .GenerateTerrain(size);
+
+        wfc.Received().MaxRetries = 5;
     }
 
     private static CardSignature Signature(int element)

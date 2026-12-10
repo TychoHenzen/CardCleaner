@@ -55,15 +55,7 @@ internal sealed class PlayerLightController
             _ => "UNKNOWN"
         };
 
-        var emoji = _settings.CurrentLightMode switch
-        {
-            LightMode.Off => "⚫",
-            LightMode.Blacklight => "🟣",
-            LightMode.Flashlight => "🔦",
-            _ => "❓"
-        };
-
-        ILog.Print($"{emoji} Light Mode: {status}");
+        ILog.Print($"Light Mode: {status}");
     }
 
     internal void Apply()
@@ -101,11 +93,11 @@ internal sealed class PlayerLightController
             Apply();
 
             var modeText = _settings.CurrentLightMode == LightMode.Blacklight ? "Blacklight" : "Flashlight";
-            ILog.Print($"💡 {modeText} Intensity: {_settings.LightIntensity:F1}");
+            ILog.Print($"{modeText} Intensity: {_settings.LightIntensity:F1}");
         }
         else
         {
-            ILog.Print($"💡 Light Intensity set to: {_settings.LightIntensity:F1} (currently off)");
+            ILog.Print($"Light Intensity set to: {_settings.LightIntensity:F1} (currently off)");
         }
     }
 }

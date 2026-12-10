@@ -15,6 +15,9 @@ internal sealed class GridMapWfcGenerator
     private const string SolveStep = "MultiBiomeWfcSolve";
     private const string MapDataConversionStep = "MultiBiomeMapDataConversion";
 
+    /// <summary>How many times a grid map WFC solve is retried with a derived seed before it fails.</summary>
+    internal const int WfcRetries = 5;
+
     /// <summary>The foreground layer's value for a cell that draws no auto-tile over its background.</summary>
     internal const string NoForegroundTile = "";
 
@@ -35,7 +38,7 @@ internal sealed class GridMapWfcGenerator
             return ToResult(layers);
         }
 
-        _context.WfcGenerator.MaxRetries = _context.MaxWfcRetries;
+        _context.WfcGenerator.MaxRetries = WfcRetries;
         var biomes = _context.Biomes;
         var strengths = _context.SignatureAt == null
             ? null

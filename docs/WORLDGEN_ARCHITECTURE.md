@@ -818,7 +818,7 @@ Scripts/Features/Worldgen/
     |-- WfcAdjacencyRules.cs         # Hard adjacency constraint rules
     |-- RegionAnalyzer.cs            # Spatial coherence measurement
     |-- RegionTracker.cs
-    |-- EntropyCache.cs
+    |-- EntropyCache.cs              # Picks the next cell: lowest entropy beside a collapsed cell, ties at random
     |-- Analysis/
     |-- Constraints/                 # Soft probability modifiers
     |   |-- IWfcConstraint.cs

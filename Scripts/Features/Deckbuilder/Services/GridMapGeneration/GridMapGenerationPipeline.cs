@@ -35,12 +35,6 @@ internal sealed class GridMapGenerationPipeline
         _wfcGenerator = new GridMapWfcGenerator(context);
     }
 
-    public int MaxWfcRetries
-    {
-        get => _context.MaxWfcRetries;
-        set => _context.MaxWfcRetries = value;
-    }
-
     public void SetProfiler(IProfiler profiler)
     {
         _context.Profiler = profiler;
