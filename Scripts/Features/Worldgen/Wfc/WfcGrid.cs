@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Worldgen.Wfc;
@@ -141,19 +140,6 @@ public class WfcGrid : IWfcTopology
         }
         return false;
     }
-
-    /// <summary>
-    /// Finds lowest weighted-entropy cell among frontier cells (adjacent to collapsed).
-    /// Only computes expensive entropy for frontier cells, dramatically reducing work.
-    /// Falls back to any uncollapsed cell only when no frontier exists (start of generation).
-    /// </summary>
-    /// <param name="getWeightsAt">Function that returns tile weights for a position</param>
-    /// <param name="rng">Random number generator for tiebreaking</param>
-    /// <returns>Position of cell with lowest weighted entropy, or null if all collapsed</returns>
-    public Vector2I? GetLowestEntropyCellWeighted(
-        Func<Vector2I, IReadOnlyDictionary<string, float>> getWeightsAt,
-        IRandom rng) =>
-        WfcFrontierEntropySelector.Select(this, getWeightsAt, rng);
 
     /// <summary>
     /// Enumerates all cell positions.

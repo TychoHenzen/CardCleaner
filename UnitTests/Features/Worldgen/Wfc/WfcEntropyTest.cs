@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Worldgen.Wfc;
-using CardCleaner.Scripts.Core.Randomness;
-using Godot;
 
 namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 
@@ -89,50 +87,6 @@ public class WfcEntropyTest
     }
 
     [TestCase]
-    public void GetLowestEntropyCellWeighted_SelectsDominantCell()
-    {
-        // Cell with clearest winner (dominant weight) should be selected
-        var grid = new WfcGrid(2, 2, new[] { "grass", "dirt", "sand" });
-
-        // Give position (0,0) a dominant tile (low entropy)
-        // Give position (1,1) uniform weights (high entropy)
-        // Collapse (0,1) and (1,0) so they're not candidates
-        grid.GetCell(0, 1).CollapseTo("grass");
-        grid.GetCell(1, 0).CollapseTo("dirt");
-
-        var rng = RandomSources.Create(42);
-
-        IReadOnlyDictionary<string, float> GetWeightsAt(Vector2I pos)
-        {
-            if (pos.X == 0 && pos.Y == 0)
-            {
-                // Dominant tile - low entropy
-                return new Dictionary<string, float>
-                {
-                    ["grass"] = 10.0f,
-                    ["dirt"] = 0.1f,
-                    ["sand"] = 0.1f
-                };
-            }
-            else
-            {
-                // Uniform - high entropy
-                return new Dictionary<string, float>
-                {
-                    ["grass"] = 1.0f,
-                    ["dirt"] = 1.0f,
-                    ["sand"] = 1.0f
-                };
-            }
-        }
-
-        var selected = grid.GetLowestEntropyCellWeighted(GetWeightsAt, rng);
-
-        AssertThat(selected).IsNotNull();
-        AssertThat(selected!.Value).IsEqual(new Vector2I(0, 0));
-    }
-
-    [TestCase]
     public void GetWeightedEntropy_MissingWeight_DefaultsToOne()
     {
         // Missing weights should default to 1.0
@@ -180,25 +134,5 @@ public class WfcEntropyTest
         var twoTileEntropy = twoTileCell.GetWeightedEntropy(twoTileWeights);
 
         AssertFloat(entropy).IsEqual(twoTileEntropy);
-    }
-
-    [TestCase]
-    public void GetLowestEntropyCellWeighted_AllCollapsed_ReturnsNull()
-    {
-        var grid = new WfcGrid(2, 2, new[] { "grass", "dirt" });
-
-        // Collapse all cells
-        grid.GetCell(0, 0).CollapseTo("grass");
-        grid.GetCell(0, 1).CollapseTo("dirt");
-        grid.GetCell(1, 0).CollapseTo("grass");
-        grid.GetCell(1, 1).CollapseTo("dirt");
-
-        var rng = RandomSources.Create(42);
-        IReadOnlyDictionary<string, float> GetWeightsAt(Vector2I pos) =>
-            new Dictionary<string, float> { ["grass"] = 1.0f, ["dirt"] = 1.0f };
-
-        var selected = grid.GetLowestEntropyCellWeighted(GetWeightsAt, rng);
-
-        AssertThat(selected).IsNull();
     }
 }
