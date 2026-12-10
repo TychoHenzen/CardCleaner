@@ -48,10 +48,10 @@ internal sealed class DualGridOverlayBuilder
         for (var vx = 0; vx < visualWidth; vx++)
         {
             var visualPosition = new Vector2I(vx, vy);
-            var foregroundCorners = SampleCorners(foregroundLayer, size, vx, vy);
-            var backgroundCorners = SampleCorners(backgroundLayer, size, vx, vy);
+            var foregroundCorners = SampleCorners(foregroundLayer, size, visualPosition);
+            var backgroundCorners = SampleCorners(backgroundLayer, size, visualPosition);
             var topTerrain = FindDominantAutoTile(foregroundCorners);
-            var baseTerrain = FindBaseGround(backgroundCorners);
+            var baseTerrain = BaseGroundRule.Pick(backgroundCorners, _registry);
 
             baseTerrain ??= _defaultPassableTileId;
             topTerrain ??= baseTerrain;
@@ -63,14 +63,15 @@ internal sealed class DualGridOverlayBuilder
         return overlays;
     }
 
-    private static string[] SampleCorners(string[,] grid, Vector2I size, int vx, int vy)
+    // The corners in the order north-west, north-east, south-west, south-east.
+    private static string[] SampleCorners(string[,] grid, Vector2I size, Vector2I visual)
     {
         return new[]
         {
-            GetCellSafe(grid, size, vx - 1, vy - 1),
-            GetCellSafe(grid, size, vx, vy - 1),
-            GetCellSafe(grid, size, vx - 1, vy),
-            GetCellSafe(grid, size, vx, vy)
+            GetCellSafe(grid, size, visual + new Vector2I(-1, -1)),
+            GetCellSafe(grid, size, visual + new Vector2I(0, -1)),
+            GetCellSafe(grid, size, visual + new Vector2I(-1, 0)),
+            GetCellSafe(grid, size, visual)
         };
     }
 
@@ -95,73 +96,6 @@ internal sealed class DualGridOverlayBuilder
         return topTerrain;
     }
 
-    /// <summary>
-    /// Picks the ground a visual tile shows under its auto-tile. A walkable ground beats a blocked one, so a lone
-    /// walkable cell shows as a patch and a lone blocked cell in walkable ground does not show. Between two grounds
-    /// that are both walkable or both blocked, the one on more of the four cells wins, and on an equal count the
-    /// fixed order of <see cref="CoversBorder"/> decides, so the pick never depends on which corner comes first.
-    /// </summary>
-    private string? FindBaseGround(IReadOnlyList<string> corners)
-    {
-        string? baseGround = null;
-        TileDefinition? baseTile = null;
-        var baseCount = 0;
-
-        foreach (var corner in corners)
-        {
-            if (string.IsNullOrEmpty(corner) || corner == baseGround)
-                continue;
-
-            var tile = _registry.GetTile(corner);
-            if (tile == null)
-                continue;
-
-            var count = CountCorners(corners, corner);
-            if (baseTile == null || CoversBorder(corner, tile, count, baseGround!, baseTile, baseCount))
-            {
-                baseGround = corner;
-                baseTile = tile;
-                baseCount = count;
-            }
-        }
-
-        return baseGround;
-    }
-
-    /// <summary>
-    /// Whether ground <paramref name="candidate"/>, on <paramref name="candidateCount"/> of a visual tile's corners,
-    /// covers the tile rather than ground <paramref name="current"/>: walkable first, then the larger count, then the
-    /// higher Dominance (the tile data's "higher renders on top"), then the id that sorts first.
-    /// </summary>
-    private static bool CoversBorder(
-        string candidate,
-        TileDefinition candidateTile,
-        int candidateCount,
-        string current,
-        TileDefinition currentTile,
-        int currentCount)
-    {
-        if (candidateTile.IsPassable != currentTile.IsPassable)
-            return candidateTile.IsPassable;
-        if (candidateCount != currentCount)
-            return candidateCount > currentCount;
-        if (candidateTile.Dominance != currentTile.Dominance)
-            return candidateTile.Dominance > currentTile.Dominance;
-        return string.CompareOrdinal(candidate, current) < 0;
-    }
-
-    private static int CountCorners(IReadOnlyList<string> corners, string ground)
-    {
-        var count = 0;
-        foreach (var corner in corners)
-        {
-            if (corner == ground)
-                count++;
-        }
-
-        return count;
-    }
-
     private int ComputeTransitionBitmask(IReadOnlyList<string> foregroundCorners, string topTerrain)
     {
         var bitmask = 0;
@@ -176,10 +110,8 @@ internal sealed class DualGridOverlayBuilder
         return bitmask;
     }
 
-    private static string GetCellSafe(string[,] grid, Vector2I size, int x, int y)
+    private static string GetCellSafe(string[,] grid, Vector2I size, Vector2I cell)
     {
-        x = Math.Clamp(x, 0, size.X - 1);
-        y = Math.Clamp(y, 0, size.Y - 1);
-        return grid[y, x];
+        return grid[Math.Clamp(cell.Y, 0, size.Y - 1), Math.Clamp(cell.X, 0, size.X - 1)];
     }
 }
