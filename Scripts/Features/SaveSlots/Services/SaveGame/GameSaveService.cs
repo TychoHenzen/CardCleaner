@@ -361,7 +361,7 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
         {
             SaveSystem.LoadTreeFromJson(result.Envelope!.Payload, GetTree().CurrentScene);
             _unloadedSlot = null;
-            ILog.Print("📁 Game loaded from save file");
+            ILog.Print("Game loaded from save file");
         }
         catch (System.Exception ex)
         {
