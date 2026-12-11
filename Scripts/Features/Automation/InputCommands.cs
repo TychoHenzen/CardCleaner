@@ -26,7 +26,8 @@ public static class InputCommands
             "{dx, dy} relative motion (mouse look), or {x, y} moves the pointer to a viewport position",
             args => pointer.Move(commands, args)));
         commands.Add(new AutomationCommand("click",
-            "{x?, y?, button?: left|right|middle, double?} presses and releases at a position (default: pointer)",
+            "{x?, y?, button?: left|right|middle, double?, shift?, ctrl?, alt?} presses and releases at a position "
+            + "(default: pointer) with those keys held",
             args => pointer.Click(commands, args)));
         commands.Add(new AutomationCommand("wheel", "{steps: +up / -down, x?, y?} one press and release per step",
             args => pointer.Wheel(commands, args)));

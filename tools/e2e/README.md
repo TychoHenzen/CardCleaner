@@ -51,7 +51,7 @@ absolute path needs `MSYS_NO_PATHCONV=1` in front of the command.
 | Group | Commands |
 |-------|----------|
 | Core | `ping`, `wait {frames?, seconds?}`, `scene {path}`, `state`, `pause {paused}`, `quit {code?}` |
-| Input | `key {key, mode?: tap\|down\|up, frames?, shift?, ctrl?, alt?}`, `action {name, mode?, frames?}`, `type {text}`, `mouse_move {dx, dy} \| {x, y}`, `click {x?, y?, button?, double?}`, `wheel {steps, x?, y?}` |
+| Input | `key {key, mode?: tap\|down\|up, frames?, shift?, ctrl?, alt?}`, `action {name, mode?, frames?}`, `type {text}`, `mouse_move {dx, dy} \| {x, y}`, `click {x?, y?, button?, double?, shift?, ctrl?, alt?}`, `wheel {steps, x?, y?}` |
 | Motion | `look {yaw?, pitch?, tolerance?}`, `look_at {target \| node}`, `nav_path {target \| node}`, `walk_to {target \| node, stop?, timeout?}`, `use {node, distance?, button?}` |
 | Inspect | `tree {node?, depth?}`, `find {group? \| type? \| name?}`, `get {node, property}`, `set {node, property, value}`, `call {node, method, args?}`, `ui {all?}`, `press {text \| node}` |
 | Capture | `screenshot {path, width?, viewport?}` (`viewport` renders one SubViewport, such as the PC desktop) |
