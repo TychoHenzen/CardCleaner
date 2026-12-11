@@ -60,9 +60,10 @@ of the fan. The wheel moves the front (`hand_next`, `hand_previous`, wrapping at
 in front of the player (`PutFrontDown`), and the right button acts on the front item (`UseFront`): it swings a cardboard
 box's flaps, empties a booster box into the hand, opens a booster pack, or on a card starts a card drop. A held body is
 frozen, on no collision layer, under the hand anchor (the player's camera). The hand's key chips come from one list,
-`HandHints`, for whatever is in front (with an empty hand aiming at a pile, also Shift+RMB). A save stores the hand as one ordered record under `hand`, with the front item
-marked (`SavedHand`); a reload builds every item, gives it back to the hand in the saved order and makes the saved front
-item the front again (`HandSaveTest`); a carried pile is saved as its cards in order and its seed. The scene's own card and container lists leave out what the hand holds.
+`HandHints`, for whatever is in front (with an empty hand aiming at a pile, also Shift+RMB). A save stores the hand as
+one ordered record under `hand`, with the front item marked (`SavedHand`); a reload builds every item, gives it back to
+the hand in the saved order and makes the saved front item the front again (`HandSaveTest`); a carried pile is saved as
+its cards in order and its seed. The scene's own card and container lists leave out what the hand holds.
 
 **Letting go near a wall.** Q, X, an aimed card drop and a strapped deck (V) let their item go through
 `SightStop.LetGo`. It casts the line of sight from the eye to where the item was meant to go (for a card laid for a
