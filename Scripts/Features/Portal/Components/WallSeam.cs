@@ -4,21 +4,25 @@ using CardCleaner.Scripts.Features.Hand.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Portal.Models;
 using Godot;
+using Saveable;
 
 namespace CardCleaner.Scripts.Features.Portal.Components;
 
 /// <summary>
 ///     A glowing seam in a wall that opens into a doorway between the shop and the workshop. The backoffice seam
-///     stays hidden until the player stands in the backoffice carrying a special card, then glows; the workshop's
-///     way back is <see cref="AlwaysOpen" />. Coming close opens it into a doorway, and stepping into the doorway
-///     moves the player to <see cref="Exit" /> with no cut: the camera keeps its offset to the doorway and its
-///     facing relative to it. The node sits at the wall marker and the doorway faces its local +Z, into the room.
+///     stays hidden until the player stands in the backoffice carrying a special card, then glows; once the player
+///     has passed through it on the save (<see cref="PassedThrough" />, saved with the slot) it glows there with
+///     any hand. The workshop's way back is <see cref="AlwaysOpen" />. Coming close opens it into a doorway, and
+///     stepping into the doorway moves the player to <see cref="Exit" /> with no cut: the camera keeps its offset to
+///     the doorway and its facing relative to it. The node sits at the wall marker and the doorway faces its local
+///     +Z, into the room.
 ///     The decisions live in <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" /> and
 ///     <see cref="PortalTransform" />; this node reads the scene, animates the glow and door, and applies the
 ///     teleport (including the landing clearance check). It makes no sound.
 /// </summary>
-public partial class WallSeam : Node3D
+public partial class WallSeam : Node3D, ISaveable
 {
+    private const string PassedThroughKey = "passed";
     private const float DefaultOpenRange = 3.5f;
     private const float DefaultCloseRange = 4.5f;
     private const float DefaultDoorHalfWidth = 0.8f;
@@ -97,6 +101,23 @@ public partial class WallSeam : Node3D
     /// <summary>How many times the player has been moved through the doorway.</summary>
     public int CrossingCount { get; private set; }
 
+    /// <summary>
+    ///     True once the player has been moved through this doorway on the current save. Saved with the slot; from
+    ///     then on the seam no longer needs a special card in hand.
+    /// </summary>
+    public bool PassedThrough { get; private set; }
+
+    /// <summary>
+    ///     The seam's path in its scene, so the backoffice seam and the way back each save their own record.
+    /// </summary>
+    public StringName UniqueID => $"wall_seam:{(Owner == null ? Name : Owner.GetPathTo(this))}";
+
+    public void Save(NodeSave save) => save.SetOrAddProperty(PassedThroughKey, PassedThrough);
+
+    // Read as object: a typed read of a corrupt value throws and would stop every later saveable's load.
+    public void Load(NodeSave save) =>
+        PassedThrough = save.TryGetProperty<object>(PassedThroughKey, out var raw) && raw is true;
+
     public override void _Ready()
     {
         GlowTextureLoaded = TryApplyGlowTexture();
@@ -119,7 +140,8 @@ public partial class WallSeam : Node3D
     }
 
     /// <summary>
-    ///     True when the doorway is always open, or the player is in the backoffice with a special card in hand.
+    ///     True when the doorway is always open, or the player is in the backoffice with a special card in hand or
+    ///     after passing through it on this save.
     /// </summary>
     public bool IsTriggered()
     {
@@ -129,7 +151,7 @@ public partial class WallSeam : Node3D
         var inBackoffice = Zone != null && Player != null && Zone.OverlapsBody(Player);
         var carried = (PlayerHand as IHand)?.Cards.OfType<CardController>()
             .Select(card => card.Signature).ToArray() ?? [];
-        return SeamTriggerRule.ShouldShow(inBackoffice, carried);
+        return SeamTriggerRule.ShouldShow(inBackoffice, PassedThrough, carried);
     }
 
     private float HorizontalDistanceToPlayer()
@@ -203,6 +225,7 @@ public partial class WallSeam : Node3D
         player.Velocity = velocity;
         player.ResetPhysicsInterpolation();
         CrossingCount++;
+        PassedThrough = true;
         ILog.Print($"Wall seam crossed: player moved to {spot}");
     }
 
