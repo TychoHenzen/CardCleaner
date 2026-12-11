@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Features/Card/Components/DeckSlot.cs" id="DeckSlot"]
+
+[sub_resource type="StandardMaterial3D" id="Felt"]
+albedo_color = Color(0.09, 0.2, 0.15, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="MatMesh"]
+material = SubResource("Felt")
+size = Vector3(0.33, 0.003, 0.46)
+
+[sub_resource type="BoxShape3D" id="Trigger"]
+size = Vector3(0.33, 0.1, 0.46)
+
+[node name="CardPlace" type="Node3D" node_paths=PackedStringArray("Area")]
+script = ExtResource("DeckSlot")
+Area = NodePath("Area3D")
+PositionOffset = Vector3(0, 0.0065, 0)
+Capacity = 1
+
+[node name="Mat" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0015, 0)
+mesh = SubResource("MatMesh")
+
+[node name="Area3D" type="Area3D" parent="."]
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+shape = SubResource("Trigger")

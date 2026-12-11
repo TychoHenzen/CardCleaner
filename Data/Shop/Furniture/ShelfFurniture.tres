@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("FurnitureItemScript")
 Id = "shelf_unit"
-DisplayName = "Card shelf"
+DisplayName = "Card table"
 Scene = ExtResource("Shelf")
-Width = 2.43
+Width = 2.8
 Depth = 0.6628
-Height = 1.088
+Height = 0.9
