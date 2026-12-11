@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Card.Components;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -40,6 +41,16 @@ internal static class HandLayout
     /// <summary>Where a booster box or a cardboard box is carried, level, in the hand anchor's frame.</summary>
     public static readonly Vector3 BoxHoldOffset = new(0.5f, -0.4f, -1.2f);
 
+    // A carried pile is carried level and low in the view, whatever its size: its near rim this far in front of the
+    // eye and its top this many degrees below the middle of the view, so the room stays in sight above it. The look
+    // decides these values (#690).
+    private const float PileHoldGap = 0.5f;
+    private const float PileTopBelowDegrees = 20f;
+
+    // A pile set down keeps its rim this far from the eye's line down, past the player's 0.5 m capsule, so a big pile
+    // never comes down on the player.
+    private const float PileSetDownGap = 0.8f;
+
     private static readonly Dictionary<string, Variant> Defaults = new()
     {
         [nameof(Hand.CardCollisionLayerExport)] = CardCollisionLayer,
@@ -53,6 +64,25 @@ internal static class HandLayout
         [nameof(Hand.PutDownDistance)] = PutDownDistance,
         [nameof(Hand.BoxHoldOffset)] = BoxHoldOffset,
     };
+
+    /// <summary>
+    ///     Where a pile of <paramref name="count" /> cards is carried, in the hand anchor's frame: level, straight ahead,
+    ///     its near rim <see cref="PileHoldGap" /> in front of the eye and its top
+    ///     <see cref="PileTopBelowDegrees" /> below the middle of the view.
+    /// </summary>
+    public static Transform3D PileHoldPose(int count)
+    {
+        var ahead = PileHoldGap + CardBundleRules.PileRadius(count);
+        var top = ahead * Mathf.Tan(Mathf.DegToRad(PileTopBelowDegrees));
+        return new Transform3D(Basis.Identity, new Vector3(0f, -top - CardBundleRules.PileHeight(count), -ahead));
+    }
+
+    /// <summary>
+    ///     How far in front of the eye Q sets a pile of <paramref name="count" /> cards down: as far as any item
+    ///     (<paramref name="putDownDistance" />), or further when the pile is so wide that its rim would reach the player.
+    /// </summary>
+    public static float PileSetDownDistance(int count, float putDownDistance) =>
+        Mathf.Max(putDownDistance, CardBundleRules.PileRadius(count) + PileSetDownGap);
 
     /// <summary>The reset value of one of <see cref="Hand" />'s layout exports; false for any other property.</summary>
     public static bool TryDefault(StringName property, out Variant value) =>

@@ -3,6 +3,8 @@ using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.CardStacks.Components;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -11,8 +13,8 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, kept in
-///     order by <see cref="HandItems{T}" />. The wheel moves the front and Q sets the front item down in front of the
+///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, or of
+///     one carried pile, kept in order by <see cref="HandItems{T}" />. The wheel moves the front and Q sets the front item down in front of the
 ///     player. <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" /> poses them (its
 ///     constants say what each layout export does), and <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
@@ -98,6 +100,7 @@ public partial class Hand : Node3D, IHand, IDependent
         {
             CardController => true,
             CardContainer container => !container.IsOpened,
+            CardBundle { Kind: CardBundleKind.Pile, Count: > 0 } => true,
             _ => false
         }
         && _items.CanAdd(body);
@@ -171,8 +174,17 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
+        var distance = PutDownDistance;
+        if (front is CardBundle pile)
+        {
+            // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
+            // carried, it tilts with the view, and a tilted pile would land on its rim.
+            pile.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
+            distance = HandLayout.PileSetDownDistance(pile.Count, PutDownDistance);
+        }
+
         _items.Remove(front);
-        _bodies.SetDown(front, world, SightStop.Ahead(_anchor, front, PutDownDistance));
+        _bodies.SetDown(front, world, SightStop.Ahead(_anchor, front, distance));
         PositionItems();
         return true;
     }
@@ -232,9 +244,12 @@ public partial class Hand : Node3D, IHand, IDependent
         _laidForDrop = false;
         var items = Live().Items;
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = IsExclusive(items[i])
-                ? new Transform3D(Basis.Identity, BoxHoldOffset)
-                : PoseOf(i, items.Count);
+            items[i].Transform = items[i] switch
+            {
+                CardBundle pile => HandLayout.PileHoldPose(pile.Count),
+                var item when IsExclusive(item) => new Transform3D(Basis.Identity, BoxHoldOffset),
+                _ => PoseOf(i, items.Count)
+            };
     }
 
     public Transform3D PoseOf(int index, int count) =>
@@ -293,6 +308,8 @@ public partial class Hand : Node3D, IHand, IDependent
         GodotObject.IsInstanceValid(body) && body.GetParent() == _anchor
                                           && body is not CardContainer { IsOpened: true };
 
+    // A booster box, a cardboard box and a pile each fill the hand.
     private static bool IsExclusive(Node3D body) =>
-        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack };
+        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack }
+            or CardBundle { Kind: CardBundleKind.Pile };
 }

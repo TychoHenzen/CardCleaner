@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
-using CardCleaner.Scripts.Features.Packs.Components;
+using CardCleaner.Scripts.Features.Card.Controllers;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -9,7 +10,7 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// <summary>
 ///     How a body goes into the hand and out of it again. A held body is out of play: frozen under the hand anchor and
 ///     on no collision layer, so no slot trigger it still overlaps takes it back (<c>DeckSlot.IsFreeStock</c>).
-///     Leaving, a container gets back the layers it had, and a card the card layer.
+///     Leaving, a container or a carried pile gets back the layers it had, and a card the card layer.
 /// </summary>
 internal sealed class HeldBodies
 {
@@ -31,15 +32,18 @@ internal sealed class HeldBodies
     /// <summary>Takes <paramref name="body" /> out of play under <paramref name="anchor" />.</summary>
     public void Hold(RigidBody3D body, Node3D anchor)
     {
-        if (body is CardContainer container)
+        if (body is CardController)
         {
-            _collision[body] = (container.CollisionLayer, container.CollisionMask);
-            container.CollisionMask = 0;
-            container.ClearHighlight();
+            if (body.GetNodeOrNull<CollisionShape3D>("CardCollision") is { } shape)
+                shape.Disabled = true;
         }
-        else if (body.GetNodeOrNull<CollisionShape3D>("CardCollision") is { } shape)
+        else
         {
-            shape.Disabled = true;
+            // A container or a carried pile keeps its own layers, and is no longer aimed at once in hand.
+            _collision[body] = (body.CollisionLayer, body.CollisionMask);
+            body.CollisionMask = 0;
+            if (body is IInteractable item)
+                item.ClearHighlight();
         }
 
         body.CollisionLayer = 0;
@@ -120,18 +124,18 @@ internal sealed class HeldBodies
 
     private void Restore(Node3D body)
     {
-        if (body is CardContainer container)
-        {
-            var (layer, mask) = _collision.TryGetValue(body, out var saved) ? saved : (1u, 1u);
-            _collision.Remove(body);
-            container.CollisionLayer = layer;
-            container.CollisionMask = mask;
-        }
-        else if (body is RigidBody3D card)
+        if (body is CardController card)
         {
             if (card.GetNodeOrNull<CollisionShape3D>("CardCollision") is { } shape)
                 shape.Disabled = false;
             card.CollisionLayer = _cardLayer();
+        }
+        else if (body is RigidBody3D other)
+        {
+            var (layer, mask) = _collision.TryGetValue(body, out var saved) ? saved : (1u, 1u);
+            _collision.Remove(body);
+            other.CollisionLayer = layer;
+            other.CollisionMask = mask;
         }
     }
 }

@@ -64,6 +64,12 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
     /// <summary>The cards, first in first.</summary>
     public IReadOnlyList<StoredCard> Cards => _cards;
 
+    /// <summary>
+    ///     True while the player's hand carries the pile (it hangs under the camera). A carried pile takes in no loose
+    ///     cards and joins no other pile.
+    /// </summary>
+    public bool IsHeld => GetParent() is Camera3D;
+
     public int Count => _cards.Count;
 
     public bool CanInteract => false;
@@ -107,7 +113,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
 
         var cards = _joining.Distinct().Where(card => IsInstanceValid(card) && LooseCards.IsFree(card)).ToList();
         _joining.Clear();
-        if (cards.Count > 0 && LooseCards.IsAlive(this))
+        if (cards.Count > 0 && LooseCards.IsAlive(this) && !IsHeld)
             Add(LooseCards.TakeRecords(cards));
     }
 
