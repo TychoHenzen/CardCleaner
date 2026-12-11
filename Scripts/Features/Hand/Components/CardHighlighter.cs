@@ -10,7 +10,8 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
 ///     The player's hand router: the one place that decides what a left click on an item does (<see cref="IClickRouter"
-///     />, plans in <see cref="HandClickPlans" />), the right button on the front item, and the hand's key hints.
+///     />, plans in <see cref="HandClickPlans" />), the right button on the front item (with Shift and an empty hand,
+///     on an aimed pile: it picks the pile up whole), and the hand's key hints.
 ///     Nothing is clicked while a booster opens in the hand or a card drop is being aimed.
 /// </summary>
 public partial class CardHighlighter : Node3D, IDependent, IClickRouter
@@ -103,7 +104,9 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
         return new HandHintState(front?.Kind, hand.Count, hand.Cards.Count, CardDropper.IsPreparingDrop,
             front?.IsLidOpen ?? false, front?.Remaining ?? 0, hand.FrontBoosterFits)
         {
-            ShiftTakesMany = shiftTakes > 1
+            ShiftTakesMany = shiftTakes > 1,
+            HoldsPile = HandClickPlans.CarriesPile(hand),
+            ShiftRightTakesPile = HandClickPlans.WholePile(hand, InteractionSystem.Target) != null
         };
     }
 
@@ -120,22 +123,35 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
 
     private void OnRightPress(MouseActionArgs args)
     {
-        if (args.Pressed)
-        {
-            // The right button uses the front item: a container opens (a box swings its flaps, a booster box empties,
-            // a booster opens into the hand) and a card starts aiming a drop. While a booster opens it does nothing.
-            if (_hand == null || _hand.IsOpening)
-                return;
-
-            if (_hand.Front is CardContainer)
-                _hand.UseFront();
-            else
-                CardDropper.StartDropPreparation();
-        }
-        else
+        if (!args.Pressed)
         {
             CardDropper.CompleteDropPreparation();
+            return;
         }
+
+        // While a booster opens in the hand the right button does nothing.
+        if (_hand is { IsOpening: false } hand)
+            UseRightButton(hand, args);
+    }
+
+    // The right button uses the front item: a container opens (a box swings its flaps, a booster box empties, a
+    // booster opens into the hand) and a card starts aiming a drop. With Shift, an empty hand picks up the aimed pile
+    // whole.
+    private void UseRightButton(IHand hand, MouseActionArgs args)
+    {
+        if (args.Shift && HandClickPlans.WholePile(hand, InteractionSystem.Target) is { } pile)
+        {
+            hand.TryTake(pile);
+            return;
+        }
+
+        if (hand.Front is CardContainer)
+        {
+            hand.UseFront();
+            return;
+        }
+
+        CardDropper.StartDropPreparation();
     }
 
     private void SetupCardCollisionLayers()

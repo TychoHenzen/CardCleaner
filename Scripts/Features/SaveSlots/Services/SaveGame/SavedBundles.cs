@@ -79,9 +79,11 @@ internal static class SavedBundles
         }
     }
 
+    // A pile the hand carries is saved and restored with the hand (SavedHand), so it is no deck or pile lying here.
     private static IEnumerable<CardBundle> BundlesIn(SceneTree tree) =>
         tree.GetNodesInGroup(CardBundle.GroupName).OfType<CardBundle>()
-            .Where(bundle => bundle.IsInsideTree() && !bundle.IsQueuedForDeletion() && bundle.Count > 0);
+            .Where(bundle => bundle.IsInsideTree() && !bundle.IsQueuedForDeletion() && bundle.Count > 0
+                             && !bundle.IsHeld);
 
     private static Saved ParseOne(BundleRecord record)
     {

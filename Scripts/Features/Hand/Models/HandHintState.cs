@@ -13,6 +13,10 @@ namespace CardCleaner.Scripts.Features.Hand.Models;
 /// <param name="ItemsInside">How many items the open cardboard box in front still holds.</param>
 /// <param name="BoosterFits">Whether the booster in front would open: its cards fit once it has left the hand.</param>
 /// <param name="ShiftTakesMany">True when a Shift-click on what the player aims at would take many items.</param>
+/// <param name="HoldsPile">True while the hand carries a pile, its only item.</param>
+/// <param name="ShiftRightTakesPile">
+///     True when Shift and the right button would pick up the pile the player aims at whole (the hand is empty).
+/// </param>
 public readonly record struct HandHintState(
     CardContainerKind? Front,
     int Count,
@@ -21,4 +25,6 @@ public readonly record struct HandHintState(
     bool LidOpen = false,
     int ItemsInside = 0,
     bool BoosterFits = true,
-    bool ShiftTakesMany = false);
+    bool ShiftTakesMany = false,
+    bool HoldsPile = false,
+    bool ShiftRightTakesPile = false);

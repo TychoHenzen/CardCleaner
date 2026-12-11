@@ -16,7 +16,9 @@ Code is organized by feature under `Scripts/Features/`:
   `CardBundleRules.FewestToStrap`, 2, cards, with no drop aimed) and sets it down in front of the player; a click on a
   deck unstraps it into the hand only when every card fits, in order. A pile is a dome that grows with its count
   (`CardBundleRules.PileRadius`, `PileHeight`) and stays a pile until empty; a plain click takes its top card and
-  Shift+click as many as fit in the hand, last in first. A pile has a join area (`JoinArea`, an `Area3D` on no layer
+  Shift+click as many as fit in the hand, last in first. Shift and the right button carry a whole pile in an empty
+  hand (see The hand in `docs/CONTAINERS_AND_HAND.md`), and a carried pile (`IsHeld`) takes in no card and joins no
+  pile. A pile has a join area (`JoinArea`, an `Area3D` on no layer
   that watches the card layer, a few centimetres larger than the dome): a free card that touches it (`LooseCards.IsFree`:
   alive, on a collision layer, under no slot and no camera) joins the pile on the next physics frame, without waiting to
   come to rest (`CardPileTest`). `CardPileGatherer` (`CardPiles`, under the shop's scene root) runs every 0.5 s: more
