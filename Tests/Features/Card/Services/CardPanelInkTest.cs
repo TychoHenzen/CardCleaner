@@ -29,7 +29,7 @@ public class CardPanelInkTest
     [AfterTest]
     public static void TearDown() => CardPanelInk.ResetForTesting();
 
-    // E1: the flavor sentence is dark on a white or paper description box.
+    // E1: white ink on a white or paper description box cannot be read, so the sentence takes dark ink there.
     [TestCase("description_white")]
     [TestCase("description_paper")]
     public static void TheFlavorSentenceIsDarkOnAPaleDescriptionBox(string box)
@@ -41,7 +41,7 @@ public class CardPanelInkTest
         Assertions.AssertThat(face.Renderer.NameLabel.Modulate).IsEqual(White);
     }
 
-    // E2: the rarity name is dark on the white banner.
+    // E2: white ink on the white banner is white on white (contrast 2.1), so the name takes dark ink there.
     [TestCase]
     public static void TheRarityNameIsDarkOnTheWhiteBanner()
     {
@@ -143,9 +143,12 @@ public class CardPanelInkTest
             })));
     }
 
+    /// <summary>What a test hands the generator for one card: its signature and look seed.</summary>
+    private readonly record struct TestCard(CardSignature Signature, int Seed);
+
     private static RarityVisual RarityOf(CardRarity rarity) => GD.Load<RarityVisual>($"{RarityFolder}{rarity}.tres");
 
-    /// <summary>A Common card (the zero signature) whose only banner and description box are the named panels.</summary>
+    /// <summary>A Common card (zero signature) whose only banner and description box are the named panels.</summary>
     private static CardFace DressCommonCard(string banner, string box, int lookSeed)
     {
         var visual = new RarityVisual
@@ -170,7 +173,7 @@ public class CardPanelInkTest
     }
 
     private static CardTemplate Generate(
-        SignatureCardGenerator generator, CardFace face, (CardSignature Signature, int Seed) card)
+        SignatureCardGenerator generator, CardFace face, TestCard card)
     {
         var template = new CardTemplate();
         generator.GenerateCardRenderer(face.Renderer, card.Signature, card.Seed, template);
@@ -182,17 +185,17 @@ public class CardPanelInkTest
     ///     exactly the rarity's number of pure elements, which elements and which directions following
     ///     <paramref name="variant" />, the rest of the elements small, so each variant draws its own look.
     /// </summary>
-    private static (CardSignature Signature, int Seed) CardOf(CardRarity rarity, int variant)
+    private static TestCard CardOf(CardRarity rarity, int variant)
     {
         if (rarity == CardRarity.Common)
-            return (new CardSignature(), variant);
+            return new TestCard(new CardSignature(), variant);
 
         var elements = new float[8];
         for (var e = 0; e < 8; e++)
             elements[e] = 0.05f * (1 + (variant + e) % 5);
         for (var p = 0; p < (int)rarity; p++)
             elements[(variant + p * 2) % 8] = (variant >> p & 1) == 0 ? 0.95f : -0.95f;
-        return (new CardSignature(elements), variant);
+        return new TestCard(new CardSignature(elements), variant);
     }
 
     private static void AssertReadable(Label3D label, Texture2D panel, string what)
