@@ -31,7 +31,8 @@ Decks and piles save under `bundles` in `GameSaveService`'s record (`SavedBundle
 card in order (and a pile its seed, so it reloads the same heap), a card written the same way a cardboard box writes one (`SavedStoredItems`, which both share). A load
 parses every record before it frees anything, then replaces the scene's decks and piles with the saved ones under the
 current scene's root (`CardBundleSaveTest`). A record with an unknown kind, no cards or anything but cards fails the
-load, which logs the error.
+load, which logs the error. A pile the hand carries is no pile lying in the scene: it saves with the hand, as a `Pile`
+item of its cards in order and its seed (`SavedHand`), and comes back into the hand (`HandSaveTest`).
 
 Furniture saves under UniqueID `furniture` (`FurnitureSaveService`) as one JSON string of `FurnitureRecord` entries: every
 placed piece with its pose and node name, the scene's starting pieces included, and unopened furniture boxes with their
