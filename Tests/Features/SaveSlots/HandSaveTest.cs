@@ -19,9 +19,9 @@ namespace CardCleaner.Tests.Features.SaveSlots;
 
 /// <summary>
 ///     Saves the player's hand through the save service into an in-memory slot and loads it back: every item returns
-///     to the hand in the order it was held, with the same front item, and nothing the hand held is left loose in the
-///     world. A malformed hand record fails before the scene changes. Containers on the floor still save in the
-///     container list.
+///     to the hand in the order it was held, with the same item on top as the front, and nothing the hand held is
+///     left loose in the world. A malformed hand record fails before the scene changes. Containers on the floor still
+///     save in the container list.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -36,9 +36,10 @@ public class HandSaveTest
     private static readonly CardSignature FirstSignature = new CardSignature().With(Element.Febris, 0.4f);
     private static readonly CardSignature LastSignature = new CardSignature().With(Element.Lumines, -0.7f);
 
-    // A card, a booster and a card, with the booster in front: the order and the front both come back.
+    // A card, a booster and a card, turned so the booster is on top as the front (the last card at the bottom): the
+    // order and the top both come back.
     [TestCase]
-    public static async Task ACardABoosterAndACardComeBackInOrderWithTheBoosterInFront()
+    public static async Task ACardABoosterAndACardComeBackInOrderWithTheBoosterOnTop()
     {
         using var rig = new Rig("HandRoundTripWorld");
         var first = rig.LooseCard(FirstSignature);
@@ -49,20 +50,22 @@ public class HandSaveTest
         AssertBool(rig.Hand.TryTake(booster)).IsTrue();
         AssertBool(rig.Hand.TryTake(last)).IsTrue();
         AssertBool(rig.Hand.SetFront(1)).IsTrue();
+        AssertThat(rig.Hand.Items).ContainsExactly(last, first, booster);
 
         await rig.SaveAndReload();
 
         var items = rig.Hand.Items;
         AssertThat(items.Count).IsEqual(3);
-        AssertThat(rig.Hand.FrontIndex).IsEqual(1);
-        var card0 = (CardController)items[0];
-        var held = (CardContainer)items[1];
-        var card2 = (CardController)items[2];
-        AssertBool(card0.Signature.Elements.SequenceEqual(FirstSignature.Elements)).IsTrue();
-        AssertThat(card0.ShopPrice).IsEqual(FirstCardPrice);
+        AssertThat(rig.Hand.FrontIndex).IsEqual(2);
+        var bottom = (CardController)items[0];
+        var middle = (CardController)items[1];
+        var held = (CardContainer)items[2];
+        AssertThat(rig.Hand.Front).IsSame(held);
+        AssertBool(bottom.Signature.Elements.SequenceEqual(LastSignature.Elements)).IsTrue();
+        AssertBool(middle.Signature.Elements.SequenceEqual(FirstSignature.Elements)).IsTrue();
+        AssertThat(middle.ShopPrice).IsEqual(FirstCardPrice);
         AssertThat(held.Kind).IsEqual(CardContainerKind.Booster);
         AssertThat(held.ContentSeed).IsEqual(Seed);
-        AssertBool(card2.Signature.Elements.SequenceEqual(LastSignature.Elements)).IsTrue();
         AssertBool(items.All(item => item.GetParent() == rig.Anchor)).IsTrue();
         AssertThat(held.CollisionLayer).IsEqual(0u);
         // Nothing the hand held comes back a second time from the card or container list.
@@ -135,7 +138,7 @@ public class HandSaveTest
         await SaveWorld.TwoFrames();
 
         AssertThat(rig.Hand.Items).ContainsExactly(card, booster);
-        AssertThat(rig.Hand.FrontIndex).IsEqual(0);
+        AssertThat(rig.Hand.FrontIndex).IsEqual(1);
         AssertBool(GodotObject.IsInstanceValid(floorBox) && !floorBox.IsQueuedForDeletion()).IsTrue();
     }
 

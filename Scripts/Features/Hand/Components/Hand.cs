@@ -12,9 +12,10 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
 ///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, kept in
-///     order by <see cref="HandItems{T}" />. The wheel moves the front and Q sets the front item down in front of the
-///     player. <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" /> poses them (its
-///     constants say what each layout export does), and <see cref="HandContainerUse" /> opens the front container.
+///     one stack by <see cref="HandItems{T}" />, whose top item is the front. The wheel turns the stack and Q sets the
+///     front item down in front of the player. <see cref="HeldBodies" /> moves the bodies in and out,
+///     <see cref="HandLayout" /> poses them (its constants say what each layout export does), and
+///     <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent
 {
@@ -24,7 +25,7 @@ public partial class Hand : Node3D, IHand, IDependent
     [Export] public float FanRadius = HandLayout.FanRadius;
     [Export] public float FanSpreadDegrees = HandLayout.FanSpreadDegrees;
     [Export] public int FanFillCount = HandLayout.FanFillCount;
-    [Export] public float FanDepthStep = HandLayout.FanDepthStep;
+    [Export] public float FanGap = HandLayout.FanGap;
     [Export] public float FrontRaise = HandLayout.FrontRaise;
     [Export] public float PutDownDistance = HandLayout.PutDownDistance;
     [Export] public Vector3 BoxHoldOffset = HandLayout.BoxHoldOffset;
@@ -204,7 +205,7 @@ public partial class Hand : Node3D, IHand, IDependent
     {
         if (index < 0 || index >= Live().Count)
             return false;
-        Live().Rotate(index - _items.FrontIndex);
+        Live().Rotate(_items.Count - 1 - index);
         PositionItems();
         return true;
     }
@@ -231,15 +232,15 @@ public partial class Hand : Node3D, IHand, IDependent
     {
         _laidForDrop = false;
         var items = Live().Items;
+        var poses = FanPoses(items);
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = IsExclusive(items[i])
-                ? new Transform3D(Basis.Identity, BoxHoldOffset)
-                : PoseOf(i, items.Count);
+            items[i].Transform = IsExclusive(items[i]) ? new Transform3D(Basis.Identity, BoxHoldOffset) : poses[i];
     }
 
-    public Transform3D PoseOf(int index, int count) =>
-        HandLayout.FanPose(new CardFan(FanCenter, FanRadius, FanSpreadDegrees, FanFillCount, FanDepthStep),
-            index, count, index == _items.FrontIndex, FrontRaise, FanDepthStep);
+    // The fan adds no depth step of its own: each item's depth comes from the thickness of the items under it.
+    public IReadOnlyList<Transform3D> FanPoses(IReadOnlyList<Node3D> items) =>
+        HandLayout.FanPoses(new CardFan(FanCenter, FanRadius, FanSpreadDegrees, FanFillCount, 0f), items, FanGap,
+            FrontRaise);
 
     // ASSUMPTION: a drop lays out and lets go of the cards only; booster packs held beside them stay in the hand
     // (Risk Low). The hand-items spec keeps "a card starts aiming a drop, as today", and today's drop held cards only.

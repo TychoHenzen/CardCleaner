@@ -6,7 +6,7 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     The player's one hand: cards and containers in the order they were taken, with one front item that every hand
+///     The player's one hand: cards and containers in one stack, whose top item is the front item that every hand
 ///     action applies to (see <see cref="Models.HandItems{T}" /> for the order and capacity rules). Held bodies hang
 ///     under the hand anchor (the player's camera), frozen and on no collision layer. As an <see cref="IItemStore" />
 ///     the hand peeks and takes its front item (a card, a booster pack, a booster box or a cardboard box, each as its
@@ -20,10 +20,13 @@ public interface IHand : IItemStore
     /// <summary>The most places a hand holds (<see cref="Models.HandItems{T}.MostPlaces" />).</summary>
     const int MostPlaces = Models.HandItems<Node3D>.MostPlaces;
 
-    /// <summary>Every held body in hand order.</summary>
+    /// <summary>Every held body, from the bottom of the stack to the top.</summary>
     IReadOnlyList<Node3D> Items { get; }
 
-    /// <summary>The index of the front item in <see cref="Items" />, or -1 while the hand is empty.</summary>
+    /// <summary>
+    ///     The index of the front item in <see cref="Items" />, the top of the stack (the last), or -1 while the hand
+    ///     is empty.
+    /// </summary>
     int FrontIndex { get; }
 
     /// <summary>The front item, or null while the hand is empty.</summary>
@@ -43,7 +46,7 @@ public interface IHand : IItemStore
     /// </summary>
     bool FrontBoosterFits { get; }
 
-    /// <summary>The held cards in hand order.</summary>
+    /// <summary>The held cards, from the bottom of the stack to the top.</summary>
     IReadOnlyList<RigidBody3D> Cards { get; }
 
     /// <summary>True while a booster opens in the hand; the hand then takes, gives and uses nothing.</summary>
@@ -56,7 +59,8 @@ public interface IHand : IItemStore
     bool CanTake(Node3D body);
 
     /// <summary>
-    ///     Takes a card or a sealed container into the hand, after the items held; false when it may not join.
+    ///     Takes a card or a sealed container into the hand, on top of the items held, where it is the front item;
+    ///     false when it may not join.
     /// </summary>
     bool TryTake(Node3D body);
 
@@ -68,7 +72,7 @@ public interface IHand : IItemStore
 
     /// <summary>
     ///     Sets the front item down in front of the player (Q), short of any wall or furniture nearer than that; the
-    ///     next item becomes the front.
+    ///     item under it becomes the front.
     /// </summary>
     bool PutFrontDown();
 
@@ -78,11 +82,15 @@ public interface IHand : IItemStore
     /// </summary>
     bool ReleaseCard(RigidBody3D card);
 
-    /// <summary>Moves the front by <paramref name="places" /> items, wrapping at either end (the wheel).</summary>
+    /// <summary>
+    ///     Turns the stack by <paramref name="places" /> (the wheel): +1 sends the top item to the bottom and brings
+    ///     the item under it up as the front, -1 brings the bottom item up.
+    /// </summary>
     void Rotate(int places);
 
     /// <summary>
-    ///     Makes the item at <paramref name="index" /> the front; false when there is none (a save restore).
+    ///     Turns the stack until the item at <paramref name="index" /> is on top, the front; false when there is none
+    ///     (a save restore).
     /// </summary>
     bool SetFront(int index);
 
@@ -108,10 +116,11 @@ public interface IHand : IItemStore
     void PositionCardsForDrop();
 
     /// <summary>
-    ///     Where the item at <paramref name="index" /> lies in a hand of <paramref name="count" /> one-place items, in
-    ///     the hand anchor's frame, raised when it is the front item.
+    ///     Where each of <paramref name="items" />, one-place items from the bottom of the stack to the top, lies in
+    ///     the hand's fan, in the hand anchor's frame: each one in front of the item under it by their thickness and a
+    ///     clear gap, and the top item raised as the front item.
     /// </summary>
-    Transform3D PoseOf(int index, int count);
+    IReadOnlyList<Transform3D> FanPoses(IReadOnlyList<Node3D> items);
 
     /// <param name="handAnchor">The node held bodies hang under: the player's camera.</param>
     void SetReferences(Node3D handAnchor);
