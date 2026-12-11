@@ -128,6 +128,28 @@ public class CardPileGathererTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // A pile the hand carries (under the camera) neither takes in the card lying on it nor merges with the pile it
+    // runs into, and the pile lying there keeps its own cards too.
+    [TestCase]
+    public void ACarriedPileTakesInNoLooseCardAndJoinsNoOtherPile()
+    {
+        var carried = AddPile(120, Vector3.Zero, firstSeed: 0);
+        var eye = new Camera3D { Name = "Eye" };
+        _world.AddChild(eye);
+        carried.Reparent(eye);
+        var lying = AddPile(110, new Vector3(0.3f, 0f, 0f), firstSeed: 1000);
+        // On the carried pile only: past the lying pile's reach.
+        var onCarried = LayCards(1, new Vector3(-0.6f, 0.1f, 0f), firstSeed: 500).Single();
+
+        _gatherer.Gather();
+
+        AssertThat(carried.Count).IsEqual(120);
+        AssertBool(carried.IsInsideTree()).IsTrue();
+        AssertThat(lying.Count).IsEqual(110);
+        AssertBool(lying.IsInsideTree()).IsTrue();
+        AssertBool(onCarried.IsInsideTree()).IsTrue();
+    }
+
     [TestCase]
     public static void TheShopGathersCardsUnderItsSceneRoot()
     {

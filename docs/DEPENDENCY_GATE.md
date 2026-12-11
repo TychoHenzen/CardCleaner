@@ -94,7 +94,13 @@ missing-to-leaky relabel is not a rise.
 The Louvain visit order is sorted by a hash of the seed, level and class name, so adding a class no longer reshuffles
 every seed; the total weight and the termination threshold stay global, so stability under every change is not promised.
 
-The baseline records `seams_leaky_or_missing` 0 with an empty `seam_classes` list, and `ui_up_edges` and
-`ui_biggest_loop` at the values the UI view first measured (#484). The WFC constraint
+The baseline records `seams_leaky_or_missing` 0 with an empty `seam_classes` list. The WFC constraint
 `BiomeAffinityConstraint` reads biome strengths through `IBiomeStrengthField` (`Scripts/Features/Worldgen/Wfc`), which
 `BiomeStrengthField` implements.
+
+`ui_up_edges` 4 and `ui_biggest_loop` 5 are an accepted exception to the rule that a hand edit only adds a missing
+number. The UI view first measured 3 and 4 (#484), and #690 raised them by hand: one reference from `Hand` to
+`CardBundle` regrouped shelf, customer and checkout classes that #690 did not touch, while the loops between classes
+stayed the same. All three placements the recovery rule allows (`HandLayout`, a `CardStacks` helper and one shared
+check in `HandClickPlans`) measured 4 and 5. A fix to the UI clustering, the discovery recorded on #690, should bring
+them back to 3 and 4, recorded with the switch.

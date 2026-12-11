@@ -134,6 +134,32 @@ public class CardPileTest
         AssertThat(pile.Count).IsEqual(PileCount);
     }
 
+    // A pile the hand carries (under the camera, frozen and on no layer, as the hand holds it) takes in no free card
+    // that falls through it. The same card let go at the same spot over a pile on the floor joins it, so the card does
+    // reach the join area: a frozen card would not, since Jolt areas see no static body.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ACarriedPileTakesInNoCardThatFallsThroughIt(bool carried)
+    {
+        var pile = AddPile();
+        if (carried)
+        {
+            var eye = new Camera3D { Name = "Eye" };
+            _world.AddChild(eye);
+            pile.CollisionLayer = 0;
+            pile.CollisionMask = 0;
+            pile.Reparent(eye);
+        }
+
+        var card = DropCard(new Vector3(0.1f, CardBundleRules.PileHeight(PileCount) + 0.02f, 0f), lookSeed: 902);
+
+        await BoundedWait.SyncPhysicsFrames(HalfSecond);
+
+        AssertBool(IsLoose(card)).IsEqual(carried);
+        AssertThat(pile.Count).IsEqual(carried ? PileCount : PileCount + 1);
+        await BoundedWait.ForQueuedFrees();
+    }
+
     // Each card on a pile shows its own face, dressed the way a loose card's is: the top cards show more than one art,
     // and a face shows the art, name and flavor that a face dressed alone from the same record shows.
     [TestCase]

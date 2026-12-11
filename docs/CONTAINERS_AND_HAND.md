@@ -47,15 +47,24 @@ player reads never touches a catalog row or a save.
 Godot-free `HandItems`: cards and sealed containers in the order they were taken, one of them the front item that every
 hand action applies to. A card or a booster pack takes one place and the hand holds at most `HandItems.MostPlaces`
 (100); a booster box or a cardboard box is taken only into an empty hand and is then its only item, carried level.
+So is a pile (`CardBundle`, see `docs/FEATURES.md`): Shift and the right button on an aimed pile with an empty hand
+pick it up whole (`HandClickPlans.WholePile`), with every card, and with anything in the hand they do what the right
+button does without Shift. A carried pile hangs level and straight ahead, its near rim 0.5 m in front of the eye and
+its top 20 degrees below the middle of the view whatever its size (`HandLayout.PileHoldPose`), so the room stays in
+sight above it; it takes in no loose card and joins no other pile (`CardBundle.IsHeld`), no click takes a card out of
+it or puts one in, and Q sets it down whole, level and turned to the player's heading, further out than other items
+when its rim would come within 0.8 m of the eye's line down, measured level so a view looking down never sets it on
+the player (`HandLayout.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop.
 Cards and booster packs fan out together in front of the camera (`CardFan` over the Godot-free `HandFan`: the spread
 widens to 50 degrees over the first ten items, and later items close the gaps instead), with the front item raised out
 of the fan. The wheel moves the front (`hand_next`, `hand_previous`, wrapping at either end), Q sets the front item down
 in front of the player (`PutFrontDown`), and the right button acts on the front item (`UseFront`): it swings a cardboard
 box's flaps, empties a booster box into the hand, opens a booster pack, or on a card starts a card drop. A held body is
 frozen, on no collision layer, under the hand anchor (the player's camera). The hand's key chips come from one list,
-`HandHints`, for whatever is in front. A save stores the hand as one ordered record under `hand`, with the front item
-marked (`SavedHand`); a reload builds every item, gives it back to the hand in the saved order and makes the saved front
-item the front again (`HandSaveTest`). The scene's own card and container lists leave out what the hand holds.
+`HandHints`, for whatever is in front (with an empty hand aiming at a pile, also Shift+RMB). A save stores the hand as
+one ordered record under `hand`, with the front item marked (`SavedHand`); a reload builds every item, gives it back to
+the hand in the saved order and makes the saved front item the front again (`HandSaveTest`); a carried pile is saved as
+its cards in order and its seed. The scene's own card and container lists leave out what the hand holds.
 
 **Letting go near a wall.** Q, X, an aimed card drop and a strapped deck (V) let their item go through
 `SightStop.LetGo`. It casts the line of sight from the eye to where the item was meant to go (for a card laid for a
