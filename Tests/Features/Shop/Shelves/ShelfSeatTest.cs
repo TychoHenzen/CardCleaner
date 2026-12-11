@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -12,7 +11,8 @@ namespace CardCleaner.Tests.Features.Shop.Shelves;
 ///     Where stock sits once a shelf slot locks it: on a surface of the shelf's own model, centred on the slot, inside
 ///     the shelf's colliders, all of it turning with the shelf. The surfaces are read from the art mesh, so a slot
 ///     that floats above a board or sinks into one fails here. Each shelf stands turned a quarter turn, as the shop's
-///     product shelf does, so an offset applied in world space instead of the slot's frame fails too.
+///     product shelf does, so an offset applied in world space instead of the slot's frame fails too. The card shelf
+///     scene is the card table: cards lie face up on its top, which stands on legs.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -21,11 +21,6 @@ public class ShelfSeatTest
     private const string ShelfScene = "res://Scenes/Shop/Items/Shelf.tscn";
     private const string ProductShelfScene = "res://Scenes/Shop/Items/ProductShelf.tscn";
     private const string RackScene = "res://Scenes/Shop/Items/StorageRack.tscn";
-    private const string CardMeshPath = "res://Data/Card/CardMesh.tres";
-    private const string CardScenePath = "res://Scenes/Components/CardShader.tscn";
-    private const string CardFaceScenePath = Scripts.Features.Card.Components.CardFace.ScenePath;
-    private const string CardFaceNode = "Face";
-    private const string CardMeshNode = "OuterBox_Baked";
     private const float Tolerance = 0.015f;
 
     // The player's eye: the camera's head sits 0.9 m above the centre of a 1.8 m capsule standing on the floor.
@@ -36,6 +31,16 @@ public class ShelfSeatTest
 
     // A face whose normal is within this of straight up is a surface stock can stand on.
     private const float UpFacing = 0.9f;
+
+    // How far above the table top a card lying on its place may sit: the place's thin mat under it.
+    private const float CardOnTop = 0.01f;
+
+    // A card lies flat when its face is within this of straight up (the issue's bound).
+    private const float MaxCardTiltDegrees = 15f;
+
+    // The widest a table leg may be, and how far under its top the table's apron may reach.
+    private const float LegWidth = 0.1f;
+    private const float TopSkirt = 0.1f;
 
     [TestCase(ProductShelfScene, "res://Scenes/Shop/Items/Booster.tscn")]
     [TestCase(ProductShelfScene, "res://Scenes/Shop/Items/Pack.tscn")]
@@ -90,49 +95,77 @@ public class ShelfSeatTest
         }
     }
 
+    // E2: each card put on the table goes into its next free place and lies face up on the table top, its art's top
+    // edge pointing away from the table's front (-Z), so a player at the front reads it the right way up.
     [TestCase]
-    public static void EveryCardStandsOnItsStandOnABoardFacingTheFront()
+    public static void EveryCardLiesFaceUpOnTheTableTopWithItsTopEdgeAwayFromTheFront()
     {
         var shelf = TurnedShelf(ShelfScene);
         var surfaces = UpFaces(shelf);
         var footprint = ColliderBounds(shelf);
         var colliders = ShelfBoxes(shelf).Where(box => box.Owner == shelf).ToList();
+        var level = shelf.Levels.Single();
 
         AssertThat(shelf.SlotCount).IsEqual(8);
-        foreach (var slot in shelf.Slots)
+        foreach (var slot in level.Seats)
         {
-            var standBase = slot.GetNode<MeshInstance3D>("Upright/Base");
-            var baseBox = MeshIn(shelf, standBase);
-            var baseBottom = new Vector3(baseBox.GetCenter().X, baseBox.Position.Y, baseBox.GetCenter().Z);
-            var surface = SurfaceBelow(surfaces, baseBottom);
-            AssertBool(surface is { } y && Near(baseBottom.Y, y))
-                .OverrideFailureMessage($"{slot.Name}: stand base at {baseBottom}, the board under it at "
-                                        + $"{surface?.ToString() ?? "none"}")
-                .IsTrue();
-            AssertBool(Mathf.Abs(baseBox.Size.Y - BaseThickness(standBase)) < 0.001f)
-                .OverrideFailureMessage($"{slot.Name}: the stand base is not level ({baseBox.Size})").IsTrue();
-
             var card = AddNode(ShopTestCards.Create(null));
-            AssertBool(slot.TryLock(card)).OverrideFailureMessage($"{slot.Name} refused a card").IsTrue();
+            AssertBool(level.TryLock(card)).OverrideFailureMessage($"{slot.Name} refused a card").IsTrue();
+            AssertObject(card.GetParent()).OverrideFailureMessage($"the card skipped {slot.Name}").IsSame(slot);
 
             var onShelf = BodyShapesIn(shelf, card);
-            AssertBool(onShelf.Position.Y >= baseBox.End.Y - 0.002f && onShelf.Position.Y <= baseBox.End.Y + 0.01f)
-                .OverrideFailureMessage(
-                    $"{slot.Name}: card bottom at {onShelf.Position.Y}, stand base top {baseBox.End.Y}")
+            var bottom = new Vector3(onShelf.GetCenter().X, onShelf.Position.Y, onShelf.GetCenter().Z);
+            var surface = SurfaceBelow(surfaces, bottom);
+            AssertBool(surface is { } y && bottom.Y >= y && bottom.Y <= y + CardOnTop)
+                .OverrideFailureMessage($"{slot.Name}: card bottom at {bottom}, the table top under it at "
+                                        + $"{surface?.ToString() ?? "none"}")
                 .IsTrue();
-            // A card on top of the shelf stands above its colliders, so only its sides are held to the footprint.
             AssertInside(footprint, onShelf, $"{slot.Name}: card", capHeight: false);
             var cut = colliders.FirstOrDefault(box => box.Overlaps(onShelf));
             AssertObject(cut.Owner).OverrideFailureMessage($"{slot.Name}: the card cuts into {cut.Name}").IsNull();
 
-            // Up is where the card's texture has its top edge, read from the card mesh, not an axis picked here: the
-            // top edge is above the centre and leans back, and the face looks out of the front (-Z) and up.
-            var (top, centre, face) = CardPoints(shelf, card);
-            AssertBool(top.Y - centre.Y > 0.02f && top.Z >= centre.Z && face.Z < -0.1f && face.Y > 0.3f)
-                .OverrideFailureMessage($"{slot.Name}: card top at {top}, centre {centre}, face {face}: not upright "
-                                        + "facing the front").IsTrue();
+            var (top, centre, face) = CardFacePoints.In(shelf, card);
+            var tilt = Mathf.RadToDeg(face.AngleTo(Vector3.Up));
+            var topEdge = Mathf.RadToDeg((top - centre).AngleTo(Vector3.Back));
+            AssertBool(tilt <= MaxCardTiltDegrees && topEdge <= MaxCardTiltDegrees)
+                .OverrideFailureMessage($"{slot.Name}: the face is {tilt:0} degrees from up and the top edge "
+                                        + $"{topEdge:0} degrees off pointing away from the front").IsTrue();
         }
     }
+
+    // E4: the card table stands on legs. Under its top are only thin posts from the floor to the top, in its colliders
+    // and in its model alike, so the space under the top is open, as under a table and unlike a case or a rack.
+    [TestCase]
+    public static void TheCardTableStandsOnLegsWithOpenSpaceUnderItsTop()
+    {
+        var shelf = TurnedShelf(ShelfScene);
+        var boxes = ShelfBoxes(shelf).Where(box => box.Owner == shelf).ToList();
+        var top = boxes.MaxBy(box => box.Box.End.Y);
+        var legs = boxes.Where(box => box.Name != top.Name).ToList();
+
+        AssertThat(legs.Count).IsEqual(4);
+        foreach (var leg in legs)
+        {
+            AssertBool(leg.Box.Size.X <= LegWidth && leg.Box.Size.Z <= LegWidth && Near(leg.Box.Position.Y, 0)
+                       && Near(leg.Box.End.Y, top.Box.Position.Y))
+                .OverrideFailureMessage($"{leg.Name} ({leg.Box}) is no leg from the floor to the top ({top.Box})")
+                .IsTrue();
+        }
+
+        var underTop = top.Box.Position.Y - TopSkirt;
+        foreach (var face in ArtFaces(shelf).Where(face => face.All(point => point.Y < underTop)))
+        {
+            var post = legs.FirstOrDefault(leg => face.All(point => InColumn(leg.Box, point)));
+            AssertObject(post.Owner)
+                .OverrideFailureMessage($"a face of the model at {face[0]}, {face[1]}, {face[2]} stands under the top "
+                                        + "outside every leg")
+                .IsNotNull();
+        }
+    }
+
+    private static bool InColumn(Aabb leg, Vector3 point) =>
+        point.X >= leg.Position.X - Tolerance && point.X <= leg.End.X + Tolerance
+        && point.Z >= leg.Position.Z - Tolerance && point.Z <= leg.End.Z + Tolerance;
 
     // A player standing in front of the card shelf sees every card's art: the line from a standing eye to the card's
     // centre and to the middle of its top edge passes no part of the shelf, its price tags included.
@@ -147,7 +180,7 @@ public class ShelfSeatTest
         {
             var card = AddNode(ShopTestCards.Create(null));
             AssertBool(slot.TryLock(card)).OverrideFailureMessage($"{slot.Name} refused a card").IsTrue();
-            var (top, centre, _) = CardPoints(shelf, card);
+            var (top, centre, _) = CardFacePoints.In(shelf, card);
 
             foreach (var point in new[] { top, centre })
             {
@@ -202,54 +235,6 @@ public class ShelfSeatTest
             .IsTrue();
     }
 
-    // The middle of the card's top edge, its centre and its face direction, in the shelf's frame. The top edge is
-    // where the card texture starts (the smallest UV v of the card mesh), so a card shown upside down fails.
-    private static (Vector3 Top, Vector3 Centre, Vector3 Face) CardPoints(Node3D frame, Node3D card)
-    {
-        var toFrame = frame.GlobalTransform.AffineInverse() * card.GlobalTransform;
-        var (top, centre, face) = CardFace.Value;
-        return (toFrame * top, toFrame * centre, (toFrame.Basis * face).Normalized());
-    }
-
-    // The same three in the card body's frame, read from the real card: its mesh resource and the transform of the
-    // mesh node in the card scene. A test card carries no mesh, so its body stands in for the real one.
-    private static readonly Lazy<(Vector3 Top, Vector3 Centre, Vector3 Face)> CardFace = new(() =>
-    {
-        var mesh = GD.Load<ArrayMesh>(CardMeshPath);
-        var arrays = mesh.SurfaceGetArrays(0);
-        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-        var topV = uvs.Min(uv => uv.Y);
-        var edge = vertices.Where((_, i) => uvs[i].Y <= topV + 0.0001f).ToList();
-        var top = edge.Aggregate(Vector3.Zero, (sum, v) => sum + v) / edge.Count;
-
-        var onBody = CardMeshNodeTransform();
-        return (onBody * top, onBody * mesh.GetAabb().GetCenter(), onBody.Basis * Vector3.Up);
-    });
-
-    // The mesh lies in the card's face scene, which the card scene instances as its Face child.
-    private static Transform3D CardMeshNodeTransform() =>
-        StoredTransform(CardScenePath, CardFaceNode) * StoredTransform(CardFaceScenePath, CardMeshNode);
-
-    private static Transform3D StoredTransform(string scene, string nodeName)
-    {
-        var state = GD.Load<PackedScene>(scene).GetState();
-        for (var node = 0; node < state.GetNodeCount(); node++)
-        {
-            if (state.GetNodeName(node) != nodeName)
-                continue;
-            for (var property = 0; property < state.GetNodePropertyCount(node); property++)
-            {
-                if (state.GetNodePropertyName(node, property) == Node3D.PropertyName.Transform)
-                    return state.GetNodePropertyValue(node, property).AsTransform3D();
-            }
-
-            return Transform3D.Identity;
-        }
-
-        throw new InvalidOperationException($"{scene} has no {nodeName}");
-    }
-
     // The shelf's own collision boxes and its price tags' boxes, in the shelf's frame: what blocks a view or a card.
     private static List<ShelfBox> ShelfBoxes(CardShelf shelf)
     {
@@ -295,10 +280,17 @@ public class ShelfSeatTest
         }
     }
 
-    private static float BaseThickness(MeshInstance3D standBase) => ((BoxMesh)standBase.Mesh).Size.Y;
-
     // The up-facing triangles of the shelf's loaded model, in the shelf's frame.
     private static List<Vector3[]> UpFaces(CardShelf shelf)
+    {
+        var faces = ArtFaces(shelf).Where(face => (face[2] - face[0]).Cross(face[1] - face[0]).Normalized().Y > UpFacing)
+            .ToList();
+        AssertThat(faces.Count).IsGreater(0);
+        return faces;
+    }
+
+    // Every triangle of the shelf's loaded model, in the shelf's frame.
+    private static List<Vector3[]> ArtFaces(CardShelf shelf)
     {
         var slot = shelf.GetNode<ShopArtSlot>("Art");
         AssertBool(slot.ArtLoaded).OverrideFailureMessage($"{slot.ArtPath} did not load").IsTrue();
@@ -313,14 +305,10 @@ public class ShelfSeatTest
             for (var i = 0; i + 2 < points.Length; i += 3)
             {
                 var a = toFrame * points[i];
-                var b = toFrame * points[i + 1];
-                var c = toFrame * points[i + 2];
-                if ((c - a).Cross(b - a).Normalized().Y > UpFacing)
-                    faces.Add([a, b, c]);
+                faces.Add([a, toFrame * points[i + 1], toFrame * points[i + 2]]);
             }
         }
 
-        AssertThat(faces.Count).IsGreater(0);
         return faces;
     }
 

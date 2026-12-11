@@ -194,7 +194,7 @@ public class ShopPutDownAtWallSceneTest
     public async Task AnAimedDropOntoACardShelfStillStocksIt()
     {
         var shelf = CardShelf();
-        await StandReaching(SeatOn(shelf, "Stands/Slot2"), 1f);
+        await StandReaching(SeatOn(shelf, "TableTop/Slot2"), 1f);
         var card = _rig.HoldCards(1)[0];
 
         await AimAndDrop();
@@ -202,13 +202,12 @@ public class ShopPutDownAtWallSceneTest
         await BoundedWait.Expect(() => shelf.StockedCards.Contains(card), "the dropped card landing on the shelf");
     }
 
-    // The lower seats lie inside the shelf's outline, between its boards: a card put into one is not stopped by the
-    // shelf it is aimed into.
+    // A card put down with Q onto the card table, aimed at a place from further back, lands on the table.
     [TestCase]
-    public async Task QIntoALevelBetweenAShelfsBoardsStillStocksIt()
+    public async Task QOntoTheCardTableStillStocksIt()
     {
         var shelf = CardShelf();
-        await StandReaching(SeatOn(shelf, "Rests/Slot6"), 1.5f);
+        await StandReaching(SeatOn(shelf, "TableTop/Slot6"), 1.5f);
         var card = _rig.HoldCards(1)[0];
 
         _rig.PressQ();
@@ -247,7 +246,7 @@ public class ShopPutDownAtWallSceneTest
     private static Vector3 SeatOn(CardShelf shelf, string seat) =>
         shelf.GetNode<Node3D>(seat).GlobalPosition + Vector3.Up * AboveSeat;
 
-    // Stands in front of the shop's card shelf (it faces +Z) so that a point the given distance along the view lies
+    // Stands in front of the shop's card table (it faces +Z) so that a point the given distance along the view lies
     // on the seat.
     private async Task StandReaching(Vector3 seat, float distance)
     {

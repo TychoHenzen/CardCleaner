@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using static CardCleaner.Tests.TestUtilities.DefaultDeliveryGrid;
@@ -13,15 +14,18 @@ namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
 ///     The Furniture app's click path with real mouse input: the PC opens on the screen, the Furniture icon opens the
-///     app, and Checkout delivers a shelf unit box to the delivery point, or refuses it when the balance is short.
+///     app, which lists the card table, and Checkout delivers its furniture box to the delivery point, or refuses it
+///     when the balance is short. The delivered box unpacks into the card table.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class FurnitureAppSceneTest
 {
     private const string DesktopViewportPath = "PcDesktopViewport";
-    private const string ShelfUnitName = "Card shelf";
+    private const string ShelfUnitName = "Card table";
     private const string ShelfUnitId = "shelf_unit";
+    private const string ShelfUnitPriceText = "$120";
+    private const int CardTablePlaces = 8;
     private const int UnaffordableBalance = 50;
     private static readonly Vector2I RootWindowSize = new(1280, 720);
 
@@ -94,6 +98,18 @@ public class FurnitureAppSceneTest
         await ISceneRunner.SyncPhysicsFrame;
     }
 
+    // E3: the app lists the card table by that name at 120.
+    [TestCase]
+    public async Task E3_TheFurnitureAppListsTheCardTableAt120()
+    {
+        await OpenFurnitureApp();
+
+        var labels = LabelsOf(PanelFor(_furnitureApp, ShelfUnitName)).Select(label => label.Text).ToList();
+        AssertThat(labels).Contains(ShelfUnitPriceText);
+        AssertThat(ShelfUnitPrice()).IsEqual(120);
+        await ISceneRunner.SyncPhysicsFrame;
+    }
+
     [TestCase]
     public async Task AnUnaffordableShelfUnitDeliversNothing()
     {
@@ -125,6 +141,7 @@ public class FurnitureAppSceneTest
         var box = (FurnitureBox)world.GetChild(before);
         // The player's real path: the injected box hands itself to the placement service.
         AssertBool(box.CanInteract).IsTrue();
+        AssertThat(box.Prompt).IsEqual($"Unbox and place {ShelfUnitName}");
         box.Interact();
         AssertBool(_controller.IsActive).IsTrue();
         _controller.AimAt(4f, 8f);
@@ -132,7 +149,11 @@ public class FurnitureAppSceneTest
 
         AssertThat(furniture.GetChildCount()).IsEqual(standing + 1);
         var placed = (PlacedFurniture)furniture.GetChild(standing);
-        AssertBool(placed.GetNodeOrNull<CardShelf>(PlacedFurniture.ContentName) != null).IsTrue();
+        var table = placed.GetNodeOrNull<CardShelf>(PlacedFurniture.ContentName);
+        AssertBool(table != null).IsTrue();
+        // E3: the box unpacks into the card table: eight places on its one top.
+        AssertThat(table!.Levels.Count()).IsEqual(1);
+        AssertThat(table.SlotCount).IsEqual(CardTablePlaces);
         await ISceneRunner.SyncPhysicsFrame;
         await ISceneRunner.SyncPhysicsFrame;
         AssertBool(GodotObject.IsInstanceValid(box)).IsFalse();
@@ -165,18 +186,19 @@ public class FurnitureAppSceneTest
     }
 
     // Copied from ShopStockAppClickPathSceneTest: the Add button of the card whose title label reads displayName.
-    private static Button AddButtonFor(Node app, string displayName)
-    {
-        foreach (var panel in app.FindChildren("*", "PanelContainer", true, false).OfType<PanelContainer>())
-        {
-            var titled = panel.FindChildren("*", "Label", true, false).OfType<Label>()
-                .Any(label => label.Text == displayName);
-            var add = titled ? FindButtonWithText(panel, "Add") : null;
-            if (add != null)
-                return add;
-        }
-        throw new System.InvalidOperationException($"No Add button for {displayName}");
-    }
+    private static Button AddButtonFor(Node app, string displayName) =>
+        FindButtonWithText(PanelFor(app, displayName), "Add")
+        ?? throw new System.InvalidOperationException($"No Add button for {displayName}");
+
+    // The app's card whose title label reads displayName and which has an Add button.
+    private static PanelContainer PanelFor(Node app, string displayName) =>
+        app.FindChildren("*", "PanelContainer", true, false).OfType<PanelContainer>()
+            .FirstOrDefault(panel => LabelsOf(panel).Any(label => label.Text == displayName)
+                                     && FindButtonWithText(panel, "Add") != null)
+        ?? throw new System.InvalidOperationException($"No card for {displayName}");
+
+    private static IEnumerable<Label> LabelsOf(Node panel) =>
+        panel.FindChildren("*", "Label", true, false).OfType<Label>();
 
     // Copied from ShopStockAppClickPathSceneTest.
     private static Button? FindButtonWithText(Node root, string text)
