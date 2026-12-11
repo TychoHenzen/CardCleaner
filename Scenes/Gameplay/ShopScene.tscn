@@ -2033,7 +2033,8 @@ shape = SubResource("BackofficeZoneShape")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, -4)
 
 [node name="Seam" parent="World/Markers/SeamLocation" node_paths=PackedStringArray("Zone", "PlayerHand", "Player", "Exit") instance=ExtResource("PortalDoorway")]
-Zone = NodePath("../../../BackofficeZone")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.1)
+Zone =NodePath("../../../BackofficeZone")
 PlayerHand = NodePath("../../../../Player/CardInteraction/Hand")
 Player = NodePath("../../../../Player")
 Exit = NodePath("../../../Workshop/WorkshopEntry")

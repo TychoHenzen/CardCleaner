@@ -10,21 +10,26 @@ namespace CardCleaner.Scripts.Features.Portal.Components;
 /// <summary>
 ///     A glowing seam in a wall that opens into a doorway between the shop and the workshop. The backoffice seam
 ///     stays hidden until the player stands in the backoffice carrying a special card, then glows; the workshop's
-///     way back is <see cref="AlwaysOpen" />. Coming close opens it into a doorway, and stepping into the doorway
-///     moves the player to <see cref="Exit" /> with no cut: the camera keeps its offset to the doorway and its
-///     facing relative to it. The node sits at the wall marker and the doorway faces its local +Z, into the room.
-///     The decisions live in <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" /> and
-///     <see cref="PortalTransform" />; this node reads the scene, animates the glow and door, and applies the
-///     teleport (including the landing clearance check). It makes no sound.
+///     way back is <see cref="AlwaysOpen" />. Coming close widens it into a bare opening in the wall, with a thin
+///     glowing edge, that shows the area at <see cref="Exit" /> live through its <see cref="View" />, and stepping
+///     into the opening moves the player to <see cref="Exit" /> with no cut: the camera keeps its offset to the
+///     doorway and its facing relative to it. The player crosses only once the opening fills their view, so the
+///     picture they looked at is the room they stand in. The node sits on the wall's face and the doorway faces its
+///     local +Z, into the room. The decisions live in <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" />,
+///     <see cref="PortalTransform" /> and <see cref="PortalView" />; this node reads the scene, animates the glow and
+///     door, drives the view, and applies the teleport (including the landing clearance check). It makes no sound.
 /// </summary>
 public partial class WallSeam : Node3D
 {
     private const float DefaultOpenRange = 3.5f;
     private const float DefaultCloseRange = 4.5f;
-    private const float DefaultDoorHalfWidth = 0.8f;
-    private const float DefaultCrossDepth = 0.9f;
+    // A 2 m wide opening, 2.7 m tall from the floor (the node sits 1.5 m above it), crossed within 0.6 m of the
+    // wall. From the player's eye 1.8 m above the floor and 0.6 m out, the opening fills their whole 75 degree
+    // view, so nothing but the far side's picture is on screen at the moment they are moved there.
+    private const float DefaultDoorHalfWidth = 1f;
+    private const float DefaultCrossDepth = 0.6f;
     private const float DefaultDoorBottom = -1.5f;
-    private const float DefaultDoorTop = 0.9f;
+    private const float DefaultDoorTop = 1.2f;
     private const float LandingStep = 0.25f;
     private const int LandingAttempts = 5;
     private const float DoorTweenSeconds = 0.6f;
@@ -66,6 +71,10 @@ public partial class WallSeam : Node3D
     [Export]
     public Node3D? Door { get; set; }
 
+    /// <summary>The live picture of the far side, shown while the door is open or widening.</summary>
+    [Export]
+    public DoorwayView? View { get; set; }
+
     /// <summary>Optional pack texture for the glow. A missing file leaves the plain emissive material.</summary>
     [Export]
     public string GlowTexturePath { get; set; } = string.Empty;
@@ -92,6 +101,9 @@ public partial class WallSeam : Node3D
 
     public SeamPhase Phase { get; private set; } = SeamPhase.Hidden;
 
+    /// <summary>The see-through opening, local to this node.</summary>
+    public DoorwayOpening Opening => new(DoorHalfWidth, DoorBottom, DoorTop);
+
     public bool GlowTextureLoaded { get; private set; }
 
     /// <summary>How many times the player has been moved through the doorway.</summary>
@@ -101,6 +113,11 @@ public partial class WallSeam : Node3D
     {
         GlowTextureLoaded = TryApplyGlowTexture();
         ApplyPhase(SeamPhase.Hidden, false);
+    }
+
+    public override void _Process(double delta)
+    {
+        UpdateView();
     }
 
     public override void _PhysicsProcess(double delta)
@@ -145,13 +162,30 @@ public partial class WallSeam : Node3D
         if (animate)
             ILog.Print($"Wall seam {previous} -> {phase}");
 
+        // The crack only glows while shut: once open, the opening's own thin edge is all that glows.
         if (Glow != null)
-            Glow.Visible = phase != SeamPhase.Hidden;
+            Glow.Visible = phase == SeamPhase.Glowing;
 
         if (phase != SeamPhase.Open)
             _refusedThisOpening = false;
 
         SetDoor(phase == SeamPhase.Open, animate);
+    }
+
+    // The picture shows while the door is visible, so it appears as the door widens and is gone once it has shut.
+    private void UpdateView()
+    {
+        if (View == null)
+            return;
+
+        var viewer = GetViewport()?.GetCamera3D();
+        if (Exit == null || viewer == null || Door?.Visible != true)
+        {
+            View.Hide();
+            return;
+        }
+
+        View.Show(GlobalTransform, Exit.GlobalTransform, viewer, Opening);
     }
 
     private void SetDoor(bool open, bool animate)
