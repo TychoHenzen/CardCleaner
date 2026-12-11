@@ -44,7 +44,6 @@ internal sealed class SignatureCardGenerator : ICardGenerator
         var rng = RandomSources.Create(look.HasValue
             ? unchecked((uint)look.Value)
             : (uint)SignatureCardHelper.ComputeSeed(signature));
-        // 1. Determine rarity
         var rarity = SignatureCardHelper.DetermineRarity(new[] { signature });
 
         ApplyRarityVisuals(rng, cardTemplate, rarity);
@@ -60,9 +59,16 @@ internal sealed class SignatureCardGenerator : ICardGenerator
         // Art-region effects from the rarity and the signature's intensity.
         SetArtEffects(renderer, signature, look, rarity, cardTemplate.Art.Texture);
 
-        renderer.NameLabel.Text = rarity.ToString();
+        Print(renderer.NameLabel, rarity.ToString(), cardTemplate.Banner.Texture);
         // The flavor sentence is seeded like the look, so it needs no saved data of its own.
-        renderer.FlavorLabel.Text = FlavorText.For(signature, look);
+        Print(renderer.FlavorLabel, FlavorText.For(signature, look), cardTemplate.DescriptionBox.Texture);
+    }
+
+    // Each line is printed in the ink that stands out from the panel behind it, whichever panel the card drew.
+    private static void Print(Label3D label, string text, Texture2D? panel)
+    {
+        label.Text = text;
+        label.Modulate = CardPanelInk.For(panel);
     }
 
     private void ApplyRarityVisuals(IRandom rng, CardTemplate cardTemplate, CardRarity rarity)
