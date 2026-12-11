@@ -78,12 +78,19 @@ internal static class HandLayout
     }
 
     /// <summary>
-    ///     How far in front of the eye Q sets a pile of <paramref name="count" /> cards down: as far as any item
-    ///     (<paramref name="putDownDistance" />), or further when the pile is so wide that its rim would reach the
-    ///     player.
+    ///     Where Q sets a pile of <paramref name="count" /> cards down, seen from <paramref name="eye" />: where any
+    ///     item goes, <paramref name="putDownDistance" /> along the view, moved further out along the player's heading
+    ///     when its rim would come nearer the eye's line down than <see cref="PileSetDownGap" />. The gap is measured
+    ///     level, so a view that looks down never brings the pile in onto the player.
     /// </summary>
-    public static float PileSetDownDistance(int count, float putDownDistance) =>
-        Mathf.Max(putDownDistance, CardBundleRules.PileRadius(count) + PileSetDownGap);
+    public static Vector3 PileSetDownPoint(Transform3D eye, int count, float putDownDistance)
+    {
+        var at = eye.Origin - eye.Basis.Z * putDownDistance;
+        var heading = new Basis(Vector3.Up, eye.Basis.GetEuler().Y) * Vector3.Forward;
+        var ahead = (at - eye.Origin).Dot(heading);
+        var least = CardBundleRules.PileRadius(count) + PileSetDownGap;
+        return ahead >= least ? at : at + heading * (least - ahead);
+    }
 
     /// <summary>The reset value of one of <see cref="Hand" />'s layout exports; false for any other property.</summary>
     public static bool TryDefault(StringName property, out Variant value) =>

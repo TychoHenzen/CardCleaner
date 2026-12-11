@@ -123,7 +123,8 @@ public class HandPileTest
     }
 
     // E2 at the hand: Q sets the pile down whole, level and turned to the player's heading though the view looks down
-    // and to the side, along the view as far as any item goes, with the layers it had on the floor.
+    // and to the side, along the view as far as any item goes (its rim is clear of the player there), with the layers
+    // it had on the floor.
     [TestCase]
     public void QSetsTheCarriedPileDownWholeAndLevelWithItsOwnLayers()
     {
@@ -133,7 +134,7 @@ public class HandPileTest
         var seed = pile.PileSeed;
         var top = pile.Peek();
         AssertBool(_hand.TryTake(pile)).IsTrue();
-        _anchor.Rotation = new Vector3(Mathf.DegToRad(-30f), Mathf.DegToRad(90f), 0f);
+        _anchor.Rotation = new Vector3(Mathf.DegToRad(-10f), Mathf.DegToRad(90f), 0f);
 
         _qPress!.Invoke();
 
@@ -152,19 +153,28 @@ public class HandPileTest
         AssertBool(pile.GlobalPosition.IsEqualApprox(-_anchor.GlobalBasis.Z * _hand.PutDownDistance)).IsTrue();
     }
 
-    // A pile so wide that its rim would reach the player at the usual distance goes down further out.
-    [TestCase]
-    public void QSetsABigPileDownWithItsRimClearOfThePlayer()
+    // A pile whose rim would reach the player at the usual distance goes down further out along the heading: a wide
+    // one looking ahead, and any one looking down at the floor, as E2 does (48 degrees), where the usual distance
+    // along the view lies nearer the player. It goes down as low as the view would put it.
+    [TestCase(1000, 0f)]
+    [TestCase(PileCount, -48f)]
+    [TestCase(1000, -48f)]
+    [TestCase(PileCount, -85f)]
+    public void QSetsAPileDownWithItsRimClearOfThePlayer(int count, float pitch)
     {
-        const int count = 1000;
         var pile = MakePile(count);
         AssertBool(_hand.TryTake(pile)).IsTrue();
+        _anchor.Rotation = new Vector3(Mathf.DegToRad(pitch), Mathf.DegToRad(30f), 0f);
+        var heading = -_anchor.GlobalBasis.Z.Slide(Vector3.Up).Normalized();
+        var drop = (-_anchor.GlobalBasis.Z * _hand.PutDownDistance).Y;
 
         _qPress!.Invoke();
 
-        var ahead = new Vector2(pile.GlobalPosition.X, pile.GlobalPosition.Z).Length();
-        var rim = ahead - CardBundleRules.PileRadius(count);
+        var flat = new Vector2(pile.GlobalPosition.X, pile.GlobalPosition.Z);
+        var rim = flat.Length() - CardBundleRules.PileRadius(count);
         AssertThat(rim).IsGreater(CapsuleRadius);
+        AssertThat(flat.Normalized().Dot(new Vector2(heading.X, heading.Z))).IsGreater(0.999f);
+        AssertThat(pile.GlobalPosition.Y).IsEqualApprox(drop, 0.001f);
     }
 
     private CardBundle MakePile(int count)

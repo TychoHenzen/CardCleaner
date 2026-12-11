@@ -53,7 +53,8 @@ button does without Shift. A carried pile hangs level and straight ahead, its ne
 its top 20 degrees below the middle of the view whatever its size (`HandLayout.PileHoldPose`), so the room stays in
 sight above it; it takes in no loose card and joins no other pile (`CardBundle.IsHeld`), no click takes a card out of
 it or puts one in, and Q sets it down whole, level and turned to the player's heading, further out than other items
-when its rim would reach the player (`PileSetDownDistance`). `ShopPileCarrySceneTest` covers it in the shop.
+when its rim would come within 0.8 m of the eye's line down, measured level so a view looking down never sets it on
+the player (`HandLayout.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop.
 Cards and booster packs fan out together in front of the camera (`CardFan` over the Godot-free `HandFan`: the spread
 widens to 50 degrees over the first ten items, and later items close the gaps instead), with the front item raised out
 of the fan. The wheel moves the front (`hand_next`, `hand_previous`, wrapping at either end), Q sets the front item down
