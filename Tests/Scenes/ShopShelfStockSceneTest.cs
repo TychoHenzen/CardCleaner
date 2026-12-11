@@ -19,10 +19,10 @@ using NSubstitute;
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
-///     A click on free space on a shelf level stocks the hand's front item into the level's next free seat: a card on
-///     the card table, a held booster on a product shelf. The interaction ray runs for real from the camera aimed at the
-///     seat. A click on the stock takes the level's last item back into the hand, and a level refuses stock its shelf
-///     kind does not take. Items move as records, so the stocked card is a new body with the same signature.
+///     A click on free space on a shelf level stocks the hand's front item into the level's next free seat: a card
+///     on the card table, a held booster on a product shelf. The interaction ray runs for real from the camera aimed
+///     at the seat. A click on the stock takes the level's last item back into the hand, and a level refuses stock its
+///     shelf kind does not take. Items move as records, so the stocked card is a new body with the same signature.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

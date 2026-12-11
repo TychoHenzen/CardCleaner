@@ -283,7 +283,8 @@ public class ShelfSeatTest
     // The up-facing triangles of the shelf's loaded model, in the shelf's frame.
     private static List<Vector3[]> UpFaces(CardShelf shelf)
     {
-        var faces = ArtFaces(shelf).Where(face => (face[2] - face[0]).Cross(face[1] - face[0]).Normalized().Y > UpFacing)
+        var faces = ArtFaces(shelf)
+            .Where(face => (face[2] - face[0]).Cross(face[1] - face[0]).Normalized().Y > UpFacing)
             .ToList();
         AssertThat(faces.Count).IsGreater(0);
         return faces;
