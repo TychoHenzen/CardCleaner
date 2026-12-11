@@ -3,6 +3,8 @@ using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.CardStacks.Components;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -11,10 +13,10 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, kept in
-///     one stack by <see cref="HandItems{T}" />, whose top item is the front. The wheel turns the stack and Q sets the
-///     front item down in front of the player. <see cref="HeldBodies" /> moves the bodies in and out,
-///     <see cref="HandLayout" /> poses them (its constants say what each layout export does), and
+///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, or of
+///     one carried pile, kept in one stack by <see cref="HandItems{T}" />, whose top item is the front. The wheel
+///     turns the stack and Q sets the front item down in front of the player. <see cref="HeldBodies" /> moves the
+///     bodies in and out, <see cref="HandLayout" /> poses them (its constants say what each layout export does), and
 ///     <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent
@@ -99,7 +101,7 @@ public partial class Hand : Node3D, IHand, IDependent
         {
             CardController => true,
             CardContainer container => !container.IsOpened,
-            _ => false
+            _ => PileCount(body) > 0
         }
         && _items.CanAdd(body);
 
@@ -172,8 +174,22 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
+        Vector3 at;
+        if (PileCount(front) is { } count)
+        {
+            // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
+            // carried, it tilts with the view, and a tilted pile would land on its rim.
+            front.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
+            at = SightStop.LetGo(_anchor, front, _anchor.GlobalPosition,
+                HandLayout.PileSetDownPoint(_anchor.GlobalTransform, count, PutDownDistance));
+        }
+        else
+        {
+            at = SightStop.Ahead(_anchor, front, PutDownDistance);
+        }
+
         _items.Remove(front);
-        _bodies.SetDown(front, world, SightStop.Ahead(_anchor, front, PutDownDistance));
+        _bodies.SetDown(front, world, at);
         PositionItems();
         return true;
     }
@@ -234,7 +250,11 @@ public partial class Hand : Node3D, IHand, IDependent
         var items = Live().Items;
         var poses = FanPoses(items);
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = IsExclusive(items[i]) ? new Transform3D(Basis.Identity, BoxHoldOffset) : poses[i];
+            items[i].Transform = PileCount(items[i]) is { } count
+                ? HandLayout.PileHoldPose(count)
+                : IsExclusive(items[i])
+                    ? new Transform3D(Basis.Identity, BoxHoldOffset)
+                    : poses[i];
     }
 
     // The fan adds no depth step of its own: each item's depth comes from the thickness of the items under it.
@@ -294,6 +314,11 @@ public partial class Hand : Node3D, IHand, IDependent
         GodotObject.IsInstanceValid(body) && body.GetParent() == _anchor
                                           && body is not CardContainer { IsOpened: true };
 
+    // A booster box, a cardboard box and a pile each fill the hand.
     private static bool IsExclusive(Node3D body) =>
-        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack };
+        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack } || PileCount(body) != null;
+
+    // How many cards the body holds when it is a pile, the one kind of card bundle the hand carries; null otherwise.
+    private static int? PileCount(Node3D body) =>
+        body is CardBundle { Kind: CardBundleKind.Pile } pile ? pile.Count : null;
 }

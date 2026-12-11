@@ -50,7 +50,7 @@ public sealed class VirtualPointer
         var at = Optional(args) ?? Position(commands);
         var button = ParseButton(args.OptionalString("button") ?? "left");
         await MoveTo(commands, at);
-        await Button(commands, button, at, args.Flag("double"));
+        await Button(commands, button, at, args.Flag("double"), args);
         return new JsonObject { ["at"] = VariantJson.ToJson(at), ["button"] = button.ToString() };
     }
 
@@ -64,8 +64,12 @@ public sealed class VirtualPointer
         return steps;
     }
 
-    /// <summary>A press and a release a frame apart, the way the engine reports a real click.</summary>
-    public static async Task Button(AutomationCommands commands, MouseButton button, Vector2 at, bool doubleClick)
+    /// <summary>
+    ///     A press and a release a frame apart, the way the engine reports a real click, with Shift, Ctrl or Alt held
+    ///     when <paramref name="modifiers" /> sets <c>shift</c>, <c>ctrl</c> or <c>alt</c>.
+    /// </summary>
+    public static async Task Button(AutomationCommands commands, MouseButton button, Vector2 at, bool doubleClick,
+        JsonObject? modifiers = null)
     {
         foreach (var pressed in new[] { true, false })
         {
@@ -73,7 +77,9 @@ public sealed class VirtualPointer
             {
                 ButtonIndex = button, Pressed = pressed, Position = at, GlobalPosition = at,
                 DoubleClick = doubleClick && pressed, Factor = 1f,
-                ButtonMask = pressed ? (MouseButtonMask)(1 << ((int)button - 1)) : 0
+                ButtonMask = pressed ? (MouseButtonMask)(1 << ((int)button - 1)) : 0,
+                ShiftPressed = modifiers?.Flag("shift") ?? false, CtrlPressed = modifiers?.Flag("ctrl") ?? false,
+                AltPressed = modifiers?.Flag("alt") ?? false
             });
             await commands.NextFrame();
         }

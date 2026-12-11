@@ -66,7 +66,7 @@ public partial class CardPileGatherer : Node
             return;
 
         var piles = GetTree().GetNodesInGroup(CardBundle.GroupName).OfType<CardBundle>()
-            .Where(bundle => bundle.Kind == CardBundleKind.Pile && LooseCards.IsAlive(bundle)
+            .Where(bundle => bundle.Kind == CardBundleKind.Pile && LooseCards.IsAlive(bundle) && !bundle.IsHeld
                              && scope.IsAncestorOf(bundle))
             .ToList();
         var loose = GetTree().GetNodesInGroup("Cards").OfType<CardController>()

@@ -6,11 +6,11 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     The player's one hand: cards and containers in one stack, whose top item is the front item that every hand
-///     action applies to (see <see cref="Models.HandItems{T}" /> for the order and capacity rules). Held bodies hang
-///     under the hand anchor (the player's camera), frozen and on no collision layer. As an <see cref="IItemStore" />
-///     the hand peeks and takes its front item (a card, a booster pack, a booster box or a cardboard box, each as its
-///     record), and a put builds the item's body and takes it in as the front.
+///     The player's one hand: cards and containers in one stack, or one carried pile, whose top item is the front item
+///     that every hand action applies to (see <see cref="Models.HandItems{T}" /> for the order and capacity rules).
+///     Held bodies hang under the hand anchor (the player's camera), frozen and on no collision layer. As an
+///     <see cref="IItemStore" /> the hand peeks and takes its front item (a card, a booster pack, a booster box or a
+///     cardboard box, each as its record), and a put builds the item's body and takes it in as the front.
 /// </summary>
 public interface IHand : IItemStore
 {
@@ -55,12 +55,15 @@ public interface IHand : IItemStore
     /// <summary>The collision layer a card leaving the hand goes back on.</summary>
     uint CardCollisionLayer { get; }
 
-    /// <summary>Whether <paramref name="body" /> (a card or a sealed container) may join the hand now.</summary>
+    /// <summary>
+    ///     Whether <paramref name="body" /> (a card, a sealed container, or a pile, which only an empty hand carries)
+    ///     may join the hand now.
+    /// </summary>
     bool CanTake(Node3D body);
 
     /// <summary>
-    ///     Takes a card or a sealed container into the hand, on top of the items held, where it is the front item;
-    ///     false when it may not join.
+    ///     Takes a card, a sealed container or a pile into the hand, on top of the items held, where it is the front
+    ///     item; false when it may not join.
     /// </summary>
     bool TryTake(Node3D body);
 
@@ -109,7 +112,7 @@ public interface IHand : IItemStore
     /// <summary>Throws the front item away: it leaves the hand and is freed. False when the hand is empty.</summary>
     bool DiscardFront();
 
-    /// <summary>Lays the held items out: the fan with the front raised, or a carried box.</summary>
+    /// <summary>Lays the held items out: the fan with the front raised, or a carried box or pile.</summary>
     void PositionItems();
 
     /// <summary>Lays the held cards flat in front of the player while a drop is aimed.</summary>

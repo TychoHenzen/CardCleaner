@@ -6,6 +6,8 @@ using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Scripts.Features.CardStacks.Components;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -116,6 +118,38 @@ public class HandSaveTest
         AssertThat(StoredItemKeys.Of(restored.Storage!.Items)).IsEqual(left);
     }
 
+    // E4: a pile carried when the game saves is back in the hand after a reload, with the same cards in the same
+    // order and the same seed, so it shows the same top card, and no copy of it lies in the world.
+    [TestCase]
+    public static async Task ACarriedPileComesBackInTheHandWithTheSameCardsInTheSameOrder()
+    {
+        using var rig = new Rig("CarriedPileSaveWorld");
+        var cards = Enumerable.Range(0, 150)
+            .Select(i => new StoredCard(i % 2 == 0 ? FirstSignature : null, 1000 + i, i + 1))
+            .ToList();
+        var pile = CardBundle.Create(CardBundleKind.Pile, cards);
+        rig.Scene.World.AddChild(pile);
+        var seed = pile.PileSeed;
+        AssertBool(rig.Hand.TryTake(pile)).IsTrue();
+
+        await rig.SaveAndReload();
+
+        AssertThat(rig.Hand.Count).IsEqual(1);
+        var held = (CardBundle)rig.Hand.Front!;
+        AssertThat(held.Kind).IsEqual(CardBundleKind.Pile);
+        AssertBool(held.IsHeld).IsTrue();
+        AssertThat(held.CollisionLayer).IsEqual(0u);
+        AssertThat(held.PileSeed).IsEqual(seed);
+        AssertThat(held.Cards.Select(card => card.LookSeed).ToArray())
+            .IsEqual(cards.Select(card => card.LookSeed).ToArray());
+        AssertThat(held.Cards.Select(card => card.Price).ToArray()).IsEqual(cards.Select(card => card.Price).ToArray());
+        AssertBool(held.Cards[0].Signature!.Value.Elements.SequenceEqual(FirstSignature.Elements)).IsTrue();
+        AssertObject(held.Cards[1].Signature).IsNull();
+        AssertThat(held.Peek()).IsEqual(cards[^1]);
+        AssertThat(rig.Scene.Tree.GetNodesInGroup(CardBundle.GroupName).OfType<CardBundle>()
+            .Where(bundle => !bundle.IsQueuedForDeletion()).ToArray()).ContainsExactly(held);
+    }
+
     // The hand record is read before anything is freed, so a broken one leaves the hand and the world as they were.
     [TestCase]
     public static async Task AMalformedHandRecordLeavesTheSceneAsItWas()
@@ -142,13 +176,15 @@ public class HandSaveTest
         AssertBool(GodotObject.IsInstanceValid(floorBox) && !floorBox.IsQueuedForDeletion()).IsTrue();
     }
 
-    // Each broken hand record fails the parse: a front that is not one of the items, an item that is neither one
-    // card nor one container, and a card that cannot be read.
+    // Each broken hand record fails the parse: a front that is not one of the items, an item that is not exactly one
+    // card, one container or one pile, a card that cannot be read, and a carried pile without cards.
     [TestCase("front past the items")]
     [TestCase("front on an empty hand")]
     [TestCase("empty item")]
     [TestCase("card and container")]
+    [TestCase("card and pile")]
     [TestCase("short signature")]
+    [TestCase("pile without cards")]
     public static void AMalformedHandRecordFailsTheParse(string fault)
     {
         var card = new Dictionary<string, object> { ["Type"] = "card", ["LookSeed"] = 1 };
@@ -163,10 +199,12 @@ public class HandSaveTest
             "front on an empty hand" => (0, null),
             "empty item" => (0, new Dictionary<string, object>()),
             "card and container" => (0, new Dictionary<string, object> { ["Card"] = card, ["Container"] = container }),
+            "card and pile" => (0, new Dictionary<string, object> { ["Card"] = card, ["Pile"] = Pile(card) }),
             "short signature" => (0, new Dictionary<string, object>
             {
                 ["Card"] = new Dictionary<string, object> { ["Type"] = "card", ["Signature"] = new[] { 0.5f, 0.5f } },
             }),
+            "pile without cards" => (0, new Dictionary<string, object> { ["Pile"] = Pile() }),
             _ => throw new ArgumentOutOfRangeException(nameof(fault), fault, "Unknown fault")
         };
         var raw = new Dictionary<string, object>
@@ -177,6 +215,9 @@ public class HandSaveTest
 
         AssertThrown(() => SavedHand.Parse(raw)).IsInstanceOf<FormatException>();
     }
+
+    private static Dictionary<string, object> Pile(params object[] cards) =>
+        new() { ["Cards"] = cards.ToList(), ["Seed"] = 7 };
 
     // A hand item that reads but cannot be built, here a "container" whose scene is none, costs only itself.
     [TestCase]
