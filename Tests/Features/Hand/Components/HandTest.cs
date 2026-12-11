@@ -30,6 +30,7 @@ public partial class HandTest
     private const string BoxScene = "res://Scenes/Shop/Items/CardboardBox.tscn";
     private const string PackScene = "res://Scenes/Shop/Items/Pack.tscn";
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
+    private const string CardScene = "res://Scenes/Components/CardShader.tscn";
     private const ulong Seed = 777;
 
     private Node3D _world = null!;
@@ -275,6 +276,22 @@ public partial class HandTest
 
         AssertEachItemClearsTheOneUnderIt();
         AssertTopRaisedAtTheRightEndOverTheRest();
+    }
+
+    // A full hand of booster packs, each 46 mm deep with its text, keeps its front where a single item lies, in view
+    // and far past the camera's near plane, and the packs under it recede instead of coming at the camera.
+    [TestCase]
+    public void AFullHandOfBoosterPacksKeepsItsFrontInViewAtTheFansDepth()
+    {
+        while (_hand.Room > 0)
+            _hand.TryTake(Make(BoosterScene));
+
+        var front = _hand.Front!;
+        AssertThat(_hand.Count).IsEqual(IHand.MostPlaces);
+        AssertThat(front.Position.Z).IsBetween(_hand.FanCenter.Z - 1e-4f, _hand.FanCenter.Z + 1e-4f);
+        AssertThat(-DepthSpan(front).Face).IsGreater(_anchor.Near);
+        AssertBool(_anchor.IsPositionInFrustum(front.GlobalPosition)).IsTrue();
+        AssertEachItemClearsTheOneUnderIt();
     }
 
     [TestCase]
@@ -648,40 +665,42 @@ public partial class HandTest
         }
     }
 
-    // How far back and how far forward the box shapes of a held item reach along the hand anchor's view axis (+Z
-    // points at the camera), from the corners of the boxes.
-    private static DepthRange DepthSpan(Node3D item)
+    // How far back and how far forward what a held item draws (every shown mesh and label, a card's text included)
+    // reaches along the hand anchor's view axis (+Z points at the camera), from the corners of their bounds.
+    private DepthRange DepthSpan(Node3D item)
     {
         var back = float.MaxValue;
         var face = float.MinValue;
-        foreach (var shape in item.GetChildren().OfType<CollisionShape3D>())
+        var fromAnchor = _anchor.GlobalTransform.AffineInverse();
+        var parts = item.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>();
+        foreach (var part in parts)
         {
-            if (shape.Shape is not BoxShape3D box)
+            if (!part.IsVisibleInTree())
                 continue;
 
-            var half = box.Size / 2f;
-            var toAnchor = item.Transform * shape.Transform;
+            var toAnchor = fromAnchor * part.GlobalTransform;
+            var bounds = part.GetAabb();
             for (var corner = 0; corner < 8; corner++)
             {
-                var local = new Vector3((corner & 1) == 0 ? -half.X : half.X, (corner & 2) == 0 ? -half.Y : half.Y,
-                    (corner & 4) == 0 ? -half.Z : half.Z);
-                var z = (toAnchor * local).Z;
+                var z = (toAnchor * bounds.GetEndpoint(corner)).Z;
                 back = Mathf.Min(back, z);
                 face = Mathf.Max(face, z);
             }
         }
 
+        AssertThat(back).OverrideFailureMessage($"{item.Name} draws nothing").IsLessEqual(face);
         return new DepthRange(back, face);
     }
 
     // The nearest the camera a held item's back comes and its face reaches, along the hand anchor's view axis.
     private readonly record struct DepthRange(float Back, float Face);
 
+    // The game's own card, 5 mm thick with its text drawn 3.5 mm out of its face, so a depth check sees what the
+    // player sees.
     private CardController MakeCard(string name)
     {
-        var card = new CardController { Name = name };
-        card.AddChild(new CollisionShape3D { Name = "CardCollision", Shape = new BoxShape3D() });
-        card.AddChild(new CardDesigner { Name = "Designer" });
+        var card = GD.Load<PackedScene>(CardScene).Instantiate<CardController>();
+        card.Name = name;
         _world.AddChild(card);
         return card;
     }

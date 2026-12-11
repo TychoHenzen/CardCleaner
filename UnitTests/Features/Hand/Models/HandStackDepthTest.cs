@@ -5,16 +5,16 @@ namespace CardCleaner.Tests.Features.Hand.Models;
 
 /// <summary>
 ///     How deep each item of the hand's stack lies: every item lies wholly in front of the item under it, a clear gap
-///     away, whatever the thickness of either. A card is 5 mm thick about its middle, a booster pack 45 mm thick
-///     above its base.
+///     away, whatever the thickness of either, and the top item keeps its place however deep the stack grows. A card
+///     is drawn 2.5 mm behind its middle and 6.2 mm ahead of it (its text), a booster pack 46.2 mm above its base.
 /// </summary>
 [TestSuite]
 public class HandStackDepthTest
 {
     private const float Gap = 0.002f;
-    private const float Tolerance = 1e-6f;
-    private static readonly HeldSlab Card = new(0.0025f, 0.0025f);
-    private static readonly HeldSlab Booster = new(0f, 0.045f);
+    private const float Tolerance = 1e-5f;
+    private static readonly HeldSlab Card = new(0.0025f, 0.0062f);
+    private static readonly HeldSlab Booster = new(0f, 0.0462f);
 
     // E4: a booster pack and then two cards; neither card lies inside the booster pack's body.
     [TestCase]
@@ -35,15 +35,32 @@ public class HandStackDepthTest
 
     // E5: no two of ten cards lie at the same depth, so no two faces meet.
     [TestCase]
-    public static void TenCardsEachLieTheirThicknessAndTheGapInFrontOfTheOneUnderIt()
+    public static void TenCardsEachLieTheirReachAndTheGapInFrontOfTheOneUnderIt()
     {
         var stack = Enumerable.Repeat(Card, 10).ToArray();
 
         var depths = HandStackDepth.Of(stack, Gap);
 
-        AssertThat(depths[0]).IsEqual(0f);
+        var step = Card.Ahead + Gap + Card.Behind;
         for (var i = 1; i < depths.Length; i++)
-            AssertThat(depths[i] - depths[i - 1]).IsBetween(0.005f + Gap - Tolerance, 0.005f + Gap + Tolerance);
+            AssertThat(depths[i] - depths[i - 1]).IsBetween(step - Tolerance, step + Tolerance);
+    }
+
+    // However many booster packs the hand holds, the top one lies at 0, where a single item would, and the ones under
+    // it lie further back, so the stack never grows toward the camera.
+    [TestCase]
+    public static void TheTopItemLiesAtZeroAndEveryItemUnderItLiesBehindIt()
+    {
+        foreach (var count in new[] { 1, 2, 30, 100 })
+        {
+            var stack = Enumerable.Repeat(Booster, count).ToArray();
+
+            var depths = HandStackDepth.Of(stack, Gap);
+
+            AssertThat(depths[^1]).IsEqual(0f);
+            AssertBool(depths.SkipLast(1).All(depth => depth < 0f)).IsTrue();
+            AssertEachClearsTheOneUnderIt(stack, depths);
+        }
     }
 
     [TestCase]

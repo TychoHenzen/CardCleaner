@@ -105,7 +105,9 @@ internal static class HandLayout
     ///     The poses of <paramref name="items" />, the bottom of the stack first, in the fan: the bottom item leftmost
     ///     and the top item, the front, at the right end. Each item lies in front of the one under it by the reach of
     ///     both (<see cref="SlabOf" />) and <paramref name="gap" /> (<see cref="HandStackDepth" />), so it is drawn
-    ///     over every item under it, and the top item also stands out along its own lean by <paramref name="raise" />.
+    ///     over every item under it. The top item lies at the fan's own depth and the items under it further back, so
+    ///     the top stays in view however many items the hand holds, and it also stands out along its own lean by
+    ///     <paramref name="raise" />.
     /// </summary>
     public static Transform3D[] FanPoses(CardFan fan, IReadOnlyList<Node3D> items, float gap, float raise)
     {
@@ -123,27 +125,46 @@ internal static class HandLayout
     }
 
     /// <summary>
-    ///     How far <paramref name="body" /> reaches behind and ahead of its origin along its own up axis, which its
-    ///     face looks out on: the span of its box collision shapes, whose size stays while the hand has them off. A
-    ///     body with none reaches nowhere.
+    ///     How far <paramref name="body" /> is drawn behind and ahead of its origin along its own up axis, which its
+    ///     face looks out on: the span of every shown mesh and label under it. That is what the stack spaces, since a
+    ///     card's text stands about 3.5 mm out of its face, past its collision box. A hidden part, such as an aim
+    ///     highlight, takes no room, and a body that draws nothing reaches nowhere.
     /// </summary>
     public static HeldSlab SlabOf(Node3D body)
     {
         var low = float.MaxValue;
         var high = float.MinValue;
-        foreach (var shape in body.GetChildren().OfType<CollisionShape3D>())
+        foreach (var (part, toBody) in ShownParts(body, Transform3D.Identity))
         {
-            if (shape.Shape is not BoxShape3D box)
-                continue;
-
-            var half = box.Size / 2f;
-            var turn = shape.Transform.Basis;
-            var reach = Mathf.Abs(turn.X.Y) * half.X + Mathf.Abs(turn.Y.Y) * half.Y + Mathf.Abs(turn.Z.Y) * half.Z;
-            low = Mathf.Min(low, shape.Position.Y - reach);
-            high = Mathf.Max(high, shape.Position.Y + reach);
+            var bounds = part.GetAabb();
+            for (var corner = 0; corner < 8; corner++)
+            {
+                var y = (toBody * bounds.GetEndpoint(corner)).Y;
+                low = Mathf.Min(low, y);
+                high = Mathf.Max(high, y);
+            }
         }
 
         return low <= high ? new HeldSlab(-low, high) : new HeldSlab(0f, 0f);
+    }
+
+    // Every shown mesh and label under node, with the transform from its frame into the body's, where toBody is the
+    // transform from node's own frame into the body's. A hidden node hides all of its children too.
+    // ASSUMPTION: a part that is hidden when the item is laid out stays hidden while it is held (Risk Low). The aim
+    // highlights are the hidden parts, and a held body is off every collision layer, so nothing aims at it.
+    private static IEnumerable<(GeometryInstance3D Part, Transform3D ToBody)> ShownParts(Node node, Transform3D toBody)
+    {
+        foreach (var child in node.GetChildren().OfType<Node3D>())
+        {
+            if (!child.Visible)
+                continue;
+
+            var toChild = toBody * child.Transform;
+            if (child is GeometryInstance3D part)
+                yield return (part, toChild);
+            foreach (var inner in ShownParts(child, toChild))
+                yield return inner;
+        }
     }
 
     /// <summary>Lays <paramref name="cards" /> for a drop, each at its <see cref="DropPose" />.</summary>

@@ -60,8 +60,10 @@ Cards and booster packs fan out together in front of the camera, the bottom of t
 at the right end (`CardFan` over the Godot-free `HandFan`: the spread widens to 50 degrees over the first ten items,
 and later items close the gaps instead), with the top item raised out of the fan. Each item lies in front of the one
 under it by the thickness of both and a clear gap (`HandStackDepth`, `Hand.FanGap`, 2 mm; a held body's thickness is
-the span of its box collision shapes, `HandLayout.SlabOf`), so a 45 mm booster pack never cuts through a card and no
-two faces meet at one depth, which made them flicker. The wheel turns the stack (`hand_next`, wheel up, sends the top
+the span of every shown mesh and label it draws, `HandLayout.SlabOf`, so a card's text, 3.5 mm out of its face, counts),
+so a 45 mm booster pack never cuts through a card and no two faces meet at one depth, which made them flicker. The top
+item lies at the fan's own depth and the items under it recede, so a full hand of booster packs keeps its front in
+view. The wheel turns the stack (`hand_next`, wheel up, sends the top
 item to the bottom and brings the one under it up; `hand_previous` brings the bottom item up), Q sets the front item
 down in front of the player (`PutFrontDown`), and the right button acts on the front item (`UseFront`): it swings a
 cardboard box's flaps, empties a booster box into the hand, opens a booster pack, or on a card starts a card drop. A
