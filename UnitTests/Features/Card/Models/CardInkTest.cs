@@ -5,7 +5,7 @@ namespace CardCleaner.Tests.Features.Card.Models;
 [TestSuite]
 public class CardInkTest
 {
-    // The mean relative luminance of the panel textures the five rarities draw, measured from the PNGs in
+    // The mean relative luminance of panel textures the five rarities draw, measured from the PNGs in
     // Assets/Graphics/CardSorted (the opaque pixels of each).
     private const float WhiteDescription = 0.716f;
     private const float PaperDescription = 0.405f;
@@ -20,28 +20,18 @@ public class CardInkTest
     private const float ReadableContrast = 4.5f;
 
     [TestCase]
-    public static void TextOnAWhiteOrPaperDescriptionBoxIsDark()
+    public static void TextOnAWhiteOrPaperDescriptionBoxAndOnTheWhiteBannerIsDark()
     {
         AssertThat(CardInk.IsDarkOn(WhiteDescription)).IsTrue();
         AssertThat(CardInk.IsDarkOn(PaperDescription)).IsTrue();
-    }
-
-    [TestCase]
-    public static void TextOnTheWhiteBannerIsDark()
-    {
         AssertThat(CardInk.IsDarkOn(WhiteBanner)).IsTrue();
     }
 
     [TestCase]
-    public static void TextOnABlackOrBrownDescriptionBoxStaysLight()
+    public static void TextOnABlackOrBrownDescriptionBoxAndOnADarkBannerStaysLight()
     {
         AssertThat(CardInk.IsDarkOn(BlackDescription)).IsFalse();
         AssertThat(CardInk.IsDarkOn(BrownDescription)).IsFalse();
-    }
-
-    [TestCase]
-    public static void TextOnADarkBannerStaysLight()
-    {
         AssertThat(CardInk.IsDarkOn(GrayBanner)).IsFalse();
         AssertThat(CardInk.IsDarkOn(PurpleBanner)).IsFalse();
     }
@@ -56,54 +46,40 @@ public class CardInkTest
     [TestCase]
     public static void EveryPanelTheCardsDrawGivesItsInkReadableContrast()
     {
-        foreach (var panel in new[]
-                 {
-                     WhiteDescription, PaperDescription, WhiteBanner, YellowBanner, BrownDescription, PurpleBanner,
-                     GrayBanner, BlackDescription
-                 })
+        var panels = new[]
+        {
+            WhiteDescription, PaperDescription, WhiteBanner, YellowBanner, BrownDescription, PurpleBanner, GrayBanner,
+            BlackDescription
+        };
+        foreach (var panel in panels)
         {
             var ink = CardInk.IsDarkOn(panel) ? CardInk.DarkLuminance : CardInk.LightLuminance;
-            AssertThat(CardInk.Contrast(ink, panel)).OverrideFailureMessage($"panel {panel}").IsGreater(ReadableContrast);
+            AssertThat(CardInk.Contrast(ink, panel))
+                .OverrideFailureMessage($"panel {panel}").IsGreater(ReadableContrast);
         }
     }
 
     [TestCase]
-    public static void TheChosenInkIsTheOneWithTheGreaterContrastAtEveryBrightness()
-    {
-        for (var panel = 0f; panel <= 1f; panel += 0.01f)
-        {
-            var darkContrast = CardInk.Contrast(CardInk.DarkLuminance, panel);
-            var lightContrast = CardInk.Contrast(CardInk.LightLuminance, panel);
-
-            AssertThat(CardInk.IsDarkOn(panel)).OverrideFailureMessage($"panel {panel}")
-                .IsEqual(darkContrast > lightContrast);
-        }
-    }
-
-    [TestCase]
-    public static void ALighterPanelNeverTakesLighterInkThanADarkerOne()
+    public static void TheChosenInkIsTheOneWithTheGreaterContrastAndAPaleningPanelNeverTurnsLightAgain()
     {
         var wasDark = false;
         for (var panel = 0f; panel <= 1f; panel += 0.01f)
         {
             var isDark = CardInk.IsDarkOn(panel);
+            var darkIsBetter = CardInk.Contrast(CardInk.DarkLuminance, panel) > CardInk.Contrast(1f, panel);
 
+            AssertThat(isDark).OverrideFailureMessage($"panel {panel}").IsEqual(darkIsBetter);
             AssertThat(wasDark && !isDark).OverrideFailureMessage($"panel {panel}").IsFalse();
             wasDark = isDark;
         }
     }
 
     [TestCase]
-    public static void LuminanceOfBlackAndWhiteAreTheExtremes()
+    public static void LuminanceSpansBlackToWhiteAndTheDarkInkIsNearBlack()
     {
         AssertThat(CardInk.RelativeLuminance(0f, 0f, 0f)).IsEqual(0f);
         AssertThat(CardInk.RelativeLuminance(1f, 1f, 1f)).IsEqualApprox(1f, 0.001f);
         AssertThat(CardInk.Contrast(1f, 0f)).IsEqualApprox(21f, 0.001f);
-    }
-
-    [TestCase]
-    public static void TheDarkInkIsNearBlack()
-    {
         AssertThat(CardInk.DarkLuminance).IsLess(0.02f);
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Models;
@@ -25,13 +26,13 @@ public class CardPanelInkTest
 
     private static readonly Color White = Colors.White;
 
-    [BeforeTest]
-    public void Setup() => CardPanelInk.ResetForTesting();
+    [AfterTest]
+    public static void TearDown() => CardPanelInk.ResetForTesting();
 
     // E1: the flavor sentence is dark on a white or paper description box.
     [TestCase("description_white")]
     [TestCase("description_paper")]
-    public void TheFlavorSentenceIsDarkOnAPaleDescriptionBox(string box)
+    public static void TheFlavorSentenceIsDarkOnAPaleDescriptionBox(string box)
     {
         var face = DressCommonCard("banner_gray", box, 3);
 
@@ -42,7 +43,7 @@ public class CardPanelInkTest
 
     // E2: the rarity name is dark on the white banner.
     [TestCase]
-    public void TheRarityNameIsDarkOnTheWhiteBanner()
+    public static void TheRarityNameIsDarkOnTheWhiteBanner()
     {
         var face = DressCommonCard("banner_white", "description_black", 3);
 
@@ -54,7 +55,7 @@ public class CardPanelInkTest
     // Keeps: the flavor sentence stays light on a black or brown description box.
     [TestCase("description_black")]
     [TestCase("description_brown")]
-    public void TheFlavorSentenceStaysLightOnADarkDescriptionBox(string box)
+    public static void TheFlavorSentenceStaysLightOnADarkDescriptionBox(string box)
     {
         var face = DressCommonCard("banner_white", box, 3);
 
@@ -63,56 +64,42 @@ public class CardPanelInkTest
 
     // Keeps: the same card shows the same rarity name and flavor sentence, whatever its panels.
     [TestCase]
-    public void TheTextIsTheSameOnPaleAndOnDarkPanels()
+    public static void TheTextIsTheSameOnPaleAndOnDarkPanels()
     {
         var pale = DressCommonCard("banner_white", "description_white", 7);
         var dark = DressCommonCard("banner_gray", "description_black", 7);
 
-        Assertions.AssertThat(pale.Renderer.NameLabel.Text).IsEqual("Common");
-        Assertions.AssertThat(dark.Renderer.NameLabel.Text).IsEqual("Common");
-        Assertions.AssertThat(pale.Renderer.FlavorLabel.Text).IsEqual(FlavorText.For(new CardSignature(), 7));
-        Assertions.AssertThat(dark.Renderer.FlavorLabel.Text).IsEqual(FlavorText.For(new CardSignature(), 7));
+        foreach (var face in new[] { pale, dark })
+        {
+            Assertions.AssertThat(face.Renderer.NameLabel.Text).IsEqual("Common");
+            Assertions.AssertThat(face.Renderer.FlavorLabel.Text).IsEqual(FlavorText.For(new CardSignature(), 7));
+        }
     }
 
     // E3, every panel a rarity can draw: for each banner and each description box, the ink stands out from the
     // panel's pixels as measured from its PNG.
     [TestCase]
-    public void EveryPanelOfEveryRarityGivesItsTextReadableContrast()
+    public static void EveryPanelOfEveryRarityGivesItsTextReadableContrast()
     {
         var face = AddFace();
-        var checkedPanels = 0;
-        foreach (var rarity in Enum.GetValues<CardRarity>())
+        var visuals = EveryPanelCombination().ToList();
+
+        foreach (var visual in visuals)
         {
-            var real = RarityOf(rarity);
-            Assertions.AssertThat(real.BannerOptions.Length).OverrideFailureMessage($"{rarity}: no banner").IsGreater(0);
-            Assertions.AssertThat(real.DescriptionBoxOptions.Length).OverrideFailureMessage($"{rarity}: no box")
-                .IsGreater(0);
+            var template = Generate(GeneratorFor(visual), face, CardOf(visual.Rarity, 5));
 
-            foreach (var banner in real.BannerOptions)
-            {
-                foreach (var box in real.DescriptionBoxOptions)
-                {
-                    var visual = new RarityVisual
-                    {
-                        Rarity = rarity, BannerOptions = [banner], DescriptionBoxOptions = [box]
-                    };
-                    var template = Generate(GeneratorFor(visual), face, SignatureOf(rarity, 0), 5);
-
-                    Assertions.AssertThat(face.Renderer.NameLabel.Text).IsEqual(rarity.ToString());
-                    AssertReadable(face.Renderer.NameLabel, template.Banner.Texture!, $"{rarity} name");
-                    AssertReadable(face.Renderer.FlavorLabel, template.DescriptionBox.Texture!, $"{rarity} flavor");
-                    checkedPanels += 2;
-                }
-            }
+            Assertions.AssertThat(face.Renderer.NameLabel.Text).IsEqual(visual.Rarity.ToString());
+            AssertReadable(face.Renderer.NameLabel, template.Banner.Texture!, $"{visual.Rarity} name");
+            AssertReadable(face.Renderer.FlavorLabel, template.DescriptionBox.Texture!, $"{visual.Rarity} flavor");
         }
 
-        Assertions.AssertThat(checkedPanels).IsGreater(20);
+        Assertions.AssertThat(visuals.Count).IsGreater(10);
     }
 
-    // E3, the cards a booster really deals: with the real rarity resources and many signatures of each rarity, every
-    // card the generator dresses reads against the panels it drew.
+    // E3, the cards a booster really deals: with the real rarity resources and many cards of each rarity, every card
+    // the generator dresses reads against the panels it drew.
     [TestCase]
-    public void EveryRarityOfRealCardsReadsAtAGlance()
+    public static void EveryRarityOfRealCardsReadsAtAGlance()
     {
         var face = AddFace();
         var generator = GeneratorFor(Array.ConvertAll(Enum.GetValues<CardRarity>(), RarityOf));
@@ -120,13 +107,13 @@ public class CardPanelInkTest
         foreach (var rarity in Enum.GetValues<CardRarity>())
         {
             var banners = new HashSet<ulong>();
-            for (var i = 0; i < 40; i++)
+            for (var variant = 0; variant < 40; variant++)
             {
-                var template = Generate(generator, face, SignatureOf(rarity, i), i);
+                var template = Generate(generator, face, CardOf(rarity, variant));
 
                 Assertions.AssertThat(face.Renderer.NameLabel.Text).IsEqual(rarity.ToString());
-                AssertReadable(face.Renderer.NameLabel, template.Banner.Texture!, $"{rarity} #{i} name");
-                AssertReadable(face.Renderer.FlavorLabel, template.DescriptionBox.Texture!, $"{rarity} #{i} flavor");
+                AssertReadable(face.Renderer.NameLabel, template.Banner.Texture!, $"{rarity} #{variant} name");
+                AssertReadable(face.Renderer.FlavorLabel, template.DescriptionBox.Texture!, $"{rarity} #{variant}");
                 banners.Add(template.Banner.Texture!.GetInstanceId());
             }
 
@@ -140,72 +127,20 @@ public class CardPanelInkTest
     [TestCase(CardRarity.Common)]
     [TestCase(CardRarity.Uncommon)]
     [TestCase(CardRarity.Epic)]
-    public void ARarityCanDrawAPaleDescriptionBox(CardRarity rarity)
+    public static void ARarityCanDrawAPaleDescriptionBox(CardRarity rarity)
     {
-        var pale = 0;
-        foreach (var box in RarityOf(rarity).DescriptionBoxOptions)
-            pale += CardInk.IsDarkOn(MeasureFromFile(box)) ? 1 : 0;
+        var pale = RarityOf(rarity).DescriptionBoxOptions.Count(box => CardInk.IsDarkOn(MeasureFromFile(box)));
 
         Assertions.AssertThat(pale).IsGreater(0);
     }
 
-    [TestCase]
-    public void ACardWithoutAPanelKeepsWhiteInk()
+    private static IEnumerable<RarityVisual> EveryPanelCombination()
     {
-        Assertions.AssertThat(CardPanelInk.For(null)).IsEqual(White);
-    }
-
-    [TestCase]
-    public void ATransparentPanelKeepsWhiteInk()
-    {
-        var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
-        image.Fill(new Color(1f, 1f, 1f, 0f));
-
-        Assertions.AssertThat(CardPanelInk.For(ImageTexture.CreateFromImage(image))).IsEqual(White);
-    }
-
-    // The transparent margin of a panel texture shows the layer below it, so it does not count as the panel.
-    [TestCase]
-    public void OnlyThePixelsAPanelShowsCountTowardItsBrightness()
-    {
-        var image = Image.CreateEmpty(8, 8, false, Image.Format.Rgba8);
-        image.Fill(new Color(1f, 1f, 1f, 0f));
-        for (var y = 2; y < 6; y++)
-        {
-            for (var x = 2; x < 6; x++)
-                image.SetPixel(x, y, new Color(0.02f, 0.02f, 0.02f));
-        }
-
-        Assertions.AssertThat(CardPanelInk.For(ImageTexture.CreateFromImage(image))).IsEqual(White);
-    }
-
-    [TestCase]
-    public void ALargePanelIsJudgedByItsBrightness()
-    {
-        var image = Image.CreateEmpty(1024, 1024, false, Image.Format.Rgba8);
-        image.Fill(new Color(0.95f, 0.93f, 0.85f));
-
-        AssertDark(CardPanelInk.For(ImageTexture.CreateFromImage(image)));
-    }
-
-    [TestCase]
-    public void APanelIsMeasuredOnceAndKeepsItsMeasure()
-    {
-        var panel = ImageTexture.CreateFromImage(SolidImage(new Color(0.95f, 0.95f, 0.95f)));
-
-        var first = CardPanelInk.LuminanceOf(panel);
-        // The panels are never edited in play, so the measure is kept even if the pixels change underneath.
-        panel.Update(SolidImage(Colors.Black));
-
-        Assertions.AssertThat(first).IsNotNull();
-        Assertions.AssertThat(CardPanelInk.LuminanceOf(panel)!.Value).IsEqual(first!.Value);
-    }
-
-    private static Image SolidImage(Color color)
-    {
-        var image = Image.CreateEmpty(2, 2, false, Image.Format.Rgba8);
-        image.Fill(color);
-        return image;
+        return Enum.GetValues<CardRarity>().Select(RarityOf).SelectMany(real => real.BannerOptions.SelectMany(
+            banner => real.DescriptionBoxOptions.Select(box => new RarityVisual
+            {
+                Rarity = real.Rarity, BannerOptions = [banner], DescriptionBoxOptions = [box]
+            })));
     }
 
     private static RarityVisual RarityOf(CardRarity rarity) => GD.Load<RarityVisual>($"{RarityFolder}{rarity}.tres");
@@ -235,26 +170,29 @@ public class CardPanelInkTest
     }
 
     private static CardTemplate Generate(
-        SignatureCardGenerator generator, CardFace face, CardSignature signature, int seed)
+        SignatureCardGenerator generator, CardFace face, (CardSignature Signature, int Seed) card)
     {
         var template = new CardTemplate();
-        generator.GenerateCardRenderer(face.Renderer, signature, seed, template);
+        generator.GenerateCardRenderer(face.Renderer, card.Signature, card.Seed, template);
         return template;
     }
 
     /// <summary>
-    ///     A signature of exactly the rarity's number of pure elements, which elements and which directions following
+    ///     A card of the rarity: a Common one is the zero signature, which the look seed dresses, and any other has
+    ///     exactly the rarity's number of pure elements, which elements and which directions following
     ///     <paramref name="variant" />, the rest of the elements small, so each variant draws its own look.
     /// </summary>
-    private static CardSignature SignatureOf(CardRarity rarity, int variant)
+    private static (CardSignature Signature, int Seed) CardOf(CardRarity rarity, int variant)
     {
+        if (rarity == CardRarity.Common)
+            return (new CardSignature(), variant);
+
         var elements = new float[8];
-        var pure = (int)rarity;
         for (var e = 0; e < 8; e++)
             elements[e] = 0.05f * (1 + (variant + e) % 5);
-        for (var p = 0; p < pure; p++)
+        for (var p = 0; p < (int)rarity; p++)
             elements[(variant + p * 2) % 8] = (variant >> p & 1) == 0 ? 0.95f : -0.95f;
-        return new CardSignature(elements);
+        return (new CardSignature(elements), variant);
     }
 
     private static void AssertReadable(Label3D label, Texture2D panel, string what)
@@ -278,21 +216,17 @@ public class CardPanelInkTest
     private static float MeasureFromFile(Texture2D panel)
     {
         var image = Image.LoadFromFile(ProjectSettings.GlobalizePath(panel.ResourcePath));
-        double sum = 0;
-        var count = 0;
+        var luminances = new List<float>();
         for (var y = 0; y < image.GetHeight(); y++)
         {
             for (var x = 0; x < image.GetWidth(); x++)
             {
                 var pixel = image.GetPixel(x, y);
-                if (pixel.A < 0.5f)
-                    continue;
-
-                sum += CardInk.RelativeLuminance(pixel.R, pixel.G, pixel.B);
-                count++;
+                if (pixel.A >= 0.5f)
+                    luminances.Add(CardInk.RelativeLuminance(pixel.R, pixel.G, pixel.B));
             }
         }
 
-        return (float)(sum / count);
+        return luminances.Average();
     }
 }

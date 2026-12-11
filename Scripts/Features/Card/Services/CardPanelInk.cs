@@ -55,9 +55,11 @@ internal static class CardPanelInk
         if (image == null || image.IsEmpty())
             return null;
         // A texture kept compressed in video memory reads back compressed.
-        if (image.IsCompressed() && image.Decompress() != Error.Ok)
-            return null;
+        return image.IsCompressed() && image.Decompress() != Error.Ok ? null : MeanLuminance(image);
+    }
 
+    private static float? MeanLuminance(Image image)
+    {
         var stepX = Math.Max(1, image.GetWidth() / SamplesPerSide);
         var stepY = Math.Max(1, image.GetHeight() / SamplesPerSide);
         double sum = 0;
