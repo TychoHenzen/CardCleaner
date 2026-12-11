@@ -113,6 +113,22 @@ public class HandHintsTest
         AssertThat(HandHints.For(new HandHintState(null, 1, 1, ShiftTakesMany: true))[^1].Key).IsEqual("Shift+LMB");
     }
 
+    // E3: an empty hand aiming at a pile of 150 cards: Shift-click takes 100 of them, and Shift with the right button
+    // picks up the whole pile.
+    [TestCase]
+    public static void AimingAtAPileWithAnEmptyHandNamesPickingUpTheWholePile()
+    {
+        AssertThat(Lines(new HandHintState(null, 0, 0, ShiftTakesMany: true, ShiftRightTakesPile: true)))
+            .IsEqual(new[] { "Shift+LMB: Take as many as fit", "Shift+RMB: Pick up the whole pile" });
+    }
+
+    // E3: a carried pile only goes down with Q; the right button, X and the strap key do nothing to it.
+    [TestCase]
+    public static void ACarriedPileIsPutDownWithQ()
+    {
+        AssertThat(Lines(new HandHintState(null, 1, 0, HoldsPile: true))).IsEqual(new[] { "Q: Put it down" });
+    }
+
     [TestCase]
     public static void EveryKindHasTheNameThePlayerReads()
     {

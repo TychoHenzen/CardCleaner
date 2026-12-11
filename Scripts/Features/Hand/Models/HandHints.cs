@@ -6,8 +6,9 @@ using CardCleaner.Scripts.Features.Packs.Models;
 namespace CardCleaner.Scripts.Features.Hand.Models;
 
 /// <summary>
-///     The key hints of the player's one hand: what the right button and Q do to the front item, the wheel once more
-///     than one item is held, the strap key once two cards are held, and Shift-click when it would take many.
+///     The key hints of the player's one hand: what the right button and Q do to the front item (a carried pile only
+///     goes down with Q), the wheel once more than one item is held, the strap key once two cards are held, Shift-click
+///     when it would take many, and Shift with the right button when it would pick up the aimed pile whole.
 /// </summary>
 public static class HandHints
 {
@@ -17,7 +18,9 @@ public static class HandHints
             return [new ControlHint("Release RMB", state.Cards == 1 ? "Set the card down" : "Set the cards down")];
 
         var hints = new List<ControlHint>();
-        if (state.Count > 0)
+        if (state.HoldsPile)
+            hints.Add(new ControlHint("Q", "Put it down"));
+        else if (state.Count > 0)
             hints.AddRange(state.Front is { } kind ? ContainerHints(kind, state) : CardHints(state));
         if (state.Count > 1)
             hints.Add(new ControlHint("Wheel", "Bring the next item to the front"));
@@ -25,6 +28,8 @@ public static class HandHints
             hints.Add(new ControlHint("V", "Strap the cards into a deck"));
         if (state.ShiftTakesMany)
             hints.Add(new ControlHint("Shift+LMB", "Take as many as fit"));
+        if (state.ShiftRightTakesPile)
+            hints.Add(new ControlHint("Shift+RMB", "Pick up the whole pile"));
         return hints;
     }
 

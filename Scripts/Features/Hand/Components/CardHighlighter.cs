@@ -1,6 +1,7 @@
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Card.Components;
+using CardCleaner.Scripts.Features.CardStacks.Components;
 using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Player.Controllers;
@@ -10,7 +11,8 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
 ///     The player's hand router: the one place that decides what a left click on an item does (<see cref="IClickRouter"
-///     />, plans in <see cref="HandClickPlans" />), the right button on the front item, and the hand's key hints.
+///     />, plans in <see cref="HandClickPlans" />), the right button on the front item (with Shift and an empty hand,
+///     on an aimed pile: it picks the pile up whole), and the hand's key hints.
 ///     Nothing is clicked while a booster opens in the hand or a card drop is being aimed.
 /// </summary>
 public partial class CardHighlighter : Node3D, IDependent, IClickRouter
@@ -103,7 +105,9 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
         return new HandHintState(front?.Kind, hand.Count, hand.Cards.Count, CardDropper.IsPreparingDrop,
             front?.IsLidOpen ?? false, front?.Remaining ?? 0, hand.FrontBoosterFits)
         {
-            ShiftTakesMany = shiftTakes > 1
+            ShiftTakesMany = shiftTakes > 1,
+            HoldsPile = hand.Front is CardBundle,
+            ShiftRightTakesPile = HandClickPlans.WholePile(hand, InteractionSystem.Target) != null
         };
     }
 
@@ -123,11 +127,14 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
         if (args.Pressed)
         {
             // The right button uses the front item: a container opens (a box swings its flaps, a booster box empties,
-            // a booster opens into the hand) and a card starts aiming a drop. While a booster opens it does nothing.
+            // a booster opens into the hand) and a card starts aiming a drop. With Shift, an empty hand picks up the
+            // aimed pile whole. While a booster opens it does nothing.
             if (_hand == null || _hand.IsOpening)
                 return;
 
-            if (_hand.Front is CardContainer)
+            if (args.Shift && HandClickPlans.WholePile(_hand, InteractionSystem.Target) is { } pile)
+                _hand.TryTake(pile);
+            else if (_hand.Front is CardContainer)
                 _hand.UseFront();
             else
                 CardDropper.StartDropPreparation();

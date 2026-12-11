@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Services;
+using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.CardStacks.Components;
 using CardCleaner.Scripts.Features.Hand.Components;
@@ -10,6 +12,7 @@ using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Shop.Ordering;
+using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 using NSubstitute;
@@ -19,6 +22,8 @@ namespace CardCleaner.Tests.Scenes;
 /// <summary>
 ///     The shop scene with its player stood wherever a case wants them, holding cards or an ordered container, and the
 ///     four ways of letting go of them pressed the way the device would: Q, X, the right button (an aimed drop) and V.
+///     The left click and the right button with Shift are pressed the same way, and the hand's key hints are read off
+///     the hint board the scene publishes to.
 /// </summary>
 internal sealed class PutDownRig
 {
@@ -38,6 +43,7 @@ internal sealed class PutDownRig
     private Action? _x;
     private Action? _v;
     private Action<MouseActionArgs>? _right;
+    private Action<MouseActionArgs>? _left;
     private int _cards;
 
     private PutDownRig(Node3D shop)
@@ -46,12 +52,17 @@ internal sealed class PutDownRig
         Player = shop.GetNode<PlayerController>("Player");
         Camera = Player.GetNode<Camera3D>("Head/Camera3D");
         Hand = Player.GetNode<IHand>("CardInteraction/Hand");
+        Interaction = Player.GetNode<InteractionSystem>("Head/Camera3D/InteractionSystem");
+        Dropper = Player.GetNode<CardDropper>("CardInteraction/CardDropper");
     }
 
     public Node3D Shop { get; }
     public PlayerController Player { get; }
     public Camera3D Camera { get; }
     public IHand Hand { get; }
+    public InteractionSystem Interaction { get; }
+    public CardDropper Dropper { get; }
+    public ControlHintBoard Hints { get; } = new();
     public Vector3 Eye => Camera.GlobalPosition;
     public Vector3 Ahead => -Camera.GlobalBasis.Z;
 
@@ -61,7 +72,8 @@ internal sealed class PutDownRig
         var shop = GD.Load<PackedScene>(ShopSceneProbe.ScenePath).Instantiate<Node3D>();
         var rig = new PutDownRig(shop);
         ShopSceneServices.RegisterWithCardSpawner(shop, Seed);
-        var input = ShopClickCapture.Register(_ => { }, press => rig._right = press);
+        TestServices.Container.RegisterSingleton<IControlHints>(rig.Hints);
+        var input = ShopClickCapture.Register(click => rig._left = click, press => rig._right = press);
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_put_down", Key.Q, Arg.Any<Action>()))
             .Do(ci => rig._q = ci.Arg<Action>());
         input.When(x => x.RegisterAction(Arg.Any<object>(), "card_drop_single", Key.X, Arg.Any<Action>()))
@@ -77,9 +89,16 @@ internal sealed class PutDownRig
 
     public void PressV() => _v!.Invoke();
 
-    public void PressRight() => _right!.Invoke(new MouseActionArgs(true, false));
+    public void PressRight(bool shift = false) => _right!.Invoke(new MouseActionArgs(true, shift));
 
-    public void ReleaseRight() => _right!.Invoke(new MouseActionArgs(false, false));
+    public void ReleaseRight(bool shift = false) => _right!.Invoke(new MouseActionArgs(false, shift));
+
+    /// <summary>A left click, pressed and released, on whatever the player aims at.</summary>
+    public void Click()
+    {
+        _left!.Invoke(new MouseActionArgs(true, false));
+        _left.Invoke(new MouseActionArgs(false, false));
+    }
 
     /// <summary>Stands the player on the floor at (x, z) and, once they are at rest, turns their eye to look.</summary>
     public async Task Stand(float x, float z, Func<Vector3, Vector3> lookAt)
