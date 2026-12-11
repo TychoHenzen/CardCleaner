@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.CardStacks.Models;
+using CardCleaner.Scripts.Features.Hand.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -26,10 +28,13 @@ internal static class HandLayout
     /// <summary>How many items it takes to fill the spread (see <see cref="Card.Models.HandFan" />).</summary>
     public const int FanFillCount = 10;
 
-    /// <summary>How much nearer the camera each next item lies, so they never sink into each other.</summary>
-    public const float FanDepthStep = 0.006f;
+    /// <summary>
+    ///     The clear gap between a held item's face and the back of the item on top of it, so no two items ever lie
+    ///     at the same depth or cut into each other.
+    /// </summary>
+    public const float FanGap = 0.002f;
 
-    /// <summary>How far the front item stands out of the fan, along its own lean.</summary>
+    /// <summary>How far the front item, the top of the stack, stands out of the fan, along its own lean.</summary>
     public const float FrontRaise = 0.1f;
 
     /// <summary>How far in front of the camera Q sets the front item down.</summary>
@@ -59,7 +64,7 @@ internal static class HandLayout
         [nameof(Hand.FanRadius)] = FanRadius,
         [nameof(Hand.FanSpreadDegrees)] = FanSpreadDegrees,
         [nameof(Hand.FanFillCount)] = FanFillCount,
-        [nameof(Hand.FanDepthStep)] = FanDepthStep,
+        [nameof(Hand.FanGap)] = FanGap,
         [nameof(Hand.FrontRaise)] = FrontRaise,
         [nameof(Hand.PutDownDistance)] = PutDownDistance,
         [nameof(Hand.BoxHoldOffset)] = BoxHoldOffset,
@@ -97,18 +102,69 @@ internal static class HandLayout
         Defaults.TryGetValue(property.ToString(), out value);
 
     /// <summary>
-    ///     The pose of item <paramref name="index" /> of <paramref name="count" /> in the fan. The front item stands
-    ///     out along its own lean (the fan's radius through it) and a little nearer the camera, so it shows over the
-    ///     others.
+    ///     The poses of <paramref name="items" />, the bottom of the stack first, in the fan: the bottom item leftmost
+    ///     and the top item, the front, at the right end. Each item lies in front of the one under it by the reach of
+    ///     both (<see cref="SlabOf" />) and <paramref name="gap" /> (<see cref="HandStackDepth" />), so it is drawn
+    ///     over every item under it. The top item lies at the fan's own depth and the items under it further back, so
+    ///     the top stays in view however many items the hand holds, and it also stands out along its own lean by
+    ///     <paramref name="raise" />.
     /// </summary>
-    public static Transform3D FanPose(CardFan fan, int index, int count, bool front, float raise, float depthStep)
+    public static Transform3D[] FanPoses(CardFan fan, IReadOnlyList<Node3D> items, float gap, float raise)
     {
-        var pose = fan.Pose(index, count);
-        if (!front)
-            return pose;
+        var depths = HandStackDepth.Of(items.Select(SlabOf).ToList(), gap);
+        var poses = new Transform3D[items.Count];
+        for (var i = 0; i < items.Count; i++)
+            poses[i] = fan.Pose(i, items.Count, depths[i]);
+        if (items.Count == 0)
+            return poses;
 
-        var lean = (pose.Basis * CardFan.FacingCamera.Inverse()) * Vector3.Up;
-        return new Transform3D(pose.Basis, pose.Origin + lean * raise + Vector3.Back * depthStep);
+        var top = poses[^1];
+        var lean = (top.Basis * CardFan.FacingCamera.Inverse()) * Vector3.Up;
+        poses[^1] = new Transform3D(top.Basis, top.Origin + lean * raise);
+        return poses;
+    }
+
+    /// <summary>
+    ///     How far <paramref name="body" /> is drawn behind and ahead of its origin along its own up axis, which its
+    ///     face looks out on: the span of every shown mesh and label under it. That is what the stack spaces, since a
+    ///     card's text stands about 3.5 mm out of its face, past its collision box. A hidden part, such as an aim
+    ///     highlight, takes no room, and a body that draws nothing reaches nowhere.
+    /// </summary>
+    public static HeldSlab SlabOf(Node3D body)
+    {
+        var low = float.MaxValue;
+        var high = float.MinValue;
+        foreach (var (part, toBody) in ShownParts(body, Transform3D.Identity))
+        {
+            var bounds = part.GetAabb();
+            for (var corner = 0; corner < 8; corner++)
+            {
+                var y = (toBody * bounds.GetEndpoint(corner)).Y;
+                low = Mathf.Min(low, y);
+                high = Mathf.Max(high, y);
+            }
+        }
+
+        return low <= high ? new HeldSlab(-low, high) : new HeldSlab(0f, 0f);
+    }
+
+    // Every shown mesh and label under node, with the transform from its frame into the body's, where toBody is the
+    // transform from node's own frame into the body's. A hidden node hides all of its children too.
+    // ASSUMPTION: a part that is hidden when the item is laid out stays hidden while it is held (Risk Low). The aim
+    // highlights are the hidden parts, and a held body is off every collision layer, so nothing aims at it.
+    private static IEnumerable<(GeometryInstance3D Part, Transform3D ToBody)> ShownParts(Node node, Transform3D toBody)
+    {
+        foreach (var child in node.GetChildren().OfType<Node3D>())
+        {
+            if (!child.Visible)
+                continue;
+
+            var toChild = toBody * child.Transform;
+            if (child is GeometryInstance3D part)
+                yield return (part, toChild);
+            foreach (var inner in ShownParts(child, toChild))
+                yield return inner;
+        }
     }
 
     /// <summary>Lays <paramref name="cards" /> for a drop, each at its <see cref="DropPose" />.</summary>

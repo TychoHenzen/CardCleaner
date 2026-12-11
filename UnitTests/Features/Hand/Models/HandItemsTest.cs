@@ -4,8 +4,9 @@ using CardCleaner.Scripts.Features.Hand.Models;
 namespace CardCleaner.Tests.Features.Hand.Models;
 
 /// <summary>
-///     The hand's order and capacity rules over plain strings: a name starting with "box" stands for a booster box or a
-///     cardboard box (exclusive), anything else for a card or a booster pack (one place).
+///     The hand's stack and capacity rules over plain strings: a name starting with "box" stands for a booster box or a
+///     cardboard box (exclusive), anything else for a card or a booster pack (one place). Items are listed from the
+///     bottom of the stack to the top, and the top one is the front.
 /// </summary>
 [TestSuite]
 public class HandItemsTest
@@ -30,13 +31,15 @@ public class HandItemsTest
         AssertThat(hand.Room).IsEqual(HandItems<string>.MostPlaces);
     }
 
+    // E1: the cards taken A, B and C lie in that order up the stack, so C, the last one taken, is the front.
     [TestCase]
-    public static void ItemsKeepTheOrderTheyWereTakenIn()
+    public static void TheLastItemTakenIsOnTopAsTheFront()
     {
-        var hand = NewHand("card0", "booster", "card1");
+        var hand = NewHand("A", "booster", "C");
 
-        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "card0", "booster", "card1" });
-        AssertThat(hand.Front).IsEqual("card0");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "booster", "C" });
+        AssertThat(hand.Front).IsEqual("C");
+        AssertThat(hand.FrontIndex).IsEqual(2);
     }
 
     [TestCase]
@@ -73,26 +76,41 @@ public class HandItemsTest
         AssertThat(hand.CanAdd("box2")).IsFalse();
     }
 
+    // E2: one wheel step up from A, B, C (C on top) brings B to the top and sends C to the bottom.
     [TestCase]
-    public static void ScrollingUpMakesTheNextItemTheFront()
+    public static void OneWheelStepUpBringsTheNextItemToTheTopAndSendsTheOldTopToTheBottom()
     {
-        var hand = NewHand("card0", "card1", "card2");
+        var hand = NewHand("A", "B", "C");
 
         hand.Rotate(+1);
 
-        AssertThat(hand.Front).IsEqual("card1");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "C", "A", "B" });
+        AssertThat(hand.Front).IsEqual("B");
     }
 
     [TestCase]
-    public static void ScrollingWrapsAtEitherEnd()
+    public static void AWheelStepDownBringsTheBottomItemToTheTop()
     {
-        var hand = NewHand("card0", "card1", "card2");
+        var hand = NewHand("A", "B", "C");
 
         hand.Rotate(-1);
-        AssertThat(hand.Front).IsEqual("card2");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "C", "A" });
+        AssertThat(hand.Front).IsEqual("A");
 
         hand.Rotate(+1);
-        AssertThat(hand.Front).IsEqual("card0");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "B", "C" });
+    }
+
+    [TestCase]
+    public static void TurningTheStackByAllItsItemsLeavesItAsItWas()
+    {
+        var hand = NewHand("A", "B", "C");
+
+        hand.Rotate(+3);
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "B", "C" });
+
+        hand.Rotate(-4);
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "C", "A" });
     }
 
     [TestCase]
@@ -107,59 +125,50 @@ public class HandItemsTest
         AssertThat(one.FrontIndex).IsEqual(0);
     }
 
+    // E3: a card taken into the stack lands on top as the front, and the items under it keep their order.
     [TestCase]
-    public static void ATakenItemLeavesTheFrontWhereItWas()
+    public static void ATakenItemLandsOnTopAsTheFront()
     {
-        var hand = NewHand("card0", "card1");
+        var hand = NewHand("A", "B", "C");
+
+        hand.Add("D");
+
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "B", "C", "D" });
+        AssertThat(hand.Front).IsEqual("D");
+    }
+
+    [TestCase]
+    public static void ATakenItemLandsOnTopOfATurnedStackWithoutReorderingIt()
+    {
+        var hand = NewHand("A", "B", "C");
         hand.Rotate(+1);
 
-        hand.Add("booster");
+        hand.Add("D");
 
-        AssertThat(hand.Front).IsEqual("card1");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "C", "A", "B", "D" });
+        AssertThat(hand.Front).IsEqual("D");
     }
 
     [TestCase]
-    public static void RemovingTheFrontMakesTheNextItemTheFront()
+    public static void RemovingTheTopMakesTheItemUnderItTheFront()
     {
-        var hand = NewHand("card0", "card1", "card2");
+        var hand = NewHand("A", "B", "C");
 
-        hand.Remove("card0");
+        hand.Remove("C");
 
-        AssertThat(hand.Front).IsEqual("card1");
+        AssertThat(hand.Front).IsEqual("B");
     }
 
     [TestCase]
-    public static void RemovingTheLastItemInFrontWrapsTheFrontToTheFirst()
+    public static void RemovingAnItemUnderTheTopKeepsTheFrontAndTheOrder()
     {
-        var hand = NewHand("card0", "card1", "card2");
-        hand.Rotate(-1);
+        var hand = NewHand("A", "B", "C");
 
-        hand.Remove("card2");
+        hand.Remove("A");
 
-        AssertThat(hand.FrontIndex).IsEqual(0);
-        AssertThat(hand.Front).IsEqual("card0");
-    }
-
-    [TestCase]
-    public static void RemovingAnItemBeforeTheFrontKeepsTheSameFrontItem()
-    {
-        var hand = NewHand("card0", "card1", "card2");
-        hand.Rotate(+2);
-
-        hand.Remove("card0");
-
-        AssertThat(hand.Front).IsEqual("card2");
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "C" });
+        AssertThat(hand.Front).IsEqual("C");
         AssertThat(hand.FrontIndex).IsEqual(1);
-    }
-
-    [TestCase]
-    public static void RemovingAnItemAfterTheFrontKeepsTheFront()
-    {
-        var hand = NewHand("card0", "card1", "card2");
-
-        hand.Remove("card2");
-
-        AssertThat(hand.Front).IsEqual("card0");
     }
 
     [TestCase]
@@ -178,7 +187,7 @@ public class HandItemsTest
     [TestCase]
     public static void ABoosterInFrontOfFiftyItemsHasRoomForItsCards()
     {
-        var hand = NewHand(["booster", .. Cards(49)]);
+        var hand = NewHand([.. Cards(49), "booster"]);
 
         AssertThat(hand.RoomOnceFrontLeaves).IsGreaterEqual(8);
         hand.Remove("booster");
@@ -190,8 +199,8 @@ public class HandItemsTest
     [TestCase]
     public static void ABoosterInFrontOfNinetyFourItemsHasNoRoomForItsCards()
     {
-        AssertThat(NewHand(["booster", .. Cards(93)]).RoomOnceFrontLeaves).IsEqual(7);
-        AssertThat(NewHand(["booster", .. Cards(92)]).RoomOnceFrontLeaves).IsEqual(8);
+        AssertThat(NewHand([.. Cards(93), "booster"]).RoomOnceFrontLeaves).IsEqual(7);
+        AssertThat(NewHand([.. Cards(92), "booster"]).RoomOnceFrontLeaves).IsEqual(8);
     }
 
     [TestCase]

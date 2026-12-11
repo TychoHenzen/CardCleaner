@@ -96,7 +96,7 @@ public class BoosterRevealTest
         AssertThat(hand.Count).IsEqual(10);
         AssertThat(hand.Take(2).ToArray()).ContainsExactly(held);
         for (var i = 0; i < hand.Count; i++)
-            AssertBool(hand[i].Transform.IsEqualApprox(_hand.PoseOf(i, hand.Count)))
+            AssertBool(hand[i].Transform.IsEqualApprox(_hand.FanPoses(hand)[i]))
                 .OverrideFailureMessage($"card {i} is at {hand[i].Transform}, not its fan pose")
                 .IsTrue();
     }
