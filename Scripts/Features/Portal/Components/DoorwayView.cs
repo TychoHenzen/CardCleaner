@@ -5,14 +5,9 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Portal.Components;
 
 /// <summary>
-///     The live picture inside an open doorway. A camera of its own stands where the viewer's camera will stand once
-///     it has stepped through (<see cref="PortalView" />), renders the world at the screen's size into a viewport,
-///     and <see cref="Surface" /> shows that picture at each pixel's own screen position, so the opening looks like a
-///     hole into the other area from any angle and the picture does not jump when the viewer crosses.
-///     The picture is rendered with a linear tonemapper and no glow into an HDR viewport, so the screen's own
-///     tonemapper, glow and exposure apply to it once, exactly as to the room the viewer will stand in. The doorway
-///     cameras leave out <see cref="SurfaceLayer" />, so no doorway shows a doorway's picture. A spotlight carried
-///     by the viewer's camera (the player's flashlight) is copied onto this camera while it renders.
+///     The live picture in an open doorway. Its camera stands where the viewer's camera will stand after crossing and
+///     renders the world at the screen's size; <see cref="Surface" /> shows it at each pixel's own screen position, so
+///     the opening looks like a hole into the far side from any angle and does not jump when the viewer crosses.
 /// </summary>
 public partial class DoorwayView : Node
 {
@@ -31,8 +26,8 @@ public partial class DoorwayView : Node
     [Export]
     public MeshInstance3D? Surface { get; set; }
 
-    /// <summary>True while the camera renders the picture, which is only while the viewer can see the opening.</summary>
-    public bool Rendering { get; private set; }
+    /// <summary>True while the camera renders, which is only while the viewer can see the opening.</summary>
+    public bool Rendering => _viewport?.RenderTargetUpdateMode == SubViewport.UpdateMode.Always;
 
     /// <summary>The camera that renders the picture, or null before the node is ready.</summary>
     public Camera3D? Camera => _camera;
@@ -45,6 +40,7 @@ public partial class DoorwayView : Node
         _camera = new Camera3D { Name = "Camera", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         _light = new SpotLight3D { Name = "EyeLight", Visible = false };
         _camera.AddChild(_light);
+        // HDR keeps the picture linear and unclamped, so the screen's own tonemapper applies to it once.
         _viewport = new SubViewport
         {
             Name = "Picture",
@@ -66,24 +62,22 @@ public partial class DoorwayView : Node
     }
 
     /// <summary>
-    ///     Renders this frame's picture for <paramref name="viewer" /> looking into the doorway at
-    ///     <paramref name="entry" />, whose far side is <paramref name="exit" />. Renders nothing while the viewer
-    ///     stands behind the doorway or looks away from it.
+    ///     Renders this frame's picture of <paramref name="passage" />'s far side for <paramref name="viewer" />, or
+    ///     nothing while the viewer stands behind the doorway or looks away from it.
     /// </summary>
-    public void Show(Transform3D entry, Transform3D exit, Camera3D viewer, DoorwayOpening opening)
+    public void Show(DoorwayPassage passage, Camera3D viewer)
     {
         if (_viewport == null || _camera == null)
             return;
 
         var view = viewer.GetGlobalTransformInterpolated();
-        var corners = opening.Corners().Select(corner => entry * corner).ToArray();
-        if (!PortalView.CanSee(entry, view.Origin, viewer.GetFrustum(), corners))
+        if (!PortalView.CanSee(passage, view.Origin, viewer.GetFrustum()))
         {
             Hide();
             return;
         }
 
-        var placed = PortalTransform.Map(view, entry, exit);
+        var placed = passage.Carry(view);
         _camera.GlobalTransform = placed;
         _camera.Fov = viewer.Fov;
         _camera.KeepAspect = viewer.KeepAspect;
@@ -91,13 +85,13 @@ public partial class DoorwayView : Node
         _camera.VOffset = viewer.VOffset;
         _camera.Far = viewer.Far;
         _camera.CullMask = viewer.CullMask & ~SurfaceLayer;
-        _camera.Near = PortalView.NearPlane(placed, PortalView.ExitCorners(opening, entry, exit), viewer.Near);
+        _camera.Near = PortalView.NearPlane(placed, passage.ExitCorners(), viewer.Near);
         _camera.Environment = PictureEnvironment(viewer);
         var screen = (Vector2I)viewer.GetViewport().GetVisibleRect().Size;
         if (_viewport.Size != screen)
             _viewport.Size = screen;
         CopyEyeLight(viewer);
-        SetRendering(true);
+        Render(SubViewport.UpdateMode.Always);
     }
 
     /// <summary>Stops rendering the picture.</summary>
@@ -105,19 +99,17 @@ public partial class DoorwayView : Node
     {
         if (_light != null)
             _light.Visible = false;
-        SetRendering(false);
+        Render(SubViewport.UpdateMode.Disabled);
     }
 
-    private void SetRendering(bool rendering)
+    private void Render(SubViewport.UpdateMode mode)
     {
-        Rendering = rendering;
-        var mode = rendering ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (_viewport != null && _viewport.RenderTargetUpdateMode != mode)
             _viewport.RenderTargetUpdateMode = mode;
     }
 
-    // The viewer's environment with the steps that the screen applies again to the surface turned off: a linear
-    // tonemapper at exposure 1, no glow and no colour adjustment. Built once per source environment.
+    // The viewer's environment without the steps the screen applies again to the surface: a linear tonemapper at
+    // exposure 1, no glow and no colour adjustment. Built once per source environment.
     private Environment? PictureEnvironment(Camera3D viewer)
     {
         var source = viewer.Environment ?? viewer.GetWorld3D()?.Environment;
@@ -137,20 +129,20 @@ public partial class DoorwayView : Node
     // flashlight is; without the copy the far side would light up at the moment of crossing.
     private void CopyEyeLight(Camera3D viewer)
     {
-        if (_light == null)
-            return;
-
         var carried = viewer.GetChildren().OfType<SpotLight3D>().FirstOrDefault();
-        _light.Visible = carried?.Visible == true;
-        if (carried == null)
+        if (_light == null || carried is not { Visible: true })
+        {
+            if (_light != null)
+                _light.Visible = false;
             return;
+        }
 
+        _light.Visible = true;
         _light.Transform = carried.Transform;
         _light.LightColor = carried.LightColor;
         _light.LightEnergy = carried.LightEnergy;
         _light.SpotRange = carried.SpotRange;
         _light.SpotAngle = carried.SpotAngle;
         _light.SpotAttenuation = carried.SpotAttenuation;
-        _light.ShadowEnabled = carried.ShadowEnabled;
     }
 }

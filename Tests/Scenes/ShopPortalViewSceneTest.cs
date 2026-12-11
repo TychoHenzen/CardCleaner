@@ -202,16 +202,19 @@ public class ShopPortalViewSceneTest
             await BoundedWait.Expect(() => Mathf.IsEqualApprox(doorway.Door!.Scale.X, 1f), "the doorway to open");
         }
 
-        var surface = doorway.View!.Surface!;
         var meshes = doorway.FindChildren("*", owned: false).OfType<MeshInstance3D>()
             .Where(mesh => mesh.IsVisibleInTree()).ToArray();
-        var floor = FloorBelow(doorway);
-        var surfaceBox = surface.GlobalTransform * surface.GetAabb();
+        AssertOnlyAThinGlowingEdge(doorway, meshes);
+        AssertOnTheFloor(doorway, meshes);
+        AssertCutIntoTheWall(doorway);
+    }
 
-        // No archway: nothing but the see-through surface and a thin glowing line on its edge, and no glowing crack.
+    // No archway and no glowing crack: nothing but the see-through surface and a thin glowing line along its edge.
+    private static void AssertOnlyAThinGlowingEdge(WallSeam doorway, MeshInstance3D[] meshes)
+    {
         AssertThat(doorway.FindChildren("*", owned: false).OfType<ShopArtSlot>().Count()).IsEqual(0);
         AssertBool(doorway.Glow!.Visible).IsFalse();
-        var edges = meshes.Where(mesh => mesh != surface).ToArray();
+        var edges = meshes.Where(mesh => mesh != doorway.View!.Surface).ToArray();
         AssertThat(edges.Length).IsGreaterEqual(3);
         foreach (var edge in edges)
         {
@@ -219,14 +222,22 @@ public class ShopPortalViewSceneTest
             AssertBool(Mathf.Min(size.X, size.Y) <= 0.05f).IsTrue();
             AssertBool(GlowMaterial(edge)?.EmissionEnabled == true).IsTrue();
         }
+    }
 
-        // The opening's bottom edge lies on the floor, and nothing of the doorway reaches below it.
-        AssertBool(Mathf.Abs(surfaceBox.Position.Y - floor) < 0.01f).IsTrue();
+    // The opening's bottom edge lies on the floor, and nothing of the doorway reaches below it.
+    private void AssertOnTheFloor(WallSeam doorway, MeshInstance3D[] meshes)
+    {
+        var floor = FloorBelow(doorway);
+        var surface = doorway.View!.Surface!;
+        AssertBool(Mathf.Abs((surface.GlobalTransform * surface.GetAabb()).Position.Y - floor) < 0.01f).IsTrue();
         foreach (var mesh in meshes)
             AssertBool((mesh.GlobalTransform * mesh.GetAabb()).Position.Y >= floor - 0.005f).IsTrue();
+    }
 
-        // Cut into the wall: the wall beside the opening stands within a few centimetres of its surface.
-        var surfaceDepth = doorway.ToLocal(surface.GlobalPosition).Z;
+    // The wall beside the opening stands within a few centimetres of its surface.
+    private void AssertCutIntoTheWall(WallSeam doorway)
+    {
+        var surfaceDepth = doorway.ToLocal(doorway.View!.Surface!.GlobalPosition).Z;
         var beside = doorway.Opening.HalfWidth + 0.3f;
         var wall = Hit(doorway.ToGlobal(new Vector3(beside, 0f, 1f)), doorway.ToGlobal(new Vector3(beside, 0f, -0.5f)));
         AssertBool(wall.HasValue).IsTrue();
