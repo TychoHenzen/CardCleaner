@@ -94,7 +94,9 @@ missing-to-leaky relabel is not a rise.
 The Louvain visit order is sorted by a hash of the seed, level and class name, so adding a class no longer reshuffles
 every seed; the total weight and the termination threshold stay global, so stability under every change is not promised.
 
-The baseline records `seams_leaky_or_missing` 0 with an empty `seam_classes` list, and `ui_up_edges` and
-`ui_biggest_loop` at the values the UI view first measured (#484). The WFC constraint
+The baseline records `seams_leaky_or_missing` 0 with an empty `seam_classes` list. #690 raised `ui_up_edges` and
+`ui_biggest_loop` by hand from 3 and 4, the values the UI view first measured (#484), to 4 and 5, because one
+reference from `Hand` to `CardBundle` regrouped shelf, customer and checkout classes that #690 did not touch, while
+the loops between classes stayed the same. The WFC constraint
 `BiomeAffinityConstraint` reads biome strengths through `IBiomeStrengthField` (`Scripts/Features/Worldgen/Wfc`), which
 `BiomeStrengthField` implements.
