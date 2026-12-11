@@ -212,7 +212,7 @@ public partial class WallSeam : Node3D, ISaveable
         var entry = GlobalTransform;
         var exit = Exit.GlobalTransform;
         var landing = PortalTransform.Map(player.GlobalTransform, entry, exit);
-        if (!TryFindClearSpot(player, landing.Origin, out var spot))
+        if (FindClearSpot(player, landing.Origin) is not { } spot)
         {
             if (!_refusedThisOpening)
                 ILog.Warning($"Wall seam crossing refused: no room to land near {landing.Origin}");
@@ -229,19 +229,19 @@ public partial class WallSeam : Node3D, ISaveable
         ILog.Print($"Wall seam crossed: player moved to {spot}");
     }
 
-    private bool TryFindClearSpot(CharacterBody3D player, Vector3 landing, out Vector3 spot)
+    // The first spot near the landing where the player fits, or null when none of the tries has room.
+    private Vector3? FindClearSpot(CharacterBody3D player, Vector3 landing)
     {
         var shape = player.GetNodeOrNull<CollisionShape3D>("CollisionShape3D")?.Shape;
         var space = GetWorld3D().DirectSpaceState;
         for (var attempt = 0; attempt < LandingAttempts; attempt++)
         {
-            spot = PortalTransform.Candidate(landing, attempt, LandingStep);
+            var spot = PortalTransform.Candidate(landing, attempt, LandingStep);
             if (shape == null || !Overlaps(space, shape, spot, player))
-                return true;
+                return spot;
         }
 
-        spot = landing;
-        return false;
+        return null;
     }
 
     private static bool Overlaps(PhysicsDirectSpaceState3D space, Shape3D shape, Vector3 at, CharacterBody3D player)
