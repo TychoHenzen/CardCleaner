@@ -11,9 +11,10 @@ namespace CardCleaner.Scripts.Features.Portal.Components;
 ///     A glowing seam in a wall that opens into a doorway between the shop and the workshop. The backoffice seam
 ///     hides until the player stands in the backoffice with a special card; the way back is <see cref="AlwaysOpen" />.
 ///     Coming close widens it into a bare opening, with a thin glowing edge, that shows <see cref="Exit" /> live
-///     through <see cref="View" />. Stepping in moves the player there with no cut, keeping their offset and facing
-///     relative to the doorway. The node sits on the wall's face and faces its local +Z, into the room. The rules
-///     live in <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" /> and <see cref="PortalTransform" />.
+///     through its view child (<see cref="ViewNode" />). Stepping in moves the player there with no cut, keeping
+///     their offset and facing relative to the doorway. The node sits on the wall's face and faces its local +Z,
+///     into the room. The rules live in <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" /> and
+///     <see cref="PortalTransform" />.
 /// </summary>
 public partial class WallSeam : Node3D
 {
@@ -29,6 +30,9 @@ public partial class WallSeam : Node3D
     private const int LandingAttempts = 5;
     private const float DoorTweenSeconds = 0.6f;
     private const float ClosedDoorScaleX = 0.05f;
+
+    /// <summary>The name of the doorway scene's child that shows the far side live while the door is visible.</summary>
+    public const string ViewNode = "View";
 
     private Tween? _tween;
     private bool _warnedNoExit;
@@ -66,9 +70,6 @@ public partial class WallSeam : Node3D
     [Export]
     public Node3D? Door { get; set; }
 
-    /// <summary>The live picture of the far side, shown while the door is open or widening.</summary>
-    [Export]
-    public DoorwayView? View { get; set; }
 
     /// <summary>Optional pack texture for the glow. A missing file leaves the plain emissive material.</summary>
     [Export]
@@ -170,17 +171,10 @@ public partial class WallSeam : Node3D
     // The picture shows while the door is visible, so it appears as the door widens and is gone once it has shut.
     private void UpdateView()
     {
-        if (View == null)
-            return;
-
-        var viewer = GetViewport()?.GetCamera3D();
-        if (Exit == null || viewer == null || Door?.Visible != true)
-        {
-            View.Hide();
-            return;
-        }
-
-        View.Show(new DoorwayPassage(GlobalTransform, Exit.GlobalTransform, Opening), viewer);
+        var passage = Exit != null && Door?.Visible == true
+            ? new DoorwayPassage(GlobalTransform, Exit.GlobalTransform, Opening)
+            : (DoorwayPassage?)null;
+        GetNodeOrNull<DoorwayView>(ViewNode)?.Follow(passage, GetViewport()?.GetCamera3D());
     }
 
     private void SetDoor(bool open, bool animate)

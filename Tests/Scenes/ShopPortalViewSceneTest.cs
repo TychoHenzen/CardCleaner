@@ -57,7 +57,7 @@ public class ShopPortalViewSceneTest
         await _rig.Hold(ShopSeamRig.Special());
         await BoundedWait.ProcessFrames(2);
 
-        AssertBool(_rig.Seam.View!.Rendering).IsFalse();
+        AssertBool(View(_rig.Seam).Rendering).IsFalse();
         AssertBool(_rig.Seam.Door!.Visible).IsFalse();
     }
 
@@ -65,7 +65,7 @@ public class ShopPortalViewSceneTest
     public async Task TheOpenBackofficeDoorwayShowsTheWorkshopCabinetRoomFromThePlayersEye()
     {
         await OpenTheSeam(InFrontOfTheSeam);
-        var view = _rig.Seam.View!;
+        var view = View(_rig.Seam);
 
         AssertShowsLivePicture(_rig.Seam);
         // The picture's camera stands in the cabinet room, where the player's eye will be once across.
@@ -78,20 +78,20 @@ public class ShopPortalViewSceneTest
     public async Task TheBackofficeDoorwayPictureShiftsAsThePlayerMoves()
     {
         await OpenTheSeam(InFrontOfTheSeam);
-        var before = _rig.Seam.View!.Camera!.GlobalPosition;
+        var before = View(_rig.Seam).Camera!.GlobalPosition;
 
         await _rig.MovePlayer(_rig.Player.GlobalPosition + HalfAMetreEast);
         await BoundedWait.ProcessFrames(2);
 
-        AssertBool(_rig.Seam.View.Rendering).IsTrue();
-        AssertNear(_rig.Seam.View.Camera.GlobalPosition - before, HalfAMetreEast);
+        AssertBool(View(_rig.Seam).Rendering).IsTrue();
+        AssertNear(View(_rig.Seam).Camera.GlobalPosition - before, HalfAMetreEast);
     }
 
     [TestCase]
     public async Task TheWayBackShowsTheBackofficeSpotThePlayerLandsOn()
     {
         await FaceTheReturn(InFrontOfTheReturn);
-        var view = _return.View!;
+        var view = View(_return);
 
         AssertShowsLivePicture(_return);
         var zone = _rig.Shop.GetNode<Area3D>("World/BackofficeZone");
@@ -113,7 +113,7 @@ public class ShopPortalViewSceneTest
         var justOutside = new Vector3(12f, 0.95f, _rig.Seam.GlobalPosition.Z + _rig.Seam.CrossDepth + 0.05f);
         await OpenTheSeam(justOutside);
         AssertThat(_rig.Seam.CrossingCount).IsEqual(0);
-        var picture = _rig.Seam.View!.Camera!.GlobalTransform;
+        var picture = View(_rig.Seam).Camera!.GlobalTransform;
         var step = new Vector3(0f, 0f, -0.1f);
 
         await _rig.MovePlayer(_rig.Player.GlobalPosition + step);
@@ -184,9 +184,11 @@ public class ShopPortalViewSceneTest
         return new Transform3D(turn * eye.Basis, exit.Origin + turn * (eye.Origin - entry.Origin));
     }
 
+    private static DoorwayView View(WallSeam doorway) => doorway.GetNode<DoorwayView>(WallSeam.ViewNode);
+
     private static void AssertShowsLivePicture(WallSeam doorway)
     {
-        var view = doorway.View!;
+        var view = View(doorway);
         AssertBool(view.Rendering).IsTrue();
         AssertThat(view.Picture!.RenderTargetUpdateMode).IsEqual(SubViewport.UpdateMode.Always);
         AssertBool(view.Surface!.IsVisibleInTree()).IsTrue();
@@ -214,7 +216,7 @@ public class ShopPortalViewSceneTest
     {
         AssertThat(doorway.FindChildren("*", owned: false).OfType<ShopArtSlot>().Count()).IsEqual(0);
         AssertBool(doorway.Glow!.Visible).IsFalse();
-        var edges = meshes.Where(mesh => mesh != doorway.View!.Surface).ToArray();
+        var edges = meshes.Where(mesh => mesh != View(doorway).Surface).ToArray();
         AssertThat(edges.Length).IsGreaterEqual(3);
         foreach (var edge in edges)
         {
@@ -228,7 +230,7 @@ public class ShopPortalViewSceneTest
     private void AssertOnTheFloor(WallSeam doorway, MeshInstance3D[] meshes)
     {
         var floor = FloorBelow(doorway);
-        var surface = doorway.View!.Surface!;
+        var surface = View(doorway).Surface!;
         AssertBool(Mathf.Abs((surface.GlobalTransform * surface.GetAabb()).Position.Y - floor) < 0.01f).IsTrue();
         foreach (var mesh in meshes)
             AssertBool((mesh.GlobalTransform * mesh.GetAabb()).Position.Y >= floor - 0.005f).IsTrue();
@@ -237,7 +239,7 @@ public class ShopPortalViewSceneTest
     // The wall beside the opening stands within a few centimetres of its surface.
     private void AssertCutIntoTheWall(WallSeam doorway)
     {
-        var surfaceDepth = doorway.ToLocal(doorway.View!.Surface!.GlobalPosition).Z;
+        var surfaceDepth = doorway.ToLocal(View(doorway).Surface!.GlobalPosition).Z;
         var beside = doorway.Opening.HalfWidth + 0.3f;
         var wall = Hit(doorway.ToGlobal(new Vector3(beside, 0f, 1f)), doorway.ToGlobal(new Vector3(beside, 0f, -0.5f)));
         AssertBool(wall.HasValue).IsTrue();

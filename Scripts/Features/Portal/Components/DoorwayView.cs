@@ -63,21 +63,31 @@ public partial class DoorwayView : Node
 
     /// <summary>
     ///     Renders this frame's picture of <paramref name="passage" />'s far side for <paramref name="viewer" />, or
-    ///     nothing while the viewer stands behind the doorway or looks away from it.
+    ///     nothing while either is missing (a shut door) or the viewer stands behind the doorway or looks away.
     /// </summary>
-    public void Show(DoorwayPassage passage, Camera3D viewer)
+    public void Follow(DoorwayPassage? passage, Camera3D? viewer)
+    {
+        if (passage is not { } doorway || viewer == null || !CanSee(doorway, viewer))
+        {
+            Stop();
+            return;
+        }
+
+        Show(doorway, viewer);
+    }
+
+    private static bool CanSee(DoorwayPassage passage, Camera3D viewer)
+    {
+        var eye = viewer.GetGlobalTransformInterpolated().Origin;
+        return PortalView.CanSee(passage, eye, viewer.GetFrustum());
+    }
+
+    private void Show(DoorwayPassage passage, Camera3D viewer)
     {
         if (_viewport == null || _camera == null)
             return;
 
-        var view = viewer.GetGlobalTransformInterpolated();
-        if (!PortalView.CanSee(passage, view.Origin, viewer.GetFrustum()))
-        {
-            Hide();
-            return;
-        }
-
-        var placed = passage.Carry(view);
+        var placed = passage.Carry(viewer.GetGlobalTransformInterpolated());
         _camera.GlobalTransform = placed;
         _camera.Fov = viewer.Fov;
         _camera.KeepAspect = viewer.KeepAspect;
@@ -94,8 +104,7 @@ public partial class DoorwayView : Node
         Render(SubViewport.UpdateMode.Always);
     }
 
-    /// <summary>Stops rendering the picture.</summary>
-    public void Hide()
+    private void Stop()
     {
         if (_light != null)
             _light.Visible = false;
