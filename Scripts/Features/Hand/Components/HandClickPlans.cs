@@ -65,6 +65,9 @@ internal static class HandClickPlans
     public static CardBundle? WholePile(IHand hand, IInteractable? target) =>
         target is CardBundle { Kind: CardBundleKind.Pile } pile && hand.Count == 0 && hand.CanTake(pile) ? pile : null;
 
+    /// <summary>Whether the hand carries a pile, its only item.</summary>
+    public static bool CarriesPile(IHand hand) => hand.Front is CardBundle;
+
     /// <summary>
     ///     How many items a Shift-click on <paramref name="target" /> would take now (0 when it takes none).
     /// </summary>

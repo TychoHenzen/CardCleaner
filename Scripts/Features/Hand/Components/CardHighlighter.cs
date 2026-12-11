@@ -1,7 +1,6 @@
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Card.Components;
-using CardCleaner.Scripts.Features.CardStacks.Components;
 using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Player.Controllers;
@@ -106,7 +105,7 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
             front?.IsLidOpen ?? false, front?.Remaining ?? 0, hand.FrontBoosterFits)
         {
             ShiftTakesMany = shiftTakes > 1,
-            HoldsPile = hand.Front is CardBundle,
+            HoldsPile = HandClickPlans.CarriesPile(hand),
             ShiftRightTakesPile = HandClickPlans.WholePile(hand, InteractionSystem.Target) != null
         };
     }

@@ -101,8 +101,7 @@ public partial class Hand : Node3D, IHand, IDependent
         {
             CardController => true,
             CardContainer container => !container.IsOpened,
-            CardBundle { Kind: CardBundleKind.Pile, Count: > 0 } => true,
-            _ => false
+            _ => PileCount(body) > 0
         }
         && _items.CanAdd(body);
 
@@ -176,12 +175,12 @@ public partial class Hand : Node3D, IHand, IDependent
             return false;
 
         var distance = PutDownDistance;
-        if (front is CardBundle pile)
+        if (PileCount(front) is { } count)
         {
             // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
             // carried, it tilts with the view, and a tilted pile would land on its rim.
-            pile.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
-            distance = HandLayout.PileSetDownDistance(pile.Count, PutDownDistance);
+            front.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
+            distance = HandLayout.PileSetDownDistance(count, PutDownDistance);
         }
 
         _items.Remove(front);
@@ -245,12 +244,11 @@ public partial class Hand : Node3D, IHand, IDependent
         _laidForDrop = false;
         var items = Live().Items;
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = items[i] switch
-            {
-                CardBundle pile => HandLayout.PileHoldPose(pile.Count),
-                var item when IsExclusive(item) => new Transform3D(Basis.Identity, BoxHoldOffset),
-                _ => PoseOf(i, items.Count)
-            };
+            items[i].Transform = PileCount(items[i]) is { } count
+                ? HandLayout.PileHoldPose(count)
+                : IsExclusive(items[i])
+                    ? new Transform3D(Basis.Identity, BoxHoldOffset)
+                    : PoseOf(i, items.Count);
     }
 
     public Transform3D PoseOf(int index, int count) =>
@@ -311,6 +309,9 @@ public partial class Hand : Node3D, IHand, IDependent
 
     // A booster box, a cardboard box and a pile each fill the hand.
     private static bool IsExclusive(Node3D body) =>
-        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack }
-            or CardBundle { Kind: CardBundleKind.Pile };
+        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack } || PileCount(body) != null;
+
+    // How many cards the body holds when it is a pile, the one kind of card bundle the hand carries; null otherwise.
+    private static int? PileCount(Node3D body) =>
+        body is CardBundle { Kind: CardBundleKind.Pile } pile ? pile.Count : null;
 }
