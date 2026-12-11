@@ -63,6 +63,10 @@ internal sealed class SignatureCardGenerator : ICardGenerator
         renderer.NameLabel.Text = rarity.ToString();
         // The flavor sentence is seeded like the look, so it needs no saved data of its own.
         renderer.FlavorLabel.Text = FlavorText.For(signature, look);
+
+        // Each line of text takes the ink that stands out from the panel it is printed on, whichever panel was drawn.
+        renderer.NameLabel.Modulate = CardPanelInk.For(cardTemplate.Banner.Texture);
+        renderer.FlavorLabel.Modulate = CardPanelInk.For(cardTemplate.DescriptionBox.Texture);
     }
 
     private void ApplyRarityVisuals(IRandom rng, CardTemplate cardTemplate, CardRarity rarity)
