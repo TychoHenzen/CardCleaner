@@ -162,7 +162,8 @@ public class HandPileTest
 
         _qPress!.Invoke();
 
-        var rim = new Vector2(pile.GlobalPosition.X, pile.GlobalPosition.Z).Length() - CardBundleRules.PileRadius(count);
+        var ahead = new Vector2(pile.GlobalPosition.X, pile.GlobalPosition.Z).Length();
+        var rim = ahead - CardBundleRules.PileRadius(count);
         AssertThat(rim).IsGreater(CapsuleRadius);
     }
 

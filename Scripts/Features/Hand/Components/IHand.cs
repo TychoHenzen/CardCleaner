@@ -7,8 +7,8 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
 ///     The player's one hand: cards and containers in the order they were taken, or one carried pile, with one front
-///     item that every hand action applies to (see <see cref="Models.HandItems{T}" /> for the order and capacity rules). Held bodies hang
-///     under the hand anchor (the player's camera), frozen and on no collision layer. As an <see cref="IItemStore" />
+///     item that every hand action applies to (see <see cref="Models.HandItems{T}" /> for the order and capacity
+///     rules). Held bodies hang under the hand anchor (the player's camera), frozen and on no collision layer. As an <see cref="IItemStore" />
 ///     the hand peeks and takes its front item (a card, a booster pack, a booster box or a cardboard box, each as its
 ///     record), and a put builds the item's body and takes it in as the front.
 /// </summary>

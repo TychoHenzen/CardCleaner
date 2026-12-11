@@ -58,9 +58,9 @@ internal static class HandClickPlans
     }
 
     /// <summary>
-    ///     The pile Shift and the right button pick up whole: the aimed <paramref name="target" /> when it is a pile and
-    ///     the hand is empty, so the pile becomes its only item. Null otherwise, and the right button then does what it
-    ///     does without Shift.
+    ///     The pile Shift and the right button pick up whole: the aimed <paramref name="target" /> when it is a pile
+    ///     and the hand is empty, so the pile becomes its only item. Null otherwise, and the right button then does what
+    ///     it does without Shift.
     /// </summary>
     public static CardBundle? WholePile(IHand hand, IInteractable? target) =>
         target is CardBundle { Kind: CardBundleKind.Pile } pile && hand.Count == 0 && hand.CanTake(pile) ? pile : null;

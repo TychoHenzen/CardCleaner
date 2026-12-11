@@ -100,10 +100,7 @@ public class ShopPileCarrySceneTest
         AssertThat(pile.PileSeed).IsEqual(seed);
         AssertThat(pile.Cards.ToArray()).IsEqual(cards);
         AssertThat(pile.Peek()).IsEqual(cards[^1]);
-        AssertThat(pile.GlobalPosition.Y).IsBetween(-FloorSlop, FloorSlop);
-        AssertThat(pile.GlobalBasis.Y.Dot(Vector3.Up)).IsGreater(Level);
-        var offset = new Vector2(pile.GlobalPosition.X - _rig.Eye.X, pile.GlobalPosition.Z - _rig.Eye.Z);
-        AssertThat(offset.Normalized().Dot(ahead)).IsGreater(0.9f);
+        AssertLiesLevelOnTheFloorAhead(pile, ahead);
 
         _rig.Camera.LookAt(pile.GlobalPosition + Vector3.Up * 0.1f);
         await BoundedWait.Expect(() => _rig.Interaction.Target == pile, "the player aiming at the pile set down");
@@ -136,6 +133,14 @@ public class ShopPileCarrySceneTest
 
         _rig.Dropper.CancelDropPreparation();
         AssertThat(_rig.Hand.Count).IsEqual(held.Length);
+    }
+
+    private void AssertLiesLevelOnTheFloorAhead(CardBundle pile, Vector2 ahead)
+    {
+        AssertThat(pile.GlobalPosition.Y).IsBetween(-FloorSlop, FloorSlop);
+        AssertThat(pile.GlobalBasis.Y.Dot(Vector3.Up)).IsGreater(Level);
+        var offset = new Vector2(pile.GlobalPosition.X - _rig.Eye.X, pile.GlobalPosition.Z - _rig.Eye.Z);
+        AssertThat(offset.Normalized().Dot(ahead)).IsGreater(0.9f);
     }
 
     // A pile of 150 cards on the storefront floor, and the player stood in front of it, aiming at it.

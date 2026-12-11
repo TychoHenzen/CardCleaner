@@ -14,8 +14,9 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
 ///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, or of
-///     one carried pile, kept in order by <see cref="HandItems{T}" />. The wheel moves the front and Q sets the front item down in front of the
-///     player. <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" /> poses them (its
+///     one carried pile, kept in order by <see cref="HandItems{T}" />. The wheel moves the front and Q sets the front
+///     item down in front of the player. <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" />
+///     poses them (its
 ///     constants say what each layout export does), and <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent

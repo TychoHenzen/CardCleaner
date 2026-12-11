@@ -66,8 +66,8 @@ internal static class HandLayout
     };
 
     /// <summary>
-    ///     Where a pile of <paramref name="count" /> cards is carried, in the hand anchor's frame: level, straight ahead,
-    ///     its near rim <see cref="PileHoldGap" /> in front of the eye and its top
+    ///     Where a pile of <paramref name="count" /> cards is carried, in the hand anchor's frame: level, straight
+    ///     ahead, its near rim <see cref="PileHoldGap" /> in front of the eye and its top
     ///     <see cref="PileTopBelowDegrees" /> below the middle of the view.
     /// </summary>
     public static Transform3D PileHoldPose(int count)
@@ -79,7 +79,8 @@ internal static class HandLayout
 
     /// <summary>
     ///     How far in front of the eye Q sets a pile of <paramref name="count" /> cards down: as far as any item
-    ///     (<paramref name="putDownDistance" />), or further when the pile is so wide that its rim would reach the player.
+    ///     (<paramref name="putDownDistance" />), or further when the pile is so wide that its rim would reach the
+    ///     player.
     /// </summary>
     public static float PileSetDownDistance(int count, float putDownDistance) =>
         Mathf.Max(putDownDistance, CardBundleRules.PileRadius(count) + PileSetDownGap);

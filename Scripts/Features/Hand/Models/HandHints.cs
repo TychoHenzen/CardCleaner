@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -12,26 +14,32 @@ namespace CardCleaner.Scripts.Features.Hand.Models;
 /// </summary>
 public static class HandHints
 {
+    // The hints shown after the front item's, each while its condition holds, in this order.
+    private static readonly (Func<HandHintState, bool> Shows, ControlHint Hint)[] Extras =
+    [
+        (state => state.Count > 1, new ControlHint("Wheel", "Bring the next item to the front")),
+        (state => state.Cards >= CardBundleRules.FewestToStrap, new ControlHint("V", "Strap the cards into a deck")),
+        (state => state.ShiftTakesMany, new ControlHint("Shift+LMB", "Take as many as fit")),
+        (state => state.ShiftRightTakesPile, new ControlHint("Shift+RMB", "Pick up the whole pile")),
+    ];
+
     public static IReadOnlyList<ControlHint> For(HandHintState state)
     {
         if (state.AimingDrop && state.Cards > 0)
             return [new ControlHint("Release RMB", state.Cards == 1 ? "Set the card down" : "Set the cards down")];
 
-        var hints = new List<ControlHint>();
-        if (state.HoldsPile)
-            hints.Add(new ControlHint("Q", "Put it down"));
-        else if (state.Count > 0)
-            hints.AddRange(state.Front is { } kind ? ContainerHints(kind, state) : CardHints(state));
-        if (state.Count > 1)
-            hints.Add(new ControlHint("Wheel", "Bring the next item to the front"));
-        if (state.Cards >= CardBundleRules.FewestToStrap)
-            hints.Add(new ControlHint("V", "Strap the cards into a deck"));
-        if (state.ShiftTakesMany)
-            hints.Add(new ControlHint("Shift+LMB", "Take as many as fit"));
-        if (state.ShiftRightTakesPile)
-            hints.Add(new ControlHint("Shift+RMB", "Pick up the whole pile"));
-        return hints;
+        return FrontHints(state)
+            .Concat(Extras.Where(extra => extra.Shows(state)).Select(extra => extra.Hint))
+            .ToList();
     }
+
+    private static IEnumerable<ControlHint> FrontHints(HandHintState state) => state switch
+    {
+        { HoldsPile: true } => [new ControlHint("Q", "Put it down")],
+        { Count: 0 } => [],
+        { Front: { } kind } => ContainerHints(kind, state),
+        _ => CardHints(state)
+    };
 
     private static IEnumerable<ControlHint> CardHints(HandHintState state)
     {

@@ -30,7 +30,9 @@ internal static class SavedHand
     /// </summary>
     internal sealed record Saved(int Front, IReadOnlyList<object> Items);
 
-    /// <summary>A carried pile read back from a slot: its cards, first in first, and the seed it lays them by.</summary>
+    /// <summary>
+    ///     A carried pile read back from a slot: its cards, first in first, and the seed it lays them by.
+    /// </summary>
     internal sealed record SavedPile(IReadOnlyList<StoredCard> Cards, int? Seed);
 
     private sealed class HandRecord
