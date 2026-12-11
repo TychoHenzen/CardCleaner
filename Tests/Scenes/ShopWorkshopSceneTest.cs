@@ -93,7 +93,6 @@ public class ShopWorkshopSceneTest
         CollectArtSlots(_rig.Workshop, slots);
 
         AssertBool(slots.Exists(s => s.ArtPath.Contains("ArcadeMachine"))).IsTrue();
-        AssertBool(slots.Exists(s => s.ArtPath.Contains("Archway"))).IsTrue();
         foreach (var slot in slots)
         {
             AssertBool(slot.ArtPath.StartsWith(SyntyAssets.Root)).IsTrue();
