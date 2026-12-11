@@ -89,6 +89,17 @@ internal sealed class PutDownRig
 
     public void PressV() => _v!.Invoke();
 
+    /// <summary>
+    ///     Frees the shop, then waits out the frees it queued as it left the tree: the hand clears its key hints on
+    ///     leaving, and the HUD, still listening, queues its old hint chips for freeing. A suite calls this last in its
+    ///     teardown, or gdUnit counts those chips as orphan nodes.
+    /// </summary>
+    public async Task Unload()
+    {
+        Shop.Free();
+        await BoundedWait.ForQueuedFrees();
+    }
+
     public void PressRight(bool shift = false) => _right!.Invoke(new MouseActionArgs(true, shift));
 
     public void ReleaseRight(bool shift = false) => _right!.Invoke(new MouseActionArgs(false, shift));

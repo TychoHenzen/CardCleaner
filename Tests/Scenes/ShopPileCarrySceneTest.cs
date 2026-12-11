@@ -50,9 +50,10 @@ public class ShopPileCarrySceneTest
     }
 
     [AfterTest]
-    public void Teardown()
+    public async Task Teardown()
     {
         _clock?.Dispose();
+        await _rig.Unload();
         TestServices.Reset();
     }
 
