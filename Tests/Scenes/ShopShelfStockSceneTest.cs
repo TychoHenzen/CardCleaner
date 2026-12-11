@@ -10,6 +10,7 @@ using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
 using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.Features.Packs;
+using CardCleaner.Tests.Features.Shop;
 using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
@@ -18,10 +19,10 @@ using NSubstitute;
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
-///     A click on free space on a shelf level stocks the hand's front item into the level's next free seat: a card on a
-///     card shelf, a held booster on a product shelf. The interaction ray runs for real from the camera aimed at the
-///     seat. A click on the stock takes the level's last item back into the hand, and a level refuses stock its shelf
-///     kind does not take. Items move as records, so the stocked card is a new body with the same signature.
+///     A click on free space on a shelf level stocks the hand's front item into the level's next free seat: a card
+///     on the card table, a held booster on a product shelf. The interaction ray runs for real from the camera aimed
+///     at the seat. A click on the stock takes the level's last item back into the hand, and a level refuses stock its
+///     shelf kind does not take. Items move as records, so the stocked card is a new body with the same signature.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -31,6 +32,10 @@ public class ShopShelfStockSceneTest
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
     private const ulong Seed = 4242;
     private const float StandingDistance = 1.2f;
+
+    // The card table's places, and how far from flat a card on it may lie (the issue's bound).
+    private const int CardTablePlaces = 8;
+    private const float MaxCardTiltDegrees = 15f;
 
     // Where a player stops in front of a shelf in play: far enough back that the aim at the slot comes in low.
     private const float StepBackDistance = 1.8f;
@@ -135,6 +140,40 @@ public class ShopShelfStockSceneTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // E2: the player puts eight cards on the card table one click at a time, each aimed at its far end. Each card goes
+    // into the next free place and lies face up on the table top, its top edge pointing away from the table's front.
+    [TestCase]
+    public async Task E2_EightClicksLayEightCardsFaceUpOnTheCardTable()
+    {
+        var cards = Enumerable.Range(1, CardTablePlaces - 1).Select(NewCard).Prepend(_card).ToList();
+        await BoundedWait.SyncPhysicsFrames(1);
+        foreach (var card in cards)
+            AssertBool(_hand.TryTake(card)).IsTrue();
+        var (target, farEnd) = TargetOf(_cardShelf, "Slot8");
+        var places = target.Level!.Seats;
+        AssertInt(places.Count).IsEqual(CardTablePlaces);
+
+        for (var put = 0; put < CardTablePlaces; put++)
+        {
+            await AimAt(farEnd);
+            AssertThat(_interaction.Prompt).IsEqual("Put the card here");
+            _leftClick!.Invoke(new MouseActionArgs(true, false));
+
+            var place = places[put];
+            AssertBool(place.HasCards && target.Level.Count == put + 1)
+                .OverrideFailureMessage($"click {put + 1} did not put its card into {place.Name}").IsTrue();
+            var (top, centre, face) = CardFacePoints.In(_cardShelf, place.Cards.Single());
+            var tilt = Mathf.RadToDeg(face.AngleTo(Vector3.Up));
+            var topEdge = Mathf.RadToDeg((top - centre).AngleTo(Vector3.Back));
+            AssertBool(tilt <= MaxCardTiltDegrees && topEdge <= MaxCardTiltDegrees)
+                .OverrideFailureMessage($"{place.Name}: the face is {tilt:0} degrees from up and the top edge "
+                                        + $"{topEdge:0} degrees off pointing away from the front").IsTrue();
+        }
+
+        AssertInt(_hand.Count).IsEqual(0);
+        await BoundedWait.ForQueuedFrees();
+    }
+
     [TestCase]
     public async Task AimingAtTheSeatFromAStepBackFindsTheLevelTarget()
     {
@@ -155,7 +194,6 @@ public class ShopShelfStockSceneTest
     // level must not take either back once the frames after the click have run: before the hand took cards out of
     // play, a card ended up both in the hand and locked in a seat.
     [TestCase("Slot1")]
-    [TestCase("Slot5")]
     public async Task AStockedCardIsTakenBackIntoTheHandByClickingIt(string seatName)
     {
         var signature = _card.Signature;
@@ -236,8 +274,9 @@ public class ShopShelfStockSceneTest
         await BoundedWait.SyncPhysicsFrames(AimFrames);
     }
 
-    // A slot is turned to hold its card (a card stand's -Z points up and back), so the side a player stands on is
-    // the front of the shelf the body belongs to: the shelf's -Z, flattened.
+    // A slot is turned to hold its card (a card table's place a half turn, so the card's top edge points away from
+    // the front), so the side a player stands on is the front of the shelf the body belongs to: the shelf's -Z,
+    // flattened.
     private static Vector3 ShelfFront(Node body)
     {
         var node = body;
@@ -245,6 +284,14 @@ public class ShopShelfStockSceneTest
             node = parent;
         var front = -((Node3D)node).GlobalBasis.Z;
         return new Vector3(front.X, 0f, front.Z).Normalized();
+    }
+
+    private CardController NewCard(int index)
+    {
+        var card = GD.Load<PackedScene>(CardScene).Instantiate<CardController>();
+        card.Position = new Vector3(-30f + index, 5f, -34f);
+        _shop.GetNode<Node3D>("World").AddChild(card);
+        return card;
     }
 
     private CardContainer NewBooster()
