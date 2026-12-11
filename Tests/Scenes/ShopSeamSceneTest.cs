@@ -3,7 +3,6 @@ using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Portal.Components;
 using CardCleaner.Scripts.Features.Portal.Models;
 using Godot;
-using CardCleaner.Scripts.Features.Shop.Building;
 using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Scenes;
@@ -17,7 +16,6 @@ namespace CardCleaner.Tests.Scenes;
 [RequireGodotRuntime]
 public class ShopSeamSceneTest
 {
-    private const string ArchwayPath = "res://Assets/Synty/PolygonDungeon/SM_Env_Wall_Archway_01.fbx";
     private const string GlowTexturePath = "res://Assets/Synty/ParticleFx/Generic_Circle_Soft_01.png";
 
     private ShopSeamRig _rig = null!;
@@ -101,15 +99,11 @@ public class ShopSeamSceneTest
     }
 
     [TestCase]
-    public void SeamArtExistsWithPlaceholderAndPlainGlowFallbacks()
+    public void SeamGlowTextureExistsWithAPlainGlowFallback()
     {
-        var art = _rig.Seam.Door!.GetNode<ShopArtSlot>("DoorArt");
-
-        AssertThat(art.ArtPath).IsEqual(ArchwayPath);
+        // The open doorway is a bare opening with no archway art (#685), so the glow is the seam's only art.
         AssertThat(_rig.Seam.GlowTexturePath).IsEqual(GlowTexturePath);
-        AssertBool(SyntyAssets.Exists(ArchwayPath[SyntyAssets.Root.Length..])).IsTrue();
         AssertBool(SyntyAssets.Exists(GlowTexturePath[SyntyAssets.Root.Length..])).IsTrue();
-        AssertBool(art.ArtLoaded || art.Placeholder!.Visible).IsTrue();
         AssertThat(_rig.Seam.GlowTextureLoaded).IsEqual(ResourceLoader.Exists(GlowTexturePath));
     }
 

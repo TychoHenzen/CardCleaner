@@ -14,9 +14,13 @@ public static class PortalTransform
     /// <summary>The player's body transform on the far side of the doorway.</summary>
     public static Transform3D Map(Transform3D player, Transform3D entry, Transform3D exit)
     {
-        var turn = YawBetween(entry, exit);
-        var offset = turn * (player.Origin - entry.Origin);
-        return new Transform3D(turn * player.Basis, exit.Origin + offset);
+        return new Transform3D(YawBetween(entry, exit) * player.Basis, MapPoint(player.Origin, entry, exit));
+    }
+
+    /// <summary>A point on the near side of the doorway, carried to the far side the way the player is.</summary>
+    public static Vector3 MapPoint(Vector3 point, Transform3D entry, Transform3D exit)
+    {
+        return exit.Origin + YawBetween(entry, exit) * (point - entry.Origin);
     }
 
     /// <summary>Velocity after the teleport: rotated by the same yaw as the body.</summary>
