@@ -650,7 +650,7 @@ public partial class HandTest
 
     // How far back and how far forward the box shapes of a held item reach along the hand anchor's view axis (+Z
     // points at the camera), from the corners of the boxes.
-    private static (float Back, float Face) DepthSpan(Node3D item)
+    private static DepthRange DepthSpan(Node3D item)
     {
         var back = float.MaxValue;
         var face = float.MinValue;
@@ -671,8 +671,11 @@ public partial class HandTest
             }
         }
 
-        return (back, face);
+        return new DepthRange(back, face);
     }
+
+    // The nearest the camera a held item's back comes and its face reaches, along the hand anchor's view axis.
+    private readonly record struct DepthRange(float Back, float Face);
 
     private CardController MakeCard(string name)
     {
