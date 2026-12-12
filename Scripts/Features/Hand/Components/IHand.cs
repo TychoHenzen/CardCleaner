@@ -80,6 +80,13 @@ public interface IHand : IItemStore
     bool PutFrontDown();
 
     /// <summary>
+    ///     Throws the carried pile (the left button): it leaves the hand level, from where it hangs, short of any wall or
+    ///     furniture nearer than that, and flies along the view at a speed that falls as it grows heavier. False when
+    ///     the front item is not a pile.
+    /// </summary>
+    bool ThrowPile();
+
+    /// <summary>
     ///     Lets go of a held card where it hangs, so it falls (X on the front card, and a completed drop). A card that
     ///     hangs behind a wall or furniture is first brought in front of it.
     /// </summary>

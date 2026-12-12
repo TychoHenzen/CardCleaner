@@ -72,6 +72,14 @@ internal sealed class HeldBodies
         body.Freeze = false;
     }
 
+    /// <summary>Throws a body from <paramref name="at" /> under <paramref name="world" />, leaving at <paramref name="velocity" />.</summary>
+    public void Throw(RigidBody3D body, Node world, Vector3 at, Vector3 velocity)
+    {
+        SetDown(body, world, at);
+        body.LinearVelocity = velocity;
+        body.AngularVelocity = Vector3.Zero;
+    }
+
     /// <summary>
     ///     Lets a card fall at <paramref name="at" />. Its physics comes back a frame after it moved under
     ///     <paramref name="world" />, so it does not meet the hand's other cards.

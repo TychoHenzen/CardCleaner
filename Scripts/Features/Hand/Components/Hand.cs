@@ -15,9 +15,9 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// <summary>
 ///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, or of
 ///     one carried pile, kept in one stack by <see cref="HandItems{T}" />, whose top item is the front. The wheel
-///     turns the stack and Q sets the front item down in front of the player. <see cref="HeldBodies" /> moves the
-///     bodies in and out, <see cref="HandLayout" /> poses them (its constants say what each layout export does), and
-///     <see cref="HandContainerUse" /> opens the front container.
+///     turns the stack, Q sets the front item down in front of the player, and the left button throws a carried pile.
+///     <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" /> poses them (its constants say
+///     what each layout export does), and <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent
 {
@@ -190,6 +190,26 @@ public partial class Hand : Node3D, IHand, IDependent
 
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
+        PositionItems();
+        return true;
+    }
+
+    public bool ThrowPile()
+    {
+        if (IsOpening || Front is not CardBundle { Kind: CardBundleKind.Pile } pile || _anchor == null
+            || SpawnerNode() is not { } world)
+            return false;
+
+        // Level and turned to the player's heading, as when it is set down: carried, it tilts with the view. It leaves
+        // from where it hangs, short of anything solid on the line from the eye, and passes through the player, whom
+        // it starts beside, until it is clear of them.
+        pile.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
+        var at = SightStop.LetGo(_anchor, pile, _anchor.GlobalPosition, pile.GlobalPosition);
+        PlayerPassThrough.Start(pile, _anchor);
+        var velocity = PileThrow.Velocity(-_anchor.GlobalBasis.Z, pile.Count);
+
+        _items.Remove(pile);
+        _bodies.Throw(pile, world, at, velocity);
         PositionItems();
         return true;
     }
