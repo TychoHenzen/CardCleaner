@@ -174,7 +174,7 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
-        var at = PutDownPoint(front, _anchor);
+        var at = HandPiles.PutDownPoint(_anchor, front, PileCount(front), PutDownDistance);
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
         PositionItems();
@@ -187,14 +187,7 @@ public partial class Hand : Node3D, IHand, IDependent
             || SpawnerNode() is not { } world)
             return false;
 
-        // Level and turned to the player's heading, as when it is set down: carried, it tilts with the view. It leaves
-        // from where it hangs, short of anything solid on the line from the eye, and passes through the player, whom
-        // it starts beside, until it is clear of them.
-        pile.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
-        var at = SightStop.LetGo(_anchor, pile, _anchor.GlobalPosition, pile.GlobalPosition);
-        PlayerPassThrough.Start(pile, _anchor);
-        var velocity = PileThrow.Velocity(-_anchor.GlobalBasis.Z, pile.Count);
-
+        var (at, velocity) = HandPiles.Throw(_anchor, pile);
         _items.Remove(pile);
         _bodies.SetDown(pile, world, at);
         pile.LinearVelocity = velocity;
@@ -292,20 +285,6 @@ public partial class Hand : Node3D, IHand, IDependent
         }
 
         PositionItems();
-    }
-
-    // Where Q sets the front item down: in front of the player, short of anything solid, and a pile level, further out
-    // when its rim would come near the eye's line down.
-    private Vector3 PutDownPoint(RigidBody3D front, Node3D anchor)
-    {
-        if (PileCount(front) is not { } count)
-            return SightStop.Ahead(anchor, front, PutDownDistance);
-
-        // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
-        // carried, it tilts with the view, and a tilted pile would land on its rim.
-        front.GlobalBasis = new Basis(Vector3.Up, anchor.GlobalRotation.Y);
-        return SightStop.LetGo(anchor, front, anchor.GlobalPosition,
-            HandLayout.PileSetDownPoint(anchor.GlobalTransform, count, PutDownDistance));
     }
 
     private Node? SpawnerNode()
