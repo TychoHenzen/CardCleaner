@@ -10,7 +10,7 @@
 [sub_resource type="Resource" id="ShelfUnitItem"]
 script = ExtResource("OrderItemScript")
 Id = "shelf_unit"
-DisplayName = "Card shelf"
+DisplayName = "Card table"
 Price = 120
 Scene = ExtResource("ShelfBox")
 

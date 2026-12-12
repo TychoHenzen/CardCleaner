@@ -166,18 +166,17 @@ internal sealed class BoosterReveal
     }
 
     // Each item, held and revealed alike, slides from where it is to its place in the hand it is about to become: the
-    // hand's own pose, front raised, so nothing snaps when the cards join.
+    // hand's own pose, with the revealed cards on top and the last one raised as the front, so nothing snaps when the
+    // cards join.
     // ASSUMPTION (Low): the hand's fan poses are in the booster's frame, because the player has one hand with one
     // anchor, the camera (CardHighlighter._Ready sets it), and a booster opens only as a child of that anchor.
     private void StartSlide()
     {
         _intoHandAt = _time;
-        var held = _hand.Items;
-        var total = held.Count + _cards.Count;
-        for (var j = 0; j < held.Count; j++)
-            _slides.Add(new Slide(held[j], held[j].Transform, _hand.PoseOf(j, total)));
-        for (var k = 0; k < _cards.Count; k++)
-            _slides.Add(new Slide(_cards[k], _cards[k].Transform, _hand.PoseOf(held.Count + k, total)));
+        List<Node3D> hand = [.. _hand.Items, .. _cards];
+        var poses = _hand.FanPoses(hand);
+        for (var i = 0; i < hand.Count; i++)
+            _slides.Add(new Slide(hand[i], hand[i].Transform, poses[i]));
     }
 
     private void SlideIntoHand()
@@ -191,7 +190,7 @@ internal sealed class BoosterReveal
             GiveToHand();
     }
 
-    // The hand takes the cards in the order they left the booster, so the first card out ends up leftmost.
+    // The hand takes the cards in the order they left the booster, each on top, so the last card out is the front.
     private void GiveToHand()
     {
         _given = true;

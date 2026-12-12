@@ -5,10 +5,11 @@ namespace CardCleaner.Scripts.Features.Hand.Models;
 
 /// <summary>
 ///     The order and capacity rules of the player's one hand, over any kind of entry (the hand node keeps its live
-///     bodies here; the unit tests keep plain values). Items stay in the order they were taken, and one of them is the
-///     front item that every hand action applies to. A card or a booster pack takes one place and the hand holds at
-///     most <see cref="MostPlaces" />; an exclusive item (a booster box or a cardboard box) is taken only into an empty
-///     hand and is then its only item.
+///     bodies here; the unit tests keep plain values). The items lie in one stack, and the top item is the front item
+///     that every hand action applies to: a taken item goes on top, and turning the stack (the wheel) brings the item
+///     under the top up while the old top goes to the bottom. A card or a booster pack takes one place and the hand
+///     holds at most <see cref="MostPlaces" />; an exclusive item (a booster box or a cardboard box) is taken only into
+///     an empty hand and is then its only item.
 /// </summary>
 public sealed class HandItems<T> where T : notnull
 {
@@ -24,16 +25,16 @@ public sealed class HandItems<T> where T : notnull
         _isExclusive = isExclusive;
     }
 
-    /// <summary>The items in the order they were taken.</summary>
+    /// <summary>The items from the bottom of the stack to the top.</summary>
     public IReadOnlyList<T> Items => _items;
 
     public int Count => _items.Count;
 
-    /// <summary>The index of the front item, or -1 while the hand is empty.</summary>
-    public int FrontIndex { get; private set; } = -1;
+    /// <summary>The index of the front item, the top of the stack (the last item), or -1 while it is empty.</summary>
+    public int FrontIndex => _items.Count - 1;
 
     /// <summary>The front item, or the default value while the hand is empty.</summary>
-    public T? Front => FrontIndex >= 0 ? _items[FrontIndex] : default;
+    public T? Front => _items.Count > 0 ? _items[^1] : default;
 
     /// <summary>Whether the hand's only item is a booster box or a cardboard box.</summary>
     public bool HoldsExclusive => _items.Count == 1 && _isExclusive(_items[0]);
@@ -56,47 +57,37 @@ public sealed class HandItems<T> where T : notnull
     }
 
     /// <summary>
-    ///     Adds <paramref name="item" /> after the items already held; returns false when it may not join.
+    ///     Puts <paramref name="item" /> on top of the stack, where it is the front item, and leaves the items under it
+    ///     in their order; returns false when it may not join.
     /// </summary>
     public bool Add(T item)
     {
         if (!CanAdd(item))
             return false;
         _items.Add(item);
-        // ASSUMPTION: the front item stays where it is when an item joins; only an empty hand's first item becomes
-        // the front. The hand-items spec orders new items after the held ones and names no front change on a take.
-        if (FrontIndex < 0)
-            FrontIndex = 0;
         return true;
     }
 
     /// <summary>
-    ///     Removes <paramref name="item" />; returns false when the hand does not hold it. An item before the front
-    ///     keeps the same front item; removing the front item makes the next item the front, wrapping to the first.
+    ///     Removes <paramref name="item" /> and leaves the rest in their order, so removing the top makes the item
+    ///     under it the front; returns false when the hand does not hold it.
     /// </summary>
-    public bool Remove(T item)
-    {
-        var index = _items.IndexOf(item);
-        if (index < 0)
-            return false;
-        _items.RemoveAt(index);
-        if (_items.Count == 0)
-            FrontIndex = -1;
-        else if (index < FrontIndex)
-            FrontIndex--;
-        else if (FrontIndex >= _items.Count)
-            FrontIndex = 0;
-        return true;
-    }
+    public bool Remove(T item) => _items.Remove(item);
 
     /// <summary>
-    ///     Moves the front by <paramref name="step" /> items: +1 (wheel up) to the next item, -1 (wheel down) to the
-    ///     previous one, wrapping at either end.
+    ///     Turns the stack by <paramref name="step" /> places: +1 (wheel up) sends the top item to the bottom, so the
+    ///     item under it comes to the top; -1 (wheel down) brings the bottom item to the top.
     /// </summary>
     public void Rotate(int step)
     {
-        if (_items.Count < 2)
+        var count = _items.Count;
+        var shift = count < 2 ? 0 : (step % count + count) % count;
+        if (shift == 0)
             return;
-        FrontIndex = ((FrontIndex + step) % _items.Count + _items.Count) % _items.Count;
+
+        // Every item moves up the stack by shift places, and the ones that pass the top wrap round to the bottom.
+        var passingTheTop = _items.GetRange(count - shift, shift);
+        _items.RemoveRange(count - shift, shift);
+        _items.InsertRange(0, passingTheTop);
     }
 }

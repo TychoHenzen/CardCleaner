@@ -19,8 +19,9 @@ namespace CardCleaner.Tests.Features.Hand.Components;
 
 /// <summary>
 ///     The player's one hand on live bodies: what it takes and refuses, how a held body is put out of play and back,
-///     the order and the front item (wheel, Q, X's release), the fan with the front raised, the carried box, and the
-///     room a booster in front needs for its cards.
+///     the stack and its top item, the front (wheel, Q, X's release), the fan with the front raised at its right end
+///     and every item in front of the one under it, the carried box, and the room a booster in front needs for its
+///     cards.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -29,6 +30,7 @@ public partial class HandTest
     private const string BoxScene = "res://Scenes/Shop/Items/CardboardBox.tscn";
     private const string PackScene = "res://Scenes/Shop/Items/Pack.tscn";
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
+    private const string CardScene = "res://Scenes/Components/CardShader.tscn";
     private const ulong Seed = 777;
 
     private Node3D _world = null!;
@@ -143,13 +145,14 @@ public partial class HandTest
         AssertThat(_hand.Count).IsEqual(0);
     }
 
-    // Cards and booster packs share the hand in the order they were taken, and the first one stays the front.
+    // E1: cards and booster packs share one stack in the order they were taken, and the last one taken is the front,
+    // raised at the right end of the fan and drawn over every other item.
     [TestCase]
-    public void CardsAndBoosterPacksKeepTheOrderTheyWereTakenIn()
+    public void TheLastItemTakenIsTheFrontOnTopAtTheRightEndOfTheFan()
     {
-        var first = MakeCard("First");
+        var first = MakeCard("A");
         var booster = Make(BoosterScene);
-        var last = MakeCard("Last");
+        var last = MakeCard("C");
 
         _hand.TryTake(first);
         _hand.TryTake(booster);
@@ -157,7 +160,8 @@ public partial class HandTest
 
         AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { first, booster, last });
         AssertThat(_hand.Cards.ToArray()).IsEqual(new RigidBody3D[] { first, last });
-        AssertThat(_hand.Front).IsSame(first);
+        AssertThat(_hand.Front).IsSame(last);
+        AssertTopRaisedAtTheRightEndOverTheRest();
     }
 
     [TestCase]
@@ -190,22 +194,104 @@ public partial class HandTest
         AssertThat(_hand.Count).IsEqual(IHand.MostPlaces);
     }
 
+    // E2: one wheel step up, on the press only, turns the stack: B comes to the top at the right end and C, the old
+    // top, goes to the bottom at the left end. A step down turns it back, and Q sets the top card, B, down.
     [TestCase]
-    public void TheWheelMovesTheFrontOnThePressOnlyAndWrapsAtEitherEnd()
+    public void OneWheelStepUpBringsTheNextCardToTheTopAndSendsTheOldTopToTheBottom()
     {
-        var items = new Node3D[] { MakeCard("A"), Make(BoosterScene), MakeCard("C") };
-        foreach (var item in items)
-            _hand.TryTake(item);
+        var a = MakeCard("A");
+        var b = MakeCard("B");
+        var c = MakeCard("C");
+        foreach (var card in new[] { a, b, c })
+            _hand.TryTake(card);
 
         _wheelUp!.Invoke(new MouseActionArgs(true, false));
-        AssertThat(_hand.Front).IsSame(items[1]);
+        AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { c, a, b });
         _wheelUp!.Invoke(new MouseActionArgs(false, false));
-        AssertThat(_hand.Front).IsSame(items[1]);
-        _wheelUp!.Invoke(new MouseActionArgs(true, false));
-        _wheelUp!.Invoke(new MouseActionArgs(true, false));
-        AssertThat(_hand.Front).IsSame(items[0]);
+        AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { c, a, b });
+        AssertThat(_hand.Front).IsSame(b);
+        AssertTopRaisedAtTheRightEndOverTheRest();
+
         _wheelDown!.Invoke(new MouseActionArgs(true, false));
-        AssertThat(_hand.Front).IsSame(items[2]);
+        AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { a, b, c });
+        _wheelUp!.Invoke(new MouseActionArgs(true, false));
+        _qPress!.Invoke();
+
+        AssertBool(b.GetParent() == _cardSpawner).IsTrue();
+        AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { c, a });
+        AssertThat(_hand.Front).IsSame(a);
+    }
+
+    // E3: a fourth card taken onto A, B and C lands on top as the front, C just under it, and Q sets it down.
+    [TestCase]
+    public void ANewlyTakenCardLandsOnTopAsTheFrontAndQSetsItDown()
+    {
+        var held = new[] { MakeCard("A"), MakeCard("B"), MakeCard("C") };
+        foreach (var card in held)
+            _hand.TryTake(card);
+        var d = MakeCard("D");
+
+        AssertBool(_hand.TryTake(d)).IsTrue();
+
+        AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { held[0], held[1], held[2], d });
+        AssertThat(_hand.Front).IsSame(d);
+        AssertTopRaisedAtTheRightEndOverTheRest();
+
+        _qPress!.Invoke();
+
+        AssertBool(d.GetParent() == _cardSpawner).IsTrue();
+        AssertThat(_hand.Front).IsSame(held[2]);
+    }
+
+    // E4: a booster pack 45 mm thick and then two cards: each item lies wholly in front of the one under it, so no
+    // card pokes through the booster pack. Turned once, the booster pack lies over a card, and that holds too.
+    [TestCase]
+    public void ABoosterPackAndTwoCardsEachLieWhollyInFrontOfTheItemUnderIt()
+    {
+        var booster = Make(BoosterScene);
+        _hand.TryTake(booster);
+        _hand.TryTake(MakeCard("A"));
+        _hand.TryTake(MakeCard("B"));
+
+        AssertEachItemClearsTheOneUnderIt();
+
+        _hand.Rotate(1);
+
+        AssertThat(_hand.Items[1]).IsSame(booster);
+        AssertEachItemClearsTheOneUnderIt();
+    }
+
+    // E5: no two of ten held cards meet at one depth, the raised front included, so no face flickers through another,
+    // and a turn of the stack keeps it so.
+    [TestCase]
+    public void TenHeldCardsEachLieWhollyInFrontOfTheCardUnderIt()
+    {
+        for (var i = 0; i < 10; i++)
+            _hand.TryTake(MakeCard($"Card{i}"));
+
+        AssertEachItemClearsTheOneUnderIt();
+        AssertTopRaisedAtTheRightEndOverTheRest();
+
+        _wheelUp!.Invoke(new MouseActionArgs(true, false));
+
+        AssertEachItemClearsTheOneUnderIt();
+        AssertTopRaisedAtTheRightEndOverTheRest();
+    }
+
+    // A full hand of booster packs, each 46 mm deep with its text, keeps its front where a single item lies, in view
+    // and far past the camera's near plane, and the packs under it recede instead of coming at the camera.
+    [TestCase]
+    public void AFullHandOfBoosterPacksKeepsItsFrontInViewAtTheFansDepth()
+    {
+        while (_hand.Room > 0)
+            _hand.TryTake(Make(BoosterScene));
+
+        var front = _hand.Front!;
+        AssertThat(_hand.Count).IsEqual(IHand.MostPlaces);
+        AssertThat(front.Position.Z).IsBetween(_hand.FanCenter.Z - 1e-4f, _hand.FanCenter.Z + 1e-4f);
+        AssertThat(-DepthSpan(front).Face).IsGreater(_anchor.Near);
+        AssertBool(_anchor.IsPositionInFrustum(front.GlobalPosition)).IsTrue();
+        AssertEachItemClearsTheOneUnderIt();
     }
 
     [TestCase]
@@ -221,29 +307,6 @@ public partial class HandTest
         AssertThat(_hand.Front).IsSame(items[2]);
     }
 
-    // The fan runs left to right in hand order with every face to the camera; the front item stands out of it along its
-    // own lean and a little nearer the camera, and moves out again when the front moves on.
-    [TestCase]
-    public void TheFrontItemIsRaisedOutOfTheFan()
-    {
-        var cards = new[] { MakeCard("A"), MakeCard("B"), MakeCard("C") };
-        foreach (var card in cards)
-            _hand.TryTake(card);
-        var fan = new CardFan(_hand.FanCenter, _hand.FanRadius, _hand.FanSpreadDegrees, _hand.FanFillCount,
-            _hand.FanDepthStep);
-
-        AssertThat(cards[0].Position.X).IsLess(cards[1].Position.X);
-        AssertThat(cards[1].Position.X).IsLess(cards[2].Position.X);
-        AssertBool(cards[1].Transform.IsEqualApprox(fan.Pose(1, 3))).IsTrue();
-        AssertBool(cards[0].Transform.IsEqualApprox(fan.Pose(0, 3))).IsFalse();
-        AssertThat(cards[0].Position.DistanceTo(fan.Pose(0, 3).Origin)).IsGreater(_hand.FrontRaise * 0.9f);
-
-        _hand.Rotate(1);
-
-        AssertBool(cards[0].Transform.IsEqualApprox(fan.Pose(0, 3))).IsTrue();
-        AssertBool(cards[1].Transform.IsEqualApprox(fan.Pose(1, 3))).IsFalse();
-    }
-
     [TestCase]
     public void ABoxIsCarriedLevelAtTheBoxOffset()
     {
@@ -256,24 +319,24 @@ public partial class HandTest
     }
 
     [TestCase]
-    public void QSetsTheFrontItemDownInFrontWithItsOwnCollisionAndTheNextBecomesTheFront()
+    public void QSetsTheFrontItemDownInFrontWithItsOwnCollisionAndTheItemUnderItBecomesTheFront()
     {
-        var first = Make(BoosterScene);
-        var second = Make(BoosterScene);
-        first.CollisionLayer = 4;
-        first.CollisionMask = 6;
-        _hand.TryTake(first);
-        _hand.TryTake(second);
+        var under = Make(BoosterScene);
+        var top = Make(BoosterScene);
+        top.CollisionLayer = 4;
+        top.CollisionMask = 6;
+        _hand.TryTake(under);
+        _hand.TryTake(top);
 
         _qPress!.Invoke();
 
-        AssertBool(first.GetParent() == _cardSpawner).IsTrue();
-        AssertThat(first.GlobalPosition).IsEqual(new Vector3(0f, 0f, -_hand.PutDownDistance));
-        AssertThat(first.CollisionLayer).IsEqual(4u);
-        AssertThat(first.CollisionMask).IsEqual(6u);
-        AssertBool(first.Freeze).IsFalse();
-        AssertThat(_hand.Front).IsSame(second);
-        AssertBool(second.GetParent() == _anchor).IsTrue();
+        AssertBool(top.GetParent() == _cardSpawner).IsTrue();
+        AssertThat(top.GlobalPosition).IsEqual(new Vector3(0f, 0f, -_hand.PutDownDistance));
+        AssertThat(top.CollisionLayer).IsEqual(4u);
+        AssertThat(top.CollisionMask).IsEqual(6u);
+        AssertBool(top.Freeze).IsFalse();
+        AssertThat(_hand.Front).IsSame(under);
+        AssertBool(under.GetParent() == _anchor).IsTrue();
     }
 
     [TestCase]
@@ -301,8 +364,8 @@ public partial class HandTest
 
         AssertBool(cards[0].GetParent() == _cardSpawner).IsTrue();
         AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { cards[1], cards[2] });
-        AssertThat(_hand.Front).IsSame(cards[1]);
-        AssertBool(cards[2].Transform.IsEqualApprox(_hand.PoseOf(1, 2))).IsTrue();
+        AssertThat(_hand.Front).IsSame(cards[2]);
+        AssertBool(cards[2].Transform.IsEqualApprox(_hand.FanPoses(_hand.Items)[1])).IsTrue();
         await _world.ToSignal(_world.GetTree(), SceneTree.SignalName.ProcessFrame);
         AssertBool(cards[0].Freeze).IsFalse();
         AssertThat(cards[0].CollisionLayer).IsEqual(_hand.CardCollisionLayer);
@@ -367,7 +430,7 @@ public partial class HandTest
 
         AssertThat(_hand.Count).IsEqual(2);
         AssertThat(_hand.Front).IsSame(items[2]);
-        AssertBool(items[2].Transform.IsEqualApprox(_hand.PoseOf(1, 2))).IsTrue();
+        AssertBool(items[2].Transform.IsEqualApprox(_hand.FanPoses(_hand.Items)[1])).IsTrue();
     }
 
     [TestCase]
@@ -427,13 +490,15 @@ public partial class HandTest
     public void ABoosterInFrontFitsOnlyWhileTheHandHasRoomForItsCardsOnceItLeaves()
     {
         var booster = Make(BoosterScene);
-        _hand.TryTake(booster);
         var fits = IHand.MostPlaces - CardContainerLayout.ItemsPerContainer;
         for (var i = 0; i < fits; i++)
             _hand.TryTake(MakeCard($"Card{i}"));
+        _hand.TryTake(booster);
         AssertBool(_hand.FrontBoosterFits).IsTrue();
 
         _hand.TryTake(MakeCard("OneTooMany"));
+        _hand.SetFront(_hand.Items.ToList().IndexOf(booster));
+        AssertThat(_hand.Front).IsSame(booster);
 
         AssertBool(_hand.FrontBoosterFits).IsFalse();
         AssertBool(_hand.UseFront()).IsFalse();
@@ -568,11 +633,74 @@ public partial class HandTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // The fan runs left to right up the stack with every face to the camera. Only the top item, the front, stands
+    // out of it along its own lean, at the right end, and its back lies in front of every other item's face.
+    private void AssertTopRaisedAtTheRightEndOverTheRest()
+    {
+        var items = _hand.Items;
+        var fan = new CardFan(_hand.FanCenter, _hand.FanRadius, _hand.FanSpreadDegrees, _hand.FanFillCount, 0f);
+        var topBack = DepthSpan(items[^1]).Back;
+        for (var i = 0; i < items.Count - 1; i++)
+        {
+            var inFan = fan.Pose(i, items.Count, items[i].Position.Z - _hand.FanCenter.Z);
+            AssertBool(items[i].Transform.IsEqualApprox(inFan)).OverrideFailureMessage($"item {i} stands out").IsTrue();
+            AssertThat(items[i].Position.X).IsLess(items[i + 1].Position.X);
+            AssertThat(DepthSpan(items[i]).Face).IsLess(topBack);
+        }
+
+        var top = fan.Pose(items.Count - 1, items.Count, items[^1].Position.Z - _hand.FanCenter.Z);
+        AssertThat(items[^1].Position.DistanceTo(top.Origin))
+            .IsBetween(_hand.FrontRaise * 0.99f, _hand.FrontRaise * 1.01f);
+    }
+
+    private void AssertEachItemClearsTheOneUnderIt()
+    {
+        var items = _hand.Items;
+        for (var i = 1; i < items.Count; i++)
+        {
+            var clear = DepthSpan(items[i]).Back - DepthSpan(items[i - 1]).Face;
+            AssertBool(clear >= _hand.FanGap * 0.99f)
+                .OverrideFailureMessage($"item {i}'s back lies {clear} m in front of the face of the item under it")
+                .IsTrue();
+        }
+    }
+
+    // How far back and how far forward what a held item draws (every shown mesh and label, a card's text included)
+    // reaches along the hand anchor's view axis (+Z points at the camera), from the corners of their bounds.
+    private DepthRange DepthSpan(Node3D item)
+    {
+        var back = float.MaxValue;
+        var face = float.MinValue;
+        var fromAnchor = _anchor.GlobalTransform.AffineInverse();
+        var parts = item.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>();
+        foreach (var part in parts)
+        {
+            if (!part.IsVisibleInTree())
+                continue;
+
+            var toAnchor = fromAnchor * part.GlobalTransform;
+            var bounds = part.GetAabb();
+            for (var corner = 0; corner < 8; corner++)
+            {
+                var z = (toAnchor * bounds.GetEndpoint(corner)).Z;
+                back = Mathf.Min(back, z);
+                face = Mathf.Max(face, z);
+            }
+        }
+
+        AssertThat(back).OverrideFailureMessage($"{item.Name} draws nothing").IsLessEqual(face);
+        return new DepthRange(back, face);
+    }
+
+    // The nearest the camera a held item's back comes and its face reaches, along the hand anchor's view axis.
+    private readonly record struct DepthRange(float Back, float Face);
+
+    // The game's own card, 5 mm thick with its text drawn 3.5 mm out of its face, so a depth check sees what the
+    // player sees.
     private CardController MakeCard(string name)
     {
-        var card = new CardController { Name = name };
-        card.AddChild(new CollisionShape3D { Name = "CardCollision", Shape = new BoxShape3D() });
-        card.AddChild(new CardDesigner { Name = "Designer" });
+        var card = GD.Load<PackedScene>(CardScene).Instantiate<CardController>();
+        card.Name = name;
         _world.AddChild(card);
         return card;
     }

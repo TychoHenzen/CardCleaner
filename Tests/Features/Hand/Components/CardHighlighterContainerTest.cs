@@ -112,7 +112,7 @@ public class CardHighlighterContainerTest
         AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { card });
     }
 
-    // A booster pack joins the cards in hand after them; the card in front stays the front.
+    // A booster pack joins the cards in hand on top of them, as the front.
     [TestCase]
     public void ContainerClick_WhileCardsHeld_TakesABooster()
     {
@@ -124,7 +124,7 @@ public class CardHighlighterContainerTest
         Click(booster);
 
         AssertThat(_hand.Items.ToArray()).IsEqual(new Node3D[] { card, booster });
-        AssertThat(_hand.Front).IsSame(card);
+        AssertThat(_hand.Front).IsSame(booster);
     }
 
     // While a booster in front opens into the hand, the cards in hand are not used: a card click, the right button, X
@@ -139,7 +139,6 @@ public class CardHighlighterContainerTest
         _hand.TryTake(held);
         var booster = MakeBooster();
         Click(booster);
-        _hand.Rotate(1);
 
         _rightPress!.Invoke(new MouseActionArgs(true, false));
         _rightPress.Invoke(new MouseActionArgs(false, false));
@@ -158,8 +157,8 @@ public class CardHighlighterContainerTest
         booster.FinishOpening();
     }
 
-    // A shelf level takes the hand's front item only: a card in front gives a product shelf nothing to put, and once
-    // the wheel brings the booster pack to the front the level offers to take it.
+    // A shelf level takes the hand's front item only: the booster pack taken onto the card is the front, so the level
+    // offers to take it, and once the wheel brings the card to the front the product shelf has nothing to take.
     [TestCase]
     public void TheFrontItemIsWhatTheHandPutsOnAShelf()
     {
@@ -169,11 +168,11 @@ public class CardHighlighterContainerTest
         _hand.TryTake(card);
         Click(MakeBooster());
 
-        AssertObject(SpacePrompt(target)).IsNull();
+        AssertThat(SpacePrompt(target)).IsEqual("Put the booster pack here");
 
         _hand.Rotate(1);
 
-        AssertThat(SpacePrompt(target)).IsEqual("Put the booster pack here");
+        AssertObject(SpacePrompt(target)).IsNull();
     }
 
     // With a booster pack in front, the right button opens it, not a card drop.
@@ -185,7 +184,6 @@ public class CardHighlighterContainerTest
         _hand.TryTake(card);
         var booster = MakeBooster();
         Click(booster);
-        _hand.Rotate(1);
 
         _rightPress!.Invoke(new MouseActionArgs(true, false));
 
@@ -421,7 +419,6 @@ public class CardHighlighterContainerTest
 
         var booster = MakeBooster();
         AssertPromptMatchesClick(booster, booster.GlobalPosition, expectMove: true);
-        _hand.Rotate(1);
         AssertPromptMatchesClick(shelf, FreeSpot(shelf), expectMove: true);
         await BoundedWait.ForQueuedFrees();
     }

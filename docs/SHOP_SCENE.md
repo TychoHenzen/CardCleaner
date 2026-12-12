@@ -16,27 +16,29 @@ Moved out of CLAUDE.md, which keeps only the rules most tasks need. Notes about 
 **Street and neighbourhood.** `Scenes/Shop/Neighbourhood.tscn` is visual only: it has no collision. Its `ShopArtSlot` nodes load the POLYGON Mini City pack from `Assets/Synty/PolygonMiniCity`, and each slot keeps a `BoxMesh` placeholder that shows only while the pack file is missing, so the scene loads and the layout holds without the pack. The kerb is the one box primitive that is not a slot (the sky is set in `ShopScene.tscn`). The road, kerb, far sidewalk and facades lie across the road from the storefront, a neighbour flanks each side, and the scenery sits outside the street bounds and the workshop footprint. `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest` and `NeighbourhoodScenerySceneTest` enforce this.
 
 **Furniture.** The PC desktop's Furniture app (a second `StockApp` titled Furniture, catalog
-`Data/Shop/FurnitureOrderCatalog.tres`) sells four pieces: `shelf_unit` (card shelf), `product_shelf`, `storage_rack` and
-`bulk_packing_station`. Each is delivered as a `FurnitureBox` (`ShelfBox.tscn`, `ProductShelfBox.tscn`,
-`StorageRackBox.tscn`, `PackingStationBox.tscn`; group `furniture_boxes`). Interacting with a box hands it to
-`FurniturePlacementController`, which shows a `FurnitureGhost`. The keys T (turn), E (confirm), C (cancel), G (pick an
-aimed piece up to move it) and B (pack an aimed piece back into its box where it stood, `FurnitureBoxSpawn`) work the
-furniture; G and B refuse a shelf that still holds stock. A confirmed piece becomes a `PlacedFurniture` under
-`World/Furniture`, and `FurnitureProbe` holds its physics checks. Its aim ray excludes `CameraRay.OwnBodies(camera)`
-(`Scripts/Core/Utilities`), the bodies the camera hangs under, because the player's capsule is on the furniture layer
-and the camera sits on its top; the e2e view's `looking_at` ray (`AutomationView.LookHit`) excludes them the same way. A piece stands only on the shop's floor rooms
-(`FurnitureFloor.Shop`, a `FurnitureFloorArea` of the storefront, the back room and the right arm, widened by every owned
-expansion lot). The starting card shelf, product shelf and storage rack are `PlacedFurniture` too
+`Data/Shop/FurnitureOrderCatalog.tres`) sells four pieces: `shelf_unit` (the card table), `product_shelf`,
+`storage_rack` and `bulk_packing_station`. Each is delivered as a `FurnitureBox` (`ShelfBox.tscn`,
+`ProductShelfBox.tscn`, `StorageRackBox.tscn`, `PackingStationBox.tscn`; group `furniture_boxes`). Interacting with a
+box hands it to `FurniturePlacementController`, which shows a `FurnitureGhost`. The keys T (turn), E (confirm), C
+(cancel), G (pick an aimed piece up to move it) and B (pack an aimed piece back into its box where it stood,
+`FurnitureBoxSpawn`) work the furniture; G and B refuse a shelf that still holds stock. A confirmed piece becomes a
+`PlacedFurniture` under `World/Furniture`, and `FurnitureProbe` holds its physics checks. Its aim ray excludes
+`CameraRay.OwnBodies(camera)` (`Scripts/Core/Utilities`), the bodies the camera hangs under, because the player's
+capsule is on the furniture layer and the camera sits on its top; the e2e view's `looking_at` ray
+(`AutomationView.LookHit`) excludes them the same way. A piece stands only on the shop's floor rooms
+(`FurnitureFloor.Shop`, a `FurnitureFloorArea` of the storefront, the back room and the right arm, widened by every
+owned expansion lot). The starting card table, product shelf and storage rack are `PlacedFurniture` too
 (`World/Furniture/CardShelf`, `ProductShelf` and `StorageRack`), so they move, pack and save like bought pieces. The
 product shelf stands against the left wall at x 1, facing into the room, clear of the checkout queue lane
-(`ShopSceneStockContractTest.NoStartingFurnitureStandsInTheCheckoutQueue`). Each
-change rebakes `ShopNavigationRegion`. Its first bake waits for the scene root's `Ready`, because a placed piece
-builds its footprint box in its own `_Ready`, after the region's (`TheFirstBakeLeavesNoFloorUnderTheStartingFurniture`). A piece being moved stays in the tree, hidden, off the collision layer and out of
-the physics space (`PlacedFurniture.SetCarried` sets `ProcessMode` to Disabled, which removes it and every body, slot
-and price tag under it from the space), so the ghost can go back down on the spot the piece left and a save during the
-move keeps it at its old pose. A delivered box is lifted the same way for its placement (`FurnitureBox.SetCarried`), so
-its piece can stand where the box stood; a cancel sets the box down again, a confirm frees it. `FurnitureSaveCodec` skips a
-record it cannot read with a logged error and keeps the rest. The Stock app sells only boxes, packs and boosters.
+(`ShopSceneStockContractTest.NoStartingFurnitureStandsInTheCheckoutQueue`). Each change rebakes `ShopNavigationRegion`.
+Its first bake waits for the scene root's `Ready`, because a placed piece builds its footprint box in its own `_Ready`,
+after the region's (`TheFirstBakeLeavesNoFloorUnderTheStartingFurniture`). A piece being moved stays in the tree,
+hidden, off the collision layer and out of the physics space (`PlacedFurniture.SetCarried` sets `ProcessMode` to
+Disabled, which removes it and every body, slot and price tag under it from the space), so the ghost can go back down on
+the spot the piece left and a save during the move keeps it at its old pose. A delivered box is lifted the same way for
+its placement (`FurnitureBox.SetCarried`), so its piece can stand where the box stood; a cancel sets the box down again,
+a confirm frees it. `FurnitureSaveCodec` skips a record it cannot read with a logged error and keeps the rest. The Stock
+app sells only boxes, packs and boosters.
 
 ## Signs and World Text
 

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.CardStacks.Components;
 using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -195,7 +196,7 @@ public class ShopPutDownAtWallSceneTest
     public async Task AnAimedDropOntoACardShelfStillStocksIt()
     {
         var shelf = CardShelf();
-        await StandReaching(SeatOn(shelf, "Stands/Slot2"), 1f);
+        await StandReaching(shelf, SeatOn(shelf, "TableTop/Slot2"), 1f);
         var card = _rig.HoldCards(1)[0];
 
         await AimAndDrop();
@@ -203,18 +204,34 @@ public class ShopPutDownAtWallSceneTest
         await BoundedWait.Expect(() => shelf.StockedCards.Contains(card), "the dropped card landing on the shelf");
     }
 
-    // The lower seats lie inside the shelf's outline, between its boards: a card put into one is not stopped by the
-    // shelf it is aimed into.
+    // A card put down with Q onto the card table, aimed at a place from further back, lands on the table.
     [TestCase]
-    public async Task QIntoALevelBetweenAShelfsBoardsStillStocksIt()
+    public async Task QOntoTheCardTableStillStocksIt()
     {
         var shelf = CardShelf();
-        await StandReaching(SeatOn(shelf, "Rests/Slot6"), 1.5f);
+        await StandReaching(shelf, SeatOn(shelf, "TableTop/Slot6"), 1.5f);
         var card = _rig.HoldCards(1)[0];
 
         _rig.PressQ();
 
         await BoundedWait.Expect(() => shelf.StockedCards.Contains(card), "the card put down landing on the shelf");
+    }
+
+    // The product shelf's lower levels lie inside its outline, between its boards: a booster pack put into one with Q
+    // is not stopped in front of the shelf it is aimed into, and the level takes it into its next free seat.
+    [TestCase]
+    public async Task QIntoALevelBetweenTheProductShelfsBoardsStillStocksIt()
+    {
+        var pack = _rig.Order("booster");
+        var shelf = _rig.Shop.GetNode<CardShelf>("World/Furniture/ProductShelf/Content");
+        var level = shelf.GetNode<ShelfLevel>("LowerMiddleBoard");
+        var seat = level.GetNode<DeckSlot>("Slot2");
+        await StandReaching(shelf, seat.GlobalPosition + Vector3.Up * AboveSeat, 1.5f);
+        AssertBool(_rig.Hand.TryTake(pack)).IsTrue();
+
+        _rig.PressQ();
+
+        await BoundedWait.Expect(() => level.Stock.Contains(pack), "the booster pack put down landing on the level");
     }
 
     private async Task AssertAnAimedDropLaysCardsOneMetreAhead()
@@ -248,14 +265,16 @@ public class ShopPutDownAtWallSceneTest
     private static Vector3 SeatOn(CardShelf shelf, string seat) =>
         shelf.GetNode<Node3D>(seat).GlobalPosition + Vector3.Up * AboveSeat;
 
-    // Stands in front of the shop's card shelf (it faces +Z) so that a point the given distance along the view lies
+    // Stands in front of the shelf (its front is its -Z side) so that a point the given distance along the view lies
     // on the seat.
-    private async Task StandReaching(Vector3 seat, float distance)
+    private async Task StandReaching(CardShelf shelf, Vector3 seat, float distance)
     {
         const float eyeHeight = 1.8f;
         var drop = eyeHeight - seat.Y;
         var back = Mathf.Sqrt(distance * distance - drop * drop);
-        await _rig.Stand(seat.X, seat.Z + back, _ => seat);
+        var front = -shelf.GlobalBasis.Z.Normalized();
+        var stand = seat + front * back;
+        await _rig.Stand(stand.X, stand.Z, _ => seat);
     }
 
     private async Task AssertComeToRestInFrontOfTheWall(Vector3 stood, params RigidBody3D[] bodies)

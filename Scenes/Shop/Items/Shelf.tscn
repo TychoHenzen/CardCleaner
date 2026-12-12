@@ -1,124 +1,113 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Features/Shop/Building/ShopArtSlot.cs" id="ShopArtSlot"]
 [ext_resource type="Script" path="res://Scripts/Features/Shop/Shelves/CardShelf.cs" id="CardShelf"]
-[ext_resource type="PackedScene" path="res://Scenes/Shop/Items/CardStand.tscn" id="CardStand"]
-[ext_resource type="PackedScene" path="res://Scenes/Shop/Items/CardRest.tscn" id="CardRest"]
+[ext_resource type="PackedScene" path="res://Scenes/Shop/Items/CardPlace.tscn" id="CardPlace"]
 [ext_resource type="PackedScene" path="res://Scenes/Shop/Items/PriceTag.tscn" id="PriceTag"]
 [ext_resource type="Script" path="res://Scripts/Features/Shop/Shelves/ShelfLevel.cs" id="ShelfLevel"]
 
-[sub_resource type="BoxShape3D" id="Base"]
-size = Vector3(2.288, 0.0648, 0.6628)
-
-[sub_resource type="BoxShape3D" id="Board"]
-size = Vector3(2.288, 0.068, 0.6504)
-
 [sub_resource type="BoxShape3D" id="Top"]
-size = Vector3(2.43, 0.0822, 0.6628)
+size = Vector3(2.8, 0.048, 0.6628)
 
-[sub_resource type="BoxShape3D" id="Side"]
-size = Vector3(0.071, 1.0058, 0.6628)
+[sub_resource type="BoxShape3D" id="Leg"]
+size = Vector3(0.051, 0.852, 0.026)
 
 [sub_resource type="StandardMaterial3D" id="PlaceholderMaterial"]
 albedo_color = Color(0.55, 0.45, 0.35, 1)
 
 [sub_resource type="BoxMesh" id="PlaceholderMesh"]
 material = SubResource("PlaceholderMaterial")
-size = Vector3(2.43, 1.088, 0.6628)
+size = Vector3(1.958, 0.75, 0.8848)
 
 [node name="Shelf" type="RigidBody3D"]
 script = ExtResource("CardShelf")
 
-[node name="Base" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0324, 0)
-shape = SubResource("Base")
-
-[node name="Board" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5336, -0.0062)
-shape = SubResource("Board")
-
 [node name="Top" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0469, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.876, 0)
 shape = SubResource("Top")
 
-[node name="SideLeft" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1795, 0.5029, 0)
-shape = SubResource("Side")
+[node name="LegLeftBack" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2889, 0.426, -0.2825)
+shape = SubResource("Leg")
 
-[node name="SideRight" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1795, 0.5029, 0)
-shape = SubResource("Side")
+[node name="LegRightBack" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2889, 0.426, -0.2825)
+shape = SubResource("Leg")
+
+[node name="LegLeftFront" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2889, 0.426, 0.2825)
+shape = SubResource("Leg")
+
+[node name="LegRightFront" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2889, 0.426, 0.2825)
+shape = SubResource("Leg")
 
 [node name="Art" type="Node3D" parent="." node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1.43, 0, 0, 0, 1.2, 0, 0, 0, 0.749124, 0, 0, 0)
 script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Models/synty/props/SIMPLE_Shop_Interiors/SourceFiles/Fbx/SI_Prop_Shelf_09.fbx"
-ArtScale = 60
+ArtPath = "res://Assets/Synty/PolygonOffice/SM_Prop_Desk_01.fbx"
 Placeholder = NodePath("Placeholder")
 
 [node name="Placeholder" type="MeshInstance3D" parent="Art"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.544, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, 0)
 mesh = SubResource("PlaceholderMesh")
 
-[node name="Stands" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.299, -0.1)
+[node name="TableTop" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 script = ExtResource("ShelfLevel")
 
-[node name="Slot1" parent="Stands" instance=ExtResource("CardStand")]
-transform = Transform3D(-1, 0, 0, 0, 0.422618, -0.906308, 0, -0.906308, -0.422618, -0.81, 0, 0)
+[node name="Slot1" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.19, 0, 0)
 
-[node name="Slot2" parent="Stands" instance=ExtResource("CardStand")]
-transform = Transform3D(-1, 0, 0, 0, 0.422618, -0.906308, 0, -0.906308, -0.422618, -0.27, 0, 0)
+[node name="Slot2" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.85, 0, 0)
 
-[node name="Slot3" parent="Stands" instance=ExtResource("CardStand")]
-transform = Transform3D(-1, 0, 0, 0, 0.422618, -0.906308, 0, -0.906308, -0.422618, 0.27, 0, 0)
+[node name="Slot3" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.51, 0, 0)
 
-[node name="Slot4" parent="Stands" instance=ExtResource("CardStand")]
-transform = Transform3D(-1, 0, 0, 0, 0.422618, -0.906308, 0, -0.906308, -0.422618, 0.81, 0, 0)
+[node name="Slot4" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.17, 0, 0)
 
-[node name="Rests" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.622825, -0.080437)
-script = ExtResource("ShelfLevel")
+[node name="Slot5" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.17, 0, 0)
 
-[node name="Slot5" parent="Rests" instance=ExtResource("CardRest")]
-transform = Transform3D(-1, 0, 0, 0, 0.978148, -0.207912, 0, -0.207912, -0.978148, -0.81, 0, 0)
+[node name="Slot6" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.51, 0, 0)
 
-[node name="Slot6" parent="Rests" instance=ExtResource("CardRest")]
-transform = Transform3D(-1, 0, 0, 0, 0.978148, -0.207912, 0, -0.207912, -0.978148, -0.27, 0, 0)
+[node name="Slot7" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.85, 0, 0)
 
-[node name="Slot7" parent="Rests" instance=ExtResource("CardRest")]
-transform = Transform3D(-1, 0, 0, 0, 0.978148, -0.207912, 0, -0.207912, -0.978148, 0.27, 0, 0)
-
-[node name="Slot8" parent="Rests" instance=ExtResource("CardRest")]
-transform = Transform3D(-1, 0, 0, 0, 0.978148, -0.207912, 0, -0.207912, -0.978148, 0.81, 0, 0)
+[node name="Slot8" parent="TableTop" instance=ExtResource("CardPlace")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.19, 0, 0)
 
 [node name="Price1" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.81, 1.0608, -0.3374)
-Slot = NodePath("../Stands/Slot1")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.19, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot1")
 
 [node name="Price2" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 1.0608, -0.3374)
-Slot = NodePath("../Stands/Slot2")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot2")
 
 [node name="Price3" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1.0608, -0.3374)
-Slot = NodePath("../Stands/Slot3")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.51, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot3")
 
 [node name="Price4" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.81, 1.0608, -0.3374)
-Slot = NodePath("../Stands/Slot4")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.17, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot4")
 
 [node name="Price5" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.81, 0.534, -0.3374)
-Slot = NodePath("../Rests/Slot5")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot5")
 
 [node name="Price6" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 0.534, -0.3374)
-Slot = NodePath("../Rests/Slot6")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.51, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot6")
 
 [node name="Price7" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 0.534, -0.3374)
-Slot = NodePath("../Rests/Slot7")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot7")
 
 [node name="Price8" parent="." node_paths=PackedStringArray("Slot") instance=ExtResource("PriceTag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.81, 0.534, -0.3374)
-Slot = NodePath("../Rests/Slot8")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.19, 0.84, -0.3374)
+Slot = NodePath("../TableTop/Slot8")

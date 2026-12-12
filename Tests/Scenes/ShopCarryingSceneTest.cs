@@ -51,7 +51,6 @@ public class ShopCarryingSceneTest
     private Action<MouseActionArgs>? _leftClick;
     private Action<MouseActionArgs>? _rightPress;
     private Action? _qPress;
-    private Action<MouseActionArgs>? _wheelUp;
 
     private FastClock? _clock;
 
@@ -82,15 +81,12 @@ public class ShopCarryingSceneTest
         await BoundedWait.SyncPhysicsFrames(AimFrames);
     }
 
-    // Captures the four callbacks the scene registers, so the test presses them the way the device would.
+    // Captures the three callbacks the scene registers, so the test presses them the way the device would.
     private void CaptureInputCallbacks()
     {
         var input = ShopClickCapture.Register(click => _leftClick = click, press => _rightPress = press);
         input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_put_down", Key.Q, Arg.Any<Action>()))
             .Do(ci => _qPress = ci.Arg<Action>());
-        input.When(x => x.RegisterAction(Arg.Any<object>(), "hand_next", MouseButton.WheelUp,
-                Arg.Any<Action<MouseActionArgs>>()))
-            .Do(ci => _wheelUp = ci.Arg<Action<MouseActionArgs>>());
     }
 
     [AfterTest]
@@ -172,9 +168,8 @@ public class ShopCarryingSceneTest
         AssertBool(box.GetParent() == _interaction.Camera).IsFalse();
     }
 
-    // The player's whole path for a booster pack: picked up with a card already in hand, which stays in front, wheeled
-    // to the front, torn open with the right button, and its eight real cards join the hand after the card that was
-    // there.
+    // The player's whole path for a booster pack: picked up with a card already in hand, it lands on top as the front,
+    // is torn open with the right button, and its eight real cards join the hand on top of the card that was there.
     [TestCase]
     public async Task ABoosterPickedUpWithACardInHandOpensIntoTheHand()
     {
@@ -186,8 +181,6 @@ public class ShopCarryingSceneTest
 
         _leftClick!.Invoke(new MouseActionArgs(true, false));
         AssertThat(_hand.Items).ContainsExactly(_card, booster);
-        _wheelUp!.Invoke(new MouseActionArgs(true, false));
-        _wheelUp.Invoke(new MouseActionArgs(false, false));
         AssertThat(_hand.Front).IsSame(booster);
 
         _rightPress!.Invoke(new MouseActionArgs(true, false));
