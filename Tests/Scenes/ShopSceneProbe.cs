@@ -24,6 +24,9 @@ public sealed class ShopSceneProbe(Node3D shop, CapsuleShape3D playerShape)
 
     public float CapsuleCenterHeight => playerShape.Height / 2f + FloorClearance;
 
+    /// <summary>The height of the floor the routes lie on: the shop's ground, or the arcade's below it.</summary>
+    public float GroundY { get; init; }
+
     public bool CanWalk(Vector2[] route)
     {
         for (int leg = 1; leg < route.Length; leg++)
@@ -35,8 +38,8 @@ public sealed class ShopSceneProbe(Node3D shop, CapsuleShape3D playerShape)
             for (int step = 0; step <= steps; step++)
             {
                 var point = from.Lerp(to, step / (float)steps);
-                var feet = new Vector3(point.X, 0f, point.Y);
-                if (!SupportedByFloor(feet) || !CapsuleFits(feet with { Y = CapsuleCenterHeight }))
+                var feet = new Vector3(point.X, GroundY, point.Y);
+                if (!SupportedByFloor(feet) || !CapsuleFits(feet with { Y = GroundY + CapsuleCenterHeight }))
                     return false;
             }
         }

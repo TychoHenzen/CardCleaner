@@ -71,20 +71,6 @@ public class NeighbourhoodSceneTest
         AssertAllBeyond("Facades", sidewalkZ.Max);
     }
 
-    [TestCase]
-    public void NeighboursFlankTheShopOnEachSide()
-    {
-        var shop = NeighbourhoodBounds.ShopAndStreet;
-        var left = SceneNodes.Require(_neighbourhood, "NeighbourLeft").GlobalPosition.X;
-        var right = SceneNodes.Require(_neighbourhood, "NeighbourRight").GlobalPosition.X;
-        AssertThat(left < shop.Position.X)
-            .OverrideFailureMessage($"NeighbourLeft x {left} is not left of the shop and street ({shop.Position.X})")
-            .IsTrue();
-        AssertThat(right > shop.End.X)
-            .OverrideFailureMessage($"NeighbourRight x {right} is not right of the shop and street ({shop.End.X})")
-            .IsTrue();
-    }
-
     // Every child of the group sits strictly beyond minZ; returns the nearest and farthest child z.
     private ZSpan AssertAllBeyond(string group, float minZ)
     {

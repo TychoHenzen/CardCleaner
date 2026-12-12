@@ -40,7 +40,8 @@ public class ShopWorkshopSceneTest
         AssertThat(_rig.Workshop.GetNodeOrNull<CollisionShape3D>("WorkshopGrid/Floor/CollisionShape3D")).IsNotNull();
         AssertThat(_rig.Workshop.GetNodeOrNull<CollisionShape3D>("WorkshopGrid/Ceiling/CollisionShape3D")).IsNotNull();
 
-        AssertBool(_rig.Entry.GlobalPosition.Y > 0f).IsTrue();
+        // The arcade lies below the street, so the entry is measured from the arcade's own floor.
+        AssertBool(_rig.Entry.GlobalPosition.Y > _rig.Workshop.GlobalPosition.Y).IsTrue();
         AssertBool(IsInsideRoom(_rig.Entry.GlobalPosition)).IsTrue();
     }
 

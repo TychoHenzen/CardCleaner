@@ -98,12 +98,13 @@ public class ShopWorkshopCabinetSceneTest
     public void PlayerCanStandAtTheEntryOnTheFloor()
     {
         var player = _rig.Shop.GetNode<CharacterBody3D>("Player");
+        var floorY = _rig.Workshop.GlobalPosition.Y;
         var probe = new ShopSceneProbe(_rig.Shop,
-            (CapsuleShape3D)player.GetNode<CollisionShape3D>("CollisionShape3D").Shape);
-        var feet = _rig.Entry.GlobalPosition with { Y = 0f };
+            (CapsuleShape3D)player.GetNode<CollisionShape3D>("CollisionShape3D").Shape) { GroundY = floorY };
+        var feet = _rig.Entry.GlobalPosition with { Y = floorY };
 
         AssertBool(probe.SupportedByFloor(feet)).IsTrue();
-        AssertBool(probe.CapsuleFits(feet with { Y = probe.CapsuleCenterHeight })).IsTrue();
+        AssertBool(probe.CapsuleFits(feet with { Y = floorY + probe.CapsuleCenterHeight })).IsTrue();
     }
 
     [TestCase]
@@ -140,7 +141,8 @@ public class ShopWorkshopCabinetSceneTest
     {
         var interaction = _rig.Shop.GetNode<InteractionSystem>("Player/Head/Camera3D/InteractionSystem");
         var target = button.GetNode<CollisionShape3D>("CollisionShape3D").GlobalPosition;
-        var from = new Vector3(target.X, EyeHeight, target.Z + StandingDistanceToButton);
+        var eyeY = _rig.Workshop.GlobalPosition.Y + EyeHeight;
+        var from = new Vector3(target.X, eyeY, target.Z + StandingDistanceToButton);
 
         var hit = _rig.Shop.GetWorld3D().DirectSpaceState.IntersectRay(new PhysicsRayQueryParameters3D
         {

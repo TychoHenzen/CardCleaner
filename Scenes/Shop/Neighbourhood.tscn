@@ -252,6 +252,142 @@ size = Vector3(1.9928, 1.495, 3.6032)
 [sub_resource type="BoxMesh" id="Box_ParkedTaxi"]
 size = Vector3(1.9928, 1.8451, 3.6032)
 
+[sub_resource type="BoxShape3D" id="Shape_Facade_Shop_01"]
+size = Vector3(5.4741, 4.4665, 5.1792)
+
+[sub_resource type="BoxShape3D" id="Shape_Facade_Shop_02"]
+size = Vector3(7.7555, 4.2949, 5.3858)
+
+[sub_resource type="BoxShape3D" id="Shape_Facade_Shop_03"]
+size = Vector3(8.3902, 4.2493, 8.8188)
+
+[sub_resource type="BoxShape3D" id="Shape_Facade_Apartments_02"]
+size = Vector3(4.3641, 9.8428, 5.0278)
+
+[sub_resource type="BoxShape3D" id="Shape_Facade_OfficeOld_Small_01"]
+size = Vector3(4.6384, 10.2195, 4.6384)
+
+[sub_resource type="BoxShape3D" id="Shape_NeighbourLeft"]
+size = Vector3(4.4101, 4.0386, 3.988)
+
+[sub_resource type="BoxShape3D" id="Shape_NeighbourRight"]
+size = Vector3(3.1566, 3.2795, 4.7342)
+
+[sub_resource type="BoxShape3D" id="Shape_StreetLight_A_Pole"]
+size = Vector3(0.26, 1.88, 0.25)
+
+[sub_resource type="BoxShape3D" id="Shape_StreetLight_A_Arm"]
+size = Vector3(0.34, 0.37, 1.06)
+
+[sub_resource type="BoxShape3D" id="Shape_StreetLight_B_Pole"]
+size = Vector3(0.22, 1.89, 0.22)
+
+[sub_resource type="BoxShape3D" id="Shape_StreetLight_B_Head"]
+size = Vector3(0.65, 0.31, 0.6)
+
+[sub_resource type="BoxShape3D" id="Shape_ParkBench"]
+size = Vector3(1.1285, 0.7104, 0.4245)
+
+[sub_resource type="BoxShape3D" id="Shape_RubbishBin"]
+size = Vector3(0.5987, 0.9427, 0.5185)
+
+[sub_resource type="BoxShape3D" id="Shape_FireHydrant"]
+size = Vector3(0.613, 1.1112, 0.592)
+
+[sub_resource type="BoxShape3D" id="Shape_Planter"]
+size = Vector3(0.5691, 0.4169, 0.2351)
+
+[sub_resource type="BoxShape3D" id="Shape_Tree_A"]
+size = Vector3(1.3745, 2.7935, 1.1904)
+
+[sub_resource type="BoxShape3D" id="Shape_Tree_B"]
+size = Vector3(1.075, 3.274, 0.9309)
+
+[sub_resource type="BoxShape3D" id="Shape_ParkedSedan"]
+size = Vector3(1.9928, 1.495, 3.6032)
+
+[sub_resource type="BoxShape3D" id="Shape_ParkedTaxi"]
+size = Vector3(1.9928, 1.8451, 3.6032)
+
+[sub_resource type="StandardMaterial3D" id="PavementMaterial"]
+albedo_color = Color(0.62, 0.6, 0.58, 1)
+
+[sub_resource type="StandardMaterial3D" id="GrassMaterial"]
+albedo_color = Color(0.33, 0.46, 0.27, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="YardWallMaterial"]
+albedo_color = Color(0.66, 0.62, 0.55, 1)
+
+[sub_resource type="StandardMaterial3D" id="YardWallCapMaterial"]
+albedo_color = Color(0.48, 0.45, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="HoardingMaterial"]
+albedo_color = Color(0.82, 0.5, 0.16, 1)
+
+[sub_resource type="StandardMaterial3D" id="HoardingCapMaterial"]
+albedo_color = Color(0.22, 0.22, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="GroundMesh"]
+material = SubResource("GrassMaterial")
+size = Vector3(1200, 1, 1200)
+
+[sub_resource type="BoxMesh" id="SidewalkWestMesh"]
+material = SubResource("PavementMaterial")
+size = Vector3(14, 0.1, 4)
+
+[sub_resource type="BoxMesh" id="SidewalkEastMesh"]
+material = SubResource("PavementMaterial")
+size = Vector3(15, 0.1, 4)
+
+[sub_resource type="BoxMesh" id="YardWallWestMesh"]
+material = SubResource("YardWallMaterial")
+size = Vector3(22, 1.4, 0.3)
+
+[sub_resource type="BoxMesh" id="YardWallWestCapMesh"]
+material = SubResource("YardWallCapMaterial")
+size = Vector3(22, 0.1, 0.44)
+
+[sub_resource type="BoxMesh" id="YardWallEastMesh"]
+material = SubResource("YardWallMaterial")
+size = Vector3(15, 1.4, 0.3)
+
+[sub_resource type="BoxMesh" id="YardWallEastCapMesh"]
+material = SubResource("YardWallCapMaterial")
+size = Vector3(15, 0.1, 0.44)
+
+[sub_resource type="BoxMesh" id="BarrierMesh"]
+material = SubResource("HoardingMaterial")
+size = Vector3(0.3, 2.4, 16.45)
+
+[sub_resource type="BoxMesh" id="BarrierCapMesh"]
+material = SubResource("HoardingCapMaterial")
+size = Vector3(0.44, 0.12, 16.55)
+
+[sub_resource type="BoxShape3D" id="Shape_SidewalkWest"]
+size = Vector3(14.1, 0.2, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_SidewalkEast"]
+size = Vector3(15.1, 0.2, 4)
+
+[sub_resource type="BoxShape3D" id="Shape_RoadDeck"]
+size = Vector3(69, 0.65, 7.6)
+
+[sub_resource type="BoxShape3D" id="Shape_FarDeck"]
+size = Vector3(69, 0.65, 4.1)
+
+[sub_resource type="BoxShape3D" id="Shape_YardWallWest"]
+size = Vector3(22, 1.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="Shape_YardWallEast"]
+size = Vector3(15, 1.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="Shape_Barrier"]
+size = Vector3(0.3, 2.4, 16.45)
+
+[sub_resource type="ConvexPolygonShape3D" id="Shape_FarRamp"]
+points = PackedVector3Array(-30, 0, 23.4, 39, 0, 23.4, -30, 0.15, 24, 39, 0.15, 24, -30, -0.5, 23.4, 39, -0.5, 23.4, -30, -0.5, 24, 39, -0.5, 24)
+
 [node name="Neighbourhood" type="Node3D"]
 
 [node name="Kerb" type="MeshInstance3D" parent="."]
@@ -936,7 +1072,7 @@ mesh = SubResource("Box_FarSidewalk_39")
 [node name="Facades" type="Node3D" parent="."]
 
 [node name="Facade_Shop_01" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 0, 31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.263, 0, 30.6084)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_01.fbx"
 ArtScale = 4
@@ -946,8 +1082,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8332, -0.0188)
 mesh = SubResource("Box_Facade_Shop_01")
 
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_01"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_01/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8332, -0.0188)
+shape = SubResource("Shape_Facade_Shop_01")
+
 [node name="Facade_Shop_02" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0, 31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.6482, 0, 30.7158)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_02.fbx"
 ArtScale = 4
@@ -957,8 +1099,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
 mesh = SubResource("Box_Facade_Shop_02")
 
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_02"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_02/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
+shape = SubResource("Shape_Facade_Shop_02")
+
 [node name="Facade_Shop_03" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5691, 0, 32.4501)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_03.fbx"
 ArtScale = 4
@@ -968,8 +1116,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0062, 0.7247, -0.0407)
 mesh = SubResource("Box_Facade_Shop_03")
 
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_03"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_03/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0062, 0.7247, -0.0407)
+shape = SubResource("Shape_Facade_Shop_03")
+
 [node name="Facade_Apartments_02" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0, 31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1982, 0, 30.5139)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Apartments_02.fbx"
 ArtScale = 4
@@ -979,8 +1133,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5214, 0)
 mesh = SubResource("Box_Facade_Apartments_02")
 
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Apartments_02"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Apartments_02/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5214, 0)
+shape = SubResource("Shape_Facade_Apartments_02")
+
 [node name="Facade_OfficeOld_Small_01" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0, 31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6969, 0, 30.3192)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_OfficeOld_Small_01.fbx"
 ArtScale = 4
@@ -989,6 +1149,114 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_OfficeOld_Small_01"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7097, 0)
 mesh = SubResource("Box_Facade_OfficeOld_Small_01")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_OfficeOld_Small_01"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_OfficeOld_Small_01/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7097, 0)
+shape = SubResource("Shape_Facade_OfficeOld_Small_01")
+
+[node name="Facade_Shop_02_2" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, 30.7158)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_02.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_Shop_02_2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
+mesh = SubResource("Box_Facade_Shop_02")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_02_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_02_2/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
+shape = SubResource("Shape_Facade_Shop_02")
+
+[node name="Facade_Shop_01_2" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.1148, 0, 30.6084)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_01.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_Shop_01_2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8332, -0.0188)
+mesh = SubResource("Box_Facade_Shop_01")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_01_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_01_2/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8332, -0.0188)
+shape = SubResource("Shape_Facade_Shop_01")
+
+[node name="Facade_Apartments_02_2" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.0339, 0, 30.5139)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Apartments_02.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_Apartments_02_2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5214, 0)
+mesh = SubResource("Box_Facade_Apartments_02")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Apartments_02_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Apartments_02_2/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5214, 0)
+shape = SubResource("Shape_Facade_Apartments_02")
+
+[node name="Facade_Shop_03_2" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.4173, 0, 32.4501)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_03.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_Shop_03_2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0062, 0.7247, -0.0407)
+mesh = SubResource("Box_Facade_Shop_03")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_03_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_03_2/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0062, 0.7247, -0.0407)
+shape = SubResource("Shape_Facade_Shop_03")
+
+[node name="Facade_OfficeOld_Small_01_2" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.9254, 0, 30.3192)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_OfficeOld_Small_01.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_OfficeOld_Small_01_2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7097, 0)
+mesh = SubResource("Box_Facade_OfficeOld_Small_01")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_OfficeOld_Small_01_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_OfficeOld_Small_01_2/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7097, 0)
+shape = SubResource("Shape_Facade_OfficeOld_Small_01")
+
+[node name="Facade_Shop_02_3" type="Node3D" parent="Facades" node_paths=PackedStringArray("Placeholder")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.1223, 0, 30.7158)
+script = ExtResource("ShopArtSlot")
+ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Bld_Shop_02.fbx"
+ArtScale = 4
+Placeholder = NodePath("Placeholder")
+
+[node name="Placeholder" type="MeshInstance3D" parent="Facades/Facade_Shop_02_3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
+mesh = SubResource("Box_Facade_Shop_02")
+
+[node name="Body" type="StaticBody3D" parent="Facades/Facade_Shop_02_3"]
+
+[node name="Shape" type="CollisionShape3D" parent="Facades/Facade_Shop_02_3/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7475, -0.0229)
+shape = SubResource("Shape_Facade_Shop_02")
 
 [node name="NeighbourLeft" type="Node3D" parent="." node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, 2)
@@ -1001,6 +1269,12 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6193, 0)
 mesh = SubResource("Box_NeighbourLeft")
 
+[node name="Body" type="StaticBody3D" parent="NeighbourLeft"]
+
+[node name="Shape" type="CollisionShape3D" parent="NeighbourLeft/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6193, 0)
+shape = SubResource("Shape_NeighbourLeft")
+
 [node name="NeighbourRight" type="Node3D" parent="." node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, 0, 2)
 script = ExtResource("ShopArtSlot")
@@ -1011,6 +1285,12 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="NeighbourRight"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2398, 0)
 mesh = SubResource("Box_NeighbourRight")
+
+[node name="Body" type="StaticBody3D" parent="NeighbourRight"]
+
+[node name="Shape" type="CollisionShape3D" parent="NeighbourRight/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2398, 0)
+shape = SubResource("Shape_NeighbourRight")
 
 [node name="Props" type="Node3D" parent="."]
 
@@ -1025,6 +1305,16 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1226, 0.4219)
 mesh = SubResource("Box_StreetLight_A")
 
+[node name="Body" type="StaticBody3D" parent="Props/StreetLight_A"]
+
+[node name="Pole" type="CollisionShape3D" parent="Props/StreetLight_A/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.94, 0)
+shape = SubResource("Shape_StreetLight_A_Pole")
+
+[node name="Arm" type="CollisionShape3D" parent="Props/StreetLight_A/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.065, 0.44)
+shape = SubResource("Shape_StreetLight_A_Arm")
+
 [node name="StreetLight_B" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 16.5)
 script = ExtResource("ShopArtSlot")
@@ -1035,6 +1325,16 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Props/StreetLight_B"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0032, 1.0979, -0.017)
 mesh = SubResource("Box_StreetLight_B")
+
+[node name="Body" type="StaticBody3D" parent="Props/StreetLight_B"]
+
+[node name="Pole" type="CollisionShape3D" parent="Props/StreetLight_B/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.945, 0)
+shape = SubResource("Shape_StreetLight_B_Pole")
+
+[node name="Head" type="CollisionShape3D" parent="Props/StreetLight_B/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.045, -0.015)
+shape = SubResource("Shape_StreetLight_B_Head")
 
 [node name="StreetLight_C" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 16.5)
@@ -1047,6 +1347,16 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1226, 0.4219)
 mesh = SubResource("Box_StreetLight_C")
 
+[node name="Body" type="StaticBody3D" parent="Props/StreetLight_C"]
+
+[node name="Pole" type="CollisionShape3D" parent="Props/StreetLight_C/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.94, 0)
+shape = SubResource("Shape_StreetLight_A_Pole")
+
+[node name="Arm" type="CollisionShape3D" parent="Props/StreetLight_C/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.065, 0.44)
+shape = SubResource("Shape_StreetLight_A_Arm")
+
 [node name="StreetLight_D" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 16.5)
 script = ExtResource("ShopArtSlot")
@@ -1057,6 +1367,16 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Props/StreetLight_D"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0032, 1.0979, -0.017)
 mesh = SubResource("Box_StreetLight_D")
+
+[node name="Body" type="StaticBody3D" parent="Props/StreetLight_D"]
+
+[node name="Pole" type="CollisionShape3D" parent="Props/StreetLight_D/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.945, 0)
+shape = SubResource("Shape_StreetLight_B_Pole")
+
+[node name="Head" type="CollisionShape3D" parent="Props/StreetLight_D/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.045, -0.015)
+shape = SubResource("Shape_StreetLight_B_Head")
 
 [node name="ParkBench" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 16.5)
@@ -1069,6 +1389,12 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3552, 0)
 mesh = SubResource("Box_ParkBench")
 
+[node name="Body" type="StaticBody3D" parent="Props/ParkBench"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/ParkBench/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3552, 0)
+shape = SubResource("Shape_ParkBench")
+
 [node name="RubbishBin_A" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 16.5)
 script = ExtResource("ShopArtSlot")
@@ -1079,6 +1405,12 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Props/RubbishBin_A"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4714, 0)
 mesh = SubResource("Box_RubbishBin_A")
+
+[node name="Body" type="StaticBody3D" parent="Props/RubbishBin_A"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/RubbishBin_A/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4714, 0)
+shape = SubResource("Shape_RubbishBin")
 
 [node name="RubbishBin_B" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 16.5)
@@ -1091,6 +1423,12 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4714, 0)
 mesh = SubResource("Box_RubbishBin_B")
 
+[node name="Body" type="StaticBody3D" parent="Props/RubbishBin_B"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/RubbishBin_B/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4714, 0)
+shape = SubResource("Shape_RubbishBin")
+
 [node name="FireHydrant" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 16.5)
 script = ExtResource("ShopArtSlot")
@@ -1102,8 +1440,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5556, 0)
 mesh = SubResource("Box_FireHydrant")
 
+[node name="Body" type="StaticBody3D" parent="Props/FireHydrant"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/FireHydrant/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5556, 0)
+shape = SubResource("Shape_FireHydrant")
+
 [node name="Planter" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.2577, 16.5)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Prop_Planter_01.fbx"
 ArtScale = 2.5
@@ -1112,6 +1456,12 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Props/Planter"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0492, 0)
 mesh = SubResource("Box_Planter")
+
+[node name="Body" type="StaticBody3D" parent="Props/Planter"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Planter/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0492, 0)
+shape = SubResource("Shape_Planter")
 
 [node name="Tree_A" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 16.65)
@@ -1124,6 +1474,12 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7555, 0)
 mesh = SubResource("Box_Tree_A")
 
+[node name="Body" type="StaticBody3D" parent="Props/Tree_A"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Tree_A/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7555, 0)
+shape = SubResource("Shape_Tree_A")
+
 [node name="Tree_B" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 16.65)
 script = ExtResource("ShopArtSlot")
@@ -1135,8 +1491,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9957, 0)
 mesh = SubResource("Box_Tree_B")
 
+[node name="Body" type="StaticBody3D" parent="Props/Tree_B"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/Tree_B/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9957, 0)
+shape = SubResource("Shape_Tree_B")
+
 [node name="ParkedSedan" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -30, 0, 20.15)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -21, 0, 17.7)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Veh_Car_Sedan_01.fbx"
 ArtScale = 2.5
@@ -1146,8 +1508,14 @@ Placeholder = NodePath("Placeholder")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7296, 0)
 mesh = SubResource("Box_ParkedSedan")
 
+[node name="Body" type="StaticBody3D" parent="Props/ParkedSedan"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/ParkedSedan/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7296, 0)
+shape = SubResource("Shape_ParkedSedan")
+
 [node name="ParkedTaxi" type="Node3D" parent="Props" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 40, 0, 20.15)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 31, 0, 17.7)
 script = ExtResource("ShopArtSlot")
 ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Veh_Car_Taxi_01.fbx"
 ArtScale = 2.5
@@ -1156,3 +1524,104 @@ Placeholder = NodePath("Placeholder")
 [node name="Placeholder" type="MeshInstance3D" parent="Props/ParkedTaxi"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9047, 0)
 mesh = SubResource("Box_ParkedTaxi")
+
+[node name="Body" type="StaticBody3D" parent="Props/ParkedTaxi"]
+
+[node name="Shape" type="CollisionShape3D" parent="Props/ParkedTaxi/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9047, 0)
+shape = SubResource("Shape_ParkedTaxi")
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.55, 8)
+mesh = SubResource("GroundMesh")
+
+[node name="Walkways" type="StaticBody3D" parent="."]
+
+[node name="SidewalkWest" type="CollisionShape3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.95, -0.1, 14)
+shape = SubResource("Shape_SidewalkWest")
+
+[node name="SidewalkWestMesh" type="MeshInstance3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, -0.05, 14)
+mesh = SubResource("SidewalkWestMesh")
+
+[node name="SidewalkEast" type="CollisionShape3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.45, -0.1, 14)
+shape = SubResource("Shape_SidewalkEast")
+
+[node name="SidewalkEastMesh" type="MeshInstance3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.5, -0.05, 14)
+mesh = SubResource("SidewalkEastMesh")
+
+[node name="RoadDeck" type="CollisionShape3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.325, 19.6)
+shape = SubResource("Shape_RoadDeck")
+
+[node name="FarRamp" type="CollisionShape3D" parent="Walkways"]
+shape = SubResource("Shape_FarRamp")
+
+[node name="FarDeck" type="CollisionShape3D" parent="Walkways"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.175, 26.05)
+shape = SubResource("Shape_FarDeck")
+
+[node name="Fences" type="Node3D" parent="."]
+
+[node name="YardWallWest" type="StaticBody3D" parent="Fences"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 0, 12)
+
+[node name="Shape" type="CollisionShape3D" parent="Fences/YardWallWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("Shape_YardWallWest")
+
+[node name="Mesh" type="MeshInstance3D" parent="Fences/YardWallWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("YardWallWestMesh")
+
+[node name="Cap" type="MeshInstance3D" parent="Fences/YardWallWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+mesh = SubResource("YardWallWestCapMesh")
+
+[node name="YardWallEast" type="StaticBody3D" parent="Fences"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.5, 0, 12)
+
+[node name="Shape" type="CollisionShape3D" parent="Fences/YardWallEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("Shape_YardWallEast")
+
+[node name="Mesh" type="MeshInstance3D" parent="Fences/YardWallEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("YardWallEastMesh")
+
+[node name="Cap" type="MeshInstance3D" parent="Fences/YardWallEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+mesh = SubResource("YardWallEastCapMesh")
+
+[node name="EndBarrierWest" type="StaticBody3D" parent="Fences"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, 20.075)
+
+[node name="Shape" type="CollisionShape3D" parent="Fences/EndBarrierWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("Shape_Barrier")
+
+[node name="Mesh" type="MeshInstance3D" parent="Fences/EndBarrierWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("BarrierMesh")
+
+[node name="Cap" type="MeshInstance3D" parent="Fences/EndBarrierWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.46, 0)
+mesh = SubResource("BarrierCapMesh")
+
+[node name="EndBarrierEast" type="StaticBody3D" parent="Fences"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39, 0, 20.075)
+
+[node name="Shape" type="CollisionShape3D" parent="Fences/EndBarrierEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("Shape_Barrier")
+
+[node name="Mesh" type="MeshInstance3D" parent="Fences/EndBarrierEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("BarrierMesh")
+
+[node name="Cap" type="MeshInstance3D" parent="Fences/EndBarrierEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.46, 0)
+mesh = SubResource("BarrierCapMesh")
