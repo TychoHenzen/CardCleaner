@@ -10,6 +10,8 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
 {
     private const float SafePositionRecordInterval = 1.0f; // Record safe position every 1 second
 
+    private readonly KinematicCollision3D _pushProbe = new();
+    private float _floorMaxAngle;
     private readonly StuckDetector _stuckDetector = new();
     private float _gravity;
     private Node3D? _head;
@@ -78,6 +80,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
         _light = new PlayerLightController(GetNode<SpotLight3D>("Head/Camera3D/SpotLight3D"));
 
         _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+        _floorMaxAngle = FloorMaxAngle;
 
         ResolveServices();
 
@@ -192,6 +195,8 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
         // Gravity
         vel.Y -= _gravity * (float)delta;
 
+        var shoving = PlayerPush.Shove(this, ref vel, (float)delta, _pushProbe);
+        FloorMaxAngle = shoving ? PlayerPush.WallStepFloorAngle : _floorMaxAngle;
         Velocity = vel;
         MoveAndSlide();
 
