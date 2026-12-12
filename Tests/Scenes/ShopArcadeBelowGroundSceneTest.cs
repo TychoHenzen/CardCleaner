@@ -40,37 +40,14 @@ public class ShopArcadeBelowGroundSceneTest
     [TestCase]
     public void TheArcadeLiesWhollyBelowTheGroundThatCoversIt()
     {
-        var (bottom, top) = VerticalExtent();
+        var extent = Extent();
 
-        AssertThat(top < StreetGroundY)
-            .OverrideFailureMessage($"the arcade reaches up to y {top:F2}, above the ground at {StreetGroundY}")
+        AssertThat(extent.Top < StreetGroundY)
+            .OverrideFailureMessage($"the arcade reaches up to y {extent.Top:F2}, above the ground at {StreetGroundY}")
             .IsTrue();
-        AssertThat(bottom < top).OverrideFailureMessage("the arcade has no height").IsTrue();
-
-        var ground = SceneNodes.Require(_shop, "Neighbourhood/Ground");
-        var mesh = (MeshInstance3D)ground;
-        var box = mesh.GlobalTransform * mesh.GetAabb();
-        var footprint = new Rect2(
-            _workshop.GlobalPosition.X - 20f, _workshop.GlobalPosition.Z - 20f, 40f, 40f);
-
-        AssertThat(box.Position.X <= footprint.Position.X && box.End.X >= footprint.End.X
-                   && box.Position.Z <= footprint.Position.Y && box.End.Z >= footprint.End.Y)
-            .OverrideFailureMessage($"the ground {box} does not reach over the arcade at {footprint}")
-            .IsTrue();
-        AssertThat(box.End.Y <= StreetGroundY && box.End.Y > top)
-            .OverrideFailureMessage($"the ground's top {box.End.Y:F2} is not between the arcade and the street")
-            .IsTrue();
-
-        var entry = SceneNodes.Require(_workshop, "WorkshopEntry").GlobalPosition;
-        var cabinet = SceneNodes.Require(_workshop, "Cabinet").GlobalPosition;
-
-        AssertThat(WorldLimits.HasFallen(bottom)).OverrideFailureMessage($"the arcade floor at y {bottom:F2}")
-            .IsFalse();
-        AssertThat(WorldLimits.HasFallen(entry.Y)).OverrideFailureMessage($"the arcade's entry at y {entry.Y:F2}")
-            .IsFalse();
-        AssertThat(WorldLimits.HasFallen(cabinet.Y)).IsFalse();
-        // Deep enough to hide, not so deep that the game gives up on it.
-        AssertThat(bottom > WorldLimits.FallLimitY + 10f).IsTrue();
+        AssertThat(extent.Bottom < extent.Top).OverrideFailureMessage("the arcade has no height").IsTrue();
+        AssertGroundCoversTheArcade(extent);
+        AssertTheArcadeIsNotOutOfTheWorld(extent.Bottom);
     }
 
     [TestCase]
@@ -95,37 +72,66 @@ public class ShopArcadeBelowGroundSceneTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    // The lowest and highest point of everything the arcade is made of: its meshes, its wall cells and its shapes.
-    private (float Bottom, float Top) VerticalExtent()
+    // Neither the floor, the entry nor the cabinet is where the game counts a body as fallen out of the world, and the
+    // floor is well above that depth.
+    private void AssertTheArcadeIsNotOutOfTheWorld(float bottom)
     {
-        var ys = new List<float>();
-        foreach (var node in SceneNodes.Descendants(_workshop))
-        {
-            switch (node)
-            {
-                case GeometryInstance3D geometry when geometry.IsVisibleInTree():
-                    var box = geometry.GlobalTransform * geometry.GetAabb();
-                    ys.Add(box.Position.Y);
-                    ys.Add(box.End.Y);
-                    break;
-                case CollisionShape3D { Shape: BoxShape3D boxShape } shape:
-                    var half = boxShape.Size.Y / 2f;
-                    ys.Add(shape.GlobalPosition.Y - half);
-                    ys.Add(shape.GlobalPosition.Y + half);
-                    break;
-                case GridMap grid:
-                    foreach (var cell in grid.GetUsedCells())
-                    {
-                        var centre = grid.ToGlobal(grid.MapToLocal(cell)).Y;
-                        ys.Add(centre - grid.CellSize.Y / 2f);
-                        ys.Add(centre + grid.CellSize.Y / 2f);
-                    }
+        var entry = SceneNodes.Require(_workshop, "WorkshopEntry").GlobalPosition;
+        var cabinet = SceneNodes.Require(_workshop, "Cabinet").GlobalPosition;
 
-                    break;
-            }
-        }
-
-        AssertThat(ys.Count).OverrideFailureMessage("the arcade has no geometry to measure").IsGreater(0);
-        return (ys.Min(), ys.Max());
+        AssertThat(WorldLimits.HasFallen(bottom)).OverrideFailureMessage($"the arcade floor at y {bottom:F2}")
+            .IsFalse();
+        AssertThat(WorldLimits.HasFallen(entry.Y)).OverrideFailureMessage($"the arcade's entry at y {entry.Y:F2}")
+            .IsFalse();
+        AssertThat(WorldLimits.HasFallen(cabinet.Y)).IsFalse();
+        AssertThat(bottom > WorldLimits.FallLimitY + 10f).IsTrue();
     }
+
+    // The grass is over the whole arcade, below the street's surfaces and above the arcade's ceiling.
+    private void AssertGroundCoversTheArcade(VerticalExtent extent)
+    {
+        var mesh = (MeshInstance3D)SceneNodes.Require(_shop, "Neighbourhood/Ground");
+        var box = mesh.GlobalTransform * mesh.GetAabb();
+        var footprint = new Rect2(_workshop.GlobalPosition.X - 20f, _workshop.GlobalPosition.Z - 20f, 40f, 40f);
+
+        AssertThat(box.Position.X <= footprint.Position.X && box.End.X >= footprint.End.X
+                   && box.Position.Z <= footprint.Position.Y && box.End.Z >= footprint.End.Y)
+            .OverrideFailureMessage($"the ground {box} does not reach over the arcade at {footprint}")
+            .IsTrue();
+        AssertThat(box.End.Y <= StreetGroundY && box.End.Y > extent.Top)
+            .OverrideFailureMessage($"the ground's top {box.End.Y:F2} is not between the arcade and the street")
+            .IsTrue();
+    }
+
+    // The lowest and highest point of everything the arcade is made of: its meshes, its wall cells and its shapes.
+    private VerticalExtent Extent()
+    {
+        var heights = SceneNodes.Descendants(_workshop).SelectMany(HeightsOf).ToList();
+
+        AssertThat(heights.Count).OverrideFailureMessage("the arcade has no geometry to measure").IsGreater(0);
+        return new VerticalExtent(heights.Min(), heights.Max());
+    }
+
+    private static IEnumerable<float> HeightsOf(Node node)
+    {
+        switch (node)
+        {
+            case GeometryInstance3D geometry when geometry.IsVisibleInTree():
+                var box = geometry.GlobalTransform * geometry.GetAabb();
+                return [box.Position.Y, box.End.Y];
+            case CollisionShape3D { Shape: BoxShape3D boxShape } shape:
+                var half = boxShape.Size.Y / 2f;
+                return [shape.GlobalPosition.Y - half, shape.GlobalPosition.Y + half];
+            case GridMap grid:
+                return grid.GetUsedCells().SelectMany(cell =>
+                {
+                    var centre = grid.ToGlobal(grid.MapToLocal(cell)).Y;
+                    return new[] { centre - grid.CellSize.Y / 2f, centre + grid.CellSize.Y / 2f };
+                });
+            default:
+                return [];
+        }
+    }
+
+    private readonly record struct VerticalExtent(float Bottom, float Top);
 }

@@ -104,11 +104,7 @@ public class StreetWalkSceneTest
         var toTheShops = await WalkTo(new Vector2(20.5f, 31f));
 
         AssertThat(toTheShops.Arrived).OverrideFailureMessage("the player walked into the building").IsFalse();
-        var building = SceneNodes.Require(_shop, "Neighbourhood/Facades");
-        var front = building.GetChildren().OfType<ShopArtSlot>()
-            .Where(slot => ShownBox(slot) is var box && box.Position.X < 20.5f && box.End.X > 20.5f)
-            .Select(slot => ShownBox(slot).Position.Z)
-            .Single();
+        var front = BuildingFrontAt(20.5f);
         AssertThat(Mathf.Abs(front - (_player.GlobalPosition.Z + _radius)) <= StopTolerance)
             .OverrideFailureMessage(
                 $"the player stopped at z {_player.GlobalPosition.Z:F2}, building front at {front:F2}")
@@ -161,6 +157,13 @@ public class StreetWalkSceneTest
     }
 
     private readonly record struct Edge(string Name, Vector2 From, Vector2 To);
+
+    // The z of the front of the one building whose width spans x.
+    private float BuildingFrontAt(float x) =>
+        SceneNodes.Require(_shop, "Neighbourhood/Facades").GetChildren().OfType<ShopArtSlot>()
+            .Select(ShownBox)
+            .Single(box => box.Position.X < x && box.End.X > x)
+            .Position.Z;
 
     private async Task PlaceAt(Vector2 spot)
     {

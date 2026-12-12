@@ -50,24 +50,7 @@ public class NeighbourhoodScenerySceneTest
         AssertSolid(SceneNodes.Require(_neighbourhood, "NeighbourRight"));
 
         foreach (var slot in SolidSlots())
-        {
-            var shown = Shown(slot);
-            var solid = SolidBox(slot);
-
-            // The box around what the object shows and the box of its shapes agree to within a hand.
-            const float Tolerance = 0.25f;
-            foreach (var (label, shownEdge, solidEdge) in new[]
-                     {
-                         ("min x", shown.Position.X, solid.Position.X), ("max x", shown.End.X, solid.End.X),
-                         ("min z", shown.Position.Z, solid.Position.Z), ("max z", shown.End.Z, solid.End.Z),
-                     })
-            {
-                AssertThat(Mathf.Abs(shownEdge - solidEdge) <= Tolerance)
-                    .OverrideFailureMessage(
-                        $"{slot.GetPath()} shows {label} {shownEdge:F2} but is solid to {solidEdge:F2}")
-                    .IsTrue();
-            }
-        }
+            AssertShapeMatchesWhatIsShown(slot);
     }
 
     [TestCase]
@@ -125,6 +108,24 @@ public class NeighbourhoodScenerySceneTest
             .OfType<ShopArtSlot>()
             .Where(slot => slot.GetNodeOrNull<StaticBody3D>("Body") != null)
             .ToList();
+
+    // The box around what the object shows and the box of its shapes agree to within a hand.
+    private static void AssertShapeMatchesWhatIsShown(ShopArtSlot slot)
+    {
+        const float Tolerance = 0.25f;
+        var shown = Shown(slot);
+        var solid = SolidBox(slot);
+        foreach (var (label, shownEdge, solidEdge) in new[]
+                 {
+                     ("min x", shown.Position.X, solid.Position.X), ("max x", shown.End.X, solid.End.X),
+                     ("min z", shown.Position.Z, solid.Position.Z), ("max z", shown.End.Z, solid.End.Z),
+                 })
+        {
+            AssertThat(Mathf.Abs(shownEdge - solidEdge) <= Tolerance)
+                .OverrideFailureMessage($"{slot.GetPath()} shows {label} {shownEdge:F2} but is solid to {solidEdge:F2}")
+                .IsTrue();
+        }
+    }
 
     private static void AssertSolid(Node3D slot)
     {
