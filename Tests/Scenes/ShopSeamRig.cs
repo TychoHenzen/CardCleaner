@@ -27,6 +27,10 @@ public sealed class ShopSeamRig
     public static readonly Vector3 NearTheSeam = new(12f, 0.95f, -5.5f);
     public static readonly Vector3 InTheDoorway = new(12.2f, 0.95f, -8.05f);
 
+    // A spot in the backoffice 1.5 m in front of the seam, and a workshop-local spot 1.5 m in front of the way back.
+    public static readonly Vector3 InFrontOfTheSeam = new(12f, 0.95f, -6.4f);
+    public static readonly Vector3 InFrontOfTheReturn = new(-3.8f, 0.95f, 4.3f);
+
     private ShopSeamRig(Node3D shop)
     {
         Shop = shop;
@@ -40,6 +44,8 @@ public sealed class ShopSeamRig
     public PlayerController Player { get; }
     public WallSeam Seam { get; }
     public Node3D WorkshopEntry { get; }
+    public Node3D Workshop => Shop.GetNode<Node3D>("World/Workshop");
+    public WallSeam ReturnSeam => Workshop.GetNode<WallSeam>("ReturnSeam");
     public IHand Hand { get; }
 
     public static async Task<ShopSeamRig> Create()
@@ -83,4 +89,38 @@ public sealed class ShopSeamRig
     }
 
     public static Task Settle() => BoundedWait.SyncPhysicsFrames(SettleFrames);
+
+    public async Task OpenTheSeam(Vector3 spot)
+    {
+        await MovePlayer(ShopSeamRig.BackofficeMiddle);
+        await Hold(ShopSeamRig.Special());
+        Player.RotationDegrees = Vector3.Zero;
+        await MovePlayer(spot);
+        await BoundedWait.ProcessFrames(2);
+    }
+
+    public async Task FaceTheReturn(Vector3 workshopSpot)
+    {
+        Player.RotationDegrees = new Vector3(0f, 180f, 0f);
+        await MovePlayer(Workshop.ToGlobal(workshopSpot));
+        await BoundedWait.ProcessFrames(2);
+    }
+
+    public Vector3? Hit(Vector3 from, Vector3 to)
+    {
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        query.Exclude = [Player.GetRid()];
+        var hit = Shop.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0 ? null : hit["position"].AsVector3();
+    }
+
+    public static DoorwayView View(WallSeam doorway) => doorway.GetNode<DoorwayView>(WallSeam.ViewNode);
+
+    public static async Task WaitForTheDoorToOpen(WallSeam doorway)
+    {
+        using (FastClock.Start())
+        {
+            await BoundedWait.Expect(() => Mathf.IsEqualApprox(doorway.Door!.Scale.X, 1f), "the doorway to open");
+        }
+    }
 }

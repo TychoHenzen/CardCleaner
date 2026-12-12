@@ -64,7 +64,8 @@ public class WorkshopGridSceneContractTest
         AssertBool(used.All(c => c.Y == WorkshopHallLayout.WallLayer)).IsTrue();
         AssertBool(CellsOf(WorkshopHallLayout.WallItem).SetEquals(WorkshopHallLayout.Default.Walls)).IsTrue();
         AssertBool(CellsOf(WorkshopHallLayout.LintelItem).SetEquals(WorkshopHallLayout.Default.Lintels)).IsTrue();
-        AssertThat(used.Count).IsEqual(WorkshopHallLayout.Default.Walls.Count + WorkshopHallLayout.Default.Lintels.Count);
+        var layout = WorkshopHallLayout.Default;
+        AssertThat(used.Count).IsEqual(layout.Walls.Count + layout.Lintels.Count);
     }
 
     [TestCase]
@@ -187,7 +188,8 @@ public class WorkshopGridSceneContractTest
 
     // Height above the floor of an item's mesh in a cell on the floor layer; the cell's centre is half a cell up.
     private float Bottom(MeshLibrary library, int item) =>
-        ExpectedCellSize / 2f + library.GetItemMeshTransform(item).Origin.Y + library.GetItemMesh(item).GetAabb().Position.Y;
+        ExpectedCellSize / 2f + library.GetItemMeshTransform(item).Origin.Y
+        + library.GetItemMesh(item).GetAabb().Position.Y;
 
     private float Top(MeshLibrary library, int item) =>
         ExpectedCellSize / 2f + library.GetItemMeshTransform(item).Origin.Y + library.GetItemMesh(item).GetAabb().End.Y;
