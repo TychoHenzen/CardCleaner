@@ -37,9 +37,9 @@ public sealed class ShopSeamRig
     public static readonly Vector3 InFrontOfTheSeam = new(12f, 0.95f, -6.4f);
     public static readonly Vector3 InFrontOfTheReturn = new(-3.8f, 0.95f, 4.3f);
 
-    // Workshop-local spots: in front of the way back's doorway, and inside its crossing depth.
+    // Workshop-local spots: in front of the way back's doorway, and just past its plane at z 5.8.
     private static readonly Vector3 NearTheReturn = new(-3.8f, 0.95f, 3.0f);
-    private static readonly Vector3 InTheReturnDoorway = new(-3.6f, 0.95f, 5.4f);
+    private static readonly Vector3 InTheReturnDoorway = new(-3.6f, 0.95f, 5.85f);
 
     private ShopSeamRig(Node3D shop)
     {
