@@ -26,6 +26,14 @@ public partial class DoorwayView : Node
     [Export]
     public MeshInstance3D? Surface { get; set; }
 
+    /// <summary>
+    ///     A shallow box just inside the opening, with its faces turned inwards, that shows the same picture. Where
+    ///     the viewer's near plane has passed through <see cref="Surface" />, it is what still fills the opening, so
+    ///     the picture never flickers to the wall behind the surface as the viewer reaches the doorway's plane.
+    /// </summary>
+    [Export]
+    public MeshInstance3D? Recess { get; set; }
+
     /// <summary>True while the camera renders, which is only while the viewer can see the opening.</summary>
     public bool Rendering => _viewport?.RenderTargetUpdateMode == SubViewport.UpdateMode.Always;
 
@@ -59,6 +67,8 @@ public partial class DoorwayView : Node
         var material = (ShaderMaterial)shared.Duplicate();
         material.SetShaderParameter(TextureParameter, _viewport.GetTexture());
         Surface.MaterialOverride = material;
+        if (Recess != null)
+            Recess.MaterialOverride = material;
     }
 
     /// <summary>

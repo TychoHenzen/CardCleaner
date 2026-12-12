@@ -18,9 +18,9 @@ public class ShopReturnSceneTest
 {
     private const int SettleFrames = 10;
 
-    // Workshop-local spots: in front of the return doorway, and inside its crossing depth.
+    // Workshop-local spots: in front of the return doorway, and just past its plane at z 5.8.
     private static readonly Vector3 NearTheReturn = new(-3.8f, 0.95f, 3.0f);
-    private static readonly Vector3 InTheReturnDoorway = new(-3.6f, 0.95f, 5.4f);
+    private static readonly Vector3 InTheReturnDoorway = new(-3.6f, 0.95f, 5.85f);
 
     private ShopSeamRig _rig = null!;
     private WallSeam _return = null!;
@@ -61,6 +61,21 @@ public class ShopReturnSceneTest
         // Facing south (yaw 180) means walking on along +Z, away from the seam on the backoffice's north wall.
         AssertBool(Mathf.IsEqualApprox(Mathf.Abs(_rig.Player.GlobalRotationDegrees.Y), 180f)).IsTrue();
         AssertBool(_rig.Player.GlobalPosition.Z > _rig.Seam.GlobalPosition.Z + 1f).IsTrue();
+    }
+
+    [TestCase]
+    public async Task WalkingThroughTheGapFromTheStoreroomSideDoesNotSendThePlayerToTheShop()
+    {
+        _rig.Player.CollisionMask = 0;
+        _rig.Player.RotationDegrees = Vector3.Zero;
+
+        // The way back is a real gap in the wall: a player who comes from the storeroom behind it walks through it
+        // into the cabinet room, and only a player who comes from the room side is moved to the shop.
+        foreach (var z in new[] { 7.0f, 6.0f, 5.2f, 3.0f })
+        {
+            await _rig.MovePlayer(_workshop.GlobalPosition + new Vector3(-3.8f, 0.95f, z));
+            AssertThat(_return.CrossingCount).IsEqual(0);
+        }
     }
 
     [TestCase]

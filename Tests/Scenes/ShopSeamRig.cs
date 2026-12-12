@@ -25,7 +25,7 @@ public sealed class ShopSeamRig
 
     public static readonly Vector3 BackofficeMiddle = new(12f, 0.95f, -3f);
     public static readonly Vector3 NearTheSeam = new(12f, 0.95f, -5.5f);
-    public static readonly Vector3 InTheDoorway = new(12.2f, 0.95f, -7.4f);
+    public static readonly Vector3 InTheDoorway = new(12.2f, 0.95f, -8.05f);
 
     private ShopSeamRig(Node3D shop)
     {

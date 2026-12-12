@@ -30,17 +30,17 @@ public static class PortalTransform
     }
 
     /// <summary>
-    ///     True once the player has stepped into the doorway: inside its half width, no further from the
-    ///     wall than <paramref name="depth" /> and not behind it, and between <paramref name="bottom" /> and
-    ///     <paramref name="top" /> (local Y of the opening). The doorway faces its local +Z.
+    ///     True once the viewer's eye (<paramref name="eye" />, a camera's position, not the body's centre) has
+    ///     reached the doorway's plane inside its <paramref name="opening" />, which faces local +Z. In that plane the
+    ///     wall around the opening is seen edge-on, so none of it is on screen when the viewer is moved to the far
+    ///     side, whatever the viewer's offset, turn or screen shape.
     /// </summary>
-    public static bool HasCrossed(
-        Transform3D doorway, Vector3 playerPosition, float halfWidth, float depth, float bottom, float top)
+    public static bool HasCrossed(Transform3D doorway, Vector3 eye, DoorwayOpening opening)
     {
-        var local = doorway.AffineInverse() * playerPosition;
-        return CoreMath.Abs(local.X) <= halfWidth
-               && local.Z <= depth && local.Z >= -depth
-               && local.Y >= bottom && local.Y <= top;
+        var local = doorway.AffineInverse() * eye;
+        return local.Z <= 0f
+               && CoreMath.Abs(local.X) <= opening.HalfWidth
+               && local.Y >= opening.Bottom && local.Y <= opening.Top;
     }
 
     /// <summary>
