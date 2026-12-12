@@ -19,15 +19,17 @@ public partial class WorkshopGrid : GridMap
     /// <summary>Cell conversion for this grid's current cell size.</summary>
     public GridCoordinates Coordinates => new(CellSize);
 
-    /// <summary>Replaces every cell with the walls of the default layout.</summary>
+    /// <summary>Replaces every cell with the walls and lintels of the default layout.</summary>
     public void Bake() => Build(WorkshopHallLayout.Default);
 
-    /// <summary>Replaces every cell with the walls of <paramref name="layout" />.</summary>
+    /// <summary>Replaces every cell with the walls and lintels of <paramref name="layout" />.</summary>
     public void Build(WorkshopHallLayout layout)
     {
         Clear();
         foreach (var cell in layout.Walls)
             SetCellItem(new Vector3I(cell.X, WorkshopHallLayout.WallLayer, cell.Y), WorkshopHallLayout.WallItem);
+        foreach (var cell in layout.Lintels)
+            SetCellItem(new Vector3I(cell.X, WorkshopHallLayout.WallLayer, cell.Y), WorkshopHallLayout.LintelItem);
     }
 
     /// <summary>The cell that contains the world position <paramref name="world" />.</summary>
