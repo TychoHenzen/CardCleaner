@@ -22,6 +22,7 @@ namespace CardCleaner.Tests.Scenes;
 public sealed class ShopSeamRig
 {
     public const int SettleFrames = 4;
+    private const float Tolerance = 0.05f;
 
     public static readonly Vector3 BackofficeMiddle = new(12f, 0.95f, -3f);
     public static readonly Vector3 NearTheSeam = new(12f, 0.95f, -5.5f);
@@ -44,6 +45,7 @@ public sealed class ShopSeamRig
     public PlayerController Player { get; }
     public WallSeam Seam { get; }
     public Node3D WorkshopEntry { get; }
+    public Camera3D Eye => Player.GetNode<Camera3D>("Head/Camera3D");
     public Node3D Workshop => Shop.GetNode<Node3D>("World/Workshop");
     public WallSeam ReturnSeam => Workshop.GetNode<WallSeam>("ReturnSeam");
     public IHand Hand { get; }
@@ -89,6 +91,27 @@ public sealed class ShopSeamRig
     }
 
     public static Task Settle() => BoundedWait.SyncPhysicsFrames(SettleFrames);
+
+    // Where the player's eye will be, and which way it will look, once moved through the doorway.
+    public Transform3D EyeAcross(WallSeam doorway)
+    {
+        var entry = doorway.GlobalTransform;
+        var exit = doorway.Exit!.GlobalTransform;
+        var eye = Eye.GlobalTransform;
+        var turn = exit.Basis * entry.Basis.Inverse();
+        return new Transform3D(turn * eye.Basis, exit.Origin + turn * (eye.Origin - entry.Origin));
+    }
+
+    public static void AssertNear(Vector3 actual, Vector3 expected)
+    {
+        AssertBool(actual.DistanceTo(expected) < Tolerance).IsTrue();
+    }
+
+    public static void AssertNear(Transform3D actual, Transform3D expected)
+    {
+        AssertNear(actual.Origin, expected.Origin);
+        AssertBool((-actual.Basis.Z).DistanceTo(-expected.Basis.Z) < Tolerance).IsTrue();
+    }
 
     public async Task OpenTheSeam(Vector3 spot)
     {

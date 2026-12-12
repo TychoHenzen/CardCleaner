@@ -94,16 +94,20 @@ public class ShopPortalOpeningSceneTest
             var inGap = _rig.Workshop.ToGlobal(new Vector3(x, 0.95f, 6f));
             AssertBool(Overlaps(inGap)).IsFalse();
             AssertBool(_rig.Hit(inGap + Vector3.Down * 0.3f, inGap + Vector3.Down * 1.5f).HasValue).IsTrue();
-            AssertBool(_rig.Hit(_rig.Workshop.ToGlobal(new Vector3(x, 1f, 5.4f)), _rig.Workshop.ToGlobal(new Vector3(x, 1f, 6.6f)))
-                .HasValue).IsFalse();
+            AssertBool(WorkshopWallStandsAt(x, 1f)).IsFalse();
         }
 
         // Wall stands each side of the gap and a lintel spans it above the opening's top.
         foreach (var x in new[] { -5.2f, -2.4f })
-            AssertBool(_rig.Hit(_rig.Workshop.ToGlobal(new Vector3(x, 1f, 5.4f)), _rig.Workshop.ToGlobal(new Vector3(x, 1f, 6.6f)))
-                .HasValue).IsTrue();
-        AssertBool(_rig.Hit(_rig.Workshop.ToGlobal(new Vector3(-3.8f, 3.3f, 5.4f)),
-            _rig.Workshop.ToGlobal(new Vector3(-3.8f, 3.3f, 6.6f))).HasValue).IsTrue();
+            AssertBool(WorkshopWallStandsAt(x, 1f)).IsTrue();
+        AssertBool(WorkshopWallStandsAt(-3.8f, 3.3f)).IsTrue();
+    }
+
+    // Whether a ray through the way back's wall, at this workshop-local x and height, meets anything.
+    private bool WorkshopWallStandsAt(float x, float y)
+    {
+        var from = _rig.Workshop.ToGlobal(new Vector3(x, y, 5.4f));
+        return _rig.Hit(from, _rig.Workshop.ToGlobal(new Vector3(x, y, 6.6f))).HasValue;
     }
 
     [TestCase]
@@ -158,7 +162,8 @@ public class ShopPortalOpeningSceneTest
     {
         AssertThat(doorway.FindChildren("*", owned: false).OfType<ShopArtSlot>().Count()).IsEqual(0);
         AssertBool(doorway.Glow!.Visible).IsFalse();
-        var edges = meshes.Where(mesh => mesh != ShopSeamRig.View(doorway).Surface && mesh != ShopSeamRig.View(doorway).Recess).ToArray();
+        var view = ShopSeamRig.View(doorway);
+        var edges = meshes.Where(mesh => mesh != view.Surface && mesh != view.Recess).ToArray();
         AssertThat(edges.Length).IsGreaterEqual(3);
         foreach (var edge in edges)
         {
@@ -184,7 +189,8 @@ public class ShopPortalOpeningSceneTest
     {
         var surfaceDepth = doorway.ToLocal(ShopSeamRig.View(doorway).Surface!.GlobalPosition).Z;
         var beside = doorway.Opening.HalfWidth + 0.3f;
-        var wall = _rig.Hit(doorway.ToGlobal(new Vector3(beside, 0f, 1f)), doorway.ToGlobal(new Vector3(beside, 0f, -0.5f)));
+        var from = doorway.ToGlobal(new Vector3(beside, 0f, 1f));
+        var wall = _rig.Hit(from, doorway.ToGlobal(new Vector3(beside, 0f, -0.5f)));
         AssertBool(wall.HasValue).IsTrue();
         AssertBool(Mathf.Abs(doorway.ToLocal(wall!.Value).Z - surfaceDepth) < 0.16f).IsTrue();
     }
