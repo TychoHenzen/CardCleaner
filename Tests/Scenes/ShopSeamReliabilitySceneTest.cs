@@ -56,13 +56,20 @@ public class ShopSeamReliabilitySceneTest
     }
 
     [TestCase]
-    public async Task PlayerPressedAgainstTheWallStillCountsAsCrossing()
+    public async Task PlayerWalkingIntoTheOpenGapReachesThePlaneAndCrosses()
     {
         await _rig.MovePlayer(ShopSeamRig.BackofficeMiddle);
         await _rig.Hold(ShopSeamRig.Special());
-        // The wall face is at z=-7.85 and the player capsule radius is 0.5, so this is as close as it gets.
-        await _rig.MovePlayer(new Vector3(12f, 0.95f, -7.34f));
+        await _rig.MovePlayer(ShopSeamRig.NearTheSeam);
+        AssertThat(_rig.Seam.Phase).IsEqual(SeamPhase.Open);
 
+        // The wall's collision is open at the doorway, so the capsule is carried right up to the plane, which is
+        // 2.4 m further on, and the doorway moves the player at that moment.
+        var plane = _rig.Seam.GlobalPosition.Z;
+        var walked = _rig.Player.MoveAndCollide(new Vector3(0f, 0f, plane - _rig.Player.GlobalPosition.Z - 0.05f));
+        await ShopSeamRig.Settle();
+
+        AssertBool(walked == null).IsTrue();
         AssertThat(_rig.Seam.CrossingCount).IsEqual(1);
     }
 

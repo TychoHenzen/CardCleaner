@@ -18,12 +18,18 @@ public readonly record struct CardFan(Vector3 Center, float Radius, float Spread
     ///     <see cref="Center" /> by its <see cref="HandFan" /> angle, so its top leans out; each next card lies
     ///     <see cref="DepthStep" /> nearer the camera, on top of the one before.
     /// </summary>
-    public Transform3D Pose(int index, int count)
+    public Transform3D Pose(int index, int count) => Pose(index, count, index * DepthStep);
+
+    /// <summary>
+    ///     The pose of the card at <paramref name="index" /> of <paramref name="count" />, turned as
+    ///     <see cref="Pose(int, int)" /> turns it, but <paramref name="depth" /> nearer the camera than
+    ///     <see cref="Center" /> instead of a <see cref="DepthStep" /> for each card before it.
+    /// </summary>
+    public Transform3D Pose(int index, int count, float depth)
     {
         var angle = Mathf.DegToRad(HandFan.AngleDegrees(index, count, SpreadDegrees, FillCount));
         var pivot = Center + Vector3.Down * Radius;
-        var position = pivot + new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f) * Radius
-                       + Vector3.Back * (index * DepthStep);
+        var position = pivot + new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f) * Radius + Vector3.Back * depth;
 
         // Standing the card up (90 degrees about X) shows its face to the camera with its top up; the roll about the
         // view axis then leans a card right of the middle clockwise.
