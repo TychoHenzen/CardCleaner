@@ -188,12 +188,6 @@ size = Vector3(8, 0.2, 8)
 [sub_resource type="BoxShape3D" id="Shape_2"]
 size = Vector3(40, 0.2, 4)
 
-[sub_resource type="BoxShape3D" id="Shape_3"]
-size = Vector3(40, 3, 0.3)
-
-[sub_resource type="BoxShape3D" id="Shape_4"]
-size = Vector3(0.3, 3, 4)
-
 [sub_resource type="BoxShape3D" id="Shape_5"]
 size = Vector3(4, 3.75, 0.3)
 
@@ -208,9 +202,6 @@ size = Vector3(1.5, 0.55, 0.3)
 
 [sub_resource type="BoxShape3D" id="ArmFloorShape"]
 size = Vector3(8, 0.2, 20)
-
-[sub_resource type="BoxShape3D" id="StreetNearShape"]
-size = Vector3(8, 3, 0.3)
 
 [sub_resource type="NavigationMesh" id="ShopNavigationMesh"]
 geometry_parsed_geometry_type = 1
@@ -901,24 +892,6 @@ shape = SubResource("Shape_2")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 mesh = SubResource("StreetBoxMesh")
 material_override = SubResource("PavementMaterial")
-
-[node name="Bounds" type="StaticBody3D" parent="World/Street"]
-
-[node name="Collision_Far" type="CollisionShape3D" parent="World/Street/Bounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, 16)
-shape = SubResource("Shape_3")
-
-[node name="Collision_Left" type="CollisionShape3D" parent="World/Street/Bounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.5, 14)
-shape = SubResource("Shape_4")
-
-[node name="Collision_Right" type="CollisionShape3D" parent="World/Street/Bounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 14)
-shape = SubResource("Shape_4")
-
-[node name="Collision_NearLeft" type="CollisionShape3D" parent="World/Street/Bounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.5, 12)
-shape = SubResource("StreetNearShape")
 
 [node name="Walls" type="Node3D" parent="World" groups=["shop_navigation"]]
 

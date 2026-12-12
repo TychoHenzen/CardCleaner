@@ -85,6 +85,35 @@ public class NeighbourhoodSceneTest
             .IsTrue();
     }
 
+    // The row of buildings across the road has no gap a player could slip through: it runs from one end barrier to
+    // the other with every building touching the next.
+    [TestCase]
+    public void FacadesStandInOneUnbrokenRowBetweenTheEndBarriers()
+    {
+        var west = SceneNodes.Require(_neighbourhood, "Fences/EndBarrierWest").GlobalPosition.X;
+        var east = SceneNodes.Require(_neighbourhood, "Fences/EndBarrierEast").GlobalPosition.X;
+        var spans = SceneNodes.Require(_neighbourhood, "Facades").GetChildren().Cast<Node3D>()
+            .Select(facade => facade.GetNode<CollisionShape3D>("Body/Shape"))
+            .Select(shape => (Left: shape.GlobalPosition.X - ((BoxShape3D)shape.Shape).Size.X / 2f,
+                Right: shape.GlobalPosition.X + ((BoxShape3D)shape.Shape).Size.X / 2f))
+            .OrderBy(span => span.Left)
+            .ToList();
+
+        const float Seam = 0.02f;
+        AssertThat(spans[0].Left <= west + Seam)
+            .OverrideFailureMessage($"the first building starts at x {spans[0].Left}, the west barrier is at {west}")
+            .IsTrue();
+        AssertThat(spans[^1].Right >= east - Seam)
+            .OverrideFailureMessage($"the last building ends at x {spans[^1].Right}, the east barrier is at {east}")
+            .IsTrue();
+        for (var i = 1; i < spans.Count; i++)
+        {
+            AssertThat(spans[i].Left - spans[i - 1].Right <= Seam)
+                .OverrideFailureMessage($"a gap of {spans[i].Left - spans[i - 1].Right} m opens before building {i}")
+                .IsTrue();
+        }
+    }
+
     // Every child of the group sits strictly beyond minZ; returns the nearest and farthest child z.
     private ZSpan AssertAllBeyond(string group, float minZ)
     {
