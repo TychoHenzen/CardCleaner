@@ -330,7 +330,7 @@ albedo_color = Color(0.22, 0.22, 0.25, 1)
 
 [sub_resource type="BoxMesh" id="GroundMesh"]
 material = SubResource("GrassMaterial")
-size = Vector3(360, 1, 260)
+size = Vector3(1200, 1, 1200)
 
 [sub_resource type="BoxMesh" id="SidewalkWestMesh"]
 material = SubResource("PavementMaterial")

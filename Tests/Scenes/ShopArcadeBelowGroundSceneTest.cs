@@ -84,6 +84,7 @@ public class ShopArcadeBelowGroundSceneTest
         AssertThat(WorldLimits.HasFallen(entry.Y)).OverrideFailureMessage($"the arcade's entry at y {entry.Y:F2}")
             .IsFalse();
         AssertThat(WorldLimits.HasFallen(cabinet.Y)).IsFalse();
+        // ASSUMPTION: 10 m of margin above the fall limit is deep enough to stay clear of it and shallow enough to see.
         AssertThat(bottom > WorldLimits.FallLimitY + 10f).IsTrue();
     }
 

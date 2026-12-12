@@ -20,6 +20,7 @@ namespace CardCleaner.Tests.Scenes;
 public class StreetWalkSceneTest
 {
     private const float PlayerSpeed = 5f;
+    // ASSUMPTION: a player who stops within 0.15 m of the front of an object stops where the object appears to be.
     private const float StopTolerance = 0.15f;
     private const float StandingY = 0.9f;
     private const float SidewalkZ = 14f;
@@ -198,6 +199,7 @@ public class StreetWalkSceneTest
     // above it does not stop the player), so the point where the player stops is compared with what it sees there.
     private static float FrontAtBodyHeight(ShopArtSlot slot)
     {
+        // ASSUMPTION: the player's capsule (1.8 m tall) meets what it can touch between 0.1 m and 1.7 m above its feet.
         const float Low = 0.1f;
         const float High = 1.7f;
         var front = float.MaxValue;

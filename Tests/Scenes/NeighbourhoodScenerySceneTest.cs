@@ -112,6 +112,7 @@ public class NeighbourhoodScenerySceneTest
     // The box around what the object shows and the box of its shapes agree to within a hand.
     private static void AssertShapeMatchesWhatIsShown(ShopArtSlot slot)
     {
+        // ASSUMPTION: a shape within a quarter of a metre of what the object shows is where the player sees it.
         const float Tolerance = 0.25f;
         var shown = Shown(slot);
         var solid = SolidBox(slot);
