@@ -136,7 +136,7 @@ public partial class WallSeam : Node3D, ISaveable
     public override void _Ready()
     {
         GlowTextureLoaded = TryApplyGlowTexture();
-        ApplyPhase(SeamPhase.Hidden, false);
+        StartHidden();
     }
 
     public override void _Process(double delta)
@@ -151,7 +151,7 @@ public partial class WallSeam : Node3D, ISaveable
 
         var next = SeamPhaseRule.Next(Phase, IsTriggered(), HorizontalDistanceToPlayer(), OpenRange, CloseRange);
         if (next != Phase)
-            ApplyPhase(next, true);
+            ChangePhase(next);
 
         UpdateCrossing();
     }
@@ -205,12 +205,23 @@ public partial class WallSeam : Node3D, ISaveable
         return new Vector2(offset.X, offset.Z).Length();
     }
 
-    private void ApplyPhase(SeamPhase phase, bool animate)
+    // The doorway starts hidden with its door shut at once, so nothing is logged and nothing animates.
+    private void StartHidden()
     {
-        var previous = Phase;
+        EnterPhase(SeamPhase.Hidden);
+        SetDoor(false, false);
+    }
+
+    private void ChangePhase(SeamPhase phase)
+    {
+        ILog.Print($"Wall seam {Phase} -> {phase}");
+        EnterPhase(phase);
+        SetDoor(phase == SeamPhase.Open, true);
+    }
+
+    private void EnterPhase(SeamPhase phase)
+    {
         Phase = phase;
-        if (animate)
-            ILog.Print($"Wall seam {previous} -> {phase}");
 
         // The crack only glows while shut: once open, the opening's own thin edge is all that glows.
         if (Glow != null)
@@ -218,8 +229,6 @@ public partial class WallSeam : Node3D, ISaveable
 
         if (phase != SeamPhase.Open)
             _refusedThisOpening = false;
-
-        SetDoor(phase == SeamPhase.Open, animate);
 
         if (Plug != null)
             Plug.Disabled = phase == SeamPhase.Open;
