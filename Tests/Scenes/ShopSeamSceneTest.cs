@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using CardCleaner.Scripts.Core.Data;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Portal.Components;
 using CardCleaner.Scripts.Features.Portal.Models;
@@ -89,7 +90,9 @@ public class ShopSeamSceneTest
         AssertBool(new Vector2(offsetFromEntry.X, offsetFromEntry.Z).Length() < 1.5f).IsTrue();
         AssertBool(_rig.Player.GlobalPosition.X > 50f).IsTrue();
         AssertBool(Mathf.IsEqualApprox(_rig.Player.GlobalRotationDegrees.Y, 30f)).IsTrue();
-        AssertBool(_rig.Player.GlobalPosition.Y > -1f).IsTrue();
+        // The arcade lies below the ground: the player stands in it, level with its entry, and has not fallen.
+        AssertBool(_rig.Player.GlobalPosition.Y > _rig.WorkshopEntry.GlobalPosition.Y - 1.5f).IsTrue();
+        AssertBool(WorldLimits.HasFallen(_rig.Player.GlobalPosition.Y)).IsFalse();
     }
 
     [TestCase]

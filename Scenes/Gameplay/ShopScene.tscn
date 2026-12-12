@@ -2003,7 +2003,7 @@ collision_layer = 0
 shape = SubResource("BackofficeZoneShape")
 
 [node name="Workshop" parent="World" instance=ExtResource("Workshop")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, -10, -4)
 
 [node name="Seam" parent="World/Markers/SeamLocation" node_paths=PackedStringArray("Zone", "PlayerHand", "Player", "Exit") instance=ExtResource("PortalDoorway")]
 Zone = NodePath("../../../BackofficeZone")

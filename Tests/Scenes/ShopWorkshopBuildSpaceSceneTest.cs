@@ -22,7 +22,8 @@ public class ShopWorkshopBuildSpaceSceneTest
     private const int ClearanceCells = 4;
     private const float MaxHeightVariation = 0.05f;
     private const float MaxAirborneShare = 0.01f;
-    private const float FallLimitY = -1f;
+    // How far below the arcade floor the player may get before it counts as having fallen.
+    private const float FallMargin = 1f;
     private const float MinimumDistanceFromShop = 30f;
     private const int MaxSettleSteps = 120;
     private const int SettledSteps = 3;
@@ -143,7 +144,7 @@ public class ShopWorkshopBuildSpaceSceneTest
         var walk = await PlayerWalker.WalkTo(_player, waypoint);
 
         AssertBool(walk.Arrived).IsTrue();
-        AssertBool(_player.GlobalPosition.Y > FallLimitY).IsTrue();
+        AssertBool(_player.GlobalPosition.Y > _workshop.GlobalPosition.Y - FallMargin).IsTrue();
         _lowest = Mathf.Min(_lowest, walk.MinY);
         _highest = Mathf.Max(_highest, walk.MaxY);
         _airborneFrames += walk.AirborneFrames;
