@@ -39,7 +39,7 @@ public class ShopPilePhysicsSceneTest
     private const float TableHeight = 0.8f;
     private static readonly Vector3 TableSize = new(2.4f, TableHeight, 1.6f);
 
-    // How far a pile's rim may lie in a wall's face, which stands a few centimetres off the line the shop is laid out on.
+    // How far a pile's rim may lie in a wall's face, which stands a few centimetres off the line the shop is laid on.
     private const float WallSlop = 0.1f;
 
     // How far a pile has dropped from the table top once it is falling.
@@ -103,7 +103,8 @@ public class ShopPilePhysicsSceneTest
         _rig.Shop.AddChild(table);
         table.GlobalPosition = new Vector3(edge - TableSize.X / 2f, TableHeight / 2f, CorridorZ);
         var pile = LayAPile(new Vector3(edge - 0.3f, TableHeight, CorridorZ));
-        _rig.Player.GlobalPosition = new Vector3(pile.GlobalPosition.X - 1f, TableHeight + PlayerStandHeight, CorridorZ);
+        var standing = TableHeight + PlayerStandHeight;
+        _rig.Player.GlobalPosition = new Vector3(pile.GlobalPosition.X - 1f, standing, CorridorZ);
         _rig.Player.Rotation = new Vector3(0f, -Mathf.Pi / 2f, 0f);
         await BoundedWait.SyncPhysicsFrames(OneSecond / 2);
         AssertThat(pile.GlobalPosition.Y).IsBetween(TableHeight - FloorSlop, TableHeight + FloorSlop);

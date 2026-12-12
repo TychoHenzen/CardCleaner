@@ -16,7 +16,7 @@ public static class CardBundleRules
     public const int FewestToStrap = 2;
 
     // ASSUMPTION: a card weighs 50 g (Risk Low). Nothing else in the game weighs cards; the value only has to make a
-    // big pile heavy enough not to be shoved about by a single card landing on it, and to move and fly as a heavy thing.
+    // big pile heavy enough not to be shoved by one card landing on it, and to move and fly as a heavy thing.
     private const float CardMass = 0.05f;
 
     /// <summary>Size of one card lying flat (x across, y thick, z long), as the card mesh is.</summary>
@@ -31,7 +31,7 @@ public static class CardBundleRules
     // Never narrower than one card lying flat, so the cards on its top still rest on it.
     private const float SmallestPileRadius = 0.3f;
 
-    /// <summary>The mass in kilograms of a deck or pile of <paramref name="count" /> cards (at least one card's).</summary>
+    /// <summary>The mass in kilograms of <paramref name="count" /> cards, one card's at least.</summary>
     public static float MassOf(int count) => Math.Max(CardMass, count * CardMass);
 
     /// <summary>The box a deck of <paramref name="count" /> cards fills: one card's face, the cards' height.</summary>

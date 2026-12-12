@@ -174,20 +174,7 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
-        Vector3 at;
-        if (PileCount(front) is { } count)
-        {
-            // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
-            // carried, it tilts with the view, and a tilted pile would land on its rim.
-            front.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
-            at = SightStop.LetGo(_anchor, front, _anchor.GlobalPosition,
-                HandLayout.PileSetDownPoint(_anchor.GlobalTransform, count, PutDownDistance));
-        }
-        else
-        {
-            at = SightStop.Ahead(_anchor, front, PutDownDistance);
-        }
-
+        var at = PutDownPoint(front, _anchor);
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
         PositionItems();
@@ -209,7 +196,9 @@ public partial class Hand : Node3D, IHand, IDependent
         var velocity = PileThrow.Velocity(-_anchor.GlobalBasis.Z, pile.Count);
 
         _items.Remove(pile);
-        _bodies.Throw(pile, world, at, velocity);
+        _bodies.SetDown(pile, world, at);
+        pile.LinearVelocity = velocity;
+        pile.AngularVelocity = Vector3.Zero;
         PositionItems();
         return true;
     }
@@ -297,9 +286,26 @@ public partial class Hand : Node3D, IHand, IDependent
     private void LayOutAgain()
     {
         if (_laidForDrop)
+        {
             PositionCardsForDrop();
-        else
-            PositionItems();
+            return;
+        }
+
+        PositionItems();
+    }
+
+    // Where Q sets the front item down: in front of the player, short of anything solid, and a pile level, further out
+    // when its rim would come near the eye's line down.
+    private Vector3 PutDownPoint(RigidBody3D front, Node3D anchor)
+    {
+        if (PileCount(front) is not { } count)
+            return SightStop.Ahead(anchor, front, PutDownDistance);
+
+        // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
+        // carried, it tilts with the view, and a tilted pile would land on its rim.
+        front.GlobalBasis = new Basis(Vector3.Up, anchor.GlobalRotation.Y);
+        return SightStop.LetGo(anchor, front, anchor.GlobalPosition,
+            HandLayout.PileSetDownPoint(anchor.GlobalTransform, count, PutDownDistance));
     }
 
     private Node? SpawnerNode()

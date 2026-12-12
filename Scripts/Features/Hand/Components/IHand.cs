@@ -80,9 +80,9 @@ public interface IHand : IItemStore
     bool PutFrontDown();
 
     /// <summary>
-    ///     Throws the carried pile (the left button): it leaves the hand level, from where it hangs, short of any wall or
-    ///     furniture nearer than that, and flies along the view at a speed that falls as it grows heavier. False when
-    ///     the front item is not a pile.
+    ///     Throws the carried pile (the left button): it leaves the hand level, from where it hangs, short of any wall
+    ///     or furniture nearer than that, and flies along the view at a speed that falls as it grows heavier. False
+    ///     when the front item is not a pile.
     /// </summary>
     bool ThrowPile();
 

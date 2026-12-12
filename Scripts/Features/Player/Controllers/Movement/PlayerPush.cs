@@ -5,48 +5,55 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Player.Controllers;
 
 /// <summary>
-///     Lets the player shove along what gives way (<see cref="IPushable" />, a card pile). Sliding against such a body
-///     is no push, and the player's rounded feet ride up a low mound as up a ramp and walk over it, so the walk is
-///     swept ahead of <c>MoveAndSlide</c>: a body that gives way is pushed, and for that step the player meets it as a
-///     wall (<see cref="WallStepFloorAngle" />) and walks at its pace, so they follow it as it moves rather than
-///     slipping off its side.
+///     Lets the player shove along what gives way (<see cref="IPushable" />, a card pile). Their rounded feet ride up a
+///     low mound as up a ramp, so the walk is swept ahead of <c>MoveAndSlide</c> and a pushed body is met as a wall.
 /// </summary>
-internal static class PlayerPush
+internal sealed class PlayerPush : IDisposable
 {
-    /// <summary>
-    ///     The steepest slope, in radians, the player still counts as floor in a step that shoves something: little
-    ///     more than level, so the body they push is a wall however gently its rim slopes.
-    /// </summary>
-    public const float WallStepFloorAngle = 0.1f;
+    // The steepest slope, in radians, the player counts as floor in a step that shoves something: little more than
+    // level, so the body they push is a wall however gently its rim slopes.
+    private const float WallStepFloorAngle = 0.1f;
 
     // How far short of the pushed body the player stops, beyond the engine's own safe margin (1 mm).
     private const float Clearance = 0.005f;
 
+    private readonly CharacterBody3D _player;
+    private readonly float _floorMaxAngle;
+
+    // One record for every step: a new one each physics frame leaves a finalizable wrapper behind.
+    private readonly KinematicCollision3D _probe = new();
+
+    public PlayerPush(CharacterBody3D player)
+    {
+        _player = player;
+        _floorMaxAngle = player.FloorMaxAngle;
+    }
+
     /// <summary>
-    ///     Pushes the body that gives way ahead of <paramref name="player" /> walking at
-    ///     <paramref name="velocity" /> for <paramref name="delta" /> seconds, if there is one. Returns true when
-    ///     there was: the step is then taken with the body as a wall, and <paramref name="velocity" /> is slowed to the
-    ///     pace the body moves at, and no further than the contact. <paramref name="probe" /> is the player's own collision record, kept for every step:
-    ///     a new one each physics frame leaves a finalizable wrapper behind.
+    ///     The velocity the player walks at for the next <paramref name="delta" /> seconds: the one asked for, or, when
+    ///     a body that gives way stands in the path, slowed to the pace it moves at (and no further than a hair short
+    ///     of it, so no step is left to slide along its round rim and the player never slips round it). That step is
+    ///     taken with the body as a wall, so the player does not ride up its slope.
     /// </summary>
-    public static bool Shove(CharacterBody3D player, ref Vector3 velocity, float delta, KinematicCollision3D probe)
+    public Vector3 Walk(Vector3 velocity, float delta)
     {
         var walking = new Vector3(velocity.X, 0f, velocity.Z);
-        if (walking.IsZeroApprox() || delta <= 0f
-                                   || !player.TestMove(player.GlobalTransform, walking * delta, probe)
-                                   || probe.GetCollider() is not IPushable pushable)
-            return false;
-
-        var pace = pushable.PushedBy(walking, probe.GetNormal());
+        var pace = PaceAhead(walking, delta);
+        _player.FloorMaxAngle = pace > 0f ? WallStepFloorAngle : _floorMaxAngle;
         if (pace <= 0f)
-            return false;
+            return velocity;
 
-        // No further than the contact less a hair, so no step is left over to slide along the body's round rim and
-        // the engine never has to push the player out of it: a player who pushes a little off its middle would slip
-        // round it. They stop just short, it moves on, and they follow.
-        var room = Math.Max(0f, probe.GetTravel().Length() - Clearance);
+        var room = Math.Max(0f, _probe.GetTravel().Length() - Clearance);
         var slowed = walking.Normalized() * Math.Min(pace, room / delta);
-        velocity = new Vector3(slowed.X, velocity.Y, slowed.Z);
-        return true;
+        return new Vector3(slowed.X, velocity.Y, slowed.Z);
     }
+
+    public void Dispose() => _probe.Dispose();
+
+    // The pace of the body that gives way in the path of the walk, pushed along as it is asked; 0 when there is none.
+    private float PaceAhead(Vector3 walking, float delta) =>
+        !walking.IsZeroApprox() && delta > 0f && _player.TestMove(_player.GlobalTransform, walking * delta, _probe)
+        && _probe.GetCollider() is IPushable pushable
+            ? pushable.PushedBy(walking, _probe.GetNormal())
+            : 0f;
 }
