@@ -36,6 +36,6 @@ internal sealed class ClipTracker<TRect>(TRect current)
         return gameWindows().Contains(clip) ? clip : null;
     }
 
-    /// <summary>Records the clip in force after the launcher released the game's, so it is not seen as a change.</summary>
+    /// <summary>Records the clip in force after the launcher released the game's, so it is no change.</summary>
     public void Released(TRect clipNow) => _last = clipNow;
 }

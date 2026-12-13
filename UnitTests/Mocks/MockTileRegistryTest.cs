@@ -43,7 +43,9 @@ public class MockTileRegistryTest
 
         var seeds = Enumerable.Range(0, 20).Select(seed => (ulong)seed).ToArray();
         var picks = seeds.Select(seed => registry.SelectPerMapVariant("flower", RandomSources.Create(seed))).ToArray();
-        var expected = seeds.Select(seed => WeightedVariantSelector.Select(group, RandomSources.Create(seed))).ToArray();
+        var expected = seeds
+            .Select(seed => WeightedVariantSelector.Select(group, RandomSources.Create(seed)))
+            .ToArray();
 
         AssertThat(picks).ContainsExactly(expected);
         AssertThat(picks.All(tileId => tileId is "flower1" or "flower2")).IsTrue();

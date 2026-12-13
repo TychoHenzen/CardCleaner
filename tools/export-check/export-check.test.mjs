@@ -143,7 +143,9 @@ function quiet(run) {
   }
 }
 
-const cleanRestore = () => ({ Debug: 'obj/', Release: 'obj/', ExportDebug: 'obj/export/', ExportRelease: 'obj/export/' });
+const cleanRestore = () => ({
+  Debug: 'obj/', Release: 'obj/', ExportDebug: 'obj/export/', ExportRelease: 'obj/export/',
+});
 
 check('the scratch folder exists inside the callback, in the temp root, and is gone once it returns', () => {
   inTempRoot((tempRoot) => {
@@ -174,7 +176,8 @@ check('the scratch folder is gone when the callback throws, and the error still 
 
 check('a publish run that passes leaves no scratch folder behind', () => {
   inTempRoot((tempRoot) => {
-    const status = quiet(() => runPublish(['publish'], { readRestore: cleanRestore, publish: fakePublish(), tempRoot }));
+    const run = () => runPublish(['publish'], { readRestore: cleanRestore, publish: fakePublish(), tempRoot });
+    const status = quiet(run);
     assert.equal(status, 0);
     assert.deepEqual(readdirSync(tempRoot), []);
   });
