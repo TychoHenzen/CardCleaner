@@ -24,16 +24,19 @@ internal static class HandPiles
             HandLayout.PileSetDownPoint(anchor.GlobalTransform, count, putDownDistance));
     }
 
+    /// <summary>Where a thrown pile leaves the hand from, and the velocity it leaves with.</summary>
+    public readonly record struct Release(Vector3 At, Vector3 Velocity);
+
     /// <summary>
-    ///     Turns <paramref name="pile" /> level and returns where it leaves the hand from and how fast it goes. It
-    ///     leaves from where it hangs, short of anything solid on the line from the eye, and passes through the
-    ///     player, whom it starts beside, until it is clear of them.
+    ///     Turns <paramref name="pile" /> level and returns its <see cref="Release" />: where it leaves the hand from
+    ///     and how fast it goes. It leaves from where it hangs, short of anything solid on the line from the eye, and
+    ///     passes through the player, whom it starts beside, until it is clear of them.
     /// </summary>
-    public static (Vector3 At, Vector3 Velocity) Throw(Node3D anchor, CardBundle pile)
+    public static Release Throw(Node3D anchor, CardBundle pile)
     {
         pile.GlobalBasis = new Basis(Vector3.Up, anchor.GlobalRotation.Y);
         var at = SightStop.LetGo(anchor, pile, anchor.GlobalPosition, pile.GlobalPosition);
         PlayerPassThrough.Start(pile, anchor);
-        return (at, PileThrow.Velocity(-anchor.GlobalBasis.Z, pile.Count));
+        return new Release(at, PileThrow.Velocity(-anchor.GlobalBasis.Z, pile.Count));
     }
 }
