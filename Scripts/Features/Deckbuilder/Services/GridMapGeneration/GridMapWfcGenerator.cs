@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -28,8 +30,14 @@ internal sealed class GridMapWfcGenerator
         _context = context;
     }
 
+    /// <param name="size">The map size in cells.</param>
+    /// <param name="groupVariants">The variant this map picked for each per-generation variation group.</param>
+    /// <param name="cancellationToken">Stops the solve within one collapsed cell.</param>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during a WFC solve.</exception>
-    public TwoPhaseWfcResult Generate(Vector2I size, CancellationToken cancellationToken = default)
+    public TwoPhaseWfcResult Generate(
+        Vector2I size,
+        IReadOnlyDictionary<string, string> groupVariants,
+        CancellationToken cancellationToken = default)
     {
         var layers = new WfcLayerBuffers(size);
         if (_context.WfcGenerator == null || _context.Biomes == null)
@@ -43,8 +51,8 @@ internal sealed class GridMapWfcGenerator
         var strengths = _context.SignatureAt == null
             ? null
             : BiomeStrengthGrid.Sample(size, _context.SignatureAt, biomes);
-        GenerateBackground(size, layers, biomes, strengths, cancellationToken);
-        GenerateForeground(size, layers, biomes, strengths, cancellationToken);
+        GenerateBackground(size, layers, biomes, strengths, groupVariants, cancellationToken);
+        GenerateForeground(size, layers, biomes, strengths, groupVariants, cancellationToken);
         MergeLayers(size, layers);
         return ToResult(layers);
     }
@@ -68,8 +76,12 @@ internal sealed class GridMapWfcGenerator
         WfcLayerBuffers layers,
         BiomeSet biomes,
         BiomeStrengthField? strengths,
+        IReadOnlyDictionary<string, string> groupVariants,
         CancellationToken cancellationToken)
     {
+        // The biome lists choose the mix of ground tiles, so a variation group that a list names is not cut down to
+        // the one variant this map picked; the foreground keeps every pick.
+        _context.WfcGenerator!.SetSelectedVariants(WithoutGroupsOnGroundLists(groupVariants, biomes));
         var result = _context.WfcGenerator!.GenerateMultiBiome(
             biomes,
             position => _context.BiomeProvider.GetBiomeAt(position),
@@ -77,7 +89,8 @@ internal sealed class GridMapWfcGenerator
             _context.Rng.Randi(),
             strengths,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            groundFromBiomeLists: true);
         RecordTimings(result.Timings);
 
         if (result.Success && result.TileIds != null)
@@ -98,8 +111,10 @@ internal sealed class GridMapWfcGenerator
         WfcLayerBuffers layers,
         BiomeSet biomes,
         BiomeStrengthField? strengths,
+        IReadOnlyDictionary<string, string> groupVariants,
         CancellationToken cancellationToken)
     {
+        _context.WfcGenerator!.SetSelectedVariants(new Dictionary<string, string>(groupVariants));
         var result = _context.WfcGenerator!.GenerateMultiBiome(
             biomes,
             position => _context.BiomeProvider.GetBiomeAt(position),
@@ -120,6 +135,24 @@ internal sealed class GridMapWfcGenerator
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
         FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
+    }
+
+    /// <summary>
+    /// The picks of the variation groups that no biome list names a tile of. A group with a tile on any biome's
+    /// passable list drops out, so its tiles take the weights the lists give them.
+    /// </summary>
+    private Dictionary<string, string> WithoutGroupsOnGroundLists(
+        IReadOnlyDictionary<string, string> groupVariants,
+        BiomeSet biomes)
+    {
+        var listed = biomes.Biomes.SelectMany(biome => biome.PassableTiles.GetAllTileIds()).ToHashSet();
+        var listedGroups = _context.Tiles.GetAllVariationGroups()
+            .Where(group => group.Variants.Any(variant => listed.Contains(variant.TileId)))
+            .Select(group => group.BaseName)
+            .ToHashSet();
+        return groupVariants
+            .Where(pick => !listedGroups.Contains(pick.Key))
+            .ToDictionary(pick => pick.Key, pick => pick.Value);
     }
 
     /// <summary>

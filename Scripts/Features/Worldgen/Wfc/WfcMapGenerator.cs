@@ -193,9 +193,10 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
 
     /// <summary>
     /// Generates one map across all registered biomes; with a strength field, BiomeAffinityConstraint weights
-    /// tiles toward the local biome. Unlike Generate, there is no post-solve connectivity check or retry: with a
-    /// catalog and EnableConnectivity only the reactive ConnectivityConstraint runs, so a disconnected map can be
-    /// returned.
+    /// tiles toward the local biome. With <paramref name="groundFromBiomeLists"/>, each cell also draws only the
+    /// tiles on the passable list of its own biome (BiomeGroundListConstraint). Unlike Generate, there is no
+    /// post-solve connectivity check or retry: with a catalog and EnableConnectivity only the reactive
+    /// ConnectivityConstraint runs, so a disconnected map can be returned.
     /// </summary>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during the solve.</exception>
     public WfcGenerationResult GenerateMultiBiome(
@@ -205,6 +206,7 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
         ulong seed,
         IBiomeStrengthField? strengths = null,
         Func<string, bool>? tileFilter = null,
+        bool groundFromBiomeLists = false,
         CancellationToken cancellationToken = default)
     {
         var tileSets = _tileSetBuilder.ForAllBiomes(biomes, tileFilter);
@@ -216,13 +218,15 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
 
         _spatialCoherence.Reset(size.X, size.Y);
 
+        // ConfigureConstraints replaces the selector's constraints, so it runs before any extra one is added.
+        ConfigureConstraints();
         if (strengths != null)
-        {
-            ConfigureConstraints();
             _selector.AddConstraint(new BiomeAffinityConstraint(strengths, biomes, _tileCatalog));
-        }
 
-        var solver = CreateSolver(skipBaseConstraints: strengths != null, size);
+        if (groundFromBiomeLists)
+            _selector.AddConstraint(new BiomeGroundListConstraint(biomes, getBiomeAt, size, allTiles));
+
+        var solver = CreateSolver(skipBaseConstraints: true, size);
 
         WfcGrid CreateGrid() => new WfcGrid(size.X, size.Y, allTiles);
 

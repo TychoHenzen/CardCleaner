@@ -23,7 +23,9 @@ public interface IWfcMapGenerator
     void SetSelectedVariants(Dictionary<string, string>? selectedVariants);
 
     /// <summary>
-    /// Generates a map whose tiles follow the biome each cell falls in, optionally biased by a strength field.
+    /// Generates a map whose tiles follow the biome each cell falls in, optionally biased by a strength field. With
+    /// <paramref name="groundFromBiomeLists"/>, each cell draws only the tiles on the passable list of its own biome,
+    /// unless that list names none of the tiles the solve can draw.
     /// </summary>
     WfcGenerationResult GenerateMultiBiome(
         BiomeSet biomes,
@@ -32,5 +34,6 @@ public interface IWfcMapGenerator
         ulong seed,
         IBiomeStrengthField? strengths = null,
         Func<string, bool>? tileFilter = null,
+        bool groundFromBiomeLists = false,
         CancellationToken cancellationToken = default);
 }
