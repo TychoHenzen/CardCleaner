@@ -174,19 +174,17 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
-        Vector3 at;
-        if (PileCount(front) is { } count)
-        {
-            // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
-            // carried, it tilts with the view, and a tilted pile would land on its rim.
+        // ASSUMPTION: what the hand carries level (a pile or a box) goes down level, turned to the player's heading, as
+        // a strapped deck does (Risk Low); carried, it tilts with the view, and a tilted pile would land on its rim and
+        // a tilted box on its side, with a footprint nobody can tell before it falls.
+        var level = IsExclusive(front);
+        if (level)
             front.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
-            at = SightStop.LetGo(_anchor, front, _anchor.GlobalPosition,
-                HandLayout.PileSetDownPoint(_anchor.GlobalTransform, count, PutDownDistance));
-        }
-        else
-        {
-            at = SightStop.Ahead(_anchor, front, PutDownDistance);
-        }
+
+        var at = PileCount(front) is { } count
+            ? SightStop.LetGo(_anchor, front, _anchor.GlobalPosition,
+                HandLayout.PileSetDownPoint(_anchor.GlobalTransform, count, PutDownDistance))
+            : SightStop.SetDownAhead(_anchor, front, PutDownDistance, level);
 
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
