@@ -14,9 +14,13 @@ public static class PortalTransform
     /// <summary>The player's body transform on the far side of the doorway.</summary>
     public static Transform3D Map(Transform3D player, Transform3D entry, Transform3D exit)
     {
-        var turn = YawBetween(entry, exit);
-        var offset = turn * (player.Origin - entry.Origin);
-        return new Transform3D(turn * player.Basis, exit.Origin + offset);
+        return new Transform3D(YawBetween(entry, exit) * player.Basis, MapPoint(player.Origin, entry, exit));
+    }
+
+    /// <summary>A point on the near side of the doorway, carried to the far side the way the player is.</summary>
+    public static Vector3 MapPoint(Vector3 point, Transform3D entry, Transform3D exit)
+    {
+        return exit.Origin + YawBetween(entry, exit) * (point - entry.Origin);
     }
 
     /// <summary>Velocity after the teleport: rotated by the same yaw as the body.</summary>
@@ -26,17 +30,17 @@ public static class PortalTransform
     }
 
     /// <summary>
-    ///     True once the player has stepped into the doorway: inside its half width, no further from the
-    ///     wall than <paramref name="depth" /> and not behind it, and between <paramref name="bottom" /> and
-    ///     <paramref name="top" /> (local Y of the opening). The doorway faces its local +Z.
+    ///     True once the viewer's eye (<paramref name="eye" />, a camera's position, not the body's centre) has
+    ///     reached the doorway's plane inside its <paramref name="opening" />, which faces local +Z. In that plane the
+    ///     wall around the opening is seen edge-on, so none of it is on screen when the viewer is moved to the far
+    ///     side, whatever the viewer's offset, turn or screen shape.
     /// </summary>
-    public static bool HasCrossed(
-        Transform3D doorway, Vector3 playerPosition, float halfWidth, float depth, float bottom, float top)
+    public static bool HasCrossed(Transform3D doorway, Vector3 eye, DoorwayOpening opening)
     {
-        var local = doorway.AffineInverse() * playerPosition;
-        return CoreMath.Abs(local.X) <= halfWidth
-               && local.Z <= depth && local.Z >= -depth
-               && local.Y >= bottom && local.Y <= top;
+        var local = doorway.AffineInverse() * eye;
+        return local.Z <= 0f
+               && CoreMath.Abs(local.X) <= opening.HalfWidth
+               && local.Y >= opening.Bottom && local.Y <= opening.Top;
     }
 
     /// <summary>

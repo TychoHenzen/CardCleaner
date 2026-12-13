@@ -9,12 +9,18 @@ namespace CardCleaner.Scripts.Features.Workshop.Models;
 ///     The workshop as one square warehouse divided into rooms joined by hallways, written down in metres and
 ///     expanded into 0.2 m wall cells. The cabinet room sits at the centre; a hallway or hall leaves each of its
 ///     four sides, and the four quadrants hold the ordering rooms (west) and build rooms (east). Every wall run and
-///     doorway edge lies on a multiple of the cell size, so a wall is always exactly two cells thick.
+///     doorway edge lies on a multiple of the cell size, so a wall is always exactly two cells thick. One wall
+///     also holds a portal opening, the permanent gap behind the way back to the shop: its cells are cleared and
+///     a lintel of <see cref="LintelItem" /> cells spans it above the opening's top.
 ///     Coordinates are workshop-local: x east, z south, the cabinet room centred on the origin.
 /// </summary>
 public sealed class WorkshopHallLayout
 {
     public const int WallItem = 1;
+
+    /// <summary>The wall cell that spans a portal opening, from <see cref="PortalOpeningHeight" /> up.</summary>
+    public const int LintelItem = 2;
+
     public const int WallLayer = 0;
     public const int CellsPerMetre = 5;
 
@@ -26,10 +32,19 @@ public sealed class WorkshopHallLayout
 
     public const float WallThickness = 0.4f;
 
+    /// <summary>A portal opening is this wide and this tall, so a doorway's see-through surface fills it.</summary>
+    public const float PortalOpeningWidth = 2f;
+
+    public const float PortalOpeningHeight = 2.7f;
+
     // A spoke hallway's walls stand on these lines, leaving DoorwayWidth of clear floor between them.
     private const float SpokeWall = 1.8f;
     private const float CabinetWall = 6f;
     private const float QuadrantSplit = 13f;
+
+    // The way back to the shop: a doorway centred on x = -3.8 in the cabinet room's south wall (ReturnSeam in
+    // ShopScene.tscn stands on its room-side face).
+    private const float ReturnOpeningCentre = -3.8f;
 
     /// <summary>
     ///     Every interior wall as a straight run along one centre line, with the doorway centres cut into it.
@@ -56,6 +71,13 @@ public sealed class WorkshopHallLayout
         new(false, -QuadrantSplit, SpokeWall, HalfSize, 10f)
     ];
 
+    /// <summary>Each portal opening as the footprint, in metres, of the wall cells it clears.</summary>
+    private static readonly Rect2[] PortalOpenings =
+    [
+        new(ReturnOpeningCentre - PortalOpeningWidth / 2f, CabinetWall - WallThickness / 2f, PortalOpeningWidth,
+            WallThickness)
+    ];
+
     /// <summary>The rooms and hallways, each with the spot a player must be able to reach, west to east.</summary>
     public static readonly IReadOnlyList<HallSection> Sections =
     [
@@ -72,13 +94,17 @@ public sealed class WorkshopHallLayout
         new("BuildHallC", new Vector2(11f, 13f))
     ];
 
-    private WorkshopHallLayout(HashSet<Vector2I> walls)
+    private WorkshopHallLayout(HashSet<Vector2I> walls, HashSet<Vector2I> lintels)
     {
         Walls = walls;
+        Lintels = lintels;
     }
 
     /// <summary>Cells (x, z) that carry wall.</summary>
     public IReadOnlySet<Vector2I> Walls { get; }
+
+    /// <summary>Cells (x, z) over a portal opening that carry a lintel and nothing below it.</summary>
+    public IReadOnlySet<Vector2I> Lintels { get; }
 
     /// <summary>The one layout the workshop ships with.</summary>
     public static WorkshopHallLayout Default { get; } = Build();
@@ -111,7 +137,15 @@ public sealed class WorkshopHallLayout
                 walls.ExceptWith(CellsIn(doorway));
         }
 
-        return new WorkshopHallLayout(walls);
+        var lintels = new HashSet<Vector2I>();
+        foreach (var opening in PortalOpenings)
+        {
+            var cells = CellsIn(opening).ToArray();
+            walls.ExceptWith(cells);
+            lintels.UnionWith(cells);
+        }
+
+        return new WorkshopHallLayout(walls, lintels);
     }
 
     private static IEnumerable<WallRun> OuterWalls()

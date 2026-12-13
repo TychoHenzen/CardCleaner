@@ -57,14 +57,39 @@ public class WorkshopGridSceneContractTest
     }
 
     [TestCase]
-    public void BakedCellsAreExactlyTheLayoutWalls()
+    public void BakedCellsAreExactlyTheLayoutWallsAndLintels()
     {
         var used = _grid.GetUsedCells();
-        var baked = used.Select(c => new Vector2I(c.X, c.Z)).ToHashSet();
 
         AssertBool(used.All(c => c.Y == WorkshopHallLayout.WallLayer)).IsTrue();
-        AssertBool(used.All(c => _grid.GetCellItem(c) == WorkshopHallLayout.WallItem)).IsTrue();
-        AssertBool(baked.SetEquals(WorkshopHallLayout.Default.Walls)).IsTrue();
+        AssertBool(CellsOf(WorkshopHallLayout.WallItem).SetEquals(WorkshopHallLayout.Default.Walls)).IsTrue();
+        AssertBool(CellsOf(WorkshopHallLayout.LintelItem).SetEquals(WorkshopHallLayout.Default.Lintels)).IsTrue();
+        var layout = WorkshopHallLayout.Default;
+        AssertThat(used.Count).IsEqual(layout.Walls.Count + layout.Lintels.Count);
+    }
+
+    [TestCase]
+    public void TheWayBackOpeningIsTwoMetresWideInTheCabinetRoomsSouthWallWithNoWallCellsInIt()
+    {
+        var lintels = WorkshopHallLayout.Default.Lintels;
+        var cells = lintels.Select(cell => WorkshopHallLayout.CentreOf(cell)).ToArray();
+
+        // 10 cells (2 m) along x by the wall's 2 cells (0.4 m), from x -4.8 to -2.8 and z 5.8 to 6.2.
+        AssertThat(lintels.Count).IsEqual(20);
+        AssertBool(cells.All(c => c.X > -4.8f && c.X < -2.8f && c.Y > 5.8f && c.Y < 6.2f)).IsTrue();
+        AssertBool(lintels.All(cell => !WorkshopHallLayout.Default.Walls.Contains(cell))).IsTrue();
+    }
+
+    [TestCase]
+    public void LintelItemSpansFromTheOpeningsTopUpToTheTopOfTheWalls()
+    {
+        var library = _grid.MeshLibrary;
+
+        AssertBool(Mathf.Abs(Bottom(library, WorkshopHallLayout.LintelItem) - WorkshopHallLayout.PortalOpeningHeight)
+            < SlabTolerance).IsTrue();
+        AssertBool(Mathf.Abs(Top(library, WorkshopHallLayout.LintelItem) - Top(library, WorkshopHallLayout.WallItem))
+            < SlabTolerance).IsTrue();
+        AssertThat(library.GetItemShapes(WorkshopHallLayout.LintelItem)[0].As<Shape3D>()).IsNotNull();
     }
 
     [TestCase]
@@ -157,6 +182,17 @@ public class WorkshopGridSceneContractTest
         for (var i = 0; i < state.GetNodePropertyCount(node); i++)
             AssertBool(state.GetNodePropertyName(node, i).ToString().StartsWith('_')).IsFalse();
     }
+
+    private HashSet<Vector2I> CellsOf(int item) =>
+        _grid.GetUsedCellsByItem(item).Select(c => new Vector2I(c.X, c.Z)).ToHashSet();
+
+    // Height above the floor of an item's mesh in a cell on the floor layer; the cell's centre is half a cell up.
+    private float Bottom(MeshLibrary library, int item) =>
+        ExpectedCellSize / 2f + library.GetItemMeshTransform(item).Origin.Y
+        + library.GetItemMesh(item).GetAabb().Position.Y;
+
+    private float Top(MeshLibrary library, int item) =>
+        ExpectedCellSize / 2f + library.GetItemMeshTransform(item).Origin.Y + library.GetItemMesh(item).GetAabb().End.Y;
 
     private Vector2I SectionCell(WorkshopGridPaths paths, string name) =>
         paths.CellOfLocal(_grid.GetNode<Node3D>($"Sections/{name}").Position);
