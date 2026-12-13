@@ -102,7 +102,10 @@ sets its last item down where the aim meets a level surface within 4.5 m
 `CardHighlighter` is the one hand router (`IClickRouter`, plans in `HandClickPlans`): `InteractionSystem` asks it about
 every target it claims, and a plan carries the prompt and the move together, so the prompt (`TransferPrompt`) names
 exactly what the click does and a click that would move nothing offers no prompt. A target the router claims (a shelf
-level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. `ItemTransfer.Apply` moves
+level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. A `ShelfLevelTarget` covers a
+whole level on a product shelf and a storage rack, and one place on the card table (`Place`, a `PlaceStore`): there a
+plain click moves the card of that place only, and Shift takes by level from a stocked place
+(`HandClickPlans.AimedOnShelf`). `ItemTransfer.Apply` moves
 records; picking up, setting down and throwing away a body in the world are carried out by the caller.
 
 **Cardboard box storage.** A cardboard box is storage: it never opens whole (`EmptyIntoHand` and `OpenInHand` refuse it)
