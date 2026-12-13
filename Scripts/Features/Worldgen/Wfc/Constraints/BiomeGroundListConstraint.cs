@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using Godot;
 
@@ -16,8 +17,8 @@ namespace CardCleaner.Scripts.Features.Worldgen.Wfc.Constraints;
 /// </remarks>
 public sealed class BiomeGroundListConstraint : IWfcConstraint
 {
-    private readonly string?[,] _biomeIdAt;
-    private readonly Dictionary<string, Dictionary<string, float>> _weightsByBiome = new();
+    private readonly string[,] _biomeIdAt;
+    private readonly Dictionary<string, Dictionary<string, float>> _weightsByBiome;
 
     /// <param name="biomes">The biomes whose passable lists steer the ground.</param>
     /// <param name="biomeAt">The biome of a cell. It is read once per cell, when the constraint is built.</param>
@@ -29,23 +30,8 @@ public sealed class BiomeGroundListConstraint : IWfcConstraint
         Vector2I size,
         IReadOnlySet<string> candidateTiles)
     {
-        foreach (var biome in biomes.Biomes)
-        {
-            var weights = new Dictionary<string, float>();
-            foreach (var entry in biome.PassableTiles.Entries)
-            {
-                if (entry.Weight > 0f && candidateTiles.Contains(entry.TileId))
-                    weights[entry.TileId] = weights.GetValueOrDefault(entry.TileId) + entry.Weight;
-            }
-
-            if (weights.Count > 0)
-                _weightsByBiome[biome.Id] = weights;
-        }
-
-        _biomeIdAt = new string?[size.Y, size.X];
-        for (var y = 0; y < size.Y; y++)
-        for (var x = 0; x < size.X; x++)
-            _biomeIdAt[y, x] = biomeAt(new Vector2I(x, y)).Id;
+        _weightsByBiome = WeightsByBiome(biomes, candidateTiles);
+        _biomeIdAt = BiomeIdsByCell(biomeAt, size);
     }
 
     public float GetProbabilityModifier(WfcConstraintContext context)
@@ -55,10 +41,40 @@ public sealed class BiomeGroundListConstraint : IWfcConstraint
             return 1.0f;
 
         var position = grid.CellIdToPosition(context.CellId);
-        var biomeId = _biomeIdAt[position.Y, position.X];
-        if (biomeId == null || !_weightsByBiome.TryGetValue(biomeId, out var weights))
+        if (!_weightsByBiome.TryGetValue(_biomeIdAt[position.Y, position.X], out var weights))
             return 1.0f;
 
         return weights.GetValueOrDefault(context.TileId);
+    }
+
+    /// <summary>The list weight of each drawable tile, for each biome whose list names at least one.</summary>
+    private static Dictionary<string, Dictionary<string, float>> WeightsByBiome(
+        BiomeSet biomes, IReadOnlySet<string> candidateTiles)
+    {
+        var byBiome = new Dictionary<string, Dictionary<string, float>>();
+        foreach (var biome in biomes.Biomes)
+        {
+            var weights = new Dictionary<string, float>();
+            foreach (var entry in biome.PassableTiles.Entries.Where(entry => entry.Weight > 0f))
+            {
+                if (candidateTiles.Contains(entry.TileId))
+                    weights[entry.TileId] = weights.GetValueOrDefault(entry.TileId) + entry.Weight;
+            }
+
+            if (weights.Count > 0)
+                byBiome[biome.Id] = weights;
+        }
+
+        return byBiome;
+    }
+
+    private static string[,] BiomeIdsByCell(Func<Vector2I, BiomeDefinition> biomeAt, Vector2I size)
+    {
+        var biomeIds = new string[size.Y, size.X];
+        for (var y = 0; y < size.Y; y++)
+        for (var x = 0; x < size.X; x++)
+            biomeIds[y, x] = biomeAt(new Vector2I(x, y)).Id;
+
+        return biomeIds;
     }
 }

@@ -61,22 +61,17 @@ public class BiomeTileListsTest
     }
 
     /// <summary>One message for each list name that no loaded tile has: the biome, the list and the name.</summary>
-    private static List<string> MissingNames(IReadOnlyDictionary<string, BiomeData> biomes, IReadOnlySet<string> loaded)
-    {
-        var missing = new List<string>();
-        foreach (var (biomeId, biome) in biomes.OrderBy(pair => pair.Key))
-        {
-            AddMissing(missing, biomeId, "passableTiles", biome.PassableTiles.Keys, loaded);
-            AddMissing(missing, biomeId, "blockedTiles", biome.BlockedTiles.Keys, loaded);
-        }
+    private static List<string> MissingNames(
+        IReadOnlyDictionary<string, BiomeData> biomes, IReadOnlySet<string> loaded) =>
+        biomes.OrderBy(pair => pair.Key)
+            .SelectMany(pair => ListsOf(pair.Value), (pair, list) => (Biome: pair.Key, list.Name, list.Names))
+            .SelectMany(list => list.Names.Where(name => !loaded.Contains(name)), (list, name) =>
+                $"Biome '{list.Biome}' {list.Name} names '{name}', which the loaded tile catalog does not hold.")
+            .ToList();
 
-        return missing;
-    }
-
-    private static void AddMissing(
-        List<string> missing, string biomeId, string list, IEnumerable<string> names, IReadOnlySet<string> loaded)
-    {
-        foreach (var name in names.Where(name => !loaded.Contains(name)))
-            missing.Add($"Biome '{biomeId}' {list} names '{name}', which the loaded tile catalog does not hold.");
-    }
+    private static (string Name, IEnumerable<string> Names)[] ListsOf(BiomeData biome) =>
+    [
+        ("passableTiles", biome.PassableTiles.Keys),
+        ("blockedTiles", biome.BlockedTiles.Keys)
+    ];
 }
