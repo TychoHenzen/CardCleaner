@@ -52,8 +52,7 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     ///     trigger boxes of all the level's seats and reaches down to their surface, where the stock lies, so aiming
     ///     anywhere along the board hits it. Null when no seat has a box trigger.
     /// </summary>
-    public static ShelfLevelTarget? Cover(Node3D shelf, ShelfLevel level) =>
-        Build(shelf, level, level.Seats, $"{level.Name}Target", null);
+    public static ShelfLevelTarget? Cover(Node3D shelf, ShelfLevel level) => Build(shelf, level, null);
 
     /// <summary>
     ///     Builds the target for the one place <paramref name="seat" /> of <paramref name="level" />, as a child of
@@ -61,12 +60,13 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     ///     seat has no box trigger.
     /// </summary>
     public static ShelfLevelTarget? CoverPlace(Node3D shelf, ShelfLevel level, DeckSlot seat) =>
-        Build(shelf, level, [seat], $"{level.Name}{seat.Name}Target", new PlaceStore(level, seat));
+        Build(shelf, level, new PlaceStore(level, seat));
 
-    private static ShelfLevelTarget? Build(
-        Node3D shelf, ShelfLevel level, IReadOnlyList<DeckSlot> seats, string name, PlaceStore? place)
+    // The target of one place, or of the whole level when no place is given.
+    private static ShelfLevelTarget? Build(Node3D shelf, ShelfLevel level, PlaceStore? place)
     {
-        if (BoundsInLevel(level, seats) is not { } bounds)
+        var name = place == null ? $"{level.Name}Target" : $"{level.Name}{place.Seat.Name}Target";
+        if (BoundsInLevel(level, place == null ? level.Seats : [place.Seat]) is not { } bounds)
         {
             ILog.Error($"{name} has no seat with a box trigger, so it gets no click target");
             return null;
@@ -180,25 +180,34 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     ///     are. The level is the store for everything that has no aim at a place (a Shift-click, a customer, the
     ///     restocker). Nested here so it is part of the click target, a node, and not a class of its own.
     /// </summary>
-    public sealed class PlaceStore(ShelfLevel level, DeckSlot seat) : IItemStore
+    public sealed class PlaceStore : IItemStore
     {
-        /// <summary>The place's seat.</summary>
-        public DeckSlot Seat => seat;
+        public PlaceStore(ShelfLevel level, DeckSlot seat)
+        {
+            Level = level;
+            Seat = seat;
+        }
 
-        public int Count => seat.Cards.Count;
+        /// <summary>The level the place belongs to, which is the store for a Shift-click.</summary>
+        public ShelfLevel Level { get; }
+
+        /// <summary>The place's seat.</summary>
+        public DeckSlot Seat { get; }
+
+        public int Count => Seat.Cards.Count;
 
         /// <summary>
         ///     What the shop calls the card in this place ("Rare card"), or null while the place is empty or holds no
         ///     card. The aim prompt names the card with it.
         /// </summary>
-        public string? CardName => seat.Cards is [CardController card] ? SlotPricing.CardName(card) : null;
+        public string? CardName => Seat.Cards is [CardController card] ? SlotPricing.CardName(card) : null;
 
-        public StoredItem? Peek() => ShelfLevel.PeekAt(seat);
+        public StoredItem? Peek() => ShelfLevel.PeekAt(Seat);
 
-        public bool CanPut(StoredItem item) => level.CanPutAt(seat, item);
+        public bool CanPut(StoredItem item) => Level.CanPutAt(Seat, item);
 
-        public bool Put(StoredItem item) => level.PutAt(seat, item);
+        public bool Put(StoredItem item) => Level.PutAt(Seat, item);
 
-        public StoredItem? TakeLast() => level.TakeAt(seat);
+        public StoredItem? TakeLast() => Level.TakeAt(Seat);
     }
 }

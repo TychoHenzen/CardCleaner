@@ -31,8 +31,8 @@ internal static class HandClickPlans
     {
         if (target is TrashCan)
             return Trash(hand);
-        if (StoreAt(target, point, shift) is { } aimed)
-            return Store(hand, target, aimed, shift);
+        if (StoreAt(target, point) is { } aimed)
+            return Store(hand, target, shift ? ForShift(aimed) : aimed, shift);
 
         return target switch
         {
@@ -73,19 +73,22 @@ internal static class HandClickPlans
     /// </summary>
     public static int ShiftTakes(IHand hand, IInteractable? target, Vector3 point)
     {
-        if (target == null || StoreAt(target, point, true) is not { } aimed)
+        if (target == null || StoreAt(target, point) is not { } place)
             return 0;
 
+        var aimed = ForShift(place);
         var decision = ItemTransfer.Decide(SourceOf(hand), RoomFor(hand, aimed.Store), aimed.Store, aimed.Kind,
             aimed.Part, true);
         return decision.Move == TransferMove.TakeMany ? decision.Count : 0;
     }
 
     // The store a target fronts, its kind, and the part of it the aim hit. Piles and decks are all stock.
-    private static Aimed? StoreAt(IInteractable target, Vector3 point, bool shift) => target switch
+    private static Aimed? StoreAt(IInteractable target, Vector3 point) => target switch
     {
         ShelfLevelTarget { Level: { } level } shelf when GodotObject.IsInstanceValid(level) =>
-            AimedOnShelf(shelf, level, point, shift),
+            shelf.Place is { } place
+                ? new Aimed(place, StoreKind.ShelfLevel, place.Count > 0 ? AimPart.Stock : AimPart.Space)
+                : new Aimed(level, StoreKind.ShelfLevel, level.PartAt(point)),
         CardBundle bundle => new Aimed(bundle, bundle.Kind == CardBundleKind.Deck ? StoreKind.Deck : StoreKind.Pile,
             AimPart.Stock),
         CardContainer { IsHeld: false, IsLidOpen: true, Storage: { } storage } =>
@@ -93,19 +96,10 @@ internal static class HandClickPlans
         _ => null
     };
 
-    // A level-wide target is the level, aimed at the part under the point. A place of the card display is a store of
-    // its own, so a plain click acts on the card in that place and no other. Shift keeps the level's rule (as many
+    // A plain click on a place of the card display moves that place's card only. Shift keeps the level's rule (as many
     // cards as the hand has room for, the last first) from a stocked place; on an empty place it takes nothing.
-    private static Aimed AimedOnShelf(ShelfLevelTarget target, ShelfLevel level, Vector3 point, bool shift)
-    {
-        if (target.Place is not { } place)
-            return new Aimed(level, StoreKind.ShelfLevel, level.PartAt(point));
-
-        var part = place.Count > 0 ? AimPart.Stock : AimPart.Space;
-        return shift && part == AimPart.Stock
-            ? new Aimed(level, StoreKind.ShelfLevel, part)
-            : new Aimed(place, StoreKind.ShelfLevel, part);
-    }
+    private static Aimed ForShift(Aimed aimed) =>
+        aimed.Store is ShelfLevelTarget.PlaceStore { Count: > 0 } place ? aimed with { Store = place.Level } : aimed;
 
     private static ClickPlan? Store(IHand hand, IInteractable target, Aimed aimed, bool shift)
     {
@@ -121,11 +115,16 @@ internal static class HandClickPlans
         }
 
         var item = decision.Move == TransferMove.Put ? ItemTransfer.NextToPut(source, aimed.Store) : aimed.Store.Peek();
-        // A card taken from one place is named by what it is ("Rare card"), so the prompt says which card is aimed at.
-        var place = aimed.Store as ShelfLevelTarget.PlaceStore;
-        var name = decision.Move == TransferMove.TakeOne ? place?.CardName : null;
-        return Plan(TransferPrompt.For(decision, item, aimed.Kind, aimed.Store.Count, name),
-            () => ItemTransfer.Apply(decision, source, aimed.Store) > 0);
+        return Plan(PromptOf(decision, item, aimed), () => ItemTransfer.Apply(decision, source, aimed.Store) > 0);
+    }
+
+    // A card taken from one place is named by what it is ("Rare card"), so the prompt says which card is aimed at.
+    private static string? PromptOf(TransferDecision decision, StoredItem? item, Aimed aimed)
+    {
+        var name = decision.Move == TransferMove.TakeOne && aimed.Store is ShelfLevelTarget.PlaceStore place
+            ? place.CardName
+            : null;
+        return TransferPrompt.For(decision, item, aimed.Kind, aimed.Store.Count, name);
     }
 
     private static ClickPlan? Trash(IHand hand)

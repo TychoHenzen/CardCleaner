@@ -13,9 +13,8 @@ namespace CardCleaner.Scripts.Features.Shop.Shelves;
 ///     A shelf that displays stock on its levels. Each board is a <see cref="ShelfLevel" /> child whose seats
 ///     (<see cref="DeckSlot" />s) hold one kind of stock (cards, packs, or stacks of boosters; see
 ///     <see cref="ShelfPlacementRule" />): a body dropped on a board locks into the level's next free seat, and a click
-///     on the board stocks or takes for the whole level (<see cref="ShelfLevelTarget" />). On a card display each
-///     seat is a place of its own with its own click target, so a click acts on the card in the aimed place. The
-///     <see cref="Kind" />
+///     on the board stocks or takes for the whole level (<see cref="ShelfLevelTarget" />), except on a card display,
+///     where each seat is a place with a click target of its own. The <see cref="Kind" />
 ///     decides which stock the levels take and which group the shelf joins. The restocker unpacks a cardboard box onto
 ///     its levels (<see cref="TryUnpack" />).
 /// </summary>
