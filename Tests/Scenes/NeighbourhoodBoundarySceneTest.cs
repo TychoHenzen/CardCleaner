@@ -143,11 +143,13 @@ public class NeighbourhoodBoundarySceneTest
         return hit.Count == 0 ? null : hit["position"].AsVector3().Y;
     }
 
-    private (string Name, CollisionShape3D Shape, MeshInstance3D Mesh) Wall(string name)
+    private WallParts Wall(string name)
     {
         var wall = SceneNodes.Require(_shop, $"Neighbourhood/Boundary/{name}");
-        return (name, wall.GetNode<CollisionShape3D>("Shape"), wall.GetNode<MeshInstance3D>("Mesh"));
+        return new WallParts(name, wall.GetNode<CollisionShape3D>("Shape"), wall.GetNode<MeshInstance3D>("Mesh"));
     }
+
+    private readonly record struct WallParts(string Name, CollisionShape3D Shape, MeshInstance3D Mesh);
 
     private static bool Matches(Aabb shape, Aabb mesh)
     {
