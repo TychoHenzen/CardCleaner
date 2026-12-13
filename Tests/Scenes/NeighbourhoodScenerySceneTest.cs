@@ -19,8 +19,8 @@ public class NeighbourhoodScenerySceneTest
     private static readonly string[] CustomerMarkerNames = ["CustomerSpawn", "CustomerDespawn"];
 
     // The neighbourhood nodes that are not scenery: the ground under everything, and the pieces that close the
-    // street in, which meet the shop's own walls and sidewalk by design.
-    private static readonly string[] BoundaryNodeNames = ["Ground", "Walkways", "Fences"];
+    // street in, which meet the shop's own walls and sidewalk by design. The boundary ring stands far outside them all.
+    private static readonly string[] BoundaryNodeNames = ["Ground", "Walkways", "Fences", "Boundary"];
 
     private Node3D _shop = null!;
     private Node3D _neighbourhood = null!;

@@ -388,6 +388,26 @@ size = Vector3(0.3, 2.4, 16.45)
 [sub_resource type="ConvexPolygonShape3D" id="Shape_FarRamp"]
 points = PackedVector3Array(-30, 0, 23.4, 39, 0, 23.4, -30, 0.15, 24, 39, 0.15, 24, -30, -0.5, 23.4, 39, -0.5, 23.4, -30, -0.5, 24, 39, -0.5, 24)
 
+[sub_resource type="StandardMaterial3D" id="BoundaryMaterial"]
+albedo_color = Color(0.58, 0.56, 0.52, 1)
+
+[sub_resource type="BoxMesh" id="BoundaryAlongXMesh"]
+material = SubResource("BoundaryMaterial")
+size = Vector3(142, 16, 1)
+
+[sub_resource type="BoxMesh" id="BoundaryAlongZMesh"]
+material = SubResource("BoundaryMaterial")
+size = Vector3(1, 16, 97)
+
+[sub_resource type="BoxShape3D" id="Shape_BoundaryAlongX"]
+size = Vector3(142, 16, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_BoundaryAlongZ"]
+size = Vector3(1, 16, 97)
+
+[sub_resource type="BoxShape3D" id="Shape_GroundSlab"]
+size = Vector3(142, 1, 97)
+
 [node name="Neighbourhood" type="Node3D"]
 
 [node name="Kerb" type="MeshInstance3D" parent="."]
@@ -1625,3 +1645,55 @@ mesh = SubResource("BarrierMesh")
 [node name="Cap" type="MeshInstance3D" parent="Fences/EndBarrierEast"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.46, 0)
 mesh = SubResource("BarrierCapMesh")
+
+[node name="GroundBody" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="GroundBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, -0.55, 7.5)
+shape = SubResource("Shape_GroundSlab")
+
+[node name="Boundary" type="Node3D" parent="."]
+
+[node name="WallNorth" type="StaticBody3D" parent="Boundary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0, -40.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Boundary/WallNorth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+shape = SubResource("Shape_BoundaryAlongX")
+
+[node name="Mesh" type="MeshInstance3D" parent="Boundary/WallNorth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+mesh = SubResource("BoundaryAlongXMesh")
+
+[node name="WallSouth" type="StaticBody3D" parent="Boundary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0, 55.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Boundary/WallSouth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+shape = SubResource("Shape_BoundaryAlongX")
+
+[node name="Mesh" type="MeshInstance3D" parent="Boundary/WallSouth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+mesh = SubResource("BoundaryAlongXMesh")
+
+[node name="WallWest" type="StaticBody3D" parent="Boundary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45.5, 0, 7.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Boundary/WallWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+shape = SubResource("Shape_BoundaryAlongZ")
+
+[node name="Mesh" type="MeshInstance3D" parent="Boundary/WallWest"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+mesh = SubResource("BoundaryAlongZMesh")
+
+[node name="WallEast" type="StaticBody3D" parent="Boundary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95.5, 0, 7.5)
+
+[node name="Shape" type="CollisionShape3D" parent="Boundary/WallEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+shape = SubResource("Shape_BoundaryAlongZ")
+
+[node name="Mesh" type="MeshInstance3D" parent="Boundary/WallEast"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+mesh = SubResource("BoundaryAlongZMesh")

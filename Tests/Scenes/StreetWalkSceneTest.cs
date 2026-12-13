@@ -13,7 +13,9 @@ namespace CardCleaner.Tests.Scenes;
 /// <summary>
 /// The player walks the street outside the shop through PlayerController's own movement loop: it is stopped by each
 /// street object where the object appears, it crosses the sidewalk, the road and the far sidewalk up to the front of a
-/// building, and at every edge of the outside it is stopped by something it can see, never by an invisible wall.
+/// building, and at every edge of the outside it is stopped by something it can see, never by an invisible wall. A
+/// player who jumps at an edge, from the ground or from the highest place to stand beside it, lands inside the boundary
+/// and stops against a wall of it, and never falls below the ground.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -24,6 +26,22 @@ public class StreetWalkSceneTest
     private const float StopTolerance = 0.15f;
     private const float StandingY = 0.9f;
     private const float SidewalkZ = 14f;
+
+    // ASSUMPTION: a player who stands on the grass (top at y -0.05) or a sidewalk keeps its feet within 0.2 m of y 0.
+    private const float GroundSlack = 0.2f;
+
+    // ASSUMPTION: a jump walk that gains under half a metre in 2 s of game time has been stopped by a wall.
+    private const float StallSeconds = 2f;
+
+    // A jump lasts 2 s from the ground, and the last press of a jump walk still starts one after it ends.
+    private const float LandingSeconds = 2.5f;
+    private const float PastTheBoundary = 3f;
+    private const float PerchSize = 3f;
+
+    private static readonly Vector2 North = Vector2.Up;
+    private static readonly Vector2 South = Vector2.Down;
+    private static readonly Vector2 East = Vector2.Right;
+    private static readonly Vector2 West = Vector2.Left;
 
     // Every object of the street that the player walks into from the sidewalk.
     private static readonly string[] StreetObjects =
@@ -55,7 +73,7 @@ public class StreetWalkSceneTest
     [AfterTest]
     public static void ReleaseInput()
     {
-        Input.ActionRelease("ui_up");
+        PlayerWalker.ReleaseInput();
         TestServices.Reset();
     }
 
@@ -124,22 +142,99 @@ public class StreetWalkSceneTest
 
             AssertThat(walk.Arrived).OverrideFailureMessage($"nothing stops the player at {edge.Name}").IsFalse();
             var stopped = new Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
-            var travelled = (edge.To - edge.From).Normalized();
-            var wall = SolidAhead(travelled);
-            AssertThat(wall).OverrideFailureMessage($"the player stopped at {edge.Name} with nothing solid ahead")
-                .IsNotNull();
-            var shown = ShownBy(wall!);
-            AssertThat(shown.Count)
-                .OverrideFailureMessage($"{wall!.GetPath()} stops the player at {edge.Name} but shows nothing itself")
-                .IsGreaterEqual(1);
-            var gap = FaceGap(shown, travelled);
-            AssertThat(gap is >= -StopTolerance and <= StopTolerance)
-                .OverrideFailureMessage($"the player stopped {gap:F2} m from {wall!.GetPath()}'s face at {edge.Name}")
-                .IsTrue();
+            AssertStoppedAtAVisibleFace(edge.Name, (edge.To - edge.From).Normalized());
             AssertThat(stopped.DistanceTo(edge.From) > 1f)
                 .OverrideFailureMessage($"the player cannot even leave {edge.From} towards {edge.Name}")
                 .IsTrue();
         }
+    }
+
+    // The player jumps again at every landing towards each edge, from the ground and over whatever low wall, hoarding
+    // or shop front stands there. It ends inside the boundary against a wall of it, and never below the ground.
+    [TestCase]
+    public async Task JumpingTowardEveryEdgeFromTheGroundLeavesThePlayerAgainstTheBoundary()
+    {
+        using var clock = FastClock.Start();
+        foreach (var edge in Edges())
+        {
+            await PlaceAt(edge.From);
+
+            await JumpAndAssertAgainstTheBoundary($"the jump towards {edge.Name}", (edge.To - edge.From).Normalized());
+        }
+    }
+
+    // The same from the highest places to stand: the roofs, the hoardings and the yard walls the ground jump can
+    // reach, where a jump starts the most metres up.
+    [TestCase]
+    public async Task JumpingFromTheHighestPlacesToStandLeavesThePlayerAgainstTheBoundary()
+    {
+        using var clock = FastClock.Start();
+        foreach (var perch in Perches())
+        {
+            foreach (var direction in perch.Directions)
+            {
+                await PlaceOn(perch.Spot);
+
+                await JumpAndAssertAgainstTheBoundary($"the jump from {perch.Name} towards {direction}", direction);
+            }
+        }
+    }
+
+    // The boundary is built for a jump that starts as high as anything inside it can be stood on. No such place stands
+    // beside a wall, so a perch as high as the tallest solid thing is set against the middle of each wall, and the
+    // player jumps from its top at the wall.
+    [TestCase]
+    public async Task JumpingFromAsHighAsAnythingCanBeStoodOnRightAgainstAWallDoesNotClearIt()
+    {
+        using var clock = FastClock.Start();
+        var highest = NeighbourhoodSolids.HighestTop(_shop);
+        var inside = InsideTheBoundary();
+        var middle = inside.GetCenter();
+        (string Wall, Vector2 Spot, Vector2 Travelled)[] cases =
+        [
+            ("north", new Vector2(middle.X, inside.Position.Y + PerchSize / 2f), North),
+            ("south", new Vector2(middle.X, inside.End.Y - PerchSize / 2f), South),
+            ("west", new Vector2(inside.Position.X + PerchSize / 2f, middle.Y), West),
+            ("east", new Vector2(inside.End.X - PerchSize / 2f, middle.Y), East),
+        ];
+
+        foreach (var (wall, spot, travelled) in cases)
+        {
+            await AddPerch(spot, highest);
+            await PlaceOn(spot);
+
+            await JumpAndAssertAgainstTheBoundary(
+                $"the jump from a perch {highest:F2} m high against the {wall} wall", travelled);
+        }
+    }
+
+    // The highest places to stand next to the edges: the tallest roof of the row across the road, the roof of the
+    // block beside the low shops, the shop's own roof, both end hoardings and both yard walls. Each jumps the ways
+    // where no building taller than a jump stands between it and the boundary.
+    private static IEnumerable<Perch> Perches()
+    {
+        yield return new Perch("the office block's roof", new Vector2(27.5f, 30.3f), [East, South, North]);
+        yield return new Perch("the apartment block's roof", new Vector2(-6.2f, 30.5f), [West]);
+        yield return new Perch("the shop's roof", new Vector2(8f, 2f), [West, East, North, South]);
+        yield return new Perch("the west hoarding", new Vector2(-30f, 20f), [West]);
+        yield return new Perch("the east hoarding", new Vector2(39f, 20f), [East]);
+        yield return new Perch("the left yard wall", new Vector2(-19f, 12f), [North]);
+        yield return new Perch("the right yard wall", new Vector2(34f, 12f), [North]);
+    }
+
+    private readonly record struct Perch(string Name, Vector2 Spot, Vector2[] Directions);
+
+    // A solid block as high as the given top, standing on the ground with its middle at the spot.
+    private async Task AddPerch(Vector2 spot, float top)
+    {
+        var perch = new StaticBody3D { Name = "Perch", Position = new Vector3(spot.X, 0f, spot.Y) };
+        perch.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(PerchSize, top + 1f, PerchSize) },
+            Position = new Vector3(0f, (top - 1f) / 2f, 0f),
+        });
+        _shop.AddChild(perch);
+        await BoundedWait.SyncPhysicsFrames(2);
     }
 
     private static IEnumerable<Edge> Edges()
@@ -176,6 +271,82 @@ public class StreetWalkSceneTest
         _player.GlobalPosition = new Vector3(spot.X, StandingY + 0.1f, spot.Y);
         _player.Velocity = Vector3.Zero;
         await BoundedWait.SyncPhysicsFrames(6);
+    }
+
+    // Stands the player on the highest solid surface under a point on the ground plane.
+    private async Task PlaceOn(Vector2 spot)
+    {
+        var top = new Vector3(spot.X, 60f, spot.Y);
+        var query = PhysicsRayQueryParameters3D.Create(top, top with { Y = -3f }, exclude: [_player.GetRid()]);
+        var hit = _shop.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        AssertThat(hit.Count).OverrideFailureMessage($"nothing solid stands under {spot}").IsGreater(0);
+
+        _player.GlobalPosition = new Vector3(spot.X, hit["position"].AsVector3().Y + StandingY + 0.1f, spot.Y);
+        _player.Velocity = Vector3.Zero;
+        await BoundedWait.SyncPhysicsFrames(6);
+    }
+
+    // Jumps from where the player stands towards the boundary, and checks where the player ends.
+    private async Task JumpAndAssertAgainstTheBoundary(string what, Vector2 travelled)
+    {
+        var inside = InsideTheBoundary();
+        var start = new Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
+        var reach = travelled.X > 0.5f ? inside.End.X - start.X
+            : travelled.X < -0.5f ? start.X - inside.Position.X
+            : travelled.Y > 0.5f ? inside.End.Y - start.Y
+            : start.Y - inside.Position.Y;
+        var target = start + travelled * (reach + PastTheBoundary);
+        var frames = StepsFor((reach + PastTheBoundary) / PlayerSpeed * 2f + StallSeconds);
+
+        var walk = await PlayerWalker.JumpTo(_player, target, frames, StepsFor(StallSeconds));
+        await BoundedWait.SyncPhysicsFrames(StepsFor(LandingSeconds));
+
+        AssertThat(walk.Arrived).OverrideFailureMessage($"{what} got the player through the boundary").IsFalse();
+        AssertThat(walk.MinY - StandingY > -GroundSlack)
+            .OverrideFailureMessage($"{what} dropped the player to y {walk.MinY - StandingY:F2}, below the ground")
+            .IsTrue();
+        var stopped = new Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z);
+        AssertThat(inside.HasPoint(stopped))
+            .OverrideFailureMessage($"{what} ended at {stopped}, outside the boundary {inside}")
+            .IsTrue();
+        var wall = AssertStoppedAtAVisibleFace(what, travelled);
+        AssertThat(wall.GetPath().ToString().Contains("/Neighbourhood/Boundary/"))
+            .OverrideFailureMessage($"{what} ended at {wall.GetPath()}, not at a wall of the boundary")
+            .IsTrue();
+    }
+
+    // The ground plane inside the four walls of the boundary: their inner faces, as x and z.
+    private Rect2 InsideTheBoundary()
+    {
+        Aabb Wall(string name) =>
+            ShownBox((MeshInstance3D)SceneNodes.Require(_shop, $"Neighbourhood/Boundary/{name}/Mesh"));
+
+        var west = Wall("WallWest").End.X;
+        var east = Wall("WallEast").Position.X;
+        var north = Wall("WallNorth").End.Z;
+        var south = Wall("WallSouth").Position.Z;
+        return new Rect2(west, north, east - west, south - north);
+    }
+
+    // How many physics steps a span of game time takes: a clock that runs faster raises the ticks and the time scale
+    // together, so this stays the game's 60 steps a second.
+    private static int StepsFor(float seconds) =>
+        Mathf.CeilToInt(seconds * Engine.PhysicsTicksPerSecond / (float)Engine.TimeScale);
+
+    // The player stands against a solid body whose own mesh shows it, with its capsule front at that mesh's face.
+    private Node AssertStoppedAtAVisibleFace(string where, Vector2 travelled)
+    {
+        var wall = SolidAhead(travelled);
+        AssertThat(wall).OverrideFailureMessage($"the player stopped at {where} with nothing solid ahead").IsNotNull();
+        var shown = ShownBy(wall!);
+        AssertThat(shown.Count)
+            .OverrideFailureMessage($"{wall!.GetPath()} stops the player at {where} but shows nothing itself")
+            .IsGreaterEqual(1);
+        var gap = FaceGap(shown, travelled);
+        AssertThat(gap is >= -StopTolerance and <= StopTolerance)
+            .OverrideFailureMessage($"the player stopped {gap:F2} m from {wall.GetPath()}'s face at {where}")
+            .IsTrue();
+        return wall;
     }
 
     private Task<WalkResult> WalkTo(Vector2 target)
@@ -251,4 +422,6 @@ public class StreetWalkSceneTest
         AssertThat(visuals.Count).OverrideFailureMessage($"{slot.GetPath()} shows nothing").IsGreaterEqual(1);
         return visuals.Select(v => v.GlobalTransform * v.GetAabb()).Aggregate((total, next) => total.Merge(next));
     }
+
+    private static Aabb ShownBox(MeshInstance3D mesh) => mesh.GlobalTransform * mesh.GetAabb();
 }

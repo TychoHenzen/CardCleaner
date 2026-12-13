@@ -31,8 +31,23 @@ missing, so the scene loads and the layout holds without the pack. The fences, t
 are box primitives that are not slots (the sky is set in `ShopScene.tscn`). The parked cars stand at the near kerb
 (z 17.7), and the planter is lifted so its whole body shows above the ground. Nothing in the street stands on the shop's
 footprint or within 1 m of a customer marker's x (customers walk x -14 to 22 along z 14, and the navigation bake stops at
-z 16). `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest`, `NeighbourhoodScenerySceneTest` and `StreetWalkSceneTest`
-enforce this.
+z 16). `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest`, `NeighbourhoodScenerySceneTest`,
+`NeighbourhoodBoundarySceneTest` and `StreetWalkSceneTest` enforce this.
+
+**Ground and boundary.** A jump (apex 5.1 m: `GameSettings.JumpVelocity` 10, gravity 9.8) clears the yard walls (1.4 m),
+the end hoardings (2.4 m) and the low shop fronts (tops 2.85 to 3.07 m), and the shop's roof (3.6 m) is a place to
+stand, so every part of the grass the player can reach has to be solid. `GroundBody` is one 1 m slab (top at y -0.05,
+the grass's top) under the whole area, and its bottom stays 4.75 m above the arcade's ceiling. `Boundary` closes the
+area with four walls (`WallNorth`, `WallEast`, `WallSouth` and `WallWest`, inner faces at x -45 and 95 and z -40 and
+55), each a box mesh with a shape of exactly its size, so no invisible wall stops anyone. They stand 15 m above the
+ground: the highest solid thing inside is the 8.82 m office block, a jump from its roof reaches 13.9 m, and the walls
+clear that by 1 m, so no jump from any place to stand gets over one, wherever the place is. Keep the yard walls,
+hoardings and shop fronts at their heights, and make the walls taller when a building taller than the office block goes
+inside them (`NeighbourhoodBoundarySceneTest` checks the height). `StreetWalkSceneTest` jumps the real player at every
+edge from the ground, from the roofs, hoardings and yard walls, and from a perch as high as the tallest building set
+against each wall. Each jump ends inside the boundary, against a wall with a mesh of its own, and never below the
+ground. The ground and the walls are not in the `shop_navigation` group, so the navigation bake and the customers'
+sidewalk paths are unchanged.
 
 **Furniture.** The PC desktop's Furniture app (a second `StockApp` titled Furniture, catalog
 `Data/Shop/FurnitureOrderCatalog.tres`) sells four pieces: `shelf_unit` (the card table), `product_shelf`,
