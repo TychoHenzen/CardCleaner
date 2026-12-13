@@ -112,19 +112,12 @@ internal sealed class GridMapGenerationPipeline
             if (passableTiles.Count == 0)
             {
                 var center = new Vector2I(size.X / 2, size.Y / 2);
-                MakeCellPassable(terrain, center);
+                MergedMapJoin.OpenCell(terrain, center, _context.DefaultPassableTileId);
                 passableTiles.Add(center);
             }
 
             return passableTiles;
         }
-    }
-
-    private void MakeCellPassable(TwoPhaseWfcResult terrain, Vector2I cell)
-    {
-        terrain.BackgroundLayer[cell.Y, cell.X] = _context.DefaultPassableTileId;
-        terrain.ForegroundLayer[cell.Y, cell.X] = GridMapWfcGenerator.NoForegroundTile;
-        terrain.MergedGrid[cell.Y, cell.X] = _context.DefaultPassableTileId;
     }
 
     private bool IsPassableTile(string tileId)
