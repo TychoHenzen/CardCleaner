@@ -47,7 +47,7 @@ internal sealed class GridMapWfcGenerator
         GenerateForeground(size, layers, biomes, strengths, cancellationToken);
         MergeLayers(size, layers);
         if (_context.WfcGenerator.EnableConnectivity)
-            JoinWalkableAreas(size, layers);
+            MergedMapJoin.Join(ToResult(layers), _context.Tiles, _context.DefaultPassableTileId);
         return ToResult(layers);
     }
 
@@ -72,15 +72,12 @@ internal sealed class GridMapWfcGenerator
         BiomeStrengthField? strengths,
         CancellationToken cancellationToken)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
+        var result = Solve(
             size,
-            _context.Rng.Randi(),
+            biomes,
             strengths,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+            cancellationToken);
 
         if (result.Success && result.TileIds != null)
         {
@@ -102,14 +99,7 @@ internal sealed class GridMapWfcGenerator
         BiomeStrengthField? strengths,
         CancellationToken cancellationToken)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+        var result = Solve(size, biomes, strengths, null, cancellationToken);
 
         if (result.Success && result.TileIds != null)
         {
@@ -122,6 +112,29 @@ internal sealed class GridMapWfcGenerator
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
         FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
+    }
+
+    /// <summary>
+    /// One WFC solve over the whole map with a seed drawn from the pipeline's random source, and its step totals
+    /// recorded in the profiler. Only tiles that pass the filter take part, and a null filter lets every tile in.
+    /// </summary>
+    private WfcGenerationResult Solve(
+        Vector2I size,
+        BiomeSet biomes,
+        BiomeStrengthField? strengths,
+        Func<string, bool>? tileFilter,
+        CancellationToken cancellationToken)
+    {
+        var result = _context.WfcGenerator!.GenerateMultiBiome(
+            biomes,
+            position => _context.BiomeProvider.GetBiomeAt(position),
+            size,
+            _context.Rng.Randi(),
+            strengths,
+            tileFilter,
+            cancellationToken);
+        RecordTimings(result.Timings);
+        return result;
     }
 
     /// <summary>
@@ -176,39 +189,6 @@ internal sealed class GridMapWfcGenerator
                 ? layers.ForegroundLayer[y, x]
                 : layers.BackgroundLayer[y, x];
         }
-    }
-
-    /// <summary>
-    /// The solves judge connectivity on their own layer, and the foreground then covers part of the background, so
-    /// the merged map the player walks on can still split into walkable areas that cannot reach each other. This
-    /// opens the fewest blocked cells that make it one area.
-    /// </summary>
-    private void JoinWalkableAreas(Vector2I size, WfcLayerBuffers layers)
-    {
-        var walkable = new bool[size.Y, size.X];
-        for (var y = 0; y < size.Y; y++)
-        for (var x = 0; x < size.X; x++)
-            walkable[y, x] = _context.Tiles.IsPassable(layers.MergedGrid[y, x]);
-
-        var opened = WalkableAreaJoiner.FindCellsToOpen(walkable);
-        if (opened.Count == 0)
-            return;
-
-        // ASSUMPTION: the default passable tile fits any cell it opens. It is a plain fill tile, so the opened cell
-        // loses the wall and any foreground auto-tile over it and shows no biome detail.
-        var terrain = ToResult(layers);
-        foreach (var cell in opened)
-            OpenCell(terrain, cell, _context.DefaultPassableTileId);
-
-        ILog.Print($"[WFC] Opened {opened.Count} blocked cells to join the walkable areas of the merged map");
-    }
-
-    /// <summary>Makes a cell the given tile in every layer, with no foreground tile drawn over it.</summary>
-    internal static void OpenCell(TwoPhaseWfcResult terrain, Vector2I cell, string tileId)
-    {
-        terrain.BackgroundLayer[cell.Y, cell.X] = tileId;
-        terrain.ForegroundLayer[cell.Y, cell.X] = NoForegroundTile;
-        terrain.MergedGrid[cell.Y, cell.X] = tileId;
     }
 
     private static TwoPhaseWfcResult ToResult(WfcLayerBuffers layers)

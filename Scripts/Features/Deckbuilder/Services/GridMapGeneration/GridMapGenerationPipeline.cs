@@ -112,7 +112,7 @@ internal sealed class GridMapGenerationPipeline
             if (passableTiles.Count == 0)
             {
                 var center = new Vector2I(size.X / 2, size.Y / 2);
-                GridMapWfcGenerator.OpenCell(terrain, center, _context.DefaultPassableTileId);
+                MergedMapJoin.OpenCell(terrain, center, _context.DefaultPassableTileId);
                 passableTiles.Add(center);
             }
 

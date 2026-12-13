@@ -30,7 +30,7 @@ The map generator uses a **two-phase Wave Function Collapse** approach with dual
 
 3. **Merge**: Foreground takes precedence where present; background shows through gaps
 4. **Join**: With `EnableConnectivity` on (the default), the merged map's walkable ground is made one 4-connected
-   area, so the player's start and every enemy can reach each other (`WalkableAreaJoiner`)
+   area, so the player's start and every enemy can reach each other (`MergedMapJoin`)
 
 **Key Files** (all in `Scripts/Features/Worldgen/Wfc/`):
 - `WfcMapGenerator.cs`: High-level generator that configures and runs WFC
@@ -367,7 +367,8 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
      - With EnableConnectivity on, the merged map's walkable cells are
        labelled into 4-connected areas. Each area but the largest is joined
        to the rest along the path through the fewest blocked cells
-       (WalkableAreaJoiner), and each opened cell becomes the default
+       (MergedMapJoin, with WalkableAreaJoiner choosing the cells), and each
+       opened cell becomes the default
        passable tile in every layer. The two solves judge connectivity on
        their own layer only, so this step is what keeps a walled map in one
        piece. It draws no random numbers, so the same seed and cards give
@@ -884,7 +885,10 @@ Scripts/Features/Deckbuilder/Services/
     |-- GridMapTerrain.cs            # The built grid terrain, waiting for a placement
     |-- GridMapGenerationPipeline.cs # Runs the two-phase WFC pipeline
     |-- GridMapWfcGenerator.cs
+    |-- MergedMapJoin.cs             # Joins the merged map's walkable areas in all three layers
     |-- WalkableAreaJoiner.cs        # Finds the blocked cells to open to join the walkable areas
+    |-- AreaGrid.cs                  # The walkable areas of a grid and which are joined so far
+    |-- AreaPathSearch.cs            # Nearest unjoined area by blocked cells
     `-- GridMapDiagnostics.cs
 
 addons/tile_editor/
