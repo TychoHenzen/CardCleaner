@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
@@ -89,23 +88,24 @@ public class GridMapGroundByBiomeTest
 
     /// <summary>
     /// Builds the grid map the way GridTerrainPhase builds it, with every cell in <paramref name="biomeId"/>. With
-    /// <paramref name="withGroundLists"/> false, the biome lists are left out of the ground phase.
+    /// <paramref name="withGroundLists"/> false, every biome's passable list is empty, so no list steers the ground.
     /// </summary>
     private static SimpleMapData GenerateMap(
         TileCatalogData catalog, Vector2I size, string biomeId, bool withGroundLists = true)
     {
-        var biomes = Biomes.Value;
+        var biomes = withGroundLists ? Biomes.Value : WithEmptyLists(Biomes.Value);
         var rng = RandomSources.Create(Seed);
         var gradient = new ConstantBiomeGradient(biomes.Get(biomeId)!.AffinitySignature);
         var biomeProvider = BiomeMaps.Create(
             biomes, gradient.GetSignatureAt, size, catalog.GetDefaultPassableTileId(), catalog.GetDefaultSolidTileId());
-        IWfcMapGenerator wfc = WfcMapGenerator.Factory.Build(CompiledTransitionPairs.Load().Pairs, catalog);
+        var wfc = WfcMapGenerator.Factory.Build(CompiledTransitionPairs.Load().Pairs, catalog);
 
-        return GridTerrainPhase
-            .CreatePipeline(rng, biomeProvider, catalog, withGroundLists ? wfc : new WithoutGroundLists(wfc), biomes,
-                gradient)
+        return GridTerrainPhase.CreatePipeline(rng, biomeProvider, catalog, wfc, biomes, gradient)
             .GenerateTerrain(size);
     }
+
+    private static BiomeSet WithEmptyLists(BiomeSet biomes) =>
+        BiomeSet.From(biomes.Biomes.Select(biome => biome with { PassableTiles = TilePool.Empty }));
 
     private static HashSet<string> GroundOf(SimpleMapData map) => Cells(map.BackgroundLayer!).ToHashSet();
 
@@ -121,30 +121,6 @@ public class GridMapGroundByBiomeTest
         Enumerable.Range(0, layer.GetLength(0))
             .Select(y => string.Join(",", Enumerable.Range(0, layer.GetLength(1)).Select(x => layer[y, x])))
             .ToArray();
-
-    /// <summary>The same solver, with the biome lists switched off in every solve it is asked for.</summary>
-    private sealed class WithoutGroundLists(IWfcMapGenerator inner) : IWfcMapGenerator
-    {
-        public int MaxRetries
-        {
-            get => inner.MaxRetries;
-            set => inner.MaxRetries = value;
-        }
-
-        public void SetSelectedVariants(Dictionary<string, string>? selectedVariants) =>
-            inner.SetSelectedVariants(selectedVariants);
-
-        public WfcGenerationResult GenerateMultiBiome(
-            BiomeSet biomes,
-            Func<Vector2I, BiomeDefinition> getBiomeAt,
-            Vector2I size,
-            ulong seed,
-            IBiomeStrengthField? strengths = null,
-            Func<string, bool>? tileFilter = null,
-            bool groundFromBiomeLists = false,
-            CancellationToken cancellationToken = default) =>
-            inner.GenerateMultiBiome(biomes, getBiomeAt, size, seed, strengths, tileFilter, false, cancellationToken);
-    }
 
     private sealed class NoCompiledAtlas : ICompiledAtlasSource
     {
