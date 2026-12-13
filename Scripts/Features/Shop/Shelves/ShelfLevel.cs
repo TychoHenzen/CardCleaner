@@ -47,7 +47,8 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     public StockKind? Holds => Seats.Select(seat => seat.Holds).FirstOrDefault(held => held != null);
 
     /// <summary>
-    ///     The body put on last, which a take removes and a customer buys next; null while the level is empty.
+    ///     The body in the last occupied seat, which a take removes and a customer buys next; null while the level is
+    ///     empty. It is the body put on last unless a card display filled a gap behind it.
     /// </summary>
     public RigidBody3D? Last => Seats.LastOrDefault(seat => seat.HasCards)?.Cards[^1];
 
