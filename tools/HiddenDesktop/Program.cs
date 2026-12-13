@@ -6,8 +6,9 @@
 //
 // It prints {"pid":<n>} once the child runs, then waits for it and exits with its exit code. While it waits it watches
 // the user's own desktop every 100 ms and writes one JSON line to --watch-log for each breach: a top-level window owned
-// by the child, the child holding the foreground, or a changed cursor clip rectangle. The child is in a kill-on-close
-// job, so ending this launcher ends the child too and no invisible process is left behind.
+// by the child, the child holding the foreground, or a cursor clip the child set (the clip is system-wide, so a clip
+// another program takes, changes or lets go is not a breach and is left alone: see ClipTracker). The child is in a
+// kill-on-close job, so ending this launcher ends the child too and no invisible process is left behind.
 
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -27,6 +28,10 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // Per-monitor aware, as Godot is: an unaware launcher reads the clip and the game's window rectangles scaled
+        // down by the display scale (1707 x 1067 on a 2560 x 1600 screen at 150%), and rounding then makes the game's
+        // clip differ from its client rectangle by a pixel, so it would no longer be recognised as the game's.
+        Native.SetProcessDpiAwarenessContext(Native.PerMonitorAwareV2);
         try
         {
             return Run(Options.Parse(args));
@@ -72,7 +77,7 @@ internal static class Program
 
         // Godot's _console.exe is a wrapper that starts the real game as a child process; children join the job, so
         // the watch checks every process in it, not only the one this launcher started.
-        var watch = new Watch(() => JobProcessIds(job), options.WatchLog);
+        var watch = new Watch(() => JobProcessIds(job), desktop, options.WatchLog);
         var deadline = options.TimeoutSeconds > 0
             ? DateTime.UtcNow.AddSeconds(options.TimeoutSeconds)
             : DateTime.MaxValue;
@@ -144,9 +149,9 @@ internal static class Program
 /// <summary>
 ///     Watches the user's desktop (the one this launcher runs on) for anything the hidden child shows there.
 /// </summary>
-internal sealed class Watch(Func<HashSet<int>> processIds, string? logPath)
+internal sealed class Watch(Func<HashSet<int>> processIds, IntPtr hiddenDesktop, string? logPath)
 {
-    private readonly Native.Rect _clip = CurrentClip();
+    private readonly ClipTracker<Native.Rect> _clip = new(CurrentClip());
     private readonly HashSet<IntPtr> _reportedWindows = [];
     private bool _reportedForeground;
     private bool _reportedClip;
@@ -173,15 +178,38 @@ internal sealed class Watch(Func<HashSet<int>> processIds, string? logPath)
             Record("foreground", $"window 0x{foreground:X} took the foreground");
         }
 
-        var clip = CurrentClip();
-        if (clip.Equals(_clip))
+        // The cursor clip is system-wide, so another program's change shows here too. Only a clip the hidden game set
+        // is a breach: it is released at once so the game can never trap the user's mouse. Any other change is left
+        // alone, and is not reported.
+        if (_clip.Observe(CurrentClip(), () => GameClientRects(pids)) is not { } gameClip)
             return;
-        // The cursor clip is system-wide. Release it at once so a hidden game can never trap the user's mouse.
         Native.ClipCursor(IntPtr.Zero);
+        _clip.Released(CurrentClip());
         if (_reportedClip)
             return;
         _reportedClip = true;
-        Record("cursor-clip", $"clip changed from {_clip} to {clip}; released");
+        Record("cursor-clip", $"the game set the clip {gameClip}; released");
+    }
+
+    /// <summary>
+    ///     The client rectangle, in screen coordinates, of each window the job's processes own on the hidden desktop:
+    ///     what the game's engine confines the mouse to, so a clip equal to one of them is the game's.
+    /// </summary>
+    private List<Native.Rect> GameClientRects(HashSet<int> pids)
+    {
+        var rects = new List<Native.Rect>();
+        Native.EnumDesktopWindows(hiddenDesktop, (window, _) =>
+        {
+            Native.GetWindowThreadProcessId(window, out var owner);
+            if (!pids.Contains(owner) || !Native.GetClientRect(window, out var client))
+                return true;
+            var topLeft = new Native.Point(client.Left, client.Top);
+            var bottomRight = new Native.Point(client.Right, client.Bottom);
+            if (Native.ClientToScreen(window, ref topLeft) && Native.ClientToScreen(window, ref bottomRight))
+                rects.Add(new Native.Rect(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y));
+            return true;
+        }, IntPtr.Zero);
+        return rects;
     }
 
     public void Record(string kind, string detail)
@@ -272,6 +300,9 @@ internal static class Native
 {
     public delegate bool EnumWindowsProc(IntPtr window, IntPtr param);
 
+    /// <summary>DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, a pseudo handle.</summary>
+    public static readonly IntPtr PerMonitorAwareV2 = new(-4);
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct StartupInfo
     {
@@ -292,7 +323,13 @@ internal static class Native
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    public record struct Rect(int Left, int Top, int Right, int Bottom);
+    public record struct Rect(int Left, int Top, int Right, int Bottom)
+    {
+        public override string ToString() => $"{{{Left},{Top},{Right},{Bottom}}}";
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public record struct Point(int X, int Y);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct JobBasicLimitInformation
@@ -329,6 +366,18 @@ internal static class Native
 
     [DllImport("user32.dll")]
     public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumDesktopWindows(IntPtr desktop, EnumWindowsProc callback, IntPtr param);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetClientRect(IntPtr window, out Rect rect);
+
+    [DllImport("user32.dll")]
+    public static extern bool ClientToScreen(IntPtr window, ref Point point);
 
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
