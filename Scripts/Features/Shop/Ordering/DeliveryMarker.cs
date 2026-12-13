@@ -35,6 +35,10 @@ public partial class DeliveryMarker : Marker3D
     // metres. Delivered bodies settle by a few millimetres, so equal items still stack on each other.
     private const float SupportTolerance = 0.05f;
 
+    // How far below the marker's ground a shape's top may sit and still count as standing on it, in metres. A body
+    // rests a few millimetres into the floor, and a shapeless item is a point at its feet; a fallen item is far lower.
+    private const float BelowAreaTolerance = 0.05f;
+
     // ASSUMPTION: no delivery area holds more shapes than this; the space query reports one hit per shape.
     private const int MostAreaHits = 1024;
 
@@ -243,7 +247,9 @@ public partial class DeliveryMarker : Marker3D
 
     /// <summary>
     ///     Raises the stack top of every cell that one of the occupant's shapes touches, and describes the occupant for
-    ///     the incoming-shape check. Returns null when the occupant is gone or touches no cell any more.
+    ///     the incoming-shape check. Returns null when the occupant is gone or touches no cell any more. A shape
+    ///     whose top is below the marker's ground (see <see cref="BelowAreaTolerance" />) is outside the area, so it
+    ///     touches no cell however its footprint lines up: a delivered item that fell through the floor holds nothing.
     /// </summary>
     private Occupant? Absorb(Node3D occupant, float[] stackTop, Func<int, Vector3> slotOffset, Vector2 cellSize)
     {
@@ -254,6 +260,9 @@ public partial class DeliveryMarker : Marker3D
         var touchesAnyCell = false;
         foreach (var box in shapes)
         {
+            if (box.End.Y < GlobalPosition.Y - BelowAreaTolerance)
+                continue;
+
             var footprint = new Rect2(box.Position.X, box.Position.Z, box.Size.X, box.Size.Z);
             var top = Mathf.Max(box.End.Y - GlobalPosition.Y, MinItemHeight);
             for (var slot = 0; slot < stackTop.Length; slot++)
