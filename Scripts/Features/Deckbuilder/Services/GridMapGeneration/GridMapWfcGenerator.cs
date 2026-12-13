@@ -51,8 +51,9 @@ internal sealed class GridMapWfcGenerator
         var strengths = _context.SignatureAt == null
             ? null
             : BiomeStrengthGrid.Sample(size, _context.SignatureAt, biomes);
-        GenerateBackground(size, layers, biomes, strengths, groupVariants, cancellationToken);
-        GenerateForeground(size, layers, biomes, strengths, groupVariants, cancellationToken);
+        var input = new PhaseInput(size, biomes, strengths, groupVariants, cancellationToken);
+        GenerateBackground(layers, input);
+        GenerateForeground(layers, input);
         MergeLayers(size, layers);
         return ToResult(layers);
     }
@@ -71,70 +72,61 @@ internal sealed class GridMapWfcGenerator
         }
     }
 
-    private void GenerateBackground(
-        Vector2I size,
-        WfcLayerBuffers layers,
-        BiomeSet biomes,
-        BiomeStrengthField? strengths,
-        IReadOnlyDictionary<string, string> groupVariants,
-        CancellationToken cancellationToken)
+    private void GenerateBackground(WfcLayerBuffers layers, PhaseInput input)
     {
         // The biome lists choose the mix of ground tiles, so a variation group that a list names is not cut down to
         // the one variant this map picked; the foreground keeps every pick.
-        _context.WfcGenerator!.SetSelectedVariants(WithoutGroupsOnGroundLists(groupVariants, biomes));
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
+        _context.WfcGenerator!.SetSelectedVariants(WithoutGroupsOnGroundLists(input.GroupVariants, input.Biomes));
+        var result = Solve(
+            input,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            cancellationToken: cancellationToken,
             groundFromBiomeLists: true);
-        RecordTimings(result.Timings);
 
         if (result.Success && result.TileIds != null)
         {
             ILog.Print($"[WFC] Background phase succeeded in {result.Iterations} iterations");
-            CopyLayer(result.TileIds, layers.BackgroundLayer, size);
+            CopyLayer(result.TileIds, layers.BackgroundLayer, input.Size);
             return;
         }
 
         ILog.Print(
             $"[WFC] Background phase failed: {result.ErrorMessage}, " +
             "using default passable fallback");
-        FillLayer(layers.BackgroundLayer, size, _context.DefaultPassableTileId);
+        FillLayer(layers.BackgroundLayer, input.Size, _context.DefaultPassableTileId);
     }
 
-    private void GenerateForeground(
-        Vector2I size,
-        WfcLayerBuffers layers,
-        BiomeSet biomes,
-        BiomeStrengthField? strengths,
-        IReadOnlyDictionary<string, string> groupVariants,
-        CancellationToken cancellationToken)
+    private void GenerateForeground(WfcLayerBuffers layers, PhaseInput input)
     {
-        _context.WfcGenerator!.SetSelectedVariants(new Dictionary<string, string>(groupVariants));
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+        _context.WfcGenerator!.SetSelectedVariants(new Dictionary<string, string>(input.GroupVariants));
+        var result = Solve(input, tileFilter: null, groundFromBiomeLists: false);
 
         if (result.Success && result.TileIds != null)
         {
             ILog.Print($"[WFC] Foreground phase succeeded in {result.Iterations} iterations");
-            CopyAutoTileLayer(result.TileIds, layers.ForegroundLayer, size);
+            CopyAutoTileLayer(result.TileIds, layers.ForegroundLayer, input.Size);
             return;
         }
 
         ILog.Print(
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
-        FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
+        FillLayer(layers.ForegroundLayer, input.Size, NoForegroundTile);
+    }
+
+    /// <summary>Runs one multi-biome WFC solve over the whole map and records its step timings.</summary>
+    private WfcGenerationResult Solve(PhaseInput input, Func<string, bool>? tileFilter, bool groundFromBiomeLists)
+    {
+        var result = _context.WfcGenerator!.GenerateMultiBiome(
+            input.Biomes,
+            position => _context.BiomeProvider.GetBiomeAt(position),
+            input.Size,
+            _context.Rng.Randi(),
+            input.Strengths,
+            tileFilter,
+            groundFromBiomeLists,
+            input.CancellationToken);
+        RecordTimings(result.Timings);
+        return result;
     }
 
     /// <summary>
@@ -216,4 +208,12 @@ internal sealed class GridMapWfcGenerator
             layers.ForegroundLayer,
             layers.MergedGrid);
     }
+
+    /// <summary>What both WFC phases solve from.</summary>
+    private readonly record struct PhaseInput(
+        Vector2I Size,
+        BiomeSet Biomes,
+        BiomeStrengthField? Strengths,
+        IReadOnlyDictionary<string, string> GroupVariants,
+        CancellationToken CancellationToken);
 }
