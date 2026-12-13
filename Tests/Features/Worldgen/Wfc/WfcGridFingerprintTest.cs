@@ -27,7 +27,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 [RequireGodotRuntime]
 public class WfcGridFingerprintTest
 {
-    private const string GridGolden = "85830bf7f40f2f28df568030c9f300bc815ec8978a739f73ea26cc681c614e26";
+    private const string GridGolden = "a2a1acbb9cb3218736ee0ae167e4c4343665ae1f2c11add01101571c74abf154";
     private const ulong GridSeed = 4242;
     private static readonly Vector2I GridSize = new(16, 12);
 
