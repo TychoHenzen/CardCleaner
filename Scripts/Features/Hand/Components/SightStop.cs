@@ -25,10 +25,10 @@ internal static class SightStop
 
     /// <summary>
     ///     Where <paramref name="body" /> goes when Q sets it down <paramref name="distance" /> ahead of the eye: as
-    ///     <see cref="Ahead" />, but never in the player's body. A view that looks steeply down puts that point under the
-    ///     player, so the body is moved out along their heading until all of it lies clear of them
-    ///     (<see cref="HandLayout.SetDownPoint" />). A body that <paramref name="level" /> was turned to lie level is
-    ///     measured as it lies; any other may land any way up, so it is measured as far round as its farthest corner.
+    ///     <see cref="Ahead" />, but never in the player's body. A view that looks steeply down puts that point under
+    ///     the player, so the body is moved out along their heading until all of it lies clear of them
+    ///     (<see cref="HandLayout.SetDownPoint" />). A body turned to lie <paramref name="level" /> is measured as it
+    ///     lies; any other may land any way up, so it is measured as far round as its farthest corner.
     /// </summary>
     public static Vector3 SetDownAhead(Node3D eye, RigidBody3D body, float distance, bool level)
     {
@@ -36,13 +36,13 @@ internal static class SightStop
             return Ahead(eye, body, distance);
 
         // ASSUMPTION: the eye hangs on the player's upright axis, as it does under the player's head (Risk Low).
-        var transform = camera.GlobalTransform;
-        var heading = HandLayout.HeadingOf(transform);
-        var origin = eye.GlobalPosition - eye.GlobalBasis.Z * distance;
+        var view = camera.GlobalTransform;
+        var heading = HandLayout.HeadingOf(view);
+        var origin = view.Origin - view.Basis.Z * distance;
         var reach = CornersOf(body, new Transform3D(body.GlobalBasis, origin))
             .Select(corner => level ? (origin - corner).Dot(heading) : corner.DistanceTo(origin))
             .Append(0f).Max();
-        return LetGo(eye, body, transform.Origin, HandLayout.SetDownPoint(transform, distance, reach));
+        return LetGo(camera, body, view.Origin, HandLayout.SetDownPoint(view, distance, reach));
     }
 
     /// <summary>
