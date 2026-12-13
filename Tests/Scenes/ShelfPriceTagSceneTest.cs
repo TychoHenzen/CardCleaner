@@ -110,7 +110,7 @@ public class ShelfPriceTagSceneTest
         var places = level.Seats;
         await Settle();
 
-        AssertObject(level.TakeAt(places[1])).IsNotNull();
+        AssertObject(shelf.TargetOf(places[1])!.Place!.TakeLast()).IsNotNull();
         await Settle();
 
         AssertThat(shelf.PricingFor(places[0])!.TagLabel!.Text).IsEqual("3");

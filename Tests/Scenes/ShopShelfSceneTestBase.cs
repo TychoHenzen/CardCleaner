@@ -27,7 +27,6 @@ public abstract class ShopShelfSceneTestBase
     protected const ulong Seed = 4242;
     protected const float StandingDistance = 1.2f;
 
-    // The card table's places.
     protected const int CardTablePlaces = 8;
 
     // Where a player stops in front of a shelf in play: far enough back that the aim at the slot comes in low.

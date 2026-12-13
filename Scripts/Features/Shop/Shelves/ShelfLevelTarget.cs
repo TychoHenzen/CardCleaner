@@ -3,6 +3,7 @@ using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Shop.Pricing;
 using Godot;
@@ -202,12 +203,21 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
         /// </summary>
         public string? CardName => Seat.Cards is [CardController card] ? SlotPricing.CardName(card) : null;
 
-        public StoredItem? Peek() => ShelfLevel.PeekAt(Seat);
+        public StoredItem? Peek() => Seat.Cards is [.., var top] && StoredItemBodies.IsRecorded(top)
+            ? StoredItemBodies.CurrentRecordOf(top)
+            : null;
 
-        public bool CanPut(StoredItem item) => Level.CanPutAt(Seat, item);
+        /// <summary>Whether the place is free and the level takes this item now.</summary>
+        public bool CanPut(StoredItem item)
+        {
+            var stock = ShelfPlacementRule.From(item);
+            return Level.IsVisibleInTree() && ShelfPlacementRule.LevelTakes(Level.Kind, Level.Holds, stock)
+                   && Seat.CanTake(stock);
+        }
 
-        public bool Put(StoredItem item) => Level.PutAt(Seat, item);
+        /// <summary>Puts the item into this place, not into the level's first free seat.</summary>
+        public bool Put(StoredItem item) => CanPut(item) && Level.PutInto(Seat, item);
 
-        public StoredItem? TakeLast() => Level.TakeAt(Seat);
+        public StoredItem? TakeLast() => Seat.Cards is [.., var top] ? ShelfLevel.TakeBody(top) : null;
     }
 }
