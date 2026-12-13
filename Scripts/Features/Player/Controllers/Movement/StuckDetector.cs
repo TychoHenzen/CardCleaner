@@ -10,19 +10,22 @@ internal sealed class StuckDetector
     private const float DetectionWindow = 5.0f; // Time window to detect stuck state
     private const float MovementThreshold = 0.5f; // Minimum cumulative movement expected in window
 
-    private Vector3 _lastPosition;
+    // Null until the first step, and again after a teleport: that step has nothing to measure a distance from.
+    private Vector3? _lastPosition;
     private float _cumulativeMovement;
     private float _timeWithMovementInput;
     private float _timer;
 
     /// <summary>
     /// Records one physics step. Returns true once per window when the player was trying to move for
-    /// most of it but barely moved.
+    /// most of it but barely moved. The first step after creation or after <see cref="Teleported" /> adds
+    /// no distance, because the player did not walk there.
     /// </summary>
     internal bool Update(Vector3 position, float delta, bool hasMovementInput)
     {
         // Track movement delta
-        _cumulativeMovement += position.DistanceTo(_lastPosition);
+        if (_lastPosition is { } last)
+            _cumulativeMovement += position.DistanceTo(last);
         _lastPosition = position;
 
         // Only count time when player is actively trying to move
@@ -47,4 +50,10 @@ internal sealed class StuckDetector
 
         return isStuck;
     }
+
+    /// <summary>
+    /// Tells the detector the player was moved by something other than walking (a spawn or a reset), so the jump
+    /// to the new position does not count as movement.
+    /// </summary>
+    internal void Teleported() => _lastPosition = null;
 }
