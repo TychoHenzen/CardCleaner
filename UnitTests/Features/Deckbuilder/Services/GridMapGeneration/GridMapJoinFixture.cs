@@ -13,13 +13,6 @@ using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration;
 
-/// <summary>Whether the generator's connectivity rule is switched on.</summary>
-internal enum ConnectivityRule
-{
-    On,
-    Off
-}
-
 /// <summary>
 /// A grid map made from two fixed WFC solves. A row of text is one row of cells: '.' is sand, '#' is a cliff (solid,
 /// simple terrain) and 'L' is a lake (solid auto-tile).

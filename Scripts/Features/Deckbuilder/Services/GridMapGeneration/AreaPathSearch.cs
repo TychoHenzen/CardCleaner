@@ -3,9 +3,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 
-/// <summary>The nearest walkable cell outside the joined cells, and the blocked cells between them and it.</summary>
-internal readonly record struct AreaPath(Vector2I Reached, List<Vector2I> BlockedCells);
-
 /// <summary>
 /// Walks outward from the joined cells of an <see cref="AreaGrid"/> until it reaches a walkable cell outside them.
 /// Entering a walkable cell costs nothing and entering a blocked cell costs one, so the first walkable cell outside the
@@ -13,6 +10,9 @@ internal readonly record struct AreaPath(Vector2I Reached, List<Vector2I> Blocke
 /// </summary>
 internal sealed class AreaPathSearch
 {
+    /// <summary>The nearest walkable cell outside the joined cells and the blocked cells between them.</summary>
+    public readonly record struct Path(Vector2I Reached, List<Vector2I> BlockedCells);
+
     private readonly AreaGrid _grid;
     private readonly int[,] _cost;
     private readonly Vector2I[,] _from;
@@ -36,13 +36,13 @@ internal sealed class AreaPathSearch
     }
 
     /// <summary>The nearest unjoined walkable cell, or null when there is none.</summary>
-    public AreaPath? Run()
+    public Path? Run()
     {
         for (var level = 0; _thisLevel.Count > 0; level++)
         {
             var reached = ExpandLevel(level);
             if (reached.HasValue)
-                return new AreaPath(reached.Value, BlockedCellsTo(reached.Value));
+                return new Path(reached.Value, BlockedCellsTo(reached.Value));
 
             (_thisLevel, _nextLevel) = (_nextLevel, _thisLevel);
         }

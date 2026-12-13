@@ -5,7 +5,8 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
 
 /// <summary>
 /// The walkable areas of a grid map: the area each walkable cell is in (numbered in scan order), the blocked cells,
-/// and which cells are joined so far. Cells are visited in a fixed order, so the same grid always gives the same result.
+/// and which cells are joined so far. Cells are visited in a fixed order, so the same grid always gives the same
+/// result.
 /// </summary>
 internal sealed class AreaGrid
 {
@@ -95,7 +96,7 @@ internal sealed class AreaGrid
             _sizes.Add(Flood(walkable, start, _sizes.Count));
     }
 
-    /// <summary>Numbers every walkable cell that connects to the start as one area, and returns how many there are.</summary>
+    /// <summary>Numbers every walkable cell that connects to the start as one area, and counts them.</summary>
     private int Flood(bool[,] walkable, Vector2I start, int area)
     {
         var size = 0;

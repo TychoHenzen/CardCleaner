@@ -33,7 +33,8 @@ internal static class WalkableAreaJoiner
 
     /// <summary>
     /// Opens the blocked cells between the joined ground and the nearest area outside it, and joins that area. Returns
-    /// false once no area is left outside the joined ground. Every cell can be entered, so such an area is always found.
+    /// false once no area is left outside the joined ground. Every cell can be entered, so an area outside it is always
+    /// found.
     /// </summary>
     private static bool JoinNearestArea(AreaGrid grid, List<Vector2I> opened)
     {
