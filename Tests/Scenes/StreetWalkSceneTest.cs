@@ -128,8 +128,13 @@ public class StreetWalkSceneTest
             var wall = SolidAhead(travelled);
             AssertThat(wall).OverrideFailureMessage($"the player stopped at {edge.Name} with nothing solid ahead")
                 .IsNotNull();
-            AssertThat(HasVisibleShape(wall!))
-                .OverrideFailureMessage($"{wall!.GetPath()} stops the player at {edge.Name} but shows nothing")
+            var shown = ShownBy(wall!);
+            AssertThat(shown.Count)
+                .OverrideFailureMessage($"{wall!.GetPath()} stops the player at {edge.Name} but shows nothing itself")
+                .IsGreaterEqual(1);
+            var gap = FaceGap(shown, travelled);
+            AssertThat(gap is >= -StopTolerance and <= StopTolerance)
+                .OverrideFailureMessage($"the player stopped {gap:F2} m from {wall!.GetPath()}'s face at {edge.Name}")
                 .IsTrue();
             AssertThat(stopped.DistanceTo(edge.From) > 1f)
                 .OverrideFailureMessage($"the player cannot even leave {edge.From} towards {edge.Name}")
@@ -190,10 +195,28 @@ public class StreetWalkSceneTest
         return hit.Count == 0 ? null : hit["collider"].As<Node>();
     }
 
-    // A body is seen when it shows a mesh itself or sits under an art slot that shows one.
-    private static bool HasVisibleShape(Node body) =>
-        SceneNodes.VisibleVisuals(body).OfType<GeometryInstance3D>().Any()
-        || (body.GetParent() is { } slot && SceneNodes.VisibleVisuals(slot).OfType<GeometryInstance3D>().Any());
+    // What the player sees of the body that stops it: the meshes under the body itself, or, for a body that sits in an
+    // art slot, what that slot shows. A mesh that only shares a plain parent with the body (a fence beside it) is not
+    // the body's, so a wall without a mesh of its own shows nothing.
+    private static List<GeometryInstance3D> ShownBy(Node body)
+    {
+        var own = SceneNodes.VisibleVisuals(body).OfType<GeometryInstance3D>().ToList();
+        if (own.Count > 0 || body.GetParent() is not ShopArtSlot slot)
+            return own;
+
+        return SceneNodes.VisibleVisuals(slot).OfType<GeometryInstance3D>().ToList();
+    }
+
+    // How far the front of the player's capsule stands from the near face of what the player sees, along the way it
+    // walked (the edges run along x or z). Negative: the capsule reaches into the shown shape.
+    private float FaceGap(IEnumerable<GeometryInstance3D> shown, Vector2 direction)
+    {
+        var box = shown.Select(v => v.GlobalTransform * v.GetAabb()).Aggregate((total, next) => total.Merge(next));
+        var near = new Vector2(
+            direction.X > 0f ? box.Position.X : box.End.X, direction.Y > 0f ? box.Position.Z : box.End.Z);
+        var front = new Vector2(_player.GlobalPosition.X, _player.GlobalPosition.Z) + direction * _radius;
+        return (near - front).Dot(direction);
+    }
 
     // The nearest z that any part of the slot's art reaches at the player's body height (a lamp head or an awning
     // above it does not stop the player), so the point where the player stops is compared with what it sees there.
