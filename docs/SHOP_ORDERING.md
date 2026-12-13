@@ -18,7 +18,10 @@ root) brings back, each physics frame, every card, container (cardboard box, boo
 under its parent that has fallen below `WorldLimits.FallLimitY` (y -50). It moves the same node, so its price, contents
 and pile seed stay as they were: upright and at rest onto the next free cell of its `DeliveryPoint`
 (`StockDeliveryPoint`) that `DeliveryMarker.FindPlacement` gives, as a delivery would, or, when the area has no cell
-for it, let go over the marker at its `MaxStackHeight`, and it logs a warning naming where the item fell. An item that
+for it, let go over the marker at its `MaxStackHeight`, and it logs a warning naming where the item fell. The area
+counts an item it delivered only while a shape of it reaches the marker's ground (`DeliveryMarker` leaves out a shape whose
+top is more than 0.05 m below it), so the item that fell holds no cell and can come back onto the cell it fell through,
+at lift 0, instead of being stacked on its own fallen self. An item that
 is frozen, on no collision layer or under a camera (held) is left alone, and without a `DeliveryPoint` nothing is
 brought back. A load needs no guard of its own: a save made after a return holds no position below the limit, and a
 load restores items under the scene root, where the return finds any that fall on the next physics frame.
