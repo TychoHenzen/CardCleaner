@@ -18,11 +18,13 @@ namespace CardCleaner.Tests.Scenes;
 [RequireGodotRuntime]
 public class ShopWorkshopBuildSpaceSceneTest
 {
+    // Above the arcade's floor, not above the world's: the arcade lies below the street, under a solid ceiling.
     private const float PlayerStartHeight = 1.2f;
     private const int ClearanceCells = 4;
     private const float MaxHeightVariation = 0.05f;
     private const float MaxAirborneShare = 0.01f;
-    private const float FallLimitY = -1f;
+    // How far below the arcade floor the player may get before it counts as having fallen.
+    private const float FallMargin = 1f;
     private const float MinimumDistanceFromShop = 30f;
     private const int MaxSettleSteps = 120;
     private const int SettledSteps = 3;
@@ -105,8 +107,12 @@ public class ShopWorkshopBuildSpaceSceneTest
         // The game's physics step, more steps per real second: the long route would otherwise run in real time.
         _clock = FastClock.Start();
         var entry = _workshop.GetNode<Node3D>("WorkshopEntry").GlobalPosition;
-        _player.GlobalPosition = new Vector3(entry.X, PlayerStartHeight, entry.Z);
+        var floorY = _workshop.GlobalPosition.Y;
+        _player.GlobalPosition = new Vector3(entry.X, floorY + PlayerStartHeight, entry.Z);
         await Settle();
+        AssertThat(_player.GlobalPosition.Y < floorY + PlayerStartHeight)
+            .OverrideFailureMessage($"the player settled at {_player.GlobalPosition.Y:F2}, not on the arcade floor")
+            .IsTrue();
 
         var paths = new WorkshopGridPaths(_grid, ClearanceCells, WorkshopGridPaths.SolidProps(_workshop, _grid));
         var here = paths.CellOf(_player.GlobalPosition);
@@ -143,7 +149,7 @@ public class ShopWorkshopBuildSpaceSceneTest
         var walk = await PlayerWalker.WalkTo(_player, waypoint);
 
         AssertBool(walk.Arrived).IsTrue();
-        AssertBool(_player.GlobalPosition.Y > FallLimitY).IsTrue();
+        AssertBool(_player.GlobalPosition.Y > _workshop.GlobalPosition.Y - FallMargin).IsTrue();
         _lowest = Mathf.Min(_lowest, walk.MinY);
         _highest = Mathf.Max(_highest, walk.MaxY);
         _airborneFrames += walk.AirborneFrames;
