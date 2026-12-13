@@ -128,6 +128,23 @@ public class AtlasMappingTest
     }
 
     [TestCase]
+    public void ANullRowIsUnmappedAndItsNeighbourStillTranslates()
+    {
+        File.WriteAllText(_path, "{\"version\":\"v1\",\"atlas\":{\"path\":\"a.png\",\"width\":32,\"height\":16," +
+            "\"tileSize\":16},\"sources\":{\"4\":{\"1,2\":null,\"3,3\":{\"x\":3,\"y\":5,\"w\":1,\"h\":1}}}}");
+        var mapping = AtlasMapping.Load(_path);
+
+        var nullRow = AtlasMapping.Translate(4, new Vector2I(1, 2), mapping);
+        var neighbour = AtlasMapping.Translate(4, new Vector2I(3, 3), mapping);
+
+        AssertInt(nullRow.SourceId).IsEqual(4);
+        AssertThat(nullRow.AtlasCoords).IsEqual(new Vector2I(1, 2));
+        AssertBool(nullRow.Mapped).IsFalse();
+        AssertBool(neighbour.Mapped).IsTrue();
+        AssertThat(neighbour.AtlasCoords).IsEqual(new Vector2I(3, 5));
+    }
+
+    [TestCase]
     public static void AtlasMappingHasNoWritableStaticState()
     {
         var writable = typeof(AtlasMapping)
