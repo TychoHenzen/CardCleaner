@@ -103,7 +103,7 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 **Key Principles:**
 
 1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
-2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (the biome pool weight only feeds the entropy estimate, `ComputeWeights`, except in the grid map's ground phase, where `BiomeGroundListConstraint` turns the passable list into the weights, see Biome Tile Lists)
+2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (in a single-biome solve the biome pool weight feeds the entropy estimate, `ComputeWeights`; a multi-biome solve has no run biome, so no pool weights the entropy, and the grid map's ground phase turns each cell's passable list into weights with `BiomeGroundListConstraint`, see Biome Tile Lists)
 3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no change to the existing ones
 4. **Context-aware selection** - Same tile pool, different probabilities based on position and neighbors
 
@@ -592,6 +592,9 @@ nothing and the ground is drawn as before.
   each tile on the list of the biome the cell falls in its list weight and bans every other tile in that cell. A
   biome whose list names none of the drawable tiles is not steered. The foreground phase and the irregular mesh map
   never register the constraint, so their maps do not depend on the lists.
+- **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
+  to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
+  loaded tiles moved the irregular mesh map too.
 - **Weights shape which tiles appear, not their shares.** The constraint multiplies in with spatial coherence and the
   other modifiers, so the shares on a map differ from the list weights; tests check which tiles appear.
 - **Blocked list = obstacles, not drawn yet.** Nothing draws from `blockedTiles`, but the check still reads it, so its

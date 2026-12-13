@@ -230,10 +230,9 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
 
         WfcGrid CreateGrid() => new WfcGrid(size.X, size.Y, allTiles);
 
-        var defaultBiome = biomes.Biomes.Count > 0 ? biomes.Biomes[0] : null;
-
-        var attempt = WfcSolveRunner.SolveTimed(
-            solver, CreateGrid, defaultBiome, seed, MaxRetries, cancellationToken);
+        // The solve gets no run biome: each cell's biome steers it through the constraints above, and the pool of one
+        // biome must not weight the entropy of the cells that fall in another (it did, for the first biome in the set).
+        var attempt = WfcSolveRunner.SolveTimed(solver, CreateGrid, null, seed, MaxRetries, cancellationToken);
         return WfcSolveRunner.ToGenerationResult(attempt, size, getBiomeAt);
     }
 
