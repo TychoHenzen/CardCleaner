@@ -103,7 +103,7 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 **Key Principles:**
 
 1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
-2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (the biome pool weight only feeds the entropy estimate, `ComputeWeights`)
+2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (the biome pool weight only feeds the entropy estimate, `ComputeWeights`, except in the grid map's ground phase, where `BiomeGroundListConstraint` turns the passable list into the weights, see Biome Tile Lists)
 3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no change to the existing ones
 4. **Context-aware selection** - Same tile pool, different probabilities based on position and neighbors
 
@@ -117,6 +117,7 @@ SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
 
   2. Multiply by each constraint's GetProbabilityModifier:
      BiomeAffinityConstraint       biome strength boosts or cuts the tile
+     BiomeGroundListConstraint     grid map ground only: the cell's biome list weights the tile, or bans it
      SpatialCoherenceConstraint    extending a nearby region boosts it
      CompactnessSoftModifier       filling a corner or a gap boosts it
      AutoTileGapConstraint         conflicting auto-tile neighbor -> 0 (banned)
@@ -177,8 +178,8 @@ Biomes are defined in `tiles.json` under the `"biomes"` key:
       "displayName": "Plains",
       "signature": [0, 0, 0.2, 0.1, 0, 0, 0.2, 0],
       "blockedPercentage": 0.15,
-      "passableTiles": { "grass": 0.40, "tall_grass": 0.25 },
-      "blockedTiles": { "small_rock": 0.40, "boulder": 0.30 }
+      "passableTiles": { "base_grass7": 0.22, "base_grass8": 0.22 },
+      "blockedTiles": { "rocks1": 0.40, "mound1": 0.30 }
     }
   }
 }
@@ -578,6 +579,27 @@ Each value ranges from -1.0 to 1.0. See Appendix for signature element meanings.
 | Volcanic | Hot (Febris++), chaotic (Ordinem-), harmful (Subsidium-) |
 | Magical | Chaotic (Ordinem-), bright (Lumines+), spatial (Varias+) |
 
+### Biome Tile Lists
+
+A biome's `passableTiles` and `blockedTiles` name tiles of the catalog the game loads, which is the Tiled catalog
+while `Data/Tiled/tileset.tmx` exists (`TileDataLoader.LoadTileRegistry`). `BiomeTileListsTest` fails, naming the
+biome and the name, when a list names a tile that catalog does not hold. It does not read the tiles.json fallback
+catalog, whose tiles carry other ids; under that fallback the lists name no tile the catalog holds, so they steer
+nothing and the ground is drawn as before.
+
+- **Passable list = the grid map's ground.** In the ground phase (the background layer, drawn from the tiles that have
+  no auto-tile variants) `GridMapWfcGenerator` asks for `groundFromBiomeLists`, and `BiomeGroundListConstraint` gives
+  each tile on the list of the biome the cell falls in its list weight and bans every other tile in that cell. A
+  biome whose list names none of the drawable tiles is not steered. The foreground phase and the irregular mesh map
+  never register the constraint, so their maps do not depend on the lists.
+- **Weights shape which tiles appear, not their shares.** The constraint multiplies in with spatial coherence and the
+  other modifiers, so the shares on a map differ from the list weights; tests check which tiles appear.
+- **Blocked list = obstacles, not drawn yet.** Nothing draws from `blockedTiles`, but the check still reads it, so its
+  names are obstacles the catalog holds (mounds, bushes, rocks, hedges).
+- **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
+  sand grounds with a little terracotta dirt (`base_sand1` to `3`, `base_dirt4` to `6`). The other eight biomes
+  name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
+
 ### Tile Variations
 
 A tile's `variations` list and its own `variationMode` load but are not drawn on the grid map. Map generation picks no
@@ -586,7 +608,9 @@ variant from them and the map stores none. Loading a list logs no warning, becau
 Variation groups are separate, and map generation does use them. `VariationGroupBuilder` forms them from tile ids, not
 from a tile's `variationMode`: two or more tiles with a numbered suffix (`grass1`, `grass2`) make a per-generation
 group, of which each map gets one tile, and a lettered suffix (`flower_a`, `flower_b`) makes a per-instance group,
-whose tiles mix on one map.
+whose tiles mix on one map. The grid map's ground phase is the one exception: a group with a tile on any biome's
+passable list is not cut down to its one pick there, because the lists choose that mix (see Biome Tile Lists). The
+foreground phase keeps every pick.
 
 ### Defining Auto-Tile Configurations
 
@@ -832,6 +856,7 @@ Scripts/Features/Worldgen/
     |   |-- AdjacencyConstraint.cs
     |   |-- AutoTileGapConstraint.cs # 8-way gap between different auto-tiles
     |   |-- BiomeAffinityConstraint.cs    # Biome-based tile probability
+    |   |-- BiomeGroundListConstraint.cs  # Grid map ground: draws only the cell's biome list
     |   |-- BitmaskValidityConstraint.cs
     |   |-- ConnectivityConstraint.cs     # Passable tile reachability
     |   |-- NoSolidFillConstraint.cs
