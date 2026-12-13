@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Hand.Components;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -19,10 +21,12 @@ using NSubstitute;
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
-///     A click on free space on a shelf level stocks the hand's front item into the level's next free seat: a card
-///     on the card table, a held booster on a product shelf. The interaction ray runs for real from the camera aimed
-///     at the seat. A click on the stock takes the level's last item back into the hand, and a level refuses stock its
-///     shelf kind does not take. Items move as records, so the stocked card is a new body with the same signature.
+///     A click on free space on the card table puts the hand's front card into the place the player aims at, and a
+///     click on a card takes that card and no other, leaving the cards in the other places where they are (#691). A
+///     click on free space on a product shelf stocks the level's next free seat, and a click on its stock takes the
+///     level's last item. The interaction ray runs for real from the camera aimed at the seat, and a level refuses
+///     stock its shelf kind does not take. Items move as records, so the stocked card is a new body with the same
+///     signature.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -93,15 +97,26 @@ public class ShopShelfStockSceneTest
     }
 
     [TestCase]
-    public void EveryLevelOfEveryShelfHasOneClickTarget()
+    public void EveryLevelOfAProductShelfHasOneClickTarget()
     {
-        foreach (var shelf in new[] { _cardShelf, _productShelf })
-        {
-            var covered = shelf.LevelTargets.Select(target => target.Level).ToArray();
-            var levels = shelf.Levels.Count();
-            AssertThat(covered.Length).IsEqual(levels);
-            AssertThat(covered.Distinct().Count()).IsEqual(levels);
-        }
+        var covered = _productShelf.LevelTargets.Select(target => target.Level).ToArray();
+        var levels = _productShelf.Levels.Count();
+        AssertThat(covered.Length).IsEqual(levels);
+        AssertThat(covered.Distinct().Count()).IsEqual(levels);
+        AssertBool(_productShelf.LevelTargets.Any(target => target.Place != null)).IsFalse();
+    }
+
+    // The card table is one level of eight places, and each place is a click target of its own (#691).
+    [TestCase]
+    public void EveryPlaceOfTheCardTableHasItsOwnClickTarget()
+    {
+        var places = _cardShelf.Slots.ToArray();
+        var covered = _cardShelf.LevelTargets.Select(target => target.Seat).ToArray();
+
+        AssertThat(places.Length).IsEqual(CardTablePlaces);
+        AssertThat(covered.Length).IsEqual(CardTablePlaces);
+        AssertBool(places.All(place => covered.Contains(place))).IsTrue();
+        AssertBool(places.All(place => _cardShelf.TargetOf(place)?.Seat == place)).IsTrue();
     }
 
     [TestCase]
@@ -125,23 +140,136 @@ public class ShopShelfStockSceneTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    // A level fills its seats in order: aimed at its last seat, the card still goes into the first free one.
+    // E4 (#691): the card table is empty and the player holds a card, aims at the empty place 3 and clicks. The card
+    // lies in place 3, and places 1 and 2 stay empty.
     [TestCase]
-    public async Task ACardPutAnywhereOnALevelGoesIntoItsFirstFreeSeat()
+    public async Task E4_ACardClickedOntoPlace3LiesInPlace3()
     {
         AssertBool(_hand.TryTake(_card)).IsTrue();
-        var (target, last) = TargetOf(_cardShelf, "Slot4");
+        var (target, third) = TargetOf(_cardShelf, "Slot3");
 
-        await AimAt(last);
+        await AimAt(third);
+        AssertBool(ReferenceEquals(_interaction.Target, target))
+            .OverrideFailureMessage($"aimed at {Describe(_interaction.Target)}, expected {target.Name}")
+            .IsTrue();
+        AssertThat(_interaction.Prompt).IsEqual("Put the card here");
         _leftClick!.Invoke(new MouseActionArgs(true, false));
 
-        AssertBool(target.Level!.Seats[0].HasCards).IsTrue();
-        AssertBool(last.HasCards).IsFalse();
+        var places = target.Level!.Seats;
+        AssertBool(places[2].HasCards).IsTrue();
+        AssertBool(places[0].HasCards || places[1].HasCards).IsFalse();
+        AssertThat(target.Level.Count).IsEqual(1);
+        AssertInt(_hand.Count).IsEqual(0);
         await BoundedWait.ForQueuedFrees();
     }
 
-    // E2: the player puts eight cards on the card table one click at a time, each aimed at its far end. Each card goes
-    // into the next free place and lies face up on the table top, its top edge pointing away from the table's front.
+    // E1 (#691): four cards lie in places 1 to 4 of the row. The player, with an empty hand, aims at the card in place
+    // 2 and clicks. The hand holds that card, and the cards of places 1, 3 and 4 are still on the table.
+    [TestCase]
+    public async Task E1_ClickingTheCardInPlace2PicksUpThatCard()
+    {
+        var places = StockRowOfFourCards();
+
+        await AimAt(places[1]);
+        _leftClick!.Invoke(new MouseActionArgs(true, false));
+        await BoundedWait.SyncPhysicsFrames(AimFrames);
+
+        AssertInt(_hand.Count).IsEqual(1);
+        AssertThat(((CardController)_hand.Front!).Signature).IsEqual(RowSignatures[1]);
+        AssertBool(places[0].HasCards && places[2].HasCards && places[3].HasCards).IsTrue();
+        AssertThat(CardIn(places[0])).IsEqual(RowSignatures[0]);
+        AssertThat(CardIn(places[2])).IsEqual(RowSignatures[2]);
+        AssertThat(CardIn(places[3])).IsEqual(RowSignatures[3]);
+        await BoundedWait.ForQueuedFrees();
+    }
+
+    // E3 (#691): after the pick-up of E1, the cards of places 3 and 4 stay in places 3 and 4 and place 2 stays empty.
+    // The cards must not slide over once the frames after the click have run.
+    [TestCase]
+    public async Task E3_TheOtherCardsStayInTheirPlacesAfterAPickUp()
+    {
+        var places = StockRowOfFourCards();
+
+        await AimAt(places[1]);
+        _leftClick!.Invoke(new MouseActionArgs(true, false));
+        await BoundedWait.SyncPhysicsFrames(AimFrames);
+
+        AssertBool(places[1].HasCards).IsFalse();
+        AssertThat(CardIn(places[2])).IsEqual(RowSignatures[2]);
+        AssertThat(CardIn(places[3])).IsEqual(RowSignatures[3]);
+        AssertThat(places[0].Cards.Count + places[2].Cards.Count + places[3].Cards.Count).IsEqual(3);
+        AssertThat(_cardShelf.Levels.First().Count).IsEqual(3);
+        await BoundedWait.ForQueuedFrees();
+    }
+
+    // E2 (#691): the aim highlight covers the place the player aims at and no other, and the prompt names the card in
+    // that place. Aimed at place 3, the highlight and the prompt move to the card in place 3.
+    [TestCase]
+    public async Task E2_OnlyTheAimedPlaceIsHighlightedAndNamed()
+    {
+        var places = StockRowOfFourCards();
+
+        await AimAt(places[1]);
+        AssertBool(HighlightedPlaces(_cardShelf).SequenceEqual([places[1]]))
+            .OverrideFailureMessage($"highlighted: {Names(HighlightedPlaces(_cardShelf))}").IsTrue();
+        AssertThat(_interaction.Prompt).IsEqual("Pick up Rare special card");
+
+        await AimAt(places[2]);
+        AssertBool(HighlightedPlaces(_cardShelf).SequenceEqual([places[2]]))
+            .OverrideFailureMessage($"highlighted: {Names(HighlightedPlaces(_cardShelf))}").IsTrue();
+        AssertThat(_interaction.Prompt).IsEqual("Pick up Epic special card");
+    }
+
+    // The player aims at an empty place with an empty hand: nothing is there to click, so nothing is marked.
+    [TestCase]
+    public async Task AnEmptyPlaceWithAnEmptyHandIsNotAimedAt()
+    {
+        var places = StockRowOfFourCards();
+
+        await AimAt(places[5]);
+
+        AssertBool(HighlightedPlaces(_cardShelf).Any()).IsFalse();
+        AssertThat(_interaction.Prompt).IsEqual(string.Empty);
+    }
+
+    // The request is about a single click: Shift keeps taking as many cards as the hand has room for, last put on
+    // first, from a stocked place (the issue's third design decision).
+    [TestCase]
+    public async Task AShiftClickOnAStockedPlaceStillTakesAsManyCardsAsFit()
+    {
+        var places = StockRowOfFourCards();
+        var expected = Math.Min(_hand.Room, RowSignatures.Length);
+        var level = _cardShelf.Levels.First();
+
+        await AimAt(places[1]);
+        _leftClick!.Invoke(new MouseActionArgs(true, true));
+        await BoundedWait.SyncPhysicsFrames(AimFrames);
+
+        AssertInt(_hand.Count).IsEqual(expected);
+        AssertInt(level.Count).IsEqual(RowSignatures.Length - expected);
+        AssertBool(places.Take(RowSignatures.Length - expected).All(place => place.HasCards)).IsTrue();
+        await BoundedWait.ForQueuedFrees();
+    }
+
+    // Shift on an empty place takes nothing, so a Shift-click never pulls a card out of a place other than the aimed
+    // one.
+    [TestCase]
+    public async Task AShiftClickOnAnEmptyPlaceTakesNothing()
+    {
+        var places = StockRowOfFourCards();
+        var target = _cardShelf.TargetOf(places[5])!;
+
+        await AimAt(places[5]);
+
+        var point = places[5].SeatPosition(0);
+        AssertBool(RouterClicks.ClickAt(_interaction.Router!, target, point, shift: true)).IsFalse();
+        AssertInt(_hand.Count).IsEqual(0);
+        AssertThat(_cardShelf.Levels.First().Count).IsEqual(RowSignatures.Length);
+    }
+
+    // E2 of the card table (#683): the player puts eight cards on the card table one click at a time, each aimed at
+    // the place it goes into. Each card lies in the place aimed at, face up on the table top, its top edge pointing
+    // away from the table's front.
     [TestCase]
     public async Task E2_EightClicksLayEightCardsFaceUpOnTheCardTable()
     {
@@ -149,13 +277,13 @@ public class ShopShelfStockSceneTest
         await BoundedWait.SyncPhysicsFrames(1);
         foreach (var card in cards)
             AssertBool(_hand.TryTake(card)).IsTrue();
-        var (target, farEnd) = TargetOf(_cardShelf, "Slot8");
-        var places = target.Level!.Seats;
+        var places = _cardShelf.Levels.First().Seats;
+        var target = _cardShelf.TargetOf(places[0])!;
         AssertInt(places.Count).IsEqual(CardTablePlaces);
 
         for (var put = 0; put < CardTablePlaces; put++)
         {
-            await AimAt(farEnd);
+            await AimAt(places[put]);
             AssertThat(_interaction.Prompt).IsEqual("Put the card here");
             _leftClick!.Invoke(new MouseActionArgs(true, false));
 
@@ -204,7 +332,8 @@ public class ShopShelfStockSceneTest
         AssertBool(seat.HasCards).IsTrue();
 
         await AimAt(seat);
-        AssertThat(_interaction.Prompt).IsEqual("Pick up card");
+        // The prompt names the card in the aimed place by its rarity (#691); this card has no signature: Common.
+        AssertThat(_interaction.Prompt).IsEqual("Pick up Common card");
         _leftClick!.Invoke(new MouseActionArgs(true, false));
         await BoundedWait.SyncPhysicsFrames(AimFrames);
 
@@ -256,12 +385,39 @@ public class ShopShelfStockSceneTest
         AssertInt(target.Level!.Count).IsEqual(0);
     }
 
-    // The click target of the level that holds the named seat, and that seat.
+    // The click target that covers the named seat (its place's on the card table, its level's elsewhere), and the seat.
     private static (ShelfLevelTarget Target, DeckSlot Seat) TargetOf(CardShelf shelf, string seatName)
     {
         var seat = shelf.Slots.Single(slot => slot.Name == seatName);
-        return (shelf.LevelTargets.Single(target => target.Level == shelf.LevelOf(seat)), seat);
+        return (shelf.TargetOf(seat)!, seat);
     }
+
+    // The signatures of the four cards on a row: Common, Rare, Epic and Legendary, so each card has its own name.
+    private static readonly CardSignature[] RowSignatures =
+    [
+        new CardSignature(),
+        new CardSignature([1f, -1f, 0f, 0f, 0f, 0f, 0f, 0f]),
+        new CardSignature([1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f]),
+        new CardSignature([1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f])
+    ];
+
+    // Puts one card on each of places 1 to 4 of the card table, in that order, and returns the table's places.
+    private IReadOnlyList<DeckSlot> StockRowOfFourCards()
+    {
+        var level = _cardShelf.Levels.First();
+        foreach (var signature in RowSignatures)
+            AssertBool(level.Put(new StoredCard(signature, 7, null))).IsTrue();
+        return level.Seats;
+    }
+
+    private static CardSignature CardIn(DeckSlot place) => ((CardController)place.Cards.Single()).Signature;
+
+    private static string Names(IEnumerable<DeckSlot> places) => string.Join(", ", places.Select(place => place.Name));
+
+    // The places whose click target shows the aim highlight now.
+    private static IReadOnlyList<DeckSlot> HighlightedPlaces(CardShelf shelf) =>
+        shelf.LevelTargets.Where(target => target.GetChildren().OfType<MeshInstance3D>().Any(mesh => mesh.Visible))
+            .Select(target => target.Seat!).ToList();
 
     // Stands the player StandingDistance in front of the body (shelves face their local -Z) and turns the camera
     // onto it, so the interaction ray reaches it the way a player's aim does.
