@@ -46,6 +46,8 @@ internal sealed class GridMapWfcGenerator
         GenerateBackground(size, layers, biomes, strengths, cancellationToken);
         GenerateForeground(size, layers, biomes, strengths, cancellationToken);
         MergeLayers(size, layers);
+        if (_context.WfcGenerator.EnableConnectivity)
+            JoinWalkableAreas(size, layers);
         return ToResult(layers);
     }
 
@@ -174,6 +176,39 @@ internal sealed class GridMapWfcGenerator
                 ? layers.ForegroundLayer[y, x]
                 : layers.BackgroundLayer[y, x];
         }
+    }
+
+    /// <summary>
+    /// The solves judge connectivity on their own layer, and the foreground then covers part of the background, so
+    /// the merged map the player walks on can still split into walkable areas that cannot reach each other. This
+    /// opens the fewest blocked cells that make it one area.
+    /// </summary>
+    private void JoinWalkableAreas(Vector2I size, WfcLayerBuffers layers)
+    {
+        var walkable = new bool[size.Y, size.X];
+        for (var y = 0; y < size.Y; y++)
+        for (var x = 0; x < size.X; x++)
+            walkable[y, x] = _context.Tiles.IsPassable(layers.MergedGrid[y, x]);
+
+        var opened = WalkableAreaJoiner.FindCellsToOpen(walkable);
+        if (opened.Count == 0)
+            return;
+
+        // ASSUMPTION: the default passable tile fits any cell it opens. It is a plain fill tile, so the opened cell
+        // loses the wall and any foreground auto-tile over it and shows no biome detail.
+        var terrain = ToResult(layers);
+        foreach (var cell in opened)
+            OpenCell(terrain, cell, _context.DefaultPassableTileId);
+
+        ILog.Print($"[WFC] Opened {opened.Count} blocked cells to join the walkable areas of the merged map");
+    }
+
+    /// <summary>Makes a cell the given tile in every layer, with no foreground tile drawn over it.</summary>
+    internal static void OpenCell(TwoPhaseWfcResult terrain, Vector2I cell, string tileId)
+    {
+        terrain.BackgroundLayer[cell.Y, cell.X] = tileId;
+        terrain.ForegroundLayer[cell.Y, cell.X] = NoForegroundTile;
+        terrain.MergedGrid[cell.Y, cell.X] = tileId;
     }
 
     private static TwoPhaseWfcResult ToResult(WfcLayerBuffers layers)
