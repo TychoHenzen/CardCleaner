@@ -74,6 +74,17 @@ gives it back to the hand in the saved order and turns the stack until the saved
 (`HandSaveTest`); a carried pile is saved as its cards in order and its seed. The scene's own card and container lists
 leave out what the hand holds.
 
+**Setting down while looking down.** Q sets the front item down 1.5 m along the view. At the lowest pitch (80 degrees
+down) that point lies 0.26 m from the player's axis, inside their 0.5 m body, and an item set down there shoved the
+player 0.35 m. So `SightStop.SetDownAhead` moves the item out along the player's heading, level, until all of it lies
+0.05 m past the body (`HandLayout.SetDownPoint`: `PlayerRadius`, `PlayerClearance` and how far the item reaches back
+towards the player). A cardboard box or a booster box, which the hand carries level, goes down level and turned to the
+heading, so it stands and its footprint is known; a card or a booster pack may land any way up, so it is measured as
+far round as its farthest corner. The point keeps its height and the item falls from there. With room to spare (a
+level look sets it 1.5 m ahead) nothing moves, and a pile keeps its own larger gap (`PileSetDownPoint`, which shares
+the move). X, an aimed drop and a strapped deck are not moved out. `ShopPutDownLookingDownSceneTest` covers it in the
+shop and `HandLayoutSetDownPointTest` the point.
+
 **Letting go near a wall.** Q, X, an aimed card drop and a strapped deck (V) let their item go through
 `SightStop.LetGo`. It casts the line of sight from the eye to where the item was meant to go (for a card laid for a
 drop, the line along the view through its place in the stack), and when something solid the player cannot walk through
