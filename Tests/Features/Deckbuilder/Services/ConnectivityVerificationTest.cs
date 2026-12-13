@@ -35,6 +35,13 @@ public class ConnectivityVerificationTest
     private const int SecondSeedStep = 54321;
     private const int SecondSeedOffset = 13;
 
+    /// <summary>Whether the generator's connectivity rule is switched on.</summary>
+    private enum Rule
+    {
+        On,
+        Off
+    }
+
     private BiomeRegistry _registry = null!;
     private MockTileRegistry _tileRegistry = null!;
 
@@ -49,13 +56,13 @@ public class ConnectivityVerificationTest
     /// <summary>
     /// Creates a grid generation pipeline whose generator has the connectivity rule switched on or off.
     /// </summary>
-    private GridMapGenerationPipeline CreateGenerator(Vector2I mapSize, IRandom rng, bool connectivity)
+    private GridMapGenerationPipeline CreateGenerator(Vector2I mapSize, IRandom rng, Rule rule)
     {
         var gradient = Gradients.FromCards([new CardSignature()], rng);
         var biomeProvider = BiomeMaps.Create(_registry.ToBiomeSet(), gradient.GetSignatureAt, mapSize);
 
         var wfcGenerator = CreateWfcGenerator();
-        wfcGenerator.EnableConnectivity = connectivity;
+        wfcGenerator.EnableConnectivity = rule == Rule.On;
 
         return GridTerrainPhase.CreatePipeline(
             rng,
@@ -99,44 +106,27 @@ public class ConnectivityVerificationTest
     }
 
     /// <summary>
-    /// Verifies all passable tiles in a map are connected via flood fill.
+    /// Verifies all passable tiles in a map are connected via flood fill, on the map's own passable cell list and not
+    /// on the generator's connectivity code, so a fault in that code cannot hide here.
     /// </summary>
     private static bool IsFullyConnected(SimpleMapData mapData)
     {
-        var passablePositions = new HashSet<Vector2I>(mapData.PassableTiles);
-
-        if (passablePositions.Count == 0)
-            return true; // No passable tiles = trivially connected
-
-        // Flood fill from the first passable position
-        var start = passablePositions.First();
+        var passable = new HashSet<Vector2I>(mapData.PassableTiles);
         var visited = new HashSet<Vector2I>();
-        var queue = new Queue<Vector2I>();
-        queue.Enqueue(start);
-        visited.Add(start);
+        var pending = new Stack<Vector2I>(passable.Take(1));
+        Vector2I[] directions = [Vector2I.Right, Vector2I.Left, Vector2I.Down, Vector2I.Up];
 
-        var directions = new[] {
-            new Vector2I(1, 0), new Vector2I(-1, 0),
-            new Vector2I(0, 1), new Vector2I(0, -1)
-        };
-
-        while (queue.Count > 0)
+        while (pending.TryPop(out var current))
         {
-            var current = queue.Dequeue();
+            if (!visited.Add(current))
+                continue;
 
-            foreach (var dir in directions)
-            {
-                var neighbor = current + dir;
-
-                if (passablePositions.Contains(neighbor) && visited.Add(neighbor))
-                {
-                    queue.Enqueue(neighbor);
-                }
-            }
+            foreach (var neighbor in directions.Select(direction => current + direction).Where(passable.Contains))
+                pending.Push(neighbor);
         }
 
-        // All passable positions should be reachable from the first one
-        return visited.Count == passablePositions.Count;
+        // No passable tile at all is trivially connected
+        return visited.Count == passable.Count;
     }
 
     // ========== Test Case 1: sampled connectivity, two seed series ==========
@@ -144,7 +134,7 @@ public class ConnectivityVerificationTest
     [TestCase]
     public async Task GenerateSampledMaps_FirstSeedSeries_AllFullyConnected()
     {
-        var connectedMaps = await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, connectivity: true);
+        var connectedMaps = await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, Rule.On);
 
         AssertInt(connectedMaps).IsEqual(ConnectivitySampleCount);
     }
@@ -152,7 +142,7 @@ public class ConnectivityVerificationTest
     [TestCase]
     public async Task GenerateSampledMaps_SecondSeedSeries_AllFullyConnected()
     {
-        var connectedMaps = await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, connectivity: true);
+        var connectedMaps = await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, Rule.On);
 
         AssertInt(connectedMaps).IsEqual(ConnectivitySampleCount);
     }
@@ -161,11 +151,11 @@ public class ConnectivityVerificationTest
     public async Task GenerateSampledMaps_WithTheConnectivityRuleOff_FewerAreFullyConnected()
     {
         var connectedWithRule =
-            await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, connectivity: true)
-            + await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, connectivity: true);
+            await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, Rule.On)
+            + await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, Rule.On);
         var connectedWithoutRule =
-            await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, connectivity: false)
-            + await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, connectivity: false);
+            await CountConnectedSampleMaps(FirstSeedStep, FirstSeedOffset, Rule.Off)
+            + await CountConnectedSampleMaps(SecondSeedStep, SecondSeedOffset, Rule.Off);
 
         AssertInt(connectedWithRule).IsEqual(2 * ConnectivitySampleCount);
         AssertInt(connectedWithoutRule).IsLess(connectedWithRule);
@@ -185,7 +175,7 @@ public class ConnectivityVerificationTest
     /// Generates one 10x10 map per sample index i, seeded <c>i * seedStep + seedOffset</c>, and counts the fully
     /// connected ones. It first adds a solid tile to this test's catalog, so that the sample maps have walls.
     /// </summary>
-    private async Task<int> CountConnectedSampleMaps(int seedStep, int seedOffset, bool connectivity)
+    private async Task<int> CountConnectedSampleMaps(int seedStep, int seedOffset, Rule rule)
     {
         AddWallTile();
         var mapSize = new Vector2I(10, 10); // Sample connectivity without duplicating the performance gate
@@ -196,17 +186,16 @@ public class ConnectivityVerificationTest
             var rng = RandomSources.Create();
             rng.Seed = (ulong)(i * seedStep + seedOffset);
 
-            var generator = CreateGenerator(mapSize, rng, connectivity);
+            var generator = CreateGenerator(mapSize, rng, rule);
 
             var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
 
-            if (IsFullyConnected(mapData))
-                connectedMaps++;
-            else
-                GD.Print($"Map {i} (seed {rng.Seed}) is disconnected! Passable: {mapData.PassableTiles.Count}");
+            var connected = IsFullyConnected(mapData);
+            connectedMaps += connected ? 1 : 0;
+            GD.Print($"Map {i} (seed {rng.Seed}) connected: {connected}, passable: {mapData.PassableTiles.Count}");
         }
 
-        GD.Print($"Connected sample maps (connectivity {connectivity}): {connectedMaps}/{ConnectivitySampleCount}");
+        GD.Print($"Connected sample maps (rule {rule}): {connectedMaps}/{ConnectivitySampleCount}");
         return connectedMaps;
     }
 
@@ -266,7 +255,7 @@ public class ConnectivityVerificationTest
         var rng = RandomSources.Create();
         rng.Seed = 42; // Fixed seed for reproducibility
 
-        var generator = CreateGenerator(mapSize, rng, connectivity: true);
+        var generator = CreateGenerator(mapSize, rng, Rule.On);
 
         var stopwatch = Stopwatch.StartNew();
         var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
@@ -296,7 +285,7 @@ public class ConnectivityVerificationTest
         var rng = RandomSources.Create();
         rng.Seed = 42;
 
-        var generator = CreateGenerator(mapSize, rng, connectivity: true);
+        var generator = CreateGenerator(mapSize, rng, Rule.On);
 
         var stopwatch = Stopwatch.StartNew();
         var mapData = await Task.Run(() => generator.GenerateTerrain(mapSize));
