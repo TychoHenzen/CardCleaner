@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Enumeration;
@@ -39,7 +38,7 @@ public class MockTileRegistry : ITileRegistry, ITileMetadataProvider
         _variationGroups.Clear();
     }
 
-    // Variation group methods (stub implementations for testing)
+    // Variation group methods: answered from the groups AddVariationGroup stored, as TileRegistry answers them.
     public VariationGroup? GetVariationGroup(string tileId) => _variationGroups.FindGroupContaining(tileId);
     public VariationGroup? GetVariationGroupByBaseName(string baseName) =>
         _variationGroups.GetGroupByBaseName(baseName);
@@ -47,8 +46,12 @@ public class MockTileRegistry : ITileRegistry, ITileMetadataProvider
     public bool AreSameTerrainType(string? tileId1, string? tileId2) =>
         TerrainTypeComparer.AreSame(tileId1, tileId2, _variationGroups, GetTile);
 
-    public string? SelectPerMapVariant(string baseName, IRandom rng) => null;
-    public IReadOnlyList<VariantWeight> GetInstanceVariants(string baseName) => Array.Empty<VariantWeight>();
+    public string? SelectPerMapVariant(string baseName, IRandom rng) =>
+        WeightedVariantSelector.Select(_variationGroups.GetGroupByBaseName(baseName), rng);
+
+    public IReadOnlyList<VariantWeight> GetInstanceVariants(string baseName) =>
+        _variationGroups.GetVariantsFor(baseName);
+
     public IEnumerable<VariationGroup> GetAllVariationGroups() => _variationGroups.GetAllGroups();
 
     /// <summary>
