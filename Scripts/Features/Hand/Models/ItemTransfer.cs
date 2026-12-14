@@ -17,7 +17,7 @@ public static class ItemTransfer
     public static TakePolicy PolicyOf(StoreKind kind) =>
         kind == StoreKind.Deck ? TakePolicy.WholeIfFits : TakePolicy.One;
 
-    /// <summary>Whether a store of this kind is a level of a shelf: a product shelf, the card table or a rack.</summary>
+    /// <summary>Whether a store of this kind is a shelf level: of a product shelf, the card table or a rack.</summary>
     public static bool IsShelf(StoreKind kind) =>
         kind is StoreKind.ShelfLevel or StoreKind.CardTable or StoreKind.StorageRack;
 

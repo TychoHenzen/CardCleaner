@@ -124,7 +124,9 @@ public class TransferPromptTest
     [TestCase]
     public static void AShiftTakeFromAStorageRackNamesTheStorageRack()
     {
-        AssertThat(TransferPrompt.For(new TransferDecision(TransferMove.TakeMany, 2), Booster, StoreKind.StorageRack, 2))
+        var many = new TransferDecision(TransferMove.TakeMany, 2);
+
+        AssertThat(TransferPrompt.For(many, Booster, StoreKind.StorageRack, 2))
             .IsEqual("Take 2 booster packs from the storage rack (2 in it)");
     }
 

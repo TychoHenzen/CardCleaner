@@ -437,7 +437,7 @@ public class CardHighlighterContainerTest
             .IsEqual("Take 2 booster packs from the storage rack (2 in it)");
     }
 
-    // Keeps (#717): a Shift take from a product shelf level still says "the shelf".
+    // Keeps (#717): only the card table and the rack take a new name, because a product shelf is a shelf already.
     [TestCase]
     public void AShiftTakeFromAProductShelfLevelStillNamesTheShelf()
     {

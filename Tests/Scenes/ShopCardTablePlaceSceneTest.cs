@@ -197,7 +197,8 @@ public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
         AssertThat(box.Remaining).IsEqual(held);
     }
 
-    // The same box aimed at an empty place puts its card into that place, with the prompt naming the put.
+    // The other half of the occupied-place rule: an empty place is where the box's card belongs, so the plan puts it
+    // there and the prompt promises exactly that put.
     [TestCase]
     public async Task AnOpenBoxAimedAtAnEmptyPlacePutsItsCardThere()
     {
