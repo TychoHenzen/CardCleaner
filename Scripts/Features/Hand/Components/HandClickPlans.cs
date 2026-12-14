@@ -45,11 +45,13 @@ internal static class HandClickPlans
     }
 
     /// <summary>
-    ///     A click on nothing usable: with an open cardboard box in front it sets the box's last item down where the
-    ///     player aims.
+    ///     A click on nothing usable: with a pile carried it throws the pile, and with an open cardboard box in front
+    ///     it sets the box's last item down where the player aims.
     /// </summary>
     public static ClickPlan? ForNothing(IHand hand)
     {
+        if (CarriesPile(hand))
+            return new ClickPlan("Throw the pile", hand.ThrowPile);
         if (HeldOpenBox(hand) is not { } box)
             return null;
 

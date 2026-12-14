@@ -8,9 +8,10 @@ using CardCleaner.Scripts.Features.Packs.Models;
 namespace CardCleaner.Scripts.Features.Hand.Models;
 
 /// <summary>
-///     The key hints of the player's one hand: what the right button and Q do to the front item (a carried pile only
-///     goes down with Q), the wheel once more than one item is held, the strap key once two cards are held, Shift-click
-///     when it would take many, and Shift with the right button when it would pick up the aimed pile whole.
+///     The key hints of the player's one hand: what the right button and Q do to the front item (a carried pile goes
+///     down with Q or is thrown with the left button), the wheel once more than one item is held, the strap key once
+///     two cards are held, Shift-click when it would take many, and Shift with the right button when it would pick up
+///     the aimed pile whole.
 /// </summary>
 public static class HandHints
 {
@@ -35,7 +36,7 @@ public static class HandHints
 
     private static IEnumerable<ControlHint> FrontHints(HandHintState state) => state switch
     {
-        { HoldsPile: true } => [new ControlHint("Q", "Put it down")],
+        { HoldsPile: true } => [new ControlHint("Q", "Put it down"), new ControlHint("LMB", "Throw the pile")],
         { Count: 0 } => [],
         { Front: { } kind } => ContainerHints(kind, state),
         _ => CardHints(state)

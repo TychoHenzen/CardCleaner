@@ -20,7 +20,7 @@ namespace CardCleaner.Scripts.Features.CardStacks.Components;
 ///     pile lays its cards by its fixed <see cref="PileSeed" /> (<see cref="PileLook" />), and a free card that touches
 ///     it (<see cref="LooseCards.IsFree" />) joins it on the next physics frame through its join area.
 /// </summary>
-public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
+public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPushable
 {
     /// <summary>Every deck and pile joins this group, so a save finds them.</summary>
     public const string GroupName = "card_bundles";
@@ -36,10 +36,6 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
     private const float Reach = 4.5f;
     private const float HighlightMargin = 0.04f;
     private const string HighlightMaterialPath = "res://Data/Ui/AimHighlightMaterial.tres";
-
-    // ASSUMPTION: a card weighs 50 g (Risk Low). Nothing else in the game weighs cards; the value only has to keep a
-    // big pile heavy enough not to be shoved about by a single card landing on it.
-    private const float CardMass = 0.05f;
 
     private readonly List<StoredCard> _cards = new();
     private readonly CollisionShape3D _shape = new() { Name = "Shape" };
@@ -93,7 +89,15 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
         bundle.AddChild(bundle._look);
         bundle.AddChild(bundle._highlight);
         if (kind == CardBundleKind.Pile)
+        {
             bundle.AddJoinArea();
+            // ASSUMPTION: a pile never tips over (Risk Low). A convex dome rests as stably on its curved side as on its
+            // base, so a pile that tipped off a table or landed from a throw could end upside down; only its turn about
+            // the vertical stays free, so it always lands base down, as the pile of cards it is.
+            bundle.AxisLockAngularX = true;
+            bundle.AxisLockAngularZ = true;
+        }
+
         bundle.Rebuild();
         return bundle;
     }
@@ -166,6 +170,32 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
     /// <summary>Takes the last card in; the bundle is freed once its last card is taken.</summary>
     public StoredItem? TakeLast() => _cards.Count > 0 ? Take(1)[0] : null;
 
+    /// <summary>
+    ///     A pile gives way to a player who walks into it, along the floor the way they walk, at a share of their pace
+    ///     (<see cref="PilePush" />): a heavy pile moves, but slowly. A deck, and a pile the hand carries, do not.
+    /// </summary>
+    public float PushedBy(Vector3 walking, Vector3 normal)
+    {
+        if (Kind != CardBundleKind.Pile || IsHeld)
+            return 0f;
+
+        var speed = PilePush.Speed(walking, normal, Count);
+        if (speed <= 0f)
+            return 0f;
+
+        // The pile goes exactly the way the player walks, whatever the facets of its hull do to it where the player's
+        // rounded body touches it, so a push a little off its middle does not slew it round. It keeps its fall, and a
+        // pile already moving that fast along the push is left as it is.
+        var direction = new Vector3(walking.X, 0f, walking.Z).Normalized();
+        if (LinearVelocity.Dot(direction) < speed)
+        {
+            Sleeping = false;
+            LinearVelocity = new Vector3(direction.X * speed, LinearVelocity.Y, direction.Z * speed);
+        }
+
+        return speed;
+    }
+
     // The hand router plans every click on a bundle (it claims this target).
     public void Interact()
     {
@@ -185,7 +215,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore
             Material = GD.Load<Material>(HighlightMaterialPath)
         };
         _highlight.Position = new Vector3(0f, bounds.Y / 2f, 0f);
-        Mass = Math.Max(CardMass, Count * CardMass);
+        Mass = CardBundleRules.MassOf(Count);
     }
 
     private Vector3 BuildDeck()
