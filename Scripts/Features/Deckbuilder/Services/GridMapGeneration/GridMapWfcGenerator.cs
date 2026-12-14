@@ -46,6 +46,8 @@ internal sealed class GridMapWfcGenerator
         GenerateBackground(size, layers, biomes, strengths, cancellationToken);
         GenerateForeground(size, layers, biomes, strengths, cancellationToken);
         MergeLayers(size, layers);
+        if (_context.WfcGenerator.EnableConnectivity)
+            MergedMapJoin.Join(ToResult(layers), _context.Tiles, _context.DefaultPassableTileId);
         return ToResult(layers);
     }
 
@@ -70,15 +72,12 @@ internal sealed class GridMapWfcGenerator
         BiomeStrengthField? strengths,
         CancellationToken cancellationToken)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
+        var result = Solve(
             size,
-            _context.Rng.Randi(),
+            biomes,
             strengths,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+            cancellationToken);
 
         if (result.Success && result.TileIds != null)
         {
@@ -100,14 +99,7 @@ internal sealed class GridMapWfcGenerator
         BiomeStrengthField? strengths,
         CancellationToken cancellationToken)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+        var result = Solve(size, biomes, strengths, null, cancellationToken);
 
         if (result.Success && result.TileIds != null)
         {
@@ -120,6 +112,29 @@ internal sealed class GridMapWfcGenerator
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
         FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
+    }
+
+    /// <summary>
+    /// One WFC solve over the whole map with a seed drawn from the pipeline's random source, and its step totals
+    /// recorded in the profiler. Only tiles that pass the filter take part, and a null filter lets every tile in.
+    /// </summary>
+    private WfcGenerationResult Solve(
+        Vector2I size,
+        BiomeSet biomes,
+        BiomeStrengthField? strengths,
+        Func<string, bool>? tileFilter,
+        CancellationToken cancellationToken)
+    {
+        var result = _context.WfcGenerator!.GenerateMultiBiome(
+            biomes,
+            position => _context.BiomeProvider.GetBiomeAt(position),
+            size,
+            _context.Rng.Randi(),
+            strengths,
+            tileFilter,
+            cancellationToken);
+        RecordTimings(result.Timings);
+        return result;
     }
 
     /// <summary>

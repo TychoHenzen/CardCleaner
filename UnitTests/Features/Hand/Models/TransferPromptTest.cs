@@ -82,6 +82,28 @@ public class TransferPromptTest
         AssertThat(TransferPrompt.For(one, Booster, StoreKind.ShelfLevel, 3)).IsEqual("Pick up booster pack");
     }
 
+    // A place of the card display names the card in it, so the prompt says which card a click picks up.
+    [TestCase]
+    public static void TakingOneFromAPlaceNamesTheCardInIt()
+    {
+        var one = new TransferDecision(TransferMove.TakeOne, 1);
+
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.ShelfLevel, 1, "Rare card")).IsEqual("Pick up Rare card");
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.ShelfLevel, 1, "Common card"))
+            .IsEqual("Pick up Common card");
+    }
+
+    [TestCase]
+    public static void AnItemNameChangesNothingButTheTakeFromAShelfLevel()
+    {
+        var put = new TransferDecision(TransferMove.Put, 1);
+        var one = new TransferDecision(TransferMove.TakeOne, 1);
+
+        AssertThat(TransferPrompt.For(put, Card, StoreKind.ShelfLevel, 0, "Rare card")).IsEqual("Put the card here");
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.Pile, 20, "Rare card"))
+            .IsEqual("Take 1 card from the pile (20 in it)");
+    }
+
     [TestCase]
     public static void TakingFromAPileCountsTheCards()
     {

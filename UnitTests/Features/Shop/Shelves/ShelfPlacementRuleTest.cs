@@ -91,6 +91,16 @@ public class ShelfPlacementRuleTest
         AssertThat(ShelfPlacementRule.PriceOnPut(ShelfKind.StorageRack, false, 40, 5)).IsEqual(5);
     }
 
+    // The card display is the one furniture whose seats are places of their own (#691): the product shelf and the
+    // storage rack keep taking and stocking by level.
+    [TestCase]
+    public static void OnlyTheCardDisplayHasPlaces()
+    {
+        AssertBool(ShelfPlacementRule.HasPlaces(ShelfKind.CardShelf)).IsTrue();
+        AssertBool(ShelfPlacementRule.HasPlaces(ShelfKind.ProductShelf)).IsFalse();
+        AssertBool(ShelfPlacementRule.HasPlaces(ShelfKind.StorageRack)).IsFalse();
+    }
+
     [TestCase]
     public static void OtherSlotsAreLimitedOnlyByTheirCapacity()
     {
