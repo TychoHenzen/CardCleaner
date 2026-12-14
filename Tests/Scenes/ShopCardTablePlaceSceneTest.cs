@@ -6,6 +6,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.TestUtilities.Helpers;
@@ -24,6 +25,8 @@ namespace CardCleaner.Tests.Scenes;
 [RequireGodotRuntime]
 public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
 {
+    private const string BoxScene = "res://Scenes/Shop/Items/CardboardBox.tscn";
+
     // E4 (#691): the card table is empty and the player holds a card, aims at the empty place 3 and clicks. The card
     // lies in place 3, and places 1 and 2 stay empty.
     [TestCase]
@@ -151,6 +154,48 @@ public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
         AssertThat(_cardShelf.Levels.First().Count).IsEqual(RowSignatures.Length);
     }
 
+    // An open cardboard box in the hand puts whatever the key, so a place that already holds a card is no target for
+    // it (review of the pull request for #691): the aim marks nothing and promises no put, and neither a plain nor a
+    // Shift click moves the box's card into the level's first free place.
+    [TestCase]
+    public async Task AnOpenBoxAimedAtAnOccupiedPlaceOffersNoPut()
+    {
+        var places = StockRowOfFourCards();
+        var box = CarryOpenBoxWithACard();
+        var held = box.Remaining;
+        var target = _cardShelf.TargetOf(places[1])!;
+        var point = places[1].SeatPosition(0);
+
+        await AimAt(places[1]);
+
+        AssertBool(HighlightedPlaces(_cardShelf).Any())
+            .OverrideFailureMessage($"highlighted: {Names(HighlightedPlaces(_cardShelf))}").IsFalse();
+        AssertThat(_interaction.Prompt).IsEqual(string.Empty);
+        AssertThat(RouterClicks.PromptAt(_interaction.Router!, target, point)).IsNull();
+        AssertThat(RouterClicks.PromptAt(_interaction.Router!, target, point, shift: true)).IsNull();
+        AssertBool(RouterClicks.ClickAt(_interaction.Router!, target, point, shift: true)).IsFalse();
+        AssertThat(_cardShelf.Levels.First().Count).IsEqual(RowSignatures.Length);
+        AssertThat(box.Remaining).IsEqual(held);
+    }
+
+    // The same box aimed at an empty place puts its card into that place, with the prompt naming the put.
+    [TestCase]
+    public async Task AnOpenBoxAimedAtAnEmptyPlacePutsItsCardThere()
+    {
+        var places = StockRowOfFourCards();
+        var box = CarryOpenBoxWithACard();
+        var held = box.Remaining;
+
+        await AimAt(places[5]);
+        AssertThat(_interaction.Prompt).IsEqual("Put the card here");
+        _leftClick!.Invoke(new MouseActionArgs(true, false));
+
+        AssertBool(places[5].HasCards).IsTrue();
+        AssertThat(_cardShelf.Levels.First().Count).IsEqual(RowSignatures.Length + 1);
+        AssertThat(box.Remaining).IsEqual(held - 1);
+        await BoundedWait.ForQueuedFrees();
+    }
+
     // The signatures of the four cards on a row: Common, Rare, Epic and Legendary, so each card has its own name.
     private static readonly CardSignature[] RowSignatures =
     [
@@ -167,6 +212,19 @@ public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
         foreach (var signature in RowSignatures)
             AssertBool(level.Put(new StoredCard(signature, 7, null))).IsTrue();
         return level.Seats;
+    }
+
+    // A cardboard box with its flaps open and a card put in last (a new box ships with eight booster boxes), carried in
+    // the hand.
+    private CardContainer CarryOpenBoxWithACard()
+    {
+        var box = GD.Load<PackedScene>(BoxScene).Instantiate<CardContainer>();
+        box.Position = new Vector3(-30f, 5f, -36f);
+        _shop.GetNode<Node3D>("World").AddChild(box);
+        AssertBool(_hand.TryTake(box)).IsTrue();
+        AssertBool(box.SetLidOpen(true, instantly: true)).IsTrue();
+        AssertBool(box.Storage!.Put(new StoredCard(RowSignatures[0], 7, null))).IsTrue();
+        return box;
     }
 
     private static CardSignature CardIn(DeckSlot place) => ((CardController)place.Cards.Single()).Signature;

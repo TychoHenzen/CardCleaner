@@ -32,7 +32,7 @@ internal static class HandClickPlans
         if (target is TrashCan)
             return Trash(hand);
         if (StoreAt(target, point) is { } aimed)
-            return Store(hand, target, shift ? ForShift(aimed) : aimed, shift);
+            return Store(hand, target, shift ? ForShift(hand, aimed) : aimed, shift);
 
         return target switch
         {
@@ -76,7 +76,7 @@ internal static class HandClickPlans
         if (target == null || StoreAt(target, point) is not { } place)
             return 0;
 
-        var aimed = ForShift(place);
+        var aimed = ForShift(hand, place);
         var decision = ItemTransfer.Decide(SourceOf(hand), RoomFor(hand, aimed.Store), aimed.Store, aimed.Kind,
             aimed.Part, true);
         return decision.Move == TransferMove.TakeMany ? decision.Count : 0;
@@ -97,9 +97,14 @@ internal static class HandClickPlans
     };
 
     // A plain click on a place of the card display moves that place's card only. Shift keeps the level's rule (as many
-    // cards as the hand has room for, the last first) from a stocked place; on an empty place it takes nothing.
-    private static Aimed ForShift(Aimed aimed) =>
-        aimed.Store is ShelfLevelTarget.PlaceStore { Count: > 0 } place ? aimed with { Store = place.Level } : aimed;
+    // cards as the hand has room for, the last first) from a stocked place; on an empty place it takes nothing. An open
+    // box in front puts whatever the key, and Shift changes nothing for it, so an occupied place stays a place that
+    // takes nothing (a Shift plan that put into the level's first free place would make the prompt promise a put the
+    // plain click never makes).
+    private static Aimed ForShift(IHand hand, Aimed aimed) =>
+        SourceOf(hand) is not IPickingStore && aimed.Store is ShelfLevelTarget.PlaceStore { Count: > 0 } place
+            ? aimed with { Store = place.Level }
+            : aimed;
 
     private static ClickPlan? Store(IHand hand, IInteractable target, Aimed aimed, bool shift)
     {
