@@ -1,6 +1,6 @@
 # Quality Gates
 
-The repository uses a small set of reproducible gates for the C# Godot project. The CI workflow runs on Windows with .NET SDK `8.0.410` and Godot `4.7.1-stable` Mono.
+The repository uses a small set of reproducible gates for the C# Godot project. The CI workflow runs the build and test jobs on Windows (`windows-latest`) with .NET SDK `8.0.410` and Godot `4.7.1-stable` Mono. By job: `Unit tests (.NET, no Godot)`, `Build and test (Windows)`, `GdUnit runner fixture` and `NuGet vulnerability check` run on `windows-latest`, and so does CodeQL's `Analyze C#` (`.github/workflows/codeql.yml`); `GitHub Actions lint` (`actionlint`) and `quality-guard` run on `ubuntu-latest`.
 
 ## Applicability
 

@@ -269,6 +269,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
     {
         GlobalPosition = position;
         Velocity = Vector3.Zero;
+        _stuckDetector.Teleported();
         ResetCount++;
         ILog.Print($"Player reset to position: {position}");
     }

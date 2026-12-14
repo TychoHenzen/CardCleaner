@@ -129,11 +129,20 @@ enforces this). `Run-GdUnit.ps1` fails when a `[TestSuite]` file never runs. Whe
 (at most `-MaxResumes` times). A Godot crash gets the same treatment: an exit code gdUnit does not return (anything but
 0, 100, 101, 103, 104 or 105) from an attempt that wrote no results report is named with its suite, logged in hex (for
 example `0xC000001D`), and the unfinished suites are resumed. Stalls and crashes share the `-MaxResumes` budget; a
-second interruption in the same suite, or a resume that finishes no suite, fails the run. Exits 100, 101, 103, 104 and 105
+second interruption in the same suite, or a resume that finishes no suite, fails the run. The Godot import before the
+tests has its own watchdog and one retry: an import that prints nothing for `-StallSeconds` is killed with its process
+tree, the runner warns (`Godot project import stalled (no output for <n> s); trying it once more`), appends
+`import stall (logs: godot-import.stdout.log, godot-import.stderr.log)` to `interruptions.txt`, and runs the import
+again with its logs in `godot-import.retry.stdout.log` and `godot-import.retry.stderr.log`. Godot keeps the files the
+first try converted, so the retry has less to do; on 2026-12-05 a loaded machine needed 202 s for an import that a
+180 s limit had stopped. A second silent stretch fails the run with `Godot project import stalled (no output for <n> s)
+again on the retry`, before any test, and a passing retry leaves the import stamp as a first-try pass does. An import
+that fails with an exit code is not retried. Exits 100, 101, 103, 104 and 105
 keep their own handling and never resume (105 is gdUnit 6.2.3's script errors found during discovery: no report is
 written, and the run fails naming the script errors), and an abnormal exit after a green report still fails. Reports and logs go to
 `reports/ci`; before the first Godot attempt, stale generated attempt logs directly in that directory matching
-`godot.stdout.log`, `godot.stderr.log`, `godot.resume*.stdout.log`, or `godot.resume*.stderr.log` are removed, while
+`godot.stdout.log`, `godot.stderr.log`, `godot.resume*.stdout.log`, `godot.resume*.stderr.log`, or the import retry's
+`godot-import.retry.stdout.log` and `godot-import.retry.stderr.log` are removed, while
 report folders and other files survive. Each attempt then has one log pair (`godot.stdout.log`, then
 `godot.resume<n>.stdout.log`). Every `-ReportDirectory` name leaves its own folder directly under `reports/`, so after
 its argument checks the runner keeps the 10 newest of those folders by write time, the current run's included, and
@@ -143,7 +152,7 @@ to `reports/ci/interruptions.txt` (a marker left by an earlier run is removed at
 as the `gdunit-reports` artifact on failure, on the
 daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside a run that resumed to green keeps its
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
-worker running), build failure, watchdog, resume, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
+worker running), build failure, watchdog, resume, import-retry, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
 interruption-marker, report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt
 and on a resume), the `Including` line (and its absence on `-SkipDaily` and `-Suite` runs), the build, import and suite
 time lines, and the import skip

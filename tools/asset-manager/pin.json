@@ -138,7 +138,6 @@
     "core/catalog/godot/ThumbnailJob.cs.uid": "7d8e9eb3183dda918e2cd90502d3d2fdeba5e6c8a1ac481d6a7ea03f8101fa15",
     "core/catalog/godot/ThumbnailService.cs": "8a6c5c2ca5fe2e2cc7ad55175162396e85edd3730053b9b82b09eac7f7648c3f",
     "core/catalog/godot/ThumbnailService.cs.uid": "4be5c6c0f09d56fe423e2c3e6ed822af100a39a2266b04598c2b4c59f5022ae9",
-    "core/catalog/godot/VariantShapes.cs.uid": "40358d07aa0be7ba261a259f95ae6ce8a80ec9d29f9f4ba8c25722ae2a346367",
     "core/config.gd": "c7863ec6003543a0d3538b042add117340e01099ab82833afeeb480df93e3aa9",
     "core/config.gd.uid": "e1bd787547f24a771d613aa3abbb76d0d29f8b4d51a6196e330a768608ec9d75",
     "core/loaders/model_loader.gd": "bf9e3fe9d158a9d3b6e52363e6711e846c37bc1ba48cf65018badd1fb1dbf45f",

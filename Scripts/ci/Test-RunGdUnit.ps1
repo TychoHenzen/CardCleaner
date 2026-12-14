@@ -168,7 +168,7 @@ internal static class FakeGodot
         if (Array.IndexOf(args, "--import") >= 0)
         {
             RecordAttemptLogsBeforeRun(state);
-            return RunImport(plan);
+            return RunImport(plan, state, self);
         }
         string counterPath = Path.Combine(state, "next.txt");
         int index = File.Exists(counterPath) ? int.Parse(File.ReadAllText(counterPath).Trim()) : 0;
@@ -234,13 +234,23 @@ internal static class FakeGodot
     }
 
     // Every import leaves .godot\imported, as a real one does. import.txt in the plan folder, when a scenario writes
-    // it: "create <path>" writes that file (a sidecar the import adds), "exit <n>" fails the import with exit code n,
-    // "pass <ms>" lets that long pass on the runner's clock, "hang" never prints and never ends.
-    private static int RunImport(string plan)
+    // it, is replayed by every import; import<n>.txt replaces it for the n-th import of the run (counting from 0), so a
+    // retry can go differently from the first try. Without a plan file the import succeeds. The directives: "create
+    // <path>" writes that file (a sidecar the import adds), "exit <n>" fails the import with exit code n, "pass <ms>"
+    // lets that long pass on the runner's clock, "stall" goes silent while the runner's clock passes, as a hung Godot
+    // does, until the runner kills it, and "hang" never prints and never ends, which only a real clock times out.
+    private static int RunImport(string plan, string state, string self)
     {
         string repo = Directory.GetCurrentDirectory();
         Directory.CreateDirectory(Path.Combine(repo, Path.Combine(".godot", "imported")));
-        string planPath = Path.Combine(plan, "import.txt");
+        string counterPath = Path.Combine(state, "import-next.txt");
+        int index = File.Exists(counterPath) ? int.Parse(File.ReadAllText(counterPath).Trim()) : 0;
+        File.WriteAllText(counterPath, (index + 1).ToString());
+        string planPath = Path.Combine(plan, "import" + index + ".txt");
+        if (!File.Exists(planPath))
+        {
+            planPath = Path.Combine(plan, "import.txt");
+        }
         if (!File.Exists(planPath))
         {
             return 0;
@@ -261,6 +271,15 @@ internal static class FakeGodot
             else if (line.StartsWith("pass ", StringComparison.Ordinal))
             {
                 PassTime(int.Parse(line.Substring(5)));
+            }
+            else if (line == "stall")
+            {
+                Stall(state, self);
+                while (true)
+                {
+                    Thread.Sleep(100);
+                    PassTime(1000);
+                }
             }
             else if (line == "hang")
             {
@@ -659,11 +678,14 @@ function Set-FakeBuildPlan {
 }
 
 # The fake import's own plan: 'create <path>' adds that file, 'exit <n>' fails the import, 'pass <ms>' lets that long
-# pass on the runner's clock, 'hang' never ends. No lines: it succeeds.
+# pass on the runner's clock, 'stall' goes silent on the runner's clock until the watchdog kills it, 'hang' never ends
+# (only a real clock stops it). No lines: it succeeds. Without -Index every import replays the plan; with it, only the
+# import of that number (the first is 0), so the retry of a stalled import can go differently from the first try.
 function Set-FakeImportPlan {
-    param($Context, [string[]]$Lines = @())
+    param($Context, [string[]]$Lines = @(), [int]$Index = -1)
 
-    [IO.File]::WriteAllLines((Join-Path $Context.Plan 'import.txt'), [string[]]$Lines)
+    $name = if ($Index -ge 0) { "import$Index.txt" } else { 'import.txt' }
+    [IO.File]::WriteAllLines((Join-Path $Context.Plan $name), [string[]]$Lines)
 }
 
 function Get-SuiteStart {
@@ -1295,6 +1317,51 @@ function Test-ImportFails {
     Assert-Line $retry.Stdout $ImportFirstLine 'the run after a failed import imports again'
 }
 
+# A silent import is stopped by the watchdog and tried once more, as a stalled suite is resumed. The retry that passes
+# lets the run go on: the warning names the stall and its logs, the marker keeps them for CI, the retry has logs of its
+# own, no process of the stalled try is left, and the stamp is written so the next run skips the import.
+function Test-ImportStallRetries {
+    param($Context)
+
+    Set-FakeImportPlan -Context $Context -Index 0 -Lines @('stall')
+    Set-FakePlan -Context $Context -Index 0 -Lines @(
+        (Get-SuiteStart $SuiteBeta), (Get-SuiteStats -Cases 1), 'report r0 0 0', 'exit 0')
+    $result = Invoke-Runner -Context $Context -Suite @($SuiteBeta)
+    $output = Get-FlatRunnerOutput $result
+    Assert-ExitCode -Result $result -Expected 0 -Message 'an import that stalls once and passes on the retry exits 0'
+    $warning = 'WARNING: Godot project import stalled (no output for 3 s); trying it once more ' +
+        '(logs of the first try: godot-import.stdout.log, godot-import.stderr.log)'
+    Assert-Contains $output $warning 'the stall names its limit and the logs of the first try'
+    Assert-Equal 2 (Get-ImportCallCount $Context) 'the import ran twice: the stalled try and the retry'
+    Assert-Equal 1 @(Get-RunnerTestCalls -Context $Context).Count 'the tests ran after the retry passed'
+    $marker = @(Get-InterruptionMarkerLines -Context $Context)
+    Assert-Equal 1 $marker.Count 'the stalled import writes one interruption marker line'
+    Assert-Equal 'import stall (logs: godot-import.stdout.log, godot-import.stderr.log)' $marker[0] 'the marker names the logs'
+    $retryLog = Join-Path $Context.Repo 'reports\ci\godot-import.retry.stdout.log'
+    Assert-That (Test-Path -LiteralPath $retryLog -PathType Leaf) 'the retry writes its own log'
+    Assert-That (Test-Path -LiteralPath (Get-ImportStampPath $Context)) 'a passing retry leaves the import stamp'
+    Assert-ProcessesGone -Context $Context
+    $skipped = Invoke-PassingRun -Context $Context -Index 1
+    Assert-Line $skipped.Stdout $ImportSkippedLine 'the run after a retried import skips the import'
+}
+
+# The retry is the only second chance: an import that stalls again fails the run before any test, names the retry's
+# log, leaves no stamp, and kills the stalled process of both tries.
+function Test-ImportStallsTwice {
+    param($Context)
+
+    Set-FakeImportPlan -Context $Context -Lines @('stall')
+    $result = Invoke-Runner -Context $Context -Suite @($SuiteBeta)
+    Assert-ExitCode -Result $result -Expected 1 -Message 'an import that stalls on the retry too fails the run'
+    $failure = 'RUNNER-ERROR: Godot project import stalled (no output for 3 s) again on the retry; see '
+    Assert-Contains $result.Stderr $failure 'the failure says the retry stalled too'
+    Assert-Contains $result.Stderr 'godot-import.retry.stdout.log' 'the failure names the retry log'
+    Assert-Equal 2 (Get-ImportCallCount $Context) 'no third import try'
+    Assert-Equal 0 @(Get-RunnerTestCalls -Context $Context).Count 'no test run after a stalled import'
+    Assert-That (-not (Test-Path -LiteralPath (Get-ImportStampPath $Context))) 'a stalled import leaves no stamp'
+    Assert-ProcessesGone -Context $Context
+}
+
 # The whole seconds on the runner's "<Phase> time: <n> s" line, which must appear exactly once in $Text.
 function Get-PhaseSeconds {
     param([string]$Text, [string]$Phase)
@@ -1488,8 +1555,8 @@ function Test-RepeatedStallFails {
 }
 
 # The other checks move the runner's clock themselves. This one leaves the runner on the machine's clock, which real
-# runs use: a Godot that never prints is stopped after the stall limit. The silent import is the only Godot step, so it
-# ends the same way however slow the machine is.
+# runs use: a Godot that never prints is stopped after the stall limit, once for the import and once more for its retry.
+# The silent import is the only Godot step, so it ends the same way however slow the machine is.
 function Test-RealClockStall {
     param($Context)
 
@@ -1497,9 +1564,9 @@ function Test-RealClockStall {
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $result = Invoke-Runner -Context $Context -Suite @($SuiteBeta) -RealClock
     Assert-ExitCode -Result $result -Expected 1 -Message 'a Godot that stays silent fails the run'
-    $stalled = 'RUNNER-ERROR: Godot project import stalled (no output for 3 s)'
-    Assert-Contains $result.Stderr $stalled 'the watchdog stopped the silent import'
-    Assert-That ($elapsed.Elapsed.TotalSeconds -ge 3) 'the watchdog waited out the stall limit'
+    $stalled = 'RUNNER-ERROR: Godot project import stalled (no output for 3 s) again on the retry'
+    Assert-Contains $result.Stderr $stalled 'the watchdog stopped the silent import and its retry'
+    Assert-That ($elapsed.Elapsed.TotalSeconds -ge 6) 'the watchdog waited out the stall limit for each try'
 }
 
 function Test-CrashNoReport {
@@ -1960,7 +2027,7 @@ function Test-UserDataSandboxLink {
 # Every check in run order. -Only must name one of them (letter case does not matter) and then runs alone.
 $AllChecks = @(
     'CleanRun', 'BuildLeavesWorkerRunning', 'BuildFails', 'BuildFailsWithoutErrorLine', 'BuildFailsSilently',
-    'ImportStamp', 'ImportInputs', 'ImportFails',
+    'ImportStamp', 'ImportInputs', 'ImportFails', 'ImportStallRetries', 'ImportStallsTwice',
     'PhaseTimes', 'SkipDaily', 'SkipDailyResumes', 'IncludeDaily', 'NoIncludingLine', 'StallResumes',
     'RepeatedStallFails',
     'RealClockStall', 'CrashNoReport', 'CrashAfterEarlierReportResumes', 'RepeatedCrashFails', 'StallThenCrashFails',

@@ -59,6 +59,24 @@ public class CompiledAtlasMappedTileLogTest : CompiledAtlasLoaderTestBase
     }
 
     [TestCase]
+    public void ANullRowIsSkippedAndNamedWithItsSourceAndKeyInAWarning()
+    {
+        var load = LoadSmallAtlas(Sources(
+            ("1", "0,0", Square(0, 0)),
+            ("1", "4,4", null!),
+            ("2", "1,0", Square(1, 0))));
+
+        AssertThat(load.CountLine).IsEqual(CountLine(created: 2, skipped: 0));
+        AssertThat(load.Problems.Count).IsEqual(1);
+        AssertString(load.Problems[0])
+            .StartsWith("warning:")
+            .Contains("source \"1\"")
+            .Contains("key \"4,4\"")
+            .Contains("null");
+        AssertThat(load.Source.HasTile(new Vector2I(1, 0))).IsTrue();
+    }
+
+    [TestCase]
     public void AnEntryWhoseTileAlreadyExistsIsSkippedWithoutAWarning()
     {
         var load = LoadSmallAtlas(Sources(("1", "0,0", Square(0, 0)), ("2", "0,0", Square(0, 0))));

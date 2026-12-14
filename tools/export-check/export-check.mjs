@@ -8,7 +8,7 @@
 //     Reads the file table of an exported pack and fails when a file of a skipped folder would ship.
 // Exit codes: 0 nothing wrong, 1 problems found, 2 the check could not run.
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -109,10 +109,21 @@ function listFiles(dir, prefix = '') {
   });
 }
 
-/** Publishes the game the way Godot's export does. The restore folder is redirected into the scratch folder, so the
- * check writes no restore file into the checkout. */
-function publishToScratch() {
-  const scratch = mkdtempSync(path.join(tmpdir(), 'export-check-'));
+/** Runs `use` with a new scratch folder in `tempRoot`, and removes that folder afterwards whether `use` returns or
+ * throws, so a run leaves nothing behind in the temp directory. Only the folder made here is removed. */
+export function withScratchFolder(use, tempRoot = tmpdir()) {
+  const scratch = mkdtempSync(path.join(path.resolve(tempRoot), 'export-check-'));
+  try {
+    return use(scratch);
+  } finally {
+    // maxRetries: on Windows a folder a build touched a moment ago can still be held for a few hundred milliseconds.
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+/** Publishes the game the way Godot's export does, into `scratch`. The restore folder is redirected into the scratch
+ * folder too, so the check writes no restore file into the checkout. */
+function publishToScratch(scratch) {
   const out = path.join(scratch, 'pub');
   const intermediate = `${path.join(scratch, 'obj').replaceAll('\\', '/')}/`;
   const run = spawnSync('dotnet', [
@@ -147,16 +158,26 @@ function report(problems, what) {
   return 1;
 }
 
-/** The publish command: checks the restore folders and publishes the game, or only reads the folder --dir names. */
-function runPublish(options) {
-  const given = options.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
-  const restoreProblems = given ? [] : checkRestoreFolders(readRestoreFolders());
-  const dir = given ?? publishToScratch();
+/** The problems and the summary of reading one publish folder. */
+function checkPublishFolder(dir, restoreProblems) {
   const files = listFiles(dir);
   const gameDllText = files.includes('CardCleaner.dll')
     ? readFileSync(path.join(dir, 'CardCleaner.dll')).toString('latin1')
     : '';
   return report([...restoreProblems, ...checkPublish({ files, gameDllText })], `${files.length} files in ${dir}`);
+}
+
+/** The publish command: checks the restore folders and publishes the game into a scratch folder that is removed when
+ * the check ends, or only reads the folder --dir names and leaves it alone. `readRestore`, `publish` and `tempRoot`
+ * are the seams the tests replace. */
+export function runPublish(
+  options,
+  { readRestore = readRestoreFolders, publish = publishToScratch, tempRoot = tmpdir() } = {},
+) {
+  const given = options.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
+  if (given) return checkPublishFolder(given, []);
+  const restoreProblems = checkRestoreFolders(readRestore());
+  return withScratchFolder((scratch) => checkPublishFolder(publish(scratch), restoreProblems), tempRoot);
 }
 
 function main(argv) {
