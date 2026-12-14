@@ -73,7 +73,8 @@ public partial class TileEditorService
                 Signature = pair.Value.Signature,
                 BlockedPercentage = pair.Value.BlockedPercentage,
                 PassableTiles = NormalizeWeights(pair.Value.PassableTiles),
-                BlockedTiles = NormalizeWeights(pair.Value.BlockedTiles)
+                BlockedTiles = NormalizeWeights(pair.Value.BlockedTiles),
+                ForegroundTiles = pair.Value.ForegroundTiles.Count > 0 ? pair.Value.ForegroundTiles : null
             });
     }
 

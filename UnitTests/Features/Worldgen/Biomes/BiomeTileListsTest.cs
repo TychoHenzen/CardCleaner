@@ -5,7 +5,7 @@ using CardCleaner.Scripts.Features.Worldgen.Biomes;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// Every name on a biome's passable or blocked tile list in tiles.json is a tile the game loads. The check reads the
+/// Every name on a biome's passable, blocked or foreground tile list in tiles.json is a tile the game loads. The check reads the
 /// default Tiled catalog, which the game loads while Data/Tiled/tileset.tmx exists, not the tiles.json fallback.
 /// </summary>
 [TestSuite]
@@ -48,6 +48,18 @@ public class BiomeTileListsTest
     }
 
     [TestCase]
+    public static void AForegroundListNameThatNoLoadedTileHasFailsToo()
+    {
+        var biomes = BiomeDataLoader.LoadBiomes(ShippedTileData.Paths);
+        biomes["desert"].ForegroundTiles.Add("cactus_patch");
+
+        var missing = MissingNames(biomes, ShippedTileData.LoadedTileIds());
+
+        AssertThat(missing.Count).IsEqual(1);
+        AssertString(missing[0]).Contains("desert").Contains("foregroundTiles").Contains("cactus_patch");
+    }
+
+    [TestCase]
     public static void AnOldGroundNameFailsTheCheck()
     {
         // The names the lists held before they named loaded tiles, such as grass and plains_grass_tall.
@@ -72,6 +84,7 @@ public class BiomeTileListsTest
     private static (string Name, IEnumerable<string> Names)[] ListsOf(BiomeData biome) =>
     [
         ("passableTiles", biome.PassableTiles.Keys),
-        ("blockedTiles", biome.BlockedTiles.Keys)
+        ("blockedTiles", biome.BlockedTiles.Keys),
+        ("foregroundTiles", biome.ForegroundTiles)
     ];
 }

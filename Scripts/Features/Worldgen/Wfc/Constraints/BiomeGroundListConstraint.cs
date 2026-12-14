@@ -13,7 +13,8 @@ namespace CardCleaner.Scripts.Features.Worldgen.Wfc.Constraints;
 /// <remarks>
 /// A biome whose list names none of the candidate tiles is not steered: every tile gets 1 there. That keeps a
 /// catalog that holds none of the list's names, such as the tiles.json fallback, making the map it made before. Only
-/// the grid map's ground phase registers this constraint; the foreground phase and the irregular mesh map do not.
+/// the grid map's ground phase registers this constraint. The foreground phase registers
+/// <see cref="BiomeForegroundListConstraint"/> instead, and the irregular mesh map registers neither.
 /// </remarks>
 public sealed class BiomeGroundListConstraint : IWfcConstraint
 {
@@ -68,7 +69,8 @@ public sealed class BiomeGroundListConstraint : IWfcConstraint
         return byBiome;
     }
 
-    private static string[,] BiomeIdsByCell(Func<Vector2I, BiomeDefinition> biomeAt, Vector2I size)
+    /// <summary>The biome id of every cell, indexed [y, x].</summary>
+    internal static string[,] BiomeIdsByCell(Func<Vector2I, BiomeDefinition> biomeAt, Vector2I size)
     {
         var biomeIds = new string[size.Y, size.X];
         for (var y = 0; y < size.Y; y++)

@@ -28,7 +28,25 @@
         "rocks1": 0.4,
         "mound1": 0.3,
         "bush1": 0.3
-      }
+      },
+      "foregroundTiles": [
+        "grass3",
+        "fdr_grass1",
+        "fdr_grass2",
+        "fdr_grass3",
+        "fdr_grass4",
+        "mound1",
+        "mound4",
+        "mound5",
+        "bush1",
+        "bush2",
+        "bush3",
+        "bush4",
+        "bush5",
+        "hedge1",
+        "hedge2",
+        "rocks1"
+      ]
     },
     "forest": {
       "displayName": "Forest",
@@ -72,12 +90,9 @@
       ],
       "blockedPercentage": 0.12,
       "passableTiles": {
-        "base_sand1": 0.3,
-        "base_sand2": 0.25,
-        "base_sand3": 0.25,
-        "base_dirt4": 0.08,
-        "base_dirt5": 0.07,
-        "base_dirt6": 0.05
+        "base_sand1": 0.4,
+        "base_sand2": 0.3,
+        "base_sand3": 0.3
       },
       "blockedTiles": {
         "rocks1": 0.3,
@@ -85,7 +100,11 @@
         "bush2": 0.25,
         "mound3": 0.1,
         "bush5": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "fdr_sand1",
+        "fdr_sand2"
+      ]
     },
     "tundra": {
       "displayName": "Tundra",

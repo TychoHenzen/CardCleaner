@@ -58,6 +58,9 @@ internal static class TileEditorJsonModels
 
         [JsonPropertyName("blockedTiles")]
         public Dictionary<string, float>? BlockedTiles { get; set; }
+
+        [JsonPropertyName("foregroundTiles")]
+        public List<string>? ForegroundTiles { get; set; }
     }
 
     internal sealed class TileData

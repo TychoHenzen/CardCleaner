@@ -56,7 +56,7 @@ internal sealed class GridMapWfcGenerator
         GenerateForeground(layers, input);
         MergeLayers(size, layers);
         if (_context.WfcGenerator.EnableConnectivity)
-            MergedMapJoin.Join(ToResult(layers), _context.Tiles, _context.DefaultPassableTileId);
+            MergedMapJoin.Join(ToResult(layers), _context);
         return ToResult(layers);
     }
 
@@ -82,7 +82,7 @@ internal sealed class GridMapWfcGenerator
         var result = Solve(
             input,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            groundFromBiomeLists: true);
+            BiomeListLayer.Ground);
 
         if (result.Success && result.TileIds != null)
         {
@@ -100,7 +100,7 @@ internal sealed class GridMapWfcGenerator
     private void GenerateForeground(WfcLayerBuffers layers, PhaseInput input)
     {
         _context.WfcGenerator!.SetSelectedVariants(new Dictionary<string, string>(input.GroupVariants));
-        var result = Solve(input, tileFilter: null, groundFromBiomeLists: false);
+        var result = Solve(input, tileFilter: null, BiomeListLayer.Foreground);
 
         if (result.Success && result.TileIds != null)
         {
@@ -118,9 +118,9 @@ internal sealed class GridMapWfcGenerator
     /// <summary>
     /// One WFC solve over the whole map with a seed drawn from the pipeline's random source, and its step totals
     /// recorded in the profiler. Only tiles that pass the filter take part, and a null filter lets every tile in.
-    /// With <paramref name="groundFromBiomeLists"/>, each cell draws only the tiles on its own biome's passable list.
+    /// <paramref name="biomeLists"/> names the list of each cell's own biome that limits what the cell draws.
     /// </summary>
-    private WfcGenerationResult Solve(PhaseInput input, Func<string, bool>? tileFilter, bool groundFromBiomeLists)
+    private WfcGenerationResult Solve(PhaseInput input, Func<string, bool>? tileFilter, BiomeListLayer biomeLists)
     {
         var result = _context.WfcGenerator!.GenerateMultiBiome(
             input.Biomes,
@@ -129,7 +129,7 @@ internal sealed class GridMapWfcGenerator
             _context.Rng.Randi(),
             input.Strengths,
             tileFilter,
-            groundFromBiomeLists,
+            biomeLists,
             input.CancellationToken);
         RecordTimings(result.Timings);
         return result;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Card.Models;
 
 namespace CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -46,7 +47,10 @@ public sealed record BiomeDefinition
             signature,
             passableTiles.Build(),
             blockedTiles.Build(),
-            data.BlockedPercentage);
+            data.BlockedPercentage)
+        {
+            ForegroundTiles = new HashSet<string>(data.ForegroundTiles)
+        };
     }
 
     public string Id { get; init; } = DefaultId;
@@ -56,6 +60,9 @@ public sealed record BiomeDefinition
     public TilePool PassableTiles { get; init; } = TilePool.Empty;
 
     public TilePool BlockedTiles { get; init; } = TilePool.Empty;
+
+    /// <summary>The auto-tiles the grid map's top layer may draw over this biome. Empty allows every one.</summary>
+    public IReadOnlySet<string> ForegroundTiles { get; init; } = new HashSet<string>();
 
     public float BlockedPercentage
     {

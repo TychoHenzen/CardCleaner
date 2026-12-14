@@ -15,6 +15,9 @@ public class EditableBiome
     public Dictionary<string, float> PassableTiles { get; set; } = new();
     public Dictionary<string, float> BlockedTiles { get; set; } = new();
 
+    /// <summary>The auto-tiles the grid map's top layer may draw. No row edits it; a save writes it back.</summary>
+    public List<string> ForegroundTiles { get; set; } = new();
+
     public EditableBiome Clone()
     {
         return new EditableBiome
@@ -24,7 +27,8 @@ public class EditableBiome
             Signature = (float[])Signature.Clone(),
             BlockedPercentage = BlockedPercentage,
             PassableTiles = new Dictionary<string, float>(PassableTiles),
-            BlockedTiles = new Dictionary<string, float>(BlockedTiles)
+            BlockedTiles = new Dictionary<string, float>(BlockedTiles),
+            ForegroundTiles = new List<string>(ForegroundTiles)
         };
     }
 }
