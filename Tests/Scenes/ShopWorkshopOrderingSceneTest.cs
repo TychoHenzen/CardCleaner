@@ -106,9 +106,9 @@ public class ShopWorkshopOrderingSceneTest
     public void PlayerCanWalkFromTheWorkshopEntryThroughTheNorthHallwayToTheTerminal()
     {
         var shape = (CapsuleShape3D)_player.GetNode<CollisionShape3D>("CollisionShape3D").Shape;
-        var probe = new ShopSceneProbe(_shop, shape);
-        var entry = _workshop.GetNode<Marker3D>("WorkshopEntry").GlobalPosition;
         var origin = _workshop.GlobalPosition;
+        var probe = new ShopSceneProbe(_shop, shape) { GroundY = origin.Y };
+        var entry = _workshop.GetNode<Marker3D>("WorkshopEntry").GlobalPosition;
         var inside = _terminal.GlobalPosition + new Vector3(0f, 0f, StandingDistanceToTerminal);
         // West of the cabinet, out through the cabinet room's north door, up the hallway, into the office door.
         Vector2[] route =

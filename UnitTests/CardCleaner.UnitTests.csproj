@@ -34,4 +34,8 @@
     <ItemGroup>
         <ProjectReference Include="..\CardCleaner.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <!-- The one pure rule of tools/HiddenDesktop (which cursor clip is the hidden game's), compiled here to be tested. -->
+        <Compile Include="..\tools\HiddenDesktop\ClipTracker.cs" Link="Tools\HiddenDesktop\ClipTracker.cs" />
+    </ItemGroup>
 </Project>

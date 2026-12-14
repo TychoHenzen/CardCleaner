@@ -122,11 +122,13 @@ public class HandHintsTest
             .IsEqual(new[] { "Shift+LMB: Take as many as fit", "Shift+RMB: Pick up the whole pile" });
     }
 
-    // E3: a carried pile only goes down with Q; the right button, X and the strap key do nothing to it.
+    // A carried pile goes down with Q or is thrown with the left button (#689); the right button, X and the strap key
+    // do nothing to it.
     [TestCase]
-    public static void ACarriedPileIsPutDownWithQ()
+    public static void ACarriedPileIsPutDownWithQOrThrownWithTheLeftButton()
     {
-        AssertThat(Lines(new HandHintState(null, 1, 0, HoldsPile: true))).IsEqual(new[] { "Q: Put it down" });
+        AssertThat(Lines(new HandHintState(null, 1, 0, HoldsPile: true)))
+            .IsEqual(new[] { "Q: Put it down", "LMB: Throw the pile" });
     }
 
     [TestCase]

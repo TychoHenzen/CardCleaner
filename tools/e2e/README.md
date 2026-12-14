@@ -76,7 +76,11 @@ positive yaw turns left; pitch is positive up.
   `ClipCursor`, which clips the user's real cursor even from another desktop. Mouse look reads relative motion, which
   the agent sends directly.
 - The launcher watches the user's desktop every 100 ms for a window owned by the game, the game holding the
-  foreground, or a cursor clip, releases any clip, and logs each breach to `reports/e2e/<session>/breaches.jsonl`.
+  foreground, or a cursor clip the game set, releases that clip, and logs each breach to
+  `reports/e2e/<session>/breaches.jsonl`. The clip is system-wide, so the launcher tells the game's from another
+  program's: a clip is the game's when it equals the client rectangle of one of the game's windows on the hidden
+  desktop (the rectangle Godot confines the mouse to). A clip another program takes, changes or releases is not
+  reported and is never released by the launcher (`UnitTests/Tools/ClipTrackerTest.cs`).
   The CLI prints `HIDDEN-DESKTOP BREACH` lines after any command that saw one; there should never be any.
 
 ## The in-game agent

@@ -160,6 +160,30 @@ public class FallenItemReturnTest
     }
 
     [TestCase]
+    public void ADeliveredItemThatFellIsReturnedOntoTheEmptyCellItFellThroughAtLiftZero()
+    {
+        var cell = _marker.GlobalPosition + _marker.SlotOffset(0);
+        var card = FallThroughDelivered(cell);
+
+        _return.ReturnFallen();
+
+        AssertThat(card.GlobalPosition).IsEqualApprox(cell, new Vector3(Tolerance, Tolerance, Tolerance));
+    }
+
+    [TestCase]
+    public void ADeliveredItemThatFellFromTheOnlyCellIsReturnedOntoItNotStackedOnItsFallenSelf()
+    {
+        _marker.Columns = 1;
+        _marker.Rows = 1;
+        var cell = _marker.GlobalPosition + _marker.SlotOffset(0);
+        var card = FallThroughDelivered(cell);
+
+        _return.ReturnFallen();
+
+        AssertThat(card.GlobalPosition).IsEqualApprox(cell, new Vector3(Tolerance, Tolerance, Tolerance));
+    }
+
+    [TestCase]
     public async Task WithoutADeliveryPointAFallenCardKeepsFalling()
     {
         _return.DeliveryPoint = null;
@@ -199,6 +223,15 @@ public class FallenItemReturnTest
             Enumerable.Range(0, 3).Select(i => new StoredCard(null, i, null)), PileSeed);
         RigidBody3D[] items = [card, booster, pack, Container(BoxScene), pile];
         return items.Select((item, i) => Drop(item, new Vector3(i, BelowLimit, 0f))).ToList();
+    }
+
+    // A card the marker delivered onto the cell at <cell>, then dropped straight down to below the limit.
+    private CardController FallThroughDelivered(Vector3 cell)
+    {
+        var card = Drop(ShopTestCards.Create(null), cell);
+        _marker.Track(card);
+        card.GlobalPosition = new Vector3(cell.X, BelowLimit, cell.Z);
+        return card;
     }
 
     private static CardContainer Container(string scenePath) =>

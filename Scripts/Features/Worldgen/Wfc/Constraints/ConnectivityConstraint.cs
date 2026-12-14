@@ -6,7 +6,10 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Worldgen.Wfc.Constraints;
 
 /// <summary>
-/// Constraint that ensures passable tile connectivity during WFC generation.
+/// Constraint that steers one WFC solve away from splitting its passable tiles. It is a bias, not a guarantee: a
+/// solve can still end with passable regions apart, and the grid map solves two layers that it then merges. The grid
+/// map's own step (<c>GridMapWfcGenerator</c>) joins the merged map, and that is what keeps a walled grid map in one
+/// piece.
 /// Two-pronged approach:
 /// 1. REACTIVE: Bans impassable tiles at bridge positions between disconnected passable regions
 /// 2. PROACTIVE: When disconnected regions exist, bans impassable tiles on the corridor path between them

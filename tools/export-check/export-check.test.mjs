@@ -1,7 +1,12 @@
 // Runs the export check's rules on small fixtures, so it needs no dotnet publish, no Godot and no pck file.
 // Usage: node tools/export-check/export-check.test.mjs
 import assert from 'node:assert/strict';
-import { ALLOWED_ASSEMBLIES, checkPck, checkPublish, checkRestoreFolders, parsePckTable } from './export-check.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import {
+  ALLOWED_ASSEMBLIES, checkPck, checkPublish, checkRestoreFolders, parsePckTable, runPublish, withScratchFolder,
+} from './export-check.mjs';
 
 let cases = 0;
 function check(name, run) {
@@ -103,6 +108,112 @@ check('an export configuration that restores where Debug and Release do is named
 check('the file table reader returns every path and size, whatever the padding', () => {
   const entries = [{ path: 'a.gd', size: 1 }, { path: 'dir/b.tscn', size: 22 }, { path: 'c/d/e.cs', size: 0 }];
   assert.deepEqual(parsePckTable(tableBytes(entries)), entries);
+});
+
+/** A temp folder of this test run for the scratch folders to be made in, removed with everything in it afterwards. */
+function inTempRoot(run) {
+  const tempRoot = mkdtempSync(path.join(tmpdir(), 'export-check-test-'));
+  try {
+    run(tempRoot);
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+/** What a publish leaves in the scratch folder: the allowed assemblies, plus `extra` text in CardCleaner.dll. */
+function fakePublish(extra = '') {
+  return (scratch) => {
+    const out = path.join(scratch, 'pub');
+    mkdirSync(out);
+    for (const name of ALLOWED_ASSEMBLIES) writeFileSync(path.join(out, name), name === 'CardCleaner.dll' ? extra : '');
+    return out;
+  };
+}
+
+/** Runs `run` without the check's own report lines on the console. */
+function quiet(run) {
+  const { log, error } = console;
+  console.log = () => {};
+  console.error = () => {};
+  try {
+    return run();
+  } finally {
+    console.log = log;
+    console.error = error;
+  }
+}
+
+const cleanRestore = () => ({
+  Debug: 'obj/', Release: 'obj/', ExportDebug: 'obj/export/', ExportRelease: 'obj/export/',
+});
+
+check('the scratch folder exists inside the callback, in the temp root, and is gone once it returns', () => {
+  inTempRoot((tempRoot) => {
+    let seen = '';
+    const result = withScratchFolder((scratch) => {
+      seen = scratch;
+      assert.ok(existsSync(scratch));
+      assert.equal(path.dirname(scratch), tempRoot);
+      writeFileSync(path.join(scratch, 'file.txt'), 'x');
+      return 42;
+    }, tempRoot);
+    assert.equal(result, 42);
+    assert.ok(seen.startsWith(path.join(tempRoot, 'export-check-')));
+    assert.ok(!existsSync(seen));
+    assert.deepEqual(readdirSync(tempRoot), []);
+  });
+});
+
+check('the scratch folder is gone when the callback throws, and the error still reaches the caller', () => {
+  inTempRoot((tempRoot) => {
+    assert.throws(() => withScratchFolder((scratch) => {
+      writeFileSync(path.join(scratch, 'file.txt'), 'x');
+      throw new Error('dotnet publish exited with 1');
+    }, tempRoot), /dotnet publish exited with 1/);
+    assert.deepEqual(readdirSync(tempRoot), []);
+  });
+});
+
+check('a publish run that passes leaves no scratch folder behind', () => {
+  inTempRoot((tempRoot) => {
+    const run = () => runPublish(['publish'], { readRestore: cleanRestore, publish: fakePublish(), tempRoot });
+    const status = quiet(run);
+    assert.equal(status, 0);
+    assert.deepEqual(readdirSync(tempRoot), []);
+  });
+});
+
+check('a publish run that finds a problem leaves no scratch folder behind', () => {
+  inTempRoot((tempRoot) => {
+    const publish = fakePublish('CardCleaner.Tests');
+    const status = quiet(() => runPublish(['publish'], { readRestore: cleanRestore, publish, tempRoot }));
+    assert.equal(status, 1);
+    assert.deepEqual(readdirSync(tempRoot), []);
+  });
+});
+
+check('a publish run whose publish throws leaves no scratch folder behind', () => {
+  inTempRoot((tempRoot) => {
+    const publish = (scratch) => {
+      writeFileSync(path.join(scratch, 'half-written.txt'), 'x');
+      throw new Error('dotnet publish exited with 1');
+    };
+    assert.throws(() => runPublish(['publish'], { readRestore: cleanRestore, publish, tempRoot }), /exited with 1/);
+    assert.deepEqual(readdirSync(tempRoot), []);
+  });
+});
+
+check('a publish folder named with --dir is read and left in place, and no scratch folder is made', () => {
+  inTempRoot((tempRoot) => {
+    const given = path.join(tempRoot, 'given');
+    mkdirSync(given);
+    fakePublish()(given);
+    const publish = () => assert.fail('--dir must not publish');
+    const status = quiet(() => runPublish(['--dir=' + path.join(given, 'pub')], { publish, tempRoot }));
+    assert.equal(status, 0);
+    assert.deepEqual(readdirSync(tempRoot), ['given']);
+    assert.ok(existsSync(path.join(given, 'pub', 'CardCleaner.dll')));
+  });
 });
 
 console.log(`export-check.mjs: ${cases} cases passed`);

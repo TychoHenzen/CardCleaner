@@ -13,12 +13,12 @@ namespace CardCleaner.Scripts.Features.Shop.Shelves;
 /// <summary>
 ///     One board of a shelf: the unit the player stocks, prices and takes from. Its <see cref="DeckSlot" /> children
 ///     are seats that only lock and pose bodies; the level decides. It holds one kind of stock at a time (<see
-///     cref="ShelfPlacementRule.LevelTakes" />) and fills its seats in order, so a body put anywhere on the board goes
-///     into the next free seat, and a take removes the last one put in. When a body leaves from the middle (a card
-///     picked up by hand, a load clearing the shelf) the later stock closes up, so the seats stay filled in order. On a
-///     product shelf every item on the level asks one price (<see cref="ShelfPlacementRule.PriceOnPut" />). As an <see
-///     cref="IItemStore" /> it moves cards, booster packs, booster boxes and cardboard boxes as records; a body that
-///     lands on the board is locked into a seat by <see cref="TryLock" />.
+///     cref="ShelfPlacementRule.LevelTakes" />) and fills its seats in order, so a body put with no aim at a seat goes
+///     into the first free seat, and a take removes the last one put in. On a product shelf or a storage rack the later
+///     stock closes up over a gap; on the card display each seat is a place of its own and keeps its card (<see
+///     cref="ShelfPlacementRule.HasPlaces" />, <see cref="ShelfLevelTarget.PlaceStore" />). On a product shelf every
+///     item asks one price (<see cref="ShelfPlacementRule.PriceOnPut" />). As an <see cref="IItemStore" /> it moves
+///     records; a body that lands on the board is locked into a seat by <see cref="TryLock" />.
 /// </summary>
 public partial class ShelfLevel : Node3D, IItemStore, IDependent
 {
@@ -47,7 +47,8 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     public StockKind? Holds => Seats.Select(seat => seat.Holds).FirstOrDefault(held => held != null);
 
     /// <summary>
-    ///     The body put on last, which a take removes and a customer buys next; null while the level is empty.
+    ///     The body in the last occupied seat, which a take removes and a customer buys next; null while the level is
+    ///     empty. It is the body put on last unless a card display filled a gap behind it.
     /// </summary>
     public RigidBody3D? Last => Seats.LastOrDefault(seat => seat.HasCards)?.Cards[^1];
 
@@ -163,11 +164,14 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
 
     public bool CanPut(StoredItem item) => IsVisibleInTree() && CanTake(ShelfPlacementRule.From(item));
 
-    public bool Put(StoredItem item)
-    {
-        if (!CanPut(item) || NextSeatFor(ShelfPlacementRule.From(item)) is not { } seat)
-            return false;
+    public bool Put(StoredItem item) =>
+        CanPut(item) && NextSeatFor(ShelfPlacementRule.From(item)) is { } seat && PutInto(seat, item);
 
+    public StoredItem? TakeLast() => Last is { } last ? TakeBody(last) : null;
+
+    /// <summary>Builds <paramref name="item" /> as a body in <paramref name="seat" /> at the level's price.</summary>
+    public bool PutInto(DeckSlot seat, StoredItem item)
+    {
         var price = ShelfPlacementRule.PriceOnPut(Kind, Count == 0, LevelPrice(), StockPrices.Of(item));
         var at = new Transform3D(seat.GlobalBasis, seat.SeatPosition(seat.Cards.Count));
         if (StoredItemBodies.Build(StockPrices.With(item, price), seat, at, Spawning()) is not { } body)
@@ -181,17 +185,16 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
         return false;
     }
 
-    // The last body leaves as its record (a container without a seed draws one now) and is freed; its price goes
-    // with it.
-    public StoredItem? TakeLast()
+    /// <summary>Takes <paramref name="body" /> out of its seat as its record and frees it, its price with it.</summary>
+    public static StoredItem? TakeBody(RigidBody3D body)
     {
-        if (Last is not { } last || !StoredItemBodies.IsRecorded(last) || last.GetParent() is not DeckSlot seat)
+        if (!StoredItemBodies.IsRecorded(body) || body.GetParent() is not DeckSlot seat)
             return null;
 
-        var record = StoredItemBodies.RecordOf(last);
-        seat.ReleaseCard(last);
-        seat.RemoveChild(last);
-        last.QueueFree();
+        var record = StoredItemBodies.RecordOf(body);
+        seat.ReleaseCard(body);
+        seat.RemoveChild(body);
+        body.QueueFree();
         return record;
     }
 
@@ -224,9 +227,7 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     private void OnSeatChanged()
     {
         var count = Count;
-        // Only a body leaving opens a gap. A lock never closes up: a load locks saved stock seat by seat, possibly out
-        // of order, and moving it would undo the saved seats.
-        if (count < _count && !_closingUp && !_closeUpQueued)
+        if (ShouldCloseUp(count))
         {
             _closeUpQueued = true;
             // Deferred: a seat may be in the middle of removing a child (a load frees every body at once), and a
@@ -238,6 +239,12 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
         if (!_closingUp)
             EmitSignal(SignalName.Changed);
     }
+
+    // Only a body leaving opens a gap. A lock never closes up: a load locks saved stock seat by seat, possibly out of
+    // order, and moving it would undo the saved seats. The card display never closes up either: its cards stay in
+    // their places, a gap included.
+    private bool ShouldCloseUp(int count) =>
+        count < _count && !ShelfPlacementRule.HasPlaces(Kind) && !_closingUp && !_closeUpQueued;
 
     // Moves the stock down into the seats a gap left free, keeping its order, so the last body put on stays last.
     private void CloseUp()

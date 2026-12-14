@@ -13,7 +13,8 @@ namespace CardCleaner.Scripts.Features.Shop.Shelves;
 ///     A shelf that displays stock on its levels. Each board is a <see cref="ShelfLevel" /> child whose seats
 ///     (<see cref="DeckSlot" />s) hold one kind of stock (cards, packs, or stacks of boosters; see
 ///     <see cref="ShelfPlacementRule" />): a body dropped on a board locks into the level's next free seat, and a click
-///     on the board stocks or takes for the whole level (<see cref="ShelfLevelTarget" />). The <see cref="Kind" />
+///     on the board stocks or takes for the whole level (<see cref="ShelfLevelTarget" />), except on a card display,
+///     where each seat is a place with a click target of its own. The <see cref="Kind" />
 ///     decides which stock the levels take and which group the shelf joins. The restocker unpacks a cardboard box onto
 ///     its levels (<see cref="TryUnpack" />).
 /// </summary>
@@ -92,7 +93,14 @@ public partial class CardShelf : RigidBody3D
         foreach (var level in Levels.ToList())
         {
             level.Configure(Kind);
-            ShelfLevelTarget.Cover(this, level);
+            if (!ShelfPlacementRule.HasPlaces(Kind))
+            {
+                ShelfLevelTarget.Cover(this, level);
+                continue;
+            }
+
+            foreach (var seat in level.Seats)
+                ShelfLevelTarget.CoverPlace(this, level, seat);
         }
 
         AddFootprintVolume();
@@ -133,8 +141,18 @@ public partial class CardShelf : RigidBody3D
     // In the shelf's own frame, from the shape's local transform, so a turned shelf still gets a box along its sides.
     private static Aabb BoundsOf(CollisionShape3D shape) => shape.Transform * shape.Shape.GetDebugMesh().GetAabb();
 
-    /// <summary>The click targets of this shelf's levels, one per level.</summary>
+    /// <summary>
+    ///     The click targets of this shelf: one per level, or on a card display one per place (seat) of each level.
+    /// </summary>
     public IEnumerable<ShelfLevelTarget> LevelTargets => GetChildren().OfType<ShelfLevelTarget>();
+
+    /// <summary>
+    ///     The click target that covers <paramref name="seat" />: its own place's on a card display, its level's
+    ///     elsewhere. Null when the seat is no seat of this shelf.
+    /// </summary>
+    public ShelfLevelTarget? TargetOf(DeckSlot seat) =>
+        LevelTargets.FirstOrDefault(target => target.Seat == seat)
+        ?? (LevelOf(seat) is { } level ? LevelTargets.FirstOrDefault(t => t.Seat == null && t.Level == level) : null);
 
     /// <summary>
     ///     Unpacks a cardboard box onto this shelf's levels: every item a level takes moves in, the last in first, and

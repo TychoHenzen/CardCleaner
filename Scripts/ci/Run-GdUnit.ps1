@@ -47,6 +47,8 @@ $ErrorActionPreference = 'Stop'
 # Output growth is checked this often: a quarter of the stall timeout, at most 5 s. The wait returns as soon as the
 # process exits, so a short run pays no part of it.
 $PollMilliseconds = [Math]::Min(5000, $StallSeconds * 250)
+# One line per interruption lands in this file of the report folder (see the marker below).
+$InterruptionMarkerName = 'interruptions.txt'
 # After taskkill, wait this long for the killed tree to exit and release its log files.
 $KillWaitMilliseconds = 15000
 # Attempts, one second apart, to read a log the killed tree may still hold open.
@@ -603,6 +605,10 @@ function Invoke-Build {
     }
 }
 
+# A silent import is stopped by the watchdog and tried once more, as a stalled suite is resumed: a loaded machine can be
+# silent for the whole stall limit while it converts files, and Godot keeps what the first try imported, so the retry
+# has less left to do. The retry writes its own logs, the first try's stay as they were, and the stall is added to the
+# interruption marker so CI keeps the logs of a run whose retry passed. A second silent stretch fails the run.
 function Invoke-Import {
     param([string]$GodotPath, [string]$RepositoryRoot, [string]$ReportRoot)
 
@@ -611,7 +617,16 @@ function Invoke-Import {
     $arguments = @('--headless', '--editor', '--recovery-mode', '--import', '--path', '.', '--quit')
     $import = Invoke-GodotWatched -GodotPath $GodotPath -Arguments $arguments -WorkingDirectory $RepositoryRoot -StdoutPath $stdout -StderrPath $stderr
     if ($import.Stalled) {
-        throw "Godot project import stalled (no output for $StallSeconds s); see $stdout"
+        $firstLogs = "$(Split-Path -Leaf $stdout), $(Split-Path -Leaf $stderr)"
+        Write-Warning "Godot project import stalled (no output for $StallSeconds s); trying it once more (logs of the first try: $firstLogs)"
+        $marker = Join-Path $ReportRoot $InterruptionMarkerName
+        [IO.File]::AppendAllText($marker, "import stall (logs: $firstLogs)" + [Environment]::NewLine)
+        $stdout = Join-Path $ReportRoot 'godot-import.retry.stdout.log'
+        $stderr = Join-Path $ReportRoot 'godot-import.retry.stderr.log'
+        $import = Invoke-GodotWatched -GodotPath $GodotPath -Arguments $arguments -WorkingDirectory $RepositoryRoot -StdoutPath $stdout -StderrPath $stderr
+    }
+    if ($import.Stalled) {
+        throw "Godot project import stalled (no output for $StallSeconds s) again on the retry; see $stdout"
     }
     if ($import.ExitCode -ne 0) {
         $tail = if (Test-Path -LiteralPath $stderr) { (Get-Content -LiteralPath $stderr -Tail 40) -join [Environment]::NewLine } else { '<missing>' }
@@ -744,7 +759,9 @@ function Remove-StaleAttemptLogs {
             $_.Name -eq 'godot.stdout.log' -or
             $_.Name -eq 'godot.stderr.log' -or
             $_.Name -like 'godot.resume*.stdout.log' -or
-            $_.Name -like 'godot.resume*.stderr.log'
+            $_.Name -like 'godot.resume*.stderr.log' -or
+            $_.Name -eq 'godot-import.retry.stdout.log' -or
+            $_.Name -eq 'godot-import.retry.stderr.log'
         })
     foreach ($attemptLog in $attemptLogs) {
         $target = [IO.Path]::GetFullPath($attemptLog.FullName)
@@ -842,7 +859,7 @@ $reportRoot = Join-Path $repositoryRoot $reportRelative
 New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
 # One line per interruption. CI uploads reports/ci whenever this file exists, so a run that resumes to green still
 # keeps the logs of the attempt that crashed or stalled.
-$interruptionMarker = Join-Path $reportRoot 'interruptions.txt'
+$interruptionMarker = Join-Path $reportRoot $InterruptionMarkerName
 # ASSUMPTION: a marker in reports/ci comes from an earlier run in this checkout (CI starts from a fresh checkout), so
 # it is removed here; otherwise a clean local rerun would still look interrupted. Only this one file is removed.
 if (Test-Path -LiteralPath $interruptionMarker -PathType Leaf) {
