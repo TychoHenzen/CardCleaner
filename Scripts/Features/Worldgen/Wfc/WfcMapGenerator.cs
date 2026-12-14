@@ -195,7 +195,7 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
     /// Generates one map across all registered biomes; with a strength field, BiomeAffinityConstraint weights
     /// tiles toward the local biome. Unlike Generate, there is no post-solve connectivity check or retry: with a
     /// catalog and EnableConnectivity only the reactive ConnectivityConstraint runs, so a disconnected map can be
-    /// returned.
+    /// returned. The grid map joins its merged map itself, in GridMapWfcGenerator.
     /// </summary>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during the solve.</exception>
     public WfcGenerationResult GenerateMultiBiome(

@@ -3,7 +3,15 @@
 Read this when you change the workshop, its layout, seams or cabinet. Moved out of CLAUDE.md, which keeps only the rules
 most tasks need. Notes about this area belong here.
 
-The workshop (`Scenes/Components/Workshop.tscn`, instanced in `ShopScene.tscn`) is one 40 x 40 m warehouse: the cabinet room in the centre, a 3.2 m hallway or hall leaving each of its sides, ordering rooms (order office, delivery bay) to the west and build rooms to the east. The backoffice seam (a `PortalDoorway`, `Scenes/Portal/PortalDoorway.tscn`) only shows while the player stands in the backoffice holding a special card (press 4 in the shop to spawn one) and leads to `WorkshopEntry`; the always-open `ReturnSeam` on the cabinet room's south wall leads back to `World/Markers/ShopReturn`. `ReturnSeam` is a node of `ShopScene.tscn` (a `PortalDoorway` instance under `World/Workshop`), not of `Workshop.tscn`, because the shop decides where the door leads.
+The workshop (`Scenes/Components/Workshop.tscn`, instanced in `ShopScene.tscn`) is one 40 x 40 m warehouse: the cabinet room in the centre, a 3.2 m hallway or hall leaving each of its sides, ordering rooms (order office, delivery bay) to the west and build rooms to the east. The backoffice seam (a `PortalDoorway`, `Scenes/Portal/PortalDoorway.tscn`) only shows while the player stands in the backoffice holding a special card (press 4 in the shop to spawn one) and leads to `WorkshopEntry`. Once the player has walked through it on a save, it shows in the backoffice with any hand (`WallSeam.PassedThrough`, saved with the slot under `wall_seam:<path>`), so a card left in the workshop cannot lock them out; coming back through `ReturnSeam` alone does not count. The seam still opens within 3.5 m and falls back to a glow past 4.5 m; the always-open `ReturnSeam` on the cabinet room's south wall leads back to `World/Markers/ShopReturn`. `ReturnSeam` is a node of `ShopScene.tscn` (a `PortalDoorway` instance under `World/Workshop`), not of `Workshop.tscn`, because the shop decides where the door leads.
+
+The workshop is the arcade, and it lies underground: `World/Workshop` in `ShopScene.tscn` sits at y -10, so its floor is
+at y -10 and the top of its ceiling at -5.8, below the grass `Neighbourhood/Ground` that covers its whole footprint (x
+40..80, z -24..16) and the solid slab `Neighbourhood/GroundBody` that carries the player over it (bottom at y -1.05,
+4.75 m above the ceiling, so keep that gap). Nothing of it shows from the street. Keep it above `WorldLimits.FallLimitY`
+(-50): below that the player is reset and an item is brought back to the delivery point
+(`ShopArcadeBelowGroundSceneTest`). Every position inside it is the workshop's own, so `WorkshopEntry`, the delivery
+marker and the seams follow when the node moves.
 
 An open doorway is a bare opening on the wall's face, 2 m wide and 2.7 m tall from the floor, with a thin glowing edge
 on its sides and top and no archway; the seam's glowing crack shows only while it is shut. The opening shows the far
