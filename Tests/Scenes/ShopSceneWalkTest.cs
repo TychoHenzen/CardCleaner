@@ -50,12 +50,16 @@ public class ShopSceneWalkTest
     }
 
     [TestCase]
-    public void StreetOutsideTheEntranceIsFlooredAndBounded()
+    public void StreetOutsideTheEntranceIsFlooredAndClosedByWallsThePlayerSees()
     {
+        // Out of the entrance, over the sidewalk and across the kerb onto the road: nothing invisible stops the player.
         AssertBool(_probe.CanWalk([new Vector2(6.05f, 9f), new Vector2(6.05f, 15.2f)])).IsTrue();
-        AssertBool(_probe.CanWalk([new Vector2(6.05f, 15.2f), new Vector2(6.05f, 17f)])).IsFalse();
-        AssertBool(_probe.CanWalk([new Vector2(6.05f, 13f), new Vector2(-15.6f, 13f)])).IsFalse();
-        AssertBool(_probe.CanWalk([new Vector2(6.05f, 13f), new Vector2(23.6f, 13f)])).IsFalse();
+        AssertBool(_probe.CanWalk([new Vector2(4f, 15.2f), new Vector2(4f, 19f)])).IsTrue();
+        // Along the sidewalk to each end of the street, where a hoarding stands across it (x -30 and x 39).
+        AssertBool(_probe.CanWalk([new Vector2(6.05f, 13f), new Vector2(-29f, 13f)])).IsTrue();
+        AssertBool(_probe.CanWalk([new Vector2(-29f, 13f), new Vector2(-30.4f, 13f)])).IsFalse();
+        AssertBool(_probe.CanWalk([new Vector2(6.05f, 13f), new Vector2(38f, 13f)])).IsTrue();
+        AssertBool(_probe.CanWalk([new Vector2(38f, 13f), new Vector2(39.4f, 13f)])).IsFalse();
     }
 
     [TestCase]

@@ -13,7 +13,41 @@ Moved out of CLAUDE.md, which keeps only the rules most tasks need. Notes about 
 
 **Roof, lights and sign.** `Scenes/Shop/ShopRoof.tscn` (instanced as `World/Roof`) closes the building: a ceiling of world-space tiles (`Shaders/ceiling_tiles.gdshader`) at 3.5 m, the top of the wall art, so no gap shows above a wall; a roof slab; a fascia with the shop name over the street door; and the ceiling light fixtures (an emissive panel and one shadowless `OmniLight3D` each) that light every room, the expansion lot included. The roof covers the whole footprint x -8..24, z -8..12; a room or lot added outside it needs the ceiling and a fixture grid extended. The ceiling collides on the default layer but is not in `shop_navigation`, so the navigation bake never walks on it. `ShopRoofSceneTest` fails when a floor tile lies outside the ceiling. The shop sign (`World/Storefront/ShopSign`) is a lit two-sided board on a post by the door (a screen `SignBoard`) that reads OPEN in green or CLOSED in red; the click prompt says what a click does. Every aim highlight (sign, counter, PC, price tags, boxes, packs, boosters) uses `Data/Ui/AimHighlightMaterial.tres`, a box drawn as glowing edges (`Shaders/highlight_edges.gdshader`), so the object inside stays readable.
 
-**Street and neighbourhood.** `Scenes/Shop/Neighbourhood.tscn` is visual only: it has no collision. Its `ShopArtSlot` nodes load the POLYGON Mini City pack from `Assets/Synty/PolygonMiniCity`, and each slot keeps a `BoxMesh` placeholder that shows only while the pack file is missing, so the scene loads and the layout holds without the pack. The kerb is the one box primitive that is not a slot (the sky is set in `ShopScene.tscn`). The road, kerb, far sidewalk and facades lie across the road from the storefront, a neighbour flanks each side, and the scenery sits outside the street bounds and the workshop footprint. `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest` and `NeighbourhoodScenerySceneTest` enforce this.
+**Street and neighbourhood.** `Scenes/Shop/Neighbourhood.tscn` is the whole outside, and everything in it is solid. The
+player walks the sidewalk (`World/Street` in `ShopScene.tscn`, x -16..24, extended west to x -30 and east to x 39 by
+`Walkways`), crosses the road and reaches the buildings on the far side. There is no invisible wall: the street is closed
+by things the player sees. `Fences/EndBarrierWest` and `EndBarrierEast` (orange hoardings at x -30 and 39) cross the
+sidewalk, road and far sidewalk; `Fences/YardWallWest` and `YardWallEast` (stone walls at z 12) keep the player out of the
+neighbours' yards; and the `Facades` stand in one unbroken row with their fronts at z 28, so no gap lets the player slip
+behind them (`NeighbourhoodSceneTest`). Every building, house and street object is a `ShopArtSlot` with a `Body` child
+(`StaticBody3D`) holding hand-authored boxes taken from the model's bounds at its slot scale: a street light is a pole and
+an arm, a bench or a car is one box (`NeighbourhoodScenerySceneTest`). A shape follows what the player sees at its own
+height, so a lamp head above 1.8 m stops no one, and `StreetWalkSceneTest` walks the real player into each object. The
+road and far sidewalk art has no collision of its own: `Walkways` holds one deck for each, and a short ramp that carries
+the player up the far sidewalk's 0.15 m step. The kerb is a 0.15 m line the player walks over, so it has no collision. The
+`Ground` mesh (grass, top at y -0.05) lies under everything and covers the arcade below it. Each slot loads a POLYGON Mini
+City model from `Assets/Synty/PolygonMiniCity` and keeps a `BoxMesh` placeholder that shows only while the pack file is
+missing, so the scene loads and the layout holds without the pack. The fences, the walkway meshes, the kerb and the ground
+are box primitives that are not slots (the sky is set in `ShopScene.tscn`). The parked cars stand at the near kerb
+(z 17.7), and the planter is lifted so its whole body shows above the ground. Nothing in the street stands on the shop's
+footprint or within 1 m of a customer marker's x (customers walk x -14 to 22 along z 14, and the navigation bake stops at
+z 16). `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest`, `NeighbourhoodScenerySceneTest`,
+`NeighbourhoodBoundarySceneTest` and `StreetWalkSceneTest` enforce this.
+
+**Ground and boundary.** A jump (apex 5.1 m: `GameSettings.JumpVelocity` 10, gravity 9.8) clears the yard walls (1.4 m),
+the end hoardings (2.4 m) and the low shop fronts (tops 2.85 to 3.07 m), and the shop's roof (3.6 m) is a place to
+stand, so every part of the grass the player can reach has to be solid. `GroundBody` is one 1 m slab (top at y -0.05,
+the grass's top) under the whole area, and its bottom stays 4.75 m above the arcade's ceiling. `Boundary` closes the
+area with four walls (`WallNorth`, `WallEast`, `WallSouth` and `WallWest`, inner faces at x -45 and 95 and z -40 and
+55), each a box mesh with a shape of exactly its size, so no invisible wall stops anyone. They stand 15 m above the
+ground: the highest solid thing inside is the 8.82 m office block, a jump from its roof reaches 13.9 m, and the walls
+clear that by 1 m, so no jump from any place to stand gets over one, wherever the place is. Keep the yard walls,
+hoardings and shop fronts at their heights, and make the walls taller when a building taller than the office block goes
+inside them (`NeighbourhoodBoundarySceneTest` checks the height). `StreetWalkSceneTest` jumps the real player at every
+edge from the ground, from the roofs, hoardings and yard walls, and from a perch as high as the tallest building set
+against each wall. Each jump ends inside the boundary, against a wall with a mesh of its own, and never below the
+ground. The ground and the walls are not in the `shop_navigation` group, so the navigation bake and the customers'
+sidewalk paths are unchanged.
 
 **Furniture.** The PC desktop's Furniture app (a second `StockApp` titled Furniture, catalog
 `Data/Shop/FurnitureOrderCatalog.tres`) sells four pieces: `shelf_unit` (the card table), `product_shelf`,
