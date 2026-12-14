@@ -23,15 +23,24 @@ behind them (`NeighbourhoodSceneTest`). Every building, house and street object 
 (`StaticBody3D`) holding hand-authored boxes taken from the model's bounds at its slot scale: a street light is a pole and
 an arm, a bench or a car is one box (`NeighbourhoodScenerySceneTest`). A shape follows what the player sees at its own
 height, so a lamp head above 1.8 m stops no one, and `StreetWalkSceneTest` walks the real player into each object. The
-road and far sidewalk art has no collision of its own: `Walkways` holds one deck for each, and a short ramp that carries
-the player up the far sidewalk's 0.15 m step. The kerb is a 0.15 m line the player walks over, so it has no collision. The
-`Ground` mesh (grass, top at y -0.05) lies under everything and covers the arcade below it. Each slot loads a POLYGON Mini
-City model from `Assets/Synty/PolygonMiniCity` and keeps a `BoxMesh` placeholder that shows only while the pack file is
-missing, so the scene loads and the layout holds without the pack. The fences, the walkway meshes, the kerb and the ground
-are box primitives that are not slots (the sky is set in `ShopScene.tscn`). The parked cars stand at the near kerb
-(z 17.7), and the planter is lifted so its whole body shows above the ground. Nothing in the street stands on the shop's
-footprint or within 1 m of a customer marker's x (customers walk x -14 to 22 along z 14, and the navigation bake stops at
-z 16). `NeighbourhoodSceneTest`, `NeighbourhoodArtSceneTest`, `NeighbourhoodScenerySceneTest`,
+far sidewalk art has no collision of its own, and neither has the road: `Walkways` holds one deck for each, and a short
+ramp that carries the player up the far sidewalk's 0.15 m step. The kerb is a 0.15 m line the player walks over, so it
+has no collision. The `Ground` mesh (grass, top at y -0.05) lies under everything and covers the arcade below it. Each
+slot loads a POLYGON Mini City model from `Assets/Synty/PolygonMiniCity` and keeps a `BoxMesh` placeholder that shows
+only while the pack file is missing, so the scene loads and the layout holds without the pack.
+
+The road is not made of slots. The pack's two road models are city-block tiles (a pale slab, grass and a cross street
+each), and a row of them shows a tile edge, grass or a slab every few metres, so the road is `Road/Asphalt`: one box
+mesh of dark grey asphalt, 7.7 m wide from the kerb's far face (z 16.3) to the far sidewalk (z 24), and 157.5 m long
+(x -60 to 97.5), past both hoardings and both boundary walls. Its top is the road deck's top (y 0) and it needs no pack
+file, so it fills the strip with or without the art. The look to keep is one unbroken band, so the road stays one
+piece. `NeighbourhoodRoadSceneTest` pins its place, colour and single piece.
+
+The fences, the walkway meshes, the kerb, the asphalt and the ground are box primitives that are not slots (the sky is
+set in `ShopScene.tscn`). The parked cars stand at the near kerb (z 17.7), and the planter is lifted so its whole body
+shows above the ground. Nothing in the street stands on the shop's footprint or within 1 m of a customer marker's x
+(customers walk x -14 to 22 along z 14, and the navigation bake stops at z 16). `NeighbourhoodSceneTest`,
+`NeighbourhoodArtSceneTest`, `NeighbourhoodRoadSceneTest`, `NeighbourhoodScenerySceneTest`,
 `NeighbourhoodBoundarySceneTest` and `StreetWalkSceneTest` enforce this.
 
 **Ground and boundary.** A jump (apex 5.1 m: `GameSettings.JumpVelocity` 10, gravity 9.8) clears the yard walls (1.4 m),
