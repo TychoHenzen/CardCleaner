@@ -1,4 +1,5 @@
 using System.Linq;
+using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using static CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration.GridMapJoinFixture;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneration;
@@ -61,6 +62,38 @@ public class GridMapJoinTest
 
         AssertThat(CountOf(map.TileIds, "cliff")).IsEqual(2);
         AssertThat(map.PassableTiles.Count).IsEqual(13);
+    }
+
+    [TestCase]
+    public static void AnOpenedCellTakesGroundFromItsOwnBiomesList()
+    {
+        // Each half has a wall from top to bottom, so one cell opens in each. The cliff and the lake on the west list
+        // are walls themselves, so no opened cell may become one.
+        var west = new TilePool.Builder().Add("cliff", 5f).Add("lake", 5f).Add(Mud).Build();
+        var east = new TilePool.Builder().Add(Moss).Build();
+        string[] walls = { "..#....#..", "..#....#..", "..#....#.." };
+        string[] clear = { "..........", "..........", ".........." };
+
+        var map = GenerateWestAndEast(west, east, walls, clear);
+
+        AssertThat(CountOf(map.BackgroundLayer!, Mud)).IsEqual(1);
+        AssertThat(CountOf(map.BackgroundLayer!, Moss)).IsEqual(1);
+        AssertThat(Enumerable.Range(0, 3).Count(y => map.TileIds[y, 2] == Mud)).IsEqual(1);
+        AssertThat(Enumerable.Range(0, 3).Count(y => map.TileIds[y, 7] == Moss)).IsEqual(1);
+        AssertThat(WalkableGrids.IsOneArea(map.PassableTiles)).IsTrue();
+    }
+
+    [TestCase]
+    public static void AnOpenedCellTakesTheDefaultTileWhenItsBiomesListNamesNoLoadedGround()
+    {
+        var unloaded = new TilePool.Builder().Add("moon_dust").Build();
+        string[] walls = { "..#..", "..#..", "..#.." };
+        string[] clear = { ".....", ".....", "....." };
+
+        var map = GenerateWestAndEast(unloaded, unloaded, walls, clear);
+
+        AssertThat(CountOf(map.TileIds, "cliff")).IsEqual(2);
+        AssertThat(CountOf(map.TileIds, Sand)).IsEqual(13);
     }
 
     [TestCase]

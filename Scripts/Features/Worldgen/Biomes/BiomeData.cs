@@ -22,4 +22,8 @@ public sealed class BiomeData
 
     [JsonPropertyName("blockedTiles")]
     public Dictionary<string, float> BlockedTiles { get; set; } = new();
+
+    /// <summary>The auto-tiles the grid map's top layer may draw over this biome. Empty allows every one.</summary>
+    [JsonPropertyName("foregroundTiles")]
+    public List<string> ForegroundTiles { get; set; } = new();
 }

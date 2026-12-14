@@ -22,12 +22,13 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 /// The map is built as WfcGridFingerprintTest builds it. A change to the rendering path must keep these cells,
 /// their source ids, atlas coordinates and alternative tiles exactly. #679 re-recorded the golden: a visual tile's base
 /// ground no longer comes from its north-west cell but from the walkable ground on most of its four cells.
+/// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WorldMapTerrainRendererPinTest
 {
-    private const string Golden = "3be490a7b7b11a8b58a507447578e29c7c5a72b1b82b67f6d92a0bb6d6cd589a";
+    private const string Golden = "f6195254da2389f4cb5b2569eb638129cb688601bae9129314302c11f58cc134";
     private const ulong GridSeed = 4242;
     private static readonly Vector2I GridSize = new(16, 12);
 

@@ -193,7 +193,9 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
 
     /// <summary>
     /// Generates one map across all registered biomes; with a strength field, BiomeAffinityConstraint weights
-    /// tiles toward the local biome. Unlike Generate, there is no post-solve connectivity check or retry: with a
+    /// tiles toward the local biome. <paramref name="biomeLists"/> also limits each cell to the passable list of its
+    /// own biome (BiomeGroundListConstraint) or to the auto-tiles on its foreground list
+    /// (BiomeForegroundListConstraint). Unlike Generate, there is no post-solve connectivity check or retry: with a
     /// catalog and EnableConnectivity only the reactive ConnectivityConstraint runs, so a disconnected map can be
     /// returned. The grid map joins its merged map itself, in GridMapWfcGenerator.
     /// </summary>
@@ -205,6 +207,7 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
         ulong seed,
         IBiomeStrengthField? strengths = null,
         Func<string, bool>? tileFilter = null,
+        BiomeListLayer biomeLists = BiomeListLayer.None,
         CancellationToken cancellationToken = default)
     {
         var tileSets = _tileSetBuilder.ForAllBiomes(biomes, tileFilter);
@@ -216,21 +219,39 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
 
         _spatialCoherence.Reset(size.X, size.Y);
 
+        // ConfigureConstraints replaces the selector's constraints, so it runs before any extra one is added.
+        ConfigureConstraints();
         if (strengths != null)
-        {
-            ConfigureConstraints();
             _selector.AddConstraint(new BiomeAffinityConstraint(strengths, biomes, _tileCatalog));
-        }
 
-        var solver = CreateSolver(skipBaseConstraints: strengths != null, size);
+        AddBiomeListConstraint(biomeLists, biomes, getBiomeAt, size, allTiles);
+
+        var solver = CreateSolver(skipBaseConstraints: true, size);
 
         WfcGrid CreateGrid() => new WfcGrid(size.X, size.Y, allTiles);
 
-        var defaultBiome = biomes.Biomes.Count > 0 ? biomes.Biomes[0] : null;
-
-        var attempt = WfcSolveRunner.SolveTimed(
-            solver, CreateGrid, defaultBiome, seed, MaxRetries, cancellationToken);
+        // The solve gets no run biome: each cell's biome steers it through the constraints above, and the pool of one
+        // biome must not weight the entropy of the cells that fall in another (it did, for the first biome in the set).
+        var attempt = WfcSolveRunner.SolveTimed(solver, CreateGrid, null, seed, MaxRetries, cancellationToken);
         return WfcSolveRunner.ToGenerationResult(attempt, size, getBiomeAt);
+    }
+
+    private void AddBiomeListConstraint(
+        BiomeListLayer biomeLists,
+        BiomeSet biomes,
+        Func<Vector2I, BiomeDefinition> getBiomeAt,
+        Vector2I size,
+        IReadOnlySet<string> allTiles)
+    {
+        if (biomeLists == BiomeListLayer.Ground)
+        {
+            _selector.AddConstraint(new BiomeGroundListConstraint(biomes, getBiomeAt, size, allTiles));
+        }
+        else if (biomeLists == BiomeListLayer.Foreground && _tileCatalog != null)
+        {
+            var autoTiles = allTiles.Where(_tileCatalog.IsAutoTile).ToHashSet();
+            _selector.AddConstraint(new BiomeForegroundListConstraint(biomes, getBiomeAt, size, autoTiles));
+        }
     }
 
     /// <summary>

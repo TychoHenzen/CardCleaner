@@ -9,6 +9,9 @@ namespace CardCleaner.Addons.TileEditor;
 [Tool]
 public partial class BiomeTileEntry : HBoxContainer
 {
+    private readonly string? _tileId;
+    // Null for a list name that tiles.json defines no tile for. The game's biome lists name the tiles of its own
+    // catalog, which the editor does not load, so such a row shows the name alone.
     private readonly EditableTile? _tile;
     private readonly string? _biomeId;
     private readonly TileEditorService? _service;
@@ -25,7 +28,34 @@ public partial class BiomeTileEntry : HBoxContainer
         bool isUniversal,
         float weight,
         bool isBlocked)
+        : this(tile.Id, tile, biomeId, service, isUniversal, weight, isBlocked)
     {
+    }
+
+    /// <summary>
+    /// A row for a name on a biome list that tiles.json defines no tile for. It keeps the weight and remove
+    /// controls, so the name stays editable and is written back unchanged.
+    /// </summary>
+    public BiomeTileEntry(
+        string tileId,
+        string biomeId,
+        TileEditorService service,
+        float weight,
+        bool isBlocked)
+        : this(tileId, null, biomeId, service, isUniversal: false, weight, isBlocked)
+    {
+    }
+
+    private BiomeTileEntry(
+        string tileId,
+        EditableTile? tile,
+        string biomeId,
+        TileEditorService service,
+        bool isUniversal,
+        float weight,
+        bool isBlocked)
+    {
+        _tileId = tileId;
         _tile = tile;
         _biomeId = biomeId;
         _service = service;
@@ -36,32 +66,43 @@ public partial class BiomeTileEntry : HBoxContainer
 
     public override void _Ready()
     {
-        if (_tile == null || _service == null || _biomeId == null)
+        if (_tileId == null || _service == null || _biomeId == null)
             return;
 
         CustomMinimumSize = new Vector2(280, 30);
         var indicator = new ColorRect
         {
             CustomMinimumSize = new Vector2(16, 16),
-            Color = _tile.Passability.ToLowerInvariant() switch
-            {
-                "solid" => new Color(0.8f, 0.3f, 0.3f),
-                "partially_passable" => new Color(0.8f, 0.8f, 0.3f),
-                _ => new Color(0.3f, 0.8f, 0.3f)
-            }
+            Color = IndicatorColor()
         };
         AddChild(indicator);
 
         var nameLabel = new Label
         {
-            Text = _tile.Name.Length > 12 ? _tile.Name[..12] + ".." : _tile.Name,
+            Text = Shorten(_tile?.Name ?? _tileId),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TooltipText = $"{_tile.Id}\n{_tile.Name}\n({_tile.AtlasX}, {_tile.AtlasY})"
+            TooltipText = _tile == null
+                ? $"{_tileId}\nNo tile of this name in tiles.json; the name is kept as written"
+                : $"{_tile.Id}\n{_tile.Name}\n({_tile.AtlasX}, {_tile.AtlasY})"
         };
         AddChild(nameLabel);
         AddWeightControl();
         AddRemoveControl();
     }
+
+    private Color IndicatorColor()
+    {
+        // ASSUMPTION: a name with no tile has no passability to read, so the list it sits on decides the colour.
+        var passability = _tile?.Passability ?? (_isBlocked ? "solid" : "passable");
+        return passability.ToLowerInvariant() switch
+        {
+            "solid" => new Color(0.8f, 0.3f, 0.3f),
+            "partially_passable" => new Color(0.8f, 0.8f, 0.3f),
+            _ => new Color(0.3f, 0.8f, 0.3f)
+        };
+    }
+
+    private static string Shorten(string text) => text.Length > 12 ? text[..12] + ".." : text;
 
     private void AddWeightControl()
     {
@@ -103,10 +144,10 @@ public partial class BiomeTileEntry : HBoxContainer
             return;
 
         var pool = _isBlocked ? biome.BlockedTiles : biome.PassableTiles;
-        if (!pool.ContainsKey(_tile!.Id))
+        if (!pool.ContainsKey(_tileId!))
             return;
 
-        pool[_tile.Id] = (float)newValue;
+        pool[_tileId!] = (float)newValue;
         _service.UpdateBiome(biome);
     }
 
@@ -117,7 +158,7 @@ public partial class BiomeTileEntry : HBoxContainer
             return;
 
         var pool = _isBlocked ? biome.BlockedTiles : biome.PassableTiles;
-        if (pool.Remove(_tile!.Id))
+        if (pool.Remove(_tileId!))
             _service.UpdateBiome(biome);
     }
 }
