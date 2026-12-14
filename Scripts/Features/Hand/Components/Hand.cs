@@ -32,7 +32,7 @@ public partial class Hand : Node3D, IHand, IDependent
     [Export] public float PutDownDistance = HandLayout.PutDownDistance;
     [Export] public Vector3 BoxHoldOffset = HandLayout.BoxHoldOffset;
 
-    private readonly HandItems<Node3D> _items = new(IsExclusive);
+    private readonly HandItems<Node3D> _items = new(HandPiles.IsExclusive);
     private readonly HeldBodies _bodies;
     private readonly HandContainerUse _containers;
 
@@ -101,7 +101,7 @@ public partial class Hand : Node3D, IHand, IDependent
         {
             CardController => true,
             CardContainer container => !container.IsOpened,
-            _ => PileCount(body) > 0
+            _ => HandPiles.PileCount(body) > 0
         }
         && _items.CanAdd(body);
 
@@ -174,7 +174,7 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
-        var at = HandPiles.PutDownPoint(_anchor, front, PileCount(front), PutDownDistance);
+        var at = HandPiles.PutDownPoint(_anchor, front, PutDownDistance);
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
         PositionItems();
@@ -252,9 +252,9 @@ public partial class Hand : Node3D, IHand, IDependent
         var items = Live().Items;
         var poses = FanPoses(items);
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = PileCount(items[i]) is { } count
+            items[i].Transform = HandPiles.PileCount(items[i]) is { } count
                 ? HandLayout.PileHoldPose(count)
-                : IsExclusive(items[i])
+                : HandPiles.IsExclusive(items[i])
                     ? new Transform3D(Basis.Identity, BoxHoldOffset)
                     : poses[i];
     }
@@ -318,12 +318,4 @@ public partial class Hand : Node3D, IHand, IDependent
     private bool StillHeld(Node3D body) =>
         GodotObject.IsInstanceValid(body) && body.GetParent() == _anchor
                                           && body is not CardContainer { IsOpened: true };
-
-    // A booster box, a cardboard box and a pile each fill the hand.
-    private static bool IsExclusive(Node3D body) =>
-        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack } || PileCount(body) != null;
-
-    // How many cards the body holds when it is a pile, the one kind of card bundle the hand carries; null otherwise.
-    private static int? PileCount(Node3D body) =>
-        body is CardBundle { Kind: CardBundleKind.Pile } pile ? pile.Count : null;
 }

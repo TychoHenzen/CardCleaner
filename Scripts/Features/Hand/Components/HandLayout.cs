@@ -40,6 +40,12 @@ internal static class HandLayout
     /// <summary>How far in front of the camera Q sets the front item down.</summary>
     public const float PutDownDistance = 1.5f;
 
+    /// <summary>The radius of the player's capsule (Scenes/Components/player.tscn).</summary>
+    public const float PlayerRadius = 0.5f;
+
+    /// <summary>The room left past <see cref="PlayerRadius" />, so an item set down settles clear.</summary>
+    public const float PlayerClearance = 0.05f;
+
     /// <summary>Where the middle of the held fan sits, in the hand anchor's frame.</summary>
     public static readonly Vector3 FanCenter = new(0.5f, -0.55f, -1.4f);
 
@@ -88,13 +94,31 @@ internal static class HandLayout
     ///     when its rim would come nearer the eye's line down than <see cref="PileSetDownGap" />. The gap is measured
     ///     level, so a view that looks down never brings the pile in onto the player.
     /// </summary>
-    public static Vector3 PileSetDownPoint(Transform3D eye, int count, float putDownDistance)
+    public static Vector3 PileSetDownPoint(Transform3D eye, int count, float putDownDistance) =>
+        PushedOut(eye, ViewPoint(eye, putDownDistance), CardBundleRules.PileRadius(count) + PileSetDownGap);
+
+    /// <summary>
+    ///     Where Q sets down an item that reaches <paramref name="reachBack" /> from its origin towards the player,
+    ///     seen from <paramref name="eye" />: where any item goes, <paramref name="putDownDistance" /> along the view,
+    ///     moved further out along the player's heading when the item would come within <see cref="PlayerRadius" />
+    ///     and <see cref="PlayerClearance" /> of the eye's line down. A view that looks steeply down puts that point
+    ///     under the player (at 80 degrees down, 0.26 m from the player's axis), and an item set down there shoved
+    ///     them (#692).
+    /// </summary>
+    public static Vector3 SetDownPoint(Transform3D eye, float putDownDistance, float reachBack) =>
+        PushedOut(eye, ViewPoint(eye, putDownDistance), PlayerRadius + PlayerClearance + reachBack);
+
+    /// <summary>The direction the player faces, level: the way the eye looks with its tilt taken out.</summary>
+    public static Vector3 HeadingOf(Transform3D eye) => new Basis(Vector3.Up, eye.Basis.GetEuler().Y) * Vector3.Forward;
+
+    private static Vector3 ViewPoint(Transform3D eye, float distance) => eye.Origin - eye.Basis.Z * distance;
+
+    // The point, moved out along the heading until it lies at least nearest ahead of the eye's line down, level.
+    private static Vector3 PushedOut(Transform3D eye, Vector3 at, float nearest)
     {
-        var at = eye.Origin - eye.Basis.Z * putDownDistance;
-        var heading = new Basis(Vector3.Up, eye.Basis.GetEuler().Y) * Vector3.Forward;
+        var heading = HeadingOf(eye);
         var ahead = (at - eye.Origin).Dot(heading);
-        var least = CardBundleRules.PileRadius(count) + PileSetDownGap;
-        return ahead >= least ? at : at + heading * (least - ahead);
+        return ahead >= nearest ? at : at + heading * (nearest - ahead);
     }
 
     /// <summary>The reset value of one of <see cref="Hand" />'s layout exports; false for any other property.</summary>

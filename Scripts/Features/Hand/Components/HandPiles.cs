@@ -1,5 +1,8 @@
 using CardCleaner.Scripts.Features.CardStacks.Components;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Hand.Models;
+using CardCleaner.Scripts.Features.Packs.Components;
+using CardCleaner.Scripts.Features.Packs.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -7,21 +10,36 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// <summary>Where a body goes when the player lets go of the front item: set down with Q, or a pile thrown.</summary>
 internal static class HandPiles
 {
-    /// <summary>
-    ///     Where Q sets <paramref name="front" /> down, ahead of <paramref name="anchor" />, short of anything solid. A
-    ///     pile of <paramref name="pileCount" /> cards goes down level and further out when its rim would come near the
-    ///     eye's line down.
-    /// </summary>
-    public static Vector3 PutDownPoint(Node3D anchor, RigidBody3D front, int? pileCount, float putDownDistance)
-    {
-        if (pileCount is not { } count)
-            return SightStop.Ahead(anchor, front, putDownDistance);
+    /// <summary>A booster box, a cardboard box and a pile each fill the hand.</summary>
+    public static bool IsExclusive(Node3D body) =>
+        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack } || PileCount(body) != null;
 
-        // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
-        // carried, it tilts with the view, and a tilted pile would land on its rim.
-        front.GlobalBasis = new Basis(Vector3.Up, anchor.GlobalRotation.Y);
-        return SightStop.LetGo(anchor, front, anchor.GlobalPosition,
-            HandLayout.PileSetDownPoint(anchor.GlobalTransform, count, putDownDistance));
+    /// <summary>
+    ///     How many cards <paramref name="body" /> holds when it is a pile, the one kind of card bundle the hand
+    ///     carries; null otherwise.
+    /// </summary>
+    public static int? PileCount(Node3D body) =>
+        body is CardBundle { Kind: CardBundleKind.Pile } pile ? pile.Count : null;
+
+    /// <summary>
+    ///     Where Q sets <paramref name="front" /> down, ahead of <paramref name="anchor" />, short of anything solid
+    ///     and never in the player's body (<see cref="SightStop.SetDownAhead" />). What fills the hand
+    ///     (<see cref="IsExclusive" />, a pile or a box) goes down level, turned to the player's heading. A pile goes
+    ///     further out when its rim would come near the eye's line down.
+    /// </summary>
+    public static Vector3 PutDownPoint(Node3D anchor, RigidBody3D front, float putDownDistance)
+    {
+        // ASSUMPTION: what the hand carries level (a pile or a box) goes down level, turned to the player's heading, as
+        // a strapped deck does (Risk Low); carried, it tilts with the view, and a tilted pile would land on its rim and
+        // a tilted box on its side, with a footprint nobody can tell before it falls.
+        var level = IsExclusive(front);
+        if (level)
+            front.GlobalBasis = new Basis(Vector3.Up, anchor.GlobalRotation.Y);
+
+        return PileCount(front) is { } count
+            ? SightStop.LetGo(anchor, front, anchor.GlobalPosition,
+                HandLayout.PileSetDownPoint(anchor.GlobalTransform, count, putDownDistance))
+            : SightStop.SetDownAhead(anchor, front, putDownDistance, level);
     }
 
     /// <summary>Where a thrown pile leaves the hand from, and the velocity it leaves with.</summary>
