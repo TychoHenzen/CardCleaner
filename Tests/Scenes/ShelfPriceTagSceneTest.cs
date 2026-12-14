@@ -103,6 +103,8 @@ public class ShelfPriceTagSceneTest
     {
         // A level builds what it takes through the registered card spawner, as the shop registers its own.
         TestServices.Container.RegisterSingleton<ICardSpawningService>(new ShopTestCardSpawner());
+        var screen = new RecordingPricingScreen();
+        TestServices.Container.RegisterSingleton<IPricingScreen>(screen);
         var shelf = LoadShelf(ShelfScene);
         var level = shelf.Levels.First();
         foreach (var price in new[] { 3, 12, 20 })
@@ -118,7 +120,16 @@ public class ShelfPriceTagSceneTest
         var third = shelf.PricingFor(places[2])!;
         AssertThat(third.TagLabel!.Text).IsEqual("20");
         AssertBool(third.CanInteract).IsTrue();
-        AssertThat(third.PricedStock()!.ItemName).IsEqual("Common card");
+
+        // The ray at the tag of place 3 reaches that tag, and interacting with it opens the screen for the card in
+        // place 3: the asking price 20 tells it from the cards of places 1 and 2, which are all Common cards.
+        var hit = Climb(Cast(
+            shelf.GetWorld3D().DirectSpaceState,
+            third.GlobalPosition + new Vector3(0, 0, -1), third.GlobalPosition + new Vector3(0, 0, 1)));
+        AssertBool(ReferenceEquals(hit, third)).IsTrue();
+        ((IInteractable)hit!).Interact();
+        AssertBool(screen.IsOpen).IsTrue();
+        AssertThat(screen.Opened!.Price).IsEqual(20);
         await BoundedWait.ForQueuedFrees();
     }
 
@@ -218,5 +229,14 @@ public class ShelfPriceTagSceneTest
         }
 
         return null;
+    }
+
+    private sealed class RecordingPricingScreen : IPricingScreen
+    {
+        public IPricedStock? Opened { get; private set; }
+
+        public bool IsOpen => Opened != null;
+
+        public void Open(IPricedStock stock) => Opened = stock;
     }
 }
