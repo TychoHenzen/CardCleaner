@@ -17,8 +17,12 @@ public static class ItemTransfer
     public static TakePolicy PolicyOf(StoreKind kind) =>
         kind == StoreKind.Deck ? TakePolicy.WholeIfFits : TakePolicy.One;
 
+    /// <summary>Whether a store of this kind is a level of a shelf: a product shelf, the card table or a rack.</summary>
+    public static bool IsShelf(StoreKind kind) =>
+        kind is StoreKind.ShelfLevel or StoreKind.CardTable or StoreKind.StorageRack;
+
     /// <summary>Whether a click can put an item into a store of this kind.</summary>
-    public static bool HasSpace(StoreKind kind) => kind is StoreKind.ShelfLevel or StoreKind.OpenBox;
+    public static bool HasSpace(StoreKind kind) => IsShelf(kind) || kind == StoreKind.OpenBox;
 
     /// <param name="source">
     ///     What a put takes from: the hand, whose <see cref="IItemStore.Peek" /> is its front item, or the open
