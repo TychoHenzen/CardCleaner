@@ -52,7 +52,7 @@ public static class AtlasMapping
 
         var coordKey = $"{originalAtlasCoords.X},{originalAtlasCoords.Y}";
         if (mapping.Sources.TryGetValue(originalSourceId.ToString(), out var coordMappings) &&
-            coordMappings.TryGetValue(coordKey, out var rect))
+            coordMappings.TryGetValue(coordKey, out var rect) && rect is not null)
         {
             // When using compiled atlas, all tiles use sourceId 0
             return new AtlasCoordinateTranslation(0, new Vector2I(rect.X, rect.Y)) { Mapped = true };

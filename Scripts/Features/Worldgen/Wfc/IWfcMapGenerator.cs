@@ -18,6 +18,12 @@ public interface IWfcMapGenerator
     int MaxRetries { get; set; }
 
     /// <summary>
+    /// The generator's connectivity rule. On, each solve keeps passable cells from being split by a blocked tile, and
+    /// the grid map joins any walkable areas that are still apart once its two layers are merged. Off, neither runs.
+    /// </summary>
+    bool EnableConnectivity { get; set; }
+
+    /// <summary>
     /// Sets the tile variant picked for each variant group, keyed by group base name.
     /// </summary>
     void SetSelectedVariants(Dictionary<string, string>? selectedVariants);

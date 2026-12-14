@@ -196,7 +196,8 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
     /// tiles toward the local biome. With <paramref name="groundFromBiomeLists"/>, each cell also draws only the
     /// tiles on the passable list of its own biome (BiomeGroundListConstraint). Unlike Generate, there is no
     /// post-solve connectivity check or retry: with a catalog and EnableConnectivity only the reactive
-    /// ConnectivityConstraint runs, so a disconnected map can be returned.
+    /// ConnectivityConstraint runs, so a disconnected map can be returned. The grid map joins its merged map itself,
+    /// in GridMapWfcGenerator.
     /// </summary>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during the solve.</exception>
     public WfcGenerationResult GenerateMultiBiome(

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Tests.TestUtilities;
@@ -38,31 +39,30 @@ public class StaffServiceSaveTest : StaffServiceTestBase
         AssertThat(warnings).IsEqual(1);
     }
 
+    // An entry that is there but cannot be read fails the load, so the slot is not written over it (#704).
     [TestCase]
-    public void Load_with_unreadable_json_changes_nothing()
+    public void Load_with_unreadable_json_fails_the_load_and_changes_nothing()
     {
         _staff.Hire(CashierId);
         var save = new NodeSave();
         save.SetOrAddProperty("hired", "not json");
 
-        var warnings = LoadAndCountWarnings(save);
+        AssertThrown(() => _staff.Load(save)).IsInstanceOf<FormatException>();
 
         AssertBool(_staff.IsHired(CashierId)).IsTrue();
-        AssertThat(warnings).IsEqual(1);
     }
 
     [TestCase]
-    public void Load_with_a_non_string_hired_value_changes_nothing()
+    public void Load_with_a_non_string_hired_value_fails_the_load_and_changes_nothing()
     {
         _staff.Hire(CashierId);
         // A hand-edited save may hold the list itself, not the string that Save writes.
         var save = new NodeSave();
         save.SetOrAddProperty("hired", new List<string> { CashierId });
 
-        var warnings = LoadAndCountWarnings(save);
+        AssertThrown(() => _staff.Load(save)).IsInstanceOf<FormatException>();
 
         AssertBool(_staff.IsHired(CashierId)).IsTrue();
-        AssertThat(warnings).IsEqual(1);
     }
 
     // Loads the save with a recording log installed, and returns how many warnings the load logged.

@@ -32,4 +32,12 @@ public class CardBundleRulesTest
         AssertThat(CardBundleRules.PileRadius(101) * 2f).IsGreaterEqual(CardBundleRules.CardSize.X);
         AssertThat(CardBundleRules.PileRadius(0)).IsEqual(CardBundleRules.PileRadius(1));
     }
+
+    // The 50 g a card weighs: a 150-card pile is 7.5 kg, and a bundle is never lighter than one card.
+    [TestCase]
+    public static void ABundleWeighsFiftyGramsACardAndAtLeastOneCard()
+    {
+        AssertThat(CardBundleRules.MassOf(150)).IsEqualApprox(7.5f, 1e-4f);
+        AssertThat(CardBundleRules.MassOf(0)).IsEqualApprox(CardBundleRules.MassOf(1), 1e-6f);
+    }
 }

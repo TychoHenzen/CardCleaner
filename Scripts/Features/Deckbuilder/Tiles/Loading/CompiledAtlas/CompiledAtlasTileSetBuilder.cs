@@ -53,6 +53,14 @@ internal static class CompiledAtlasTileSetBuilder
         foreach (var (sourceId, coordMappings) in sources ?? [])
         foreach (var (coordKey, rect) in coordMappings)
         {
+            // ASSUMPTION: a JSON null row reaches here as a null rect although the mapping's type says it cannot, so
+            // it is skipped with a warning and the rest of the atlas still loads.
+            if (rect is null)
+            {
+                WarnNullRow(sourceId, coordKey);
+                continue;
+            }
+
             if (atlasSource.HasTile(new Vector2I(rect.X, rect.Y)))
             {
                 tilesSkipped++;
@@ -85,6 +93,13 @@ internal static class CompiledAtlasTileSetBuilder
         ILog.Warning(
             $"[CompiledAtlasLoader] Godot created no tile at {new Vector2I(rect.X, rect.Y)} " +
             $"size {new Vector2I(rect.W, rect.H)} for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
+    }
+
+    private static void WarnNullRow(string sourceId, string coordKey)
+    {
+        ILog.Warning(
+            $"[CompiledAtlasLoader] atlas_mapping source \"{sourceId}\", key \"{coordKey}\" is null; " +
+            "no tile was created for it");
     }
 
     private static void LogMappedTileCounts(int tilesCreated, int tilesSkipped)

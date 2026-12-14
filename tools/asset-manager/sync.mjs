@@ -9,7 +9,9 @@
 //   --allow-unmerged  accept a commit that origin/main does not contain, to try a fork pull request here
 //
 // The files come from git objects at the commit, never from the clone's working tree, so whatever branch or local
-// edit the clone is on cannot leak in. Only files the old pin or git lists under the addon are ever deleted.
+// edit the clone is on cannot leak in. Only files the old pin or git lists under the addon are ever deleted. A .uid
+// sidecar whose script or shader is not at the commit is left out of the copy (CLAUDE.md: a .uid whose source is
+// gone is removed, and a file the sync always brings back cannot be deleted by hand).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
@@ -79,6 +81,16 @@ function treeAt(source, commit) {
   }
   if (entries.length === 0) fail(`${commit} has no ${ADDON} folder`);
   return entries;
+}
+
+/** Drops each .uid sidecar whose script or shader is not in the commit, and says which. */
+function withoutOrphanSidecars(entries) {
+  const paths = new Set(entries.map((entry) => entry.path));
+  const isOrphan = (entry) => entry.path.endsWith(".uid") && !paths.has(entry.path.slice(0, -".uid".length));
+  for (const orphan of entries.filter(isOrphan)) {
+    console.log(`Skipped ${ADDON}/${orphan.path}: its source is not in the fork commit.`);
+  }
+  return entries.filter((entry) => !isOrphan(entry));
 }
 
 /** Reads every blob through one git cat-file process. */
@@ -155,7 +167,7 @@ function main() {
   const oldPin = readPin();
   refuseLocalEdits(oldPin);
 
-  const entries = treeAt(options.source, commit);
+  const entries = withoutOrphanSidecars(treeAt(options.source, commit));
   const contents = readBlobs(options.source, entries.map((entry) => entry.blob));
   const files = {};
   entries.forEach((entry, i) => {

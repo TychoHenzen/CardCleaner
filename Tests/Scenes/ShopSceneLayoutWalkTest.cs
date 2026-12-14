@@ -62,7 +62,9 @@ public class ShopSceneLayoutWalkTest : ShopSceneContractTestBase
         AssertBool(_probe.ProbeSweep(new Vector3(6.05f, 1f, 14f), new Vector3(6.05f, 1f, 9f))).IsTrue();
         // The street runs along the whole front.
         AssertBool(_probe.ProbeSweep(new Vector3(-15f, 1f, 14f), new Vector3(23f, 1f, 14f))).IsTrue();
-        // The street is walled on its building side where no building stands.
+        // The sidewalk opens onto the road: no wall stands at the kerb.
+        AssertBool(_probe.ProbeSweep(new Vector3(4f, 1f, 14f), new Vector3(4f, 1f, 19f))).IsTrue();
+        // The street is walled on its building side where no building stands, by the neighbours' yard wall.
         AssertBool(_probe.ProbeSweep(new Vector3(-12f, 1f, 14f), new Vector3(-12f, 1f, 12.4f))).IsFalse();
 
         var delivery = MarkerPosition("DeliveryPoint");

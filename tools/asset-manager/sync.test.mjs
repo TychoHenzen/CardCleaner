@@ -91,6 +91,22 @@ try {
   assert.ok(!existsSync(join(project, `${ADDON}/old.gd`)));
   const staged = git(project, "diff", "--cached", "--no-renames", "--name-status").split("\n").sort();
   assert.deepEqual(staged, [`A\t${ADDON}/new.gd`, `D\t${ADDON}/old.gd`, "M\ttools/asset-manager/pin.json"]);
+  git(project, "commit", "-q", "-m", "sync second");
+
+  // 5. A .uid sidecar whose script is not at the fork commit is not copied, a sidecar beside its script is, and the
+  //    pin lists the same files that were copied.
+  write(fork, `${ADDON}/kept.gd`, "extends Node\n");
+  write(fork, `${ADDON}/kept.gd.uid`, "uid://kept\n");
+  write(fork, `${ADDON}/stray.gd.uid`, "uid://stray\n");
+  forkCommit(fork, "third");
+  run = sync(project, fork);
+  assert.equal(run.status, 0, run.output);
+  assert.match(run.output, /Skipped addons\/asset_manager\/stray\.gd\.uid/);
+  assert.ok(!existsSync(join(project, `${ADDON}/stray.gd.uid`)));
+  assert.ok(existsSync(join(project, `${ADDON}/kept.gd.uid`)));
+  const third = JSON.parse(readFileSync(join(project, "tools/asset-manager/pin.json"), "utf8"));
+  assert.deepEqual(Object.keys(third.files), ["kept.gd", "kept.gd.uid", "new.gd", "plugin.gd"]);
+  assert.equal(git(project, "ls-files", "--", `${ADDON}/stray.gd.uid`), "");
 } finally {
   // ASSUMPTION: only the folder mkdtemp made for this run is removed; the check guards against a changed tmpdir.
   if (scratch.startsWith(realpathSync(tmpdir()) + sep) && scratch.includes("asset-manager-sync-test-")) {
@@ -98,4 +114,4 @@ try {
   }
 }
 
-console.log("sync.mjs fixture: 4 cases passed");
+console.log("sync.mjs fixture: 5 cases passed");

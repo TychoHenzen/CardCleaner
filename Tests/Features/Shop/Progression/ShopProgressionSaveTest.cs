@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
@@ -55,15 +56,46 @@ public class ShopProgressionSaveTest
         AssertThat(progression.Xp).IsEqual(0);
     }
 
+    // An entry that is there but is not a whole number fails the load, so the slot is not written over it (#704).
+    [TestCase("many")]
+    [TestCase("")]
+    [TestCase("12")]
+    [TestCase(12.5)]
+    [TestCase(true)]
+    public void AnXpThatIsNoWholeNumberFailsTheLoadAndKeepsTheXp(object value)
+    {
+        var progression = AutoFree(new ShopProgression());
+        progression.AwardCheckout(FirstAward);
+        var save = new NodeSave();
+        save.SetOrAddProperty("xp", value);
+
+        AssertThrown(() => progression.Load(save)).IsInstanceOf<FormatException>();
+
+        AssertThat(progression.Xp).IsEqual(120);
+    }
+
     [TestCase]
-    public void NonNumericXpLoadsAsZeroWithoutThrowing()
+    public void ANullXpFailsTheLoad()
     {
         var progression = AutoFree(new ShopProgression());
         var save = new NodeSave();
-        save.SetOrAddProperty("xp", "many");
+        save.SetOrAddProperty<string?>("xp", null);
 
+        AssertThrown(() => progression.Load(save)).IsInstanceOf<FormatException>();
+    }
+
+    // Whole, so readable: clamped into the range as before, however far out of the range of a long it lies.
+    [TestCase]
+    public void AWholeXpBeyondALongLoadsClampedAtBothEnds()
+    {
+        var progression = AutoFree(new ShopProgression());
+        var save = new NodeSave();
+        save.SetOrAddProperty("xp", System.Numerics.BigInteger.Pow(10, 30));
         progression.Load(save);
+        AssertThat(progression.Xp).IsEqual(int.MaxValue / 2);
 
+        save.SetOrAddProperty("xp", -System.Numerics.BigInteger.Pow(10, 30));
+        progression.Load(save);
         AssertThat(progression.Xp).IsEqual(0);
     }
 

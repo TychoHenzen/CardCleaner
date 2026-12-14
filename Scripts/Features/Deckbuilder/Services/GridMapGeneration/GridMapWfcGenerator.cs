@@ -55,6 +55,8 @@ internal sealed class GridMapWfcGenerator
         GenerateBackground(layers, input);
         GenerateForeground(layers, input);
         MergeLayers(size, layers);
+        if (_context.WfcGenerator.EnableConnectivity)
+            MergedMapJoin.Join(ToResult(layers), _context.Tiles, _context.DefaultPassableTileId);
         return ToResult(layers);
     }
 
@@ -113,7 +115,11 @@ internal sealed class GridMapWfcGenerator
         FillLayer(layers.ForegroundLayer, input.Size, NoForegroundTile);
     }
 
-    /// <summary>Runs one multi-biome WFC solve over the whole map and records its step timings.</summary>
+    /// <summary>
+    /// One WFC solve over the whole map with a seed drawn from the pipeline's random source, and its step totals
+    /// recorded in the profiler. Only tiles that pass the filter take part, and a null filter lets every tile in.
+    /// With <paramref name="groundFromBiomeLists"/>, each cell draws only the tiles on its own biome's passable list.
+    /// </summary>
     private WfcGenerationResult Solve(PhaseInput input, Func<string, bool>? tileFilter, bool groundFromBiomeLists)
     {
         var result = _context.WfcGenerator!.GenerateMultiBiome(
