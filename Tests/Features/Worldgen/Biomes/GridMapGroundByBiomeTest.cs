@@ -14,6 +14,7 @@ using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenarios;
 using CardCleaner.Tests.TestUtilities;
 using Godot;
+using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
@@ -80,11 +81,12 @@ public class GridMapGroundByBiomeTest
     [TestCase(Timeout = 120000)]
     public static void AMapThatTheJoinOpensTakesEachOpenedCellFromItsOwnBiomesGrounds()
     {
-        var solves = new RecordedSolves(BuildGenerator(TiledCatalog.Value));
+        var layers = new List<string[,]>();
+        var solves = Recording(BuildGenerator(TiledCatalog.Value), layers);
 
         var map = GenerateMap(TiledCatalog.Value, Size, "plains", seed: OpenedSeed, generator: solves);
 
-        var opened = OpenedCells(map, solves);
+        var opened = OpenedCells(map, ground: layers[0], top: layers[1]);
         AssertThat(opened.Count).IsGreater(0);
         foreach (var cell in opened)
         {
@@ -148,12 +150,33 @@ public class GridMapGroundByBiomeTest
         WfcMapGenerator.Factory.Build(CompiledTransitionPairs.Load().Pairs, catalog);
 
     /// <summary>
+    /// A generator that runs each solve on <paramref name="real"/> and adds a copy of the layer it drew to
+    /// <paramref name="layers"/>: the ground first, then the top layer.
+    /// </summary>
+    private static IWfcMapGenerator Recording(IWfcMapGenerator real, List<string[,]> layers)
+    {
+        var solves = Substitute.For<IWfcMapGenerator>();
+        solves.EnableConnectivity = real.EnableConnectivity;
+        solves.When(s => s.SetSelectedVariants(Arg.Any<Dictionary<string, string>?>()))
+            .Do(call => real.SetSelectedVariants(call.Arg<Dictionary<string, string>?>()));
+        solves.GenerateMultiBiome(null!, null!, default, default).ReturnsForAnyArgs(call =>
+        {
+            real.MaxRetries = solves.MaxRetries;
+            var result = real.GenerateMultiBiome(
+                call.ArgAt<BiomeSet>(0), call.ArgAt<Func<Vector2I, BiomeDefinition>>(1), call.ArgAt<Vector2I>(2),
+                call.ArgAt<ulong>(3), call.ArgAt<IBiomeStrengthField?>(4), call.ArgAt<Func<string, bool>?>(5),
+                (BiomeListLayer)call[6], call.ArgAt<CancellationToken>(7));
+            layers.Add((string[,])result.TileIds!.Clone());
+            return result;
+        });
+        return solves;
+    }
+
+    /// <summary>
     /// The cells whose merged tile is not the one the two solves' layers merge to: the cells the join opened.
     /// </summary>
-    private static List<Vector2I> OpenedCells(SimpleMapData map, RecordedSolves solves)
+    private static List<Vector2I> OpenedCells(SimpleMapData map, string[,] ground, string[,] top)
     {
-        var ground = solves.Layers[0];
-        var top = solves.Layers[1];
         var opened = new List<Vector2I>();
         for (var y = 0; y < map.Size.Y; y++)
         for (var x = 0; x < map.Size.X; x++)
@@ -190,43 +213,6 @@ public class GridMapGroundByBiomeTest
         Enumerable.Range(0, layer.GetLength(0))
             .Select(y => string.Join(",", Enumerable.Range(0, layer.GetLength(1)).Select(x => layer[y, x])))
             .ToArray();
-
-    /// <summary>Runs each solve on the real generator and keeps a copy of the layer it drew.</summary>
-    private sealed class RecordedSolves(IWfcMapGenerator inner) : IWfcMapGenerator
-    {
-        public List<string[,]> Layers { get; } = new();
-
-        public int MaxRetries
-        {
-            get => inner.MaxRetries;
-            set => inner.MaxRetries = value;
-        }
-
-        public bool EnableConnectivity
-        {
-            get => inner.EnableConnectivity;
-            set => inner.EnableConnectivity = value;
-        }
-
-        public void SetSelectedVariants(Dictionary<string, string>? selectedVariants) =>
-            inner.SetSelectedVariants(selectedVariants);
-
-        public WfcGenerationResult GenerateMultiBiome(
-            BiomeSet biomes,
-            Func<Vector2I, BiomeDefinition> getBiomeAt,
-            Vector2I size,
-            ulong seed,
-            IBiomeStrengthField? strengths = null,
-            Func<string, bool>? tileFilter = null,
-            BiomeListLayer biomeLists = BiomeListLayer.None,
-            CancellationToken cancellationToken = default)
-        {
-            var result = inner.GenerateMultiBiome(
-                biomes, getBiomeAt, size, seed, strengths, tileFilter, biomeLists, cancellationToken);
-            Layers.Add((string[,])result.TileIds!.Clone());
-            return result;
-        }
-    }
 
     private sealed class NoCompiledAtlas : ICompiledAtlasSource
     {

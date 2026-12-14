@@ -5,8 +5,9 @@ using CardCleaner.Scripts.Features.Worldgen.Biomes;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// Every name on a biome's passable, blocked or foreground tile list in tiles.json is a tile the game loads. The check reads the
-/// default Tiled catalog, which the game loads while Data/Tiled/tileset.tmx exists, not the tiles.json fallback.
+/// Every name on a biome's passable, blocked or foreground tile list in tiles.json is a tile the game loads. The
+/// check reads the default Tiled catalog, which the game loads while Data/Tiled/tileset.tmx exists, not the
+/// tiles.json fallback.
 /// </summary>
 [TestSuite]
 public class BiomeTileListsTest
