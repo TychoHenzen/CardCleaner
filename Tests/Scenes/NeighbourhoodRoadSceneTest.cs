@@ -104,11 +104,12 @@ public class NeighbourhoodRoadSceneTest
         var westWall = NeighbourhoodSolids.BoxOf(_neighbourhood.GetNode<CollisionShape3D>("Boundary/WallWest/Shape"));
         var eastWall = NeighbourhoodSolids.BoxOf(_neighbourhood.GetNode<CollisionShape3D>("Boundary/WallEast/Shape"));
 
+        var span = $"the asphalt x {_asphalt.Position.X} to {_asphalt.End.X}";
         AssertThat(_asphalt.Position.X <= westHoarding.Position.X && _asphalt.End.X >= eastHoarding.End.X)
-            .OverrideFailureMessage($"the asphalt x {_asphalt.Position.X} to {_asphalt.End.X} stops short of a hoarding")
+            .OverrideFailureMessage($"{span} stops short of a hoarding")
             .IsTrue();
         AssertThat(_asphalt.Position.X <= westWall.End.X && _asphalt.End.X >= eastWall.Position.X)
-            .OverrideFailureMessage($"the asphalt x {_asphalt.Position.X} to {_asphalt.End.X} stops short of a wall")
+            .OverrideFailureMessage($"{span} stops short of a wall")
             .IsTrue();
     }
 
