@@ -610,6 +610,9 @@ nothing and the ground is drawn as before.
   other modifiers, so the shares on a map differ from the list weights; tests check which tiles appear.
 - **Blocked list = obstacles, not drawn yet.** Nothing draws from `blockedTiles`, but the check still reads it, so its
   names are obstacles the catalog holds (mounds, bushes, rocks, hedges).
+- **The tile editor shows every list name.** The editor loads only the `tiles` of tiles.json, so a list name from the
+  game's catalog has no tile there. `BiomeSection` still shows a row for it (name, weight, remove), so the list can be
+  reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`).
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
   sand grounds with a little terracotta dirt (`base_sand1` to `3`, `base_dirt4` to `6`). The other eight biomes
   name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
