@@ -4,6 +4,7 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
+using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Shop.Pricing;
 using CardCleaner.Scripts.Features.Shop.Shelves;
 using CardCleaner.Tests.Features.Shop;
@@ -95,6 +96,43 @@ public class ShelfPriceTagSceneTest
         AssertThat(pricing.TagLabel.Text).IsEqual(string.Empty);
     }
 
+    // Keeps (#691): the card of place 2 is taken and the cards after it stay where they lie, so each tag still prints
+    // the price of the card in its own place, and the tag of place 3 still opens the pricing screen for that card.
+    [TestCase]
+    public static async Task EachCardShelfTagKeepsPricingItsOwnPlaceAfterACardIsTakenFromTheMiddle()
+    {
+        // A level builds what it takes through the registered card spawner, as the shop registers its own.
+        TestServices.Container.RegisterSingleton<ICardSpawningService>(new ShopTestCardSpawner());
+        var screen = new RecordingPricingScreen();
+        TestServices.Container.RegisterSingleton<IPricingScreen>(screen);
+        var shelf = LoadShelf(ShelfScene);
+        var level = shelf.Levels.First();
+        foreach (var price in new[] { 3, 12, 20 })
+            AssertBool(level.Put(new StoredCard(new CardSignature(), 7, price))).IsTrue();
+        var places = level.Seats;
+        await Settle();
+
+        AssertObject(shelf.TargetOf(places[1])!.Place!.TakeLast()).IsNotNull();
+        await Settle();
+
+        AssertThat(shelf.PricingFor(places[0])!.TagLabel!.Text).IsEqual("3");
+        AssertThat(shelf.PricingFor(places[1])!.TagLabel!.Text).IsEqual(string.Empty);
+        var third = shelf.PricingFor(places[2])!;
+        AssertThat(third.TagLabel!.Text).IsEqual("20");
+        AssertBool(third.CanInteract).IsTrue();
+
+        // The ray at the tag of place 3 reaches that tag, and interacting with it opens the screen for the card in
+        // place 3: the asking price 20 tells it from the cards of places 1 and 2, which are all Common cards.
+        var hit = Climb(Cast(
+            shelf.GetWorld3D().DirectSpaceState,
+            third.GlobalPosition + new Vector3(0, 0, -1), third.GlobalPosition + new Vector3(0, 0, 1)));
+        AssertBool(ReferenceEquals(hit, third)).IsTrue();
+        ((IInteractable)hit!).Interact();
+        AssertBool(screen.IsOpen).IsTrue();
+        AssertThat(screen.Opened!.Price).IsEqual(20);
+        await BoundedWait.ForQueuedFrees();
+    }
+
     [TestCase]
     public static async Task AProductShelfBoosterShowsTheBoosterPrice()
     {
@@ -124,8 +162,8 @@ public class ShelfPriceTagSceneTest
         AssertBool(emptyTag.CanInteract).IsFalse();
     }
 
-    // The board's click target stands in front of its stock, so the ray at a shelved card reaches the board, whose
-    // click takes the card; the tag stays a target of its own.
+    // The click target over a card's place stands in front of its stock, so the ray at a shelved card reaches that
+    // place, whose click takes the card; the tag stays a target of its own.
     [TestCase]
     public static async Task TheRayPicksTheTagAtTheTagAndTheBoardAtTheCard()
     {
@@ -147,7 +185,7 @@ public class ShelfPriceTagSceneTest
 
         var cardHit = Climb(Cast(
             space, card.GlobalPosition + new Vector3(0, 1, 0), card.GlobalPosition + new Vector3(0, -1, 0)));
-        var board = shelf.LevelTargets.Single(target => target.Level == level);
+        var board = shelf.TargetOf(slot)!;
         AssertBool(ReferenceEquals(cardHit, board))
             .OverrideFailureMessage($"the ray at the card hit {(cardHit as Node)?.Name}, expected {board.Name}")
             .IsTrue();
@@ -191,5 +229,14 @@ public class ShelfPriceTagSceneTest
         }
 
         return null;
+    }
+
+    private sealed class RecordingPricingScreen : IPricingScreen
+    {
+        public IPricedStock? Opened { get; private set; }
+
+        public bool IsOpen => Opened != null;
+
+        public void Open(IPricedStock stock) => Opened = stock;
     }
 }

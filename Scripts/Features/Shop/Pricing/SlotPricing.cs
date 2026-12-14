@@ -159,8 +159,12 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
             });
     }
 
-    // "Rare card", or "Rare special card" for a card that shows its signature.
-    private static string CardName(CardController card)
+    /// <summary>
+    ///     What the shop calls a card: "Rare card", or "Rare special card" for a card that shows its signature. The
+    ///     pricing screen and the aim prompt on a card place both use it, so the card a player aims at is the card the
+    ///     screen then prices.
+    /// </summary>
+    public static string CardName(CardController card)
     {
         var rarity = SignatureCardHelper.DetermineRarity([card.Signature]);
         return card.Signature.HasMagicalPotential() ? $"{rarity} special card" : $"{rarity} card";

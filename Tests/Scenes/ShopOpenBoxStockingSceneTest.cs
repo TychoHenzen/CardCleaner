@@ -192,6 +192,48 @@ public class ShopOpenBoxStockingSceneTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // Keeps (#691): the storage rack still stocks and takes by row, not by place. A shut box put with the aim on the
+    // level's second seat lies in its first seat, the next box in the second, and a click aimed at the first seat gives
+    // back the box put on last, the one in the second seat.
+    [TestCase]
+    public async Task TheStorageRackStocksAndTakesBoxesByRowWhateverSeatIsAimed()
+    {
+        var rack = _shop.GetNode<CardShelf>(StorageRackPath);
+        var target = rack.LevelTargets.OrderByDescending(t => t.GlobalPosition.Y).First();
+        var level = target.Level!;
+        var (first, second) = (level.Seats[0], level.Seats[1]);
+        var boxes = new[] { Order("cardboard_box"), Order("cardboard_box") };
+        await BoundedWait.SyncPhysicsFrames(1);
+
+        await ClickWithAimAt(target, second, boxes[0]);
+        AssertBool(first.HasCards).IsTrue();
+        AssertBool(second.HasCards).IsFalse();
+        await ClickWithAimAt(target, second, boxes[1]);
+        AssertInt(level.Count).IsEqual(2);
+        AssertBool(first.HasCards && second.HasCards).IsTrue();
+
+        await AimAt(first);
+        _leftClick!.Invoke(new MouseActionArgs(true, false));
+        await BoundedWait.SyncPhysicsFrames(AimFrames);
+
+        AssertInt(_holder.Count).IsEqual(1);
+        AssertBool(first.HasCards && !second.HasCards)
+            .OverrideFailureMessage($"first seat has {first.Cards.Count} box(es), second seat has {second.Cards.Count}")
+            .IsTrue();
+        await BoundedWait.ForQueuedFrees();
+    }
+
+    // Takes the box into the hand, aims at the seat, checks the level's click target is what the aim hits, and clicks.
+    private async Task ClickWithAimAt(ShelfLevelTarget target, DeckSlot seat, CardContainer box)
+    {
+        AssertBool(_holder.TryTake(box)).IsTrue();
+        await AimAt(seat);
+        AssertBool(ReferenceEquals(_interaction.Target, target))
+            .OverrideFailureMessage($"aimed at {Describe(_interaction.Target)}, expected {target.Name}")
+            .IsTrue();
+        _leftClick!.Invoke(new MouseActionArgs(true, false));
+    }
+
     // Orders the cardboard box, picks it up and opens it with the right button,
     // so it stays in hand with its flaps open.
     private async Task<CardContainer> CarryOpenedBox()

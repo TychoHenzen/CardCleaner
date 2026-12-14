@@ -55,7 +55,13 @@ its top 20 degrees below the middle of the view whatever its size (`HandLayout.P
 sight above it; it takes in no loose card and joins no other pile (`CardBundle.IsHeld`), no click takes a card out of
 it or puts one in, and Q sets it down whole, level and turned to the player's heading, further out than other items
 when its rim would come within 0.8 m of the eye's line down, measured level so a view looking down never sets it on
-the player (`HandLayout.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop.
+the player (`HandLayout.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop. The left button, on nothing
+usable, throws a carried pile (`IHand.ThrowPile`, planned by `HandClickPlans.ForNothing`, so a target the router has a
+plan for still wins the click): it leaves level, turned to the player's heading, from where it hangs, short of any wall
+or furniture on the line from the eye (`SightStop.LetGo`) and passing through the player until it is clear of them
+(`PlayerPassThrough`), at `PileThrow.Speed` along the view and a little above it (the player's strength of 37.5 kg
+m/s over the pile's mass, 5 m/s for 150 cards, between 2 and 8 m/s), and lands, rests and is one pile again, so the
+hand is empty. `ShopPilePhysicsSceneTest` covers the throw, a throw at a near wall and the hints in the shop.
 Cards and booster packs fan out together in front of the camera, the bottom of the stack at the left end and the top
 at the right end (`CardFan` over the Godot-free `HandFan`: the spread widens to 50 degrees over the first ten items,
 and later items close the gaps instead), with the top item raised out of the fan. Each item lies in front of the one
@@ -68,7 +74,8 @@ item to the bottom and brings the one under it up; `hand_previous` brings the bo
 down in front of the player (`PutFrontDown`), and the right button acts on the front item (`UseFront`): it swings a
 cardboard box's flaps, empties a booster box into the hand, opens a booster pack, or on a card starts a card drop. A
 held body is frozen, on no collision layer, under the hand anchor (the player's camera). The hand's key chips come from
-one list, `HandHints`, for whatever is in front (with an empty hand aiming at a pile, also Shift+RMB). A save stores
+one list, `HandHints`, for whatever is in front (with an empty hand aiming at a pile, also Shift+RMB; a carried pile
+names Q putting it down and LMB throwing it). A save stores
 the hand as one ordered record under `hand`, with the front item marked (`SavedHand`); a reload builds every item,
 gives it back to the hand in the saved order and turns the stack until the saved front item is on top again
 (`HandSaveTest`); a carried pile is saved as its cards in order and its seed. The scene's own card and container lists
@@ -113,7 +120,11 @@ sets its last item down where the aim meets a level surface within 4.5 m
 `CardHighlighter` is the one hand router (`IClickRouter`, plans in `HandClickPlans`): `InteractionSystem` asks it about
 every target it claims, and a plan carries the prompt and the move together, so the prompt (`TransferPrompt`) names
 exactly what the click does and a click that would move nothing offers no prompt. A target the router claims (a shelf
-level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. `ItemTransfer.Apply` moves
+level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. A `ShelfLevelTarget` covers a
+whole level on a product shelf and a storage rack, and one place on the card table (`Place`, a `PlaceStore`): there a
+plain click moves the card of that place only, and Shift takes by level from a stocked place
+(`HandClickPlans.ForShift`), except with an open cardboard box in front, where Shift changes nothing, so a place that
+already holds a card offers no put. `ItemTransfer.Apply` moves
 records; picking up, setting down and throwing away a body in the world are carried out by the caller.
 
 **Cardboard box storage.** A cardboard box is storage: it never opens whole (`EmptyIntoHand` and `OpenInHand` refuse it)

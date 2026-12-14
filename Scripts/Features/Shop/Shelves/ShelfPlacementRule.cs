@@ -51,6 +51,14 @@ public static class ShelfPlacementRule
         Accepts(shelf, stock) && (holds == null || holds == stock);
 
     /// <summary>
+    ///     True when each seat of a level on a shelf of this kind is a place of its own: the player aims at one
+    ///     place, a click picks up or puts down the card in that place only, and the cards in the other places stay
+    ///     where they are. That is the card display. A product shelf and a storage rack stock and take by level (the
+    ///     next free seat, the last item put on) and close the stock up over a gap.
+    /// </summary>
+    public static bool HasPlaces(ShelfKind shelf) => shelf == ShelfKind.CardShelf;
+
+    /// <summary>
     ///     The price an item takes as it goes on a level (null: the market price). A product-shelf level has one price,
     ///     set by its first item; on any other shelf an item keeps its own. A take changes no price.
     /// </summary>

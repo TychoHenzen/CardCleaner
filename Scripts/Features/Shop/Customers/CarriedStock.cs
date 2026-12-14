@@ -28,8 +28,8 @@ internal sealed class CarriedStock
         .ToList();
 
     /// <summary>
-    ///     Takes the level's last item, the one put on last, so the rest stays where it lies. False when the level is
-    ///     empty or its seat does not give it up.
+    ///     Takes the level's last item (<see cref="ShelfLevel.Last" />), so the rest stays where it lies. False when
+    ///     the level is empty or its seat does not give it up.
     /// </summary>
     public bool TryTake(ShelfLevel level, ShelfOffer offer)
     {
