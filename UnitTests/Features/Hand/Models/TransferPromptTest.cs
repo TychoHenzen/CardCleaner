@@ -82,6 +82,28 @@ public class TransferPromptTest
         AssertThat(TransferPrompt.For(one, Booster, StoreKind.ShelfLevel, 3)).IsEqual("Pick up booster pack");
     }
 
+    // A place of the card display names the card in it, so the prompt says which card a click picks up.
+    [TestCase]
+    public static void TakingOneFromAPlaceNamesTheCardInIt()
+    {
+        var one = new TransferDecision(TransferMove.TakeOne, 1);
+
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.ShelfLevel, 1, "Rare card")).IsEqual("Pick up Rare card");
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.ShelfLevel, 1, "Common card"))
+            .IsEqual("Pick up Common card");
+    }
+
+    [TestCase]
+    public static void AnItemNameChangesNothingButTheTakeFromAShelfLevel()
+    {
+        var put = new TransferDecision(TransferMove.Put, 1);
+        var one = new TransferDecision(TransferMove.TakeOne, 1);
+
+        AssertThat(TransferPrompt.For(put, Card, StoreKind.ShelfLevel, 0, "Rare card")).IsEqual("Put the card here");
+        AssertThat(TransferPrompt.For(one, Card, StoreKind.Pile, 20, "Rare card"))
+            .IsEqual("Take 1 card from the pile (20 in it)");
+    }
+
     [TestCase]
     public static void TakingFromAPileCountsTheCards()
     {
@@ -89,6 +111,58 @@ public class TransferPromptTest
             .IsEqual("Take 1 card from the pile (20 in it)");
         AssertThat(TransferPrompt.For(new TransferDecision(TransferMove.TakeMany, 3), Card, StoreKind.Pile, 5))
             .IsEqual("Take 3 cards from the pile (5 in it)");
+    }
+
+    // The prompt names the furniture by the name the player bought it under (#717).
+    [TestCase]
+    public static void AShiftTakeFromTheCardTableNamesTheCardTable()
+    {
+        AssertThat(TransferPrompt.For(new TransferDecision(TransferMove.TakeMany, 5), Card, StoreKind.CardTable, 5))
+            .IsEqual("Take 5 cards from the card table (5 in it)");
+    }
+
+    [TestCase]
+    public static void AShiftTakeFromAStorageRackNamesTheStorageRack()
+    {
+        var many = new TransferDecision(TransferMove.TakeMany, 2);
+
+        AssertThat(TransferPrompt.For(many, Booster, StoreKind.StorageRack, 2))
+            .IsEqual("Take 2 booster packs from the storage rack (2 in it)");
+    }
+
+    [TestCase]
+    public static void AShiftTakeFromAProductShelfStillNamesAShelf()
+    {
+        AssertThat(TransferPrompt.For(new TransferDecision(TransferMove.TakeMany, 3), Booster, StoreKind.ShelfLevel, 3))
+            .IsEqual("Take 3 booster packs from the shelf (3 in it)");
+    }
+
+    // Only a Shift take names the furniture: a put and a one-item pick-up read the same on every kind of shelf.
+    [TestCase]
+    public static void APutOrAPickUpNamesNoFurniture()
+    {
+        var put = new TransferDecision(TransferMove.Put, 1);
+        var one = new TransferDecision(TransferMove.TakeOne, 1);
+
+        foreach (var kind in new[] { StoreKind.ShelfLevel, StoreKind.CardTable, StoreKind.StorageRack })
+        {
+            AssertThat(TransferPrompt.For(put, Card, kind, 0)).IsEqual("Put the card here");
+            AssertThat(TransferPrompt.For(one, Card, kind, 3)).IsEqual("Pick up card");
+            AssertThat(TransferPrompt.For(one, Card, kind, 1, "Rare card")).IsEqual("Pick up Rare card");
+        }
+    }
+
+    // No Shift take of several items calls any piece of furniture by another one's name.
+    [TestCase]
+    public static void EveryShelfKindNamesItselfInAShiftTake()
+    {
+        var many = new TransferDecision(TransferMove.TakeMany, 2);
+
+        AssertThat(TransferPrompt.For(many, Card, StoreKind.ShelfLevel, 2)).Contains("the shelf");
+        AssertThat(TransferPrompt.For(many, Card, StoreKind.CardTable, 2)).Contains("the card table")
+            .NotContains("shelf");
+        AssertThat(TransferPrompt.For(many, Card, StoreKind.StorageRack, 2)).Contains("the storage rack")
+            .NotContains("shelf");
     }
 
     [TestCase]

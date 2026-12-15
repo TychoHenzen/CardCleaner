@@ -1,12 +1,9 @@
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Controllers;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Shop.Shelves;
-using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 
@@ -15,39 +12,20 @@ namespace CardCleaner.Tests.Features.Shop.Shelves;
 /// <summary>
 ///     One shelf board as a store, in a bare world: it holds one kind of stock
 ///     at a time and takes a new kind once emptied, fills its seats in order
-///     whichever seat an item is aimed at, gives back the last item put on,
-///     closes up the gap a body taken from the middle leaves, and prices by its
+///     when an item has no aimed seat, gives back the last item put on, closes
+///     up the gap a body taken from the middle leaves, and prices by its
 ///     shelf: every item on a product-shelf level asks the first item's price,
-///     while each card on a card-shelf level keeps its own.
+///     while each card on a card-shelf level keeps its own. The by-place moves
+///     of the card display are in <see cref="ShelfLevelPlaceTest" />.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
-public class ShelfLevelTest
+public class ShelfLevelTest : ShelfLevelTestBase
 {
     private const string ProductShelfScene = "res://Scenes/Shop/Items/ProductShelf.tscn";
-    private const string CardShelfScene = "res://Scenes/Shop/Items/Shelf.tscn";
     private const string RackScene = "res://Scenes/Shop/Items/StorageRack.tscn";
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
     private const string PackScene = "res://Scenes/Shop/Items/Pack.tscn";
-
-    private Node3D _world = null!;
-
-    [BeforeTest]
-    public async Task Setup()
-    {
-        TestServices.Reset();
-        // A level builds what it takes through the registered card spawner, as the shop registers its own.
-        TestServices.Container.RegisterSingleton<ICardSpawningService>(new ShopTestCardSpawner());
-        _world = AddNode(new Node3D());
-        await ISceneRunner.SyncPhysicsFrame;
-    }
-
-    [AfterTest]
-    public static async Task Teardown()
-    {
-        await BoundedWait.ForQueuedFrees();
-        TestServices.Reset();
-    }
 
     [TestCase]
     public void ALevelHoldsOneKindOfStockAndAnotherLevelTakesTheOther()
@@ -148,15 +126,15 @@ public class ShelfLevelTest
         AssertThat(cardLevel.Count + productLevel.Count).IsEqual(0);
     }
 
-    // A card taken by hand from the middle of a level leaves a gap; the later card moves down into it, so the seats
-    // stay filled in order and the last card put on is still the one a take gives back.
+    // A pack taken by hand from the middle of a product-shelf level leaves a gap; the later pack moves down into it,
+    // so the seats stay filled in order and the last pack put on is still the one a take gives back.
     [TestCase]
-    public async Task ALevelClosesUpTheGapABodyTakenFromTheMiddleLeaves()
+    public async Task AProductShelfLevelClosesUpTheGapABodyTakenFromTheMiddleLeaves()
     {
-        var level = Shelf(CardShelfScene).Levels.First();
-        AssertBool(level.Put(Card(0.25f))).IsTrue();
-        AssertBool(level.Put(Card(0.5f))).IsTrue();
-        AssertBool(level.Put(Card(0.75f))).IsTrue();
+        var level = Shelf(ProductShelfScene).Levels.First();
+        AssertBool(level.Put(BoosterBox(1))).IsTrue();
+        AssertBool(level.Put(BoosterBox(2))).IsTrue();
+        AssertBool(level.Put(BoosterBox(3))).IsTrue();
         var middle = level.Seats[1].Cards.Single();
         var last = level.Seats[2].Cards.Single();
 
@@ -208,20 +186,8 @@ public class ShelfLevelTest
     private static int Connections(Area3D trigger) =>
         trigger.GetSignalConnectionList(Area3D.SignalName.BodyEntered).Count;
 
-    // Away from the origin, where loose bodies appear, so no trigger catches one on its own.
-    private CardShelf Shelf(string scene, Vector3? at = null)
-    {
-        var shelf = GD.Load<PackedScene>(scene).Instantiate<CardShelf>();
-        shelf.Position = at ?? new Vector3(0f, 0f, -5f);
-        _world.AddChild(shelf);
-        return shelf;
-    }
-
     private static StoredContainer Booster(ulong seed, int? price = null) =>
         new(BoosterScene, CardContainerKind.Booster, seed, price);
 
     private static StoredContainer BoosterBox(ulong seed) => new(PackScene, CardContainerKind.Pack, seed, null);
-
-    private static StoredCard Card(float febris, int? price = null) =>
-        new(new CardSignature([0f, febris, 0f, 0f, 0f, 0f, 0f, 0f]), 7, price);
 }

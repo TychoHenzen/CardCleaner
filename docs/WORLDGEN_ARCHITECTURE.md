@@ -29,6 +29,8 @@ The map generator uses a **two-phase Wave Function Collapse** approach with dual
    - Dual-grid rendering samples 4 data corners per visual tile; gap constraint ensures at most one auto-tile type per 2x2 window
 
 3. **Merge**: Foreground takes precedence where present; background shows through gaps
+4. **Join**: With `EnableConnectivity` on (the default), the merged map's walkable ground is made one 4-connected
+   area, so the player's start and every enemy can reach each other (`MergedMapJoin`)
 
 **Key Files** (all in `Scripts/Features/Worldgen/Wfc/`):
 - `WfcMapGenerator.cs`: High-level generator that configures and runs WFC
@@ -103,7 +105,7 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 **Key Principles:**
 
 1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
-2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (the biome pool weight only feeds the entropy estimate, `ComputeWeights`)
+2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (in a single-biome solve the biome pool weight feeds the entropy estimate, `ComputeWeights`; a multi-biome solve has no run biome, so no pool weights the entropy, and the grid map's ground phase turns each cell's passable list into weights with `BiomeGroundListConstraint`, see Biome Tile Lists)
 3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no change to the existing ones
 4. **Context-aware selection** - Same tile pool, different probabilities based on position and neighbors
 
@@ -117,6 +119,8 @@ SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
 
   2. Multiply by each constraint's GetProbabilityModifier:
      BiomeAffinityConstraint       biome strength boosts or cuts the tile
+     BiomeGroundListConstraint     grid map ground only: the cell's biome list weights the tile, or bans it
+     BiomeForegroundListConstraint grid map top layer only: an auto-tile off the cell's biome list -> 0
      SpatialCoherenceConstraint    extending a nearby region boosts it
      CompactnessSoftModifier       filling a corner or a gap boosts it
      AutoTileGapConstraint         conflicting auto-tile neighbor -> 0 (banned)
@@ -177,8 +181,8 @@ Biomes are defined in `tiles.json` under the `"biomes"` key:
       "displayName": "Plains",
       "signature": [0, 0, 0.2, 0.1, 0, 0, 0.2, 0],
       "blockedPercentage": 0.15,
-      "passableTiles": { "grass": 0.40, "tall_grass": 0.25 },
-      "blockedTiles": { "small_rock": 0.40, "boulder": 0.30 }
+      "passableTiles": { "base_grass7": 0.22, "base_grass8": 0.22 },
+      "blockedTiles": { "rocks1": 0.40, "mound1": 0.30 }
     }
   }
 }
@@ -347,6 +351,7 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
 
   2. BACKGROUND LAYER (simple tiles only)
      - WFC solves with ONLY the non-auto-tile tiles (gap tiles)
+     - BiomeGroundListConstraint keeps each cell to its biome's ground
      - Biome-influenced probability via BiomeAffinityConstraint
      - SpatialCoherenceConstraint encourages contiguous regions
      - Creates the base layer seen through foreground gaps
@@ -354,14 +359,27 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
 
   3. FOREGROUND LAYER (auto-tiles with the gap constraint)
      - WFC solves with ALL tiles (auto-tiles + gap tiles)
+     - BiomeForegroundListConstraint bans an auto-tile that is missing
+       from the foreground list of the cell's biome
      - AutoTileGapConstraint bans an auto-tile when a different
        auto-tile type is among its 8 neighbors, so regions of
        different auto-tiles do not touch
      - Non-auto-tiles become empty (the background shows through)
      - A failed solve leaves the foreground empty
 
-  4. MERGE
+  4. MERGE AND JOIN
      - Foreground takes precedence where present
+     - With EnableConnectivity on, the merged map's walkable cells are
+       labelled into 4-connected areas. Each area but the largest is joined
+       to the rest along the path through the fewest blocked cells
+       (MergedMapJoin, with WalkableAreaJoiner choosing the cells), and each
+       opened cell becomes a walkable ground of its own biome's passable
+       list in every layer, drawn by weight from the map's random source
+       (the default passable tile when that list names no loaded ground).
+       The two solves judge connectivity on their own layer only, so this
+       step is what keeps a walled map in one piece. The same seed and cards
+       give the same map, and it opens nothing on a map that is already
+       joined
      - Collect the passable tiles
      - GridMapDiagnostics logs the spatial coherence of the map,
        measured by RegionAnalyzer
@@ -578,6 +596,39 @@ Each value ranges from -1.0 to 1.0. See Appendix for signature element meanings.
 | Volcanic | Hot (Febris++), chaotic (Ordinem-), harmful (Subsidium-) |
 | Magical | Chaotic (Ordinem-), bright (Lumines+), spatial (Varias+) |
 
+### Biome Tile Lists
+
+A biome's `passableTiles`, `blockedTiles` and `foregroundTiles` name tiles of the catalog the game loads, which is the
+Tiled catalog while `Data/Tiled/tileset.tmx` exists (`TileDataLoader.LoadTileRegistry`). `BiomeTileListsTest` fails,
+naming the biome and the name, when a list names a tile that catalog does not hold. It does not read the tiles.json
+fallback catalog, whose tiles carry other ids; under that fallback the lists name no tile the catalog holds, so they
+steer nothing and both layers are drawn as before.
+
+- **Passable list = the grid map's ground.** In the ground phase (the background layer, drawn from the tiles that have
+  no auto-tile variants) `GridMapWfcGenerator` asks for `BiomeListLayer.Ground`, and `BiomeGroundListConstraint` gives
+  each tile on the list of the biome the cell falls in its list weight and bans every other tile in that cell. A
+  biome whose list names none of the drawable tiles is not steered. The irregular mesh map registers neither list
+  constraint, so it does not depend on the lists.
+- **Foreground list = the auto-tiles the top layer may draw.** The top layer covers much of the ground, so a biome
+  that looks like one terrain names its auto-tiles here. `BiomeForegroundListConstraint` bans any other auto-tile in
+  that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
+  holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
+  bushes, hedges and rocks, and desert the two sand auto-tiles; the other eight biomes name none yet.
+- **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
+  to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
+  loaded tiles moved the irregular mesh map too.
+- **Weights shape which tiles appear, not their shares.** The constraint multiplies in with spatial coherence and the
+  other modifiers, so the shares on a map differ from the list weights; tests check which tiles appear.
+- **Blocked list = obstacles, not drawn yet.** Nothing draws from `blockedTiles`, but the check still reads it, so its
+  names are obstacles the catalog holds (mounds, bushes, rocks, hedges).
+- **The tile editor shows every weighted list name.** The editor loads only the `tiles` of tiles.json, so a list name from the
+  game's catalog has no tile there. `BiomeSection` still shows a row for it (name, weight, remove), so the list can be
+  reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
+  `foregroundTiles`; saving writes that list back unchanged.
+- **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
+  sand grounds (`base_sand1` to `3`). The other eight biomes name stand-in grounds (`base_grass1` to `6`,
+  `base_dirt1` to `3`) until each gets its own art.
+
 ### Tile Variations
 
 A tile's `variations` list and its own `variationMode` load but are not drawn on the grid map. Map generation picks no
@@ -586,7 +637,9 @@ variant from them and the map stores none. Loading a list logs no warning, becau
 Variation groups are separate, and map generation does use them. `VariationGroupBuilder` forms them from tile ids, not
 from a tile's `variationMode`: two or more tiles with a numbered suffix (`grass1`, `grass2`) make a per-generation
 group, of which each map gets one tile, and a lettered suffix (`flower_a`, `flower_b`) makes a per-instance group,
-whose tiles mix on one map.
+whose tiles mix on one map. The grid map's ground phase is the one exception: a group with a tile on any biome's
+passable list is not cut down to its one pick there, because the lists choose that mix (see Biome Tile Lists). The
+foreground phase keeps every pick.
 
 ### Defining Auto-Tile Configurations
 
@@ -832,6 +885,8 @@ Scripts/Features/Worldgen/
     |   |-- AdjacencyConstraint.cs
     |   |-- AutoTileGapConstraint.cs # 8-way gap between different auto-tiles
     |   |-- BiomeAffinityConstraint.cs    # Biome-based tile probability
+    |   |-- BiomeForegroundListConstraint.cs # Grid map top layer: only the biome's listed auto-tiles
+    |   |-- BiomeGroundListConstraint.cs  # Grid map ground: draws only the cell's biome list
     |   |-- BitmaskValidityConstraint.cs
     |   |-- ConnectivityConstraint.cs     # Passable tile reachability
     |   |-- NoSolidFillConstraint.cs
@@ -874,6 +929,10 @@ Scripts/Features/Deckbuilder/Services/
     |-- GridMapTerrain.cs            # The built grid terrain, waiting for a placement
     |-- GridMapGenerationPipeline.cs # Runs the two-phase WFC pipeline
     |-- GridMapWfcGenerator.cs
+    |-- MergedMapJoin.cs             # Joins the merged map's walkable areas in all three layers
+    |-- WalkableAreaJoiner.cs        # Finds the blocked cells to open to join the walkable areas
+    |-- AreaGrid.cs                  # The walkable areas of a grid and which are joined so far
+    |-- AreaPathSearch.cs            # Nearest unjoined area by blocked cells
     `-- GridMapDiagnostics.cs
 
 addons/tile_editor/

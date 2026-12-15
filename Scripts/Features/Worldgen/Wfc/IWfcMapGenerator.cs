@@ -18,12 +18,20 @@ public interface IWfcMapGenerator
     int MaxRetries { get; set; }
 
     /// <summary>
+    /// The generator's connectivity rule. On, each solve keeps passable cells from being split by a blocked tile, and
+    /// the grid map joins any walkable areas that are still apart once its two layers are merged. Off, neither runs.
+    /// </summary>
+    bool EnableConnectivity { get; set; }
+
+    /// <summary>
     /// Sets the tile variant picked for each variant group, keyed by group base name.
     /// </summary>
     void SetSelectedVariants(Dictionary<string, string>? selectedVariants);
 
     /// <summary>
     /// Generates a map whose tiles follow the biome each cell falls in, optionally biased by a strength field.
+    /// <paramref name="biomeLists"/> names the list of each cell's own biome that also limits what it draws; a list
+    /// that names none of the tiles the solve can draw limits nothing.
     /// </summary>
     WfcGenerationResult GenerateMultiBiome(
         BiomeSet biomes,
@@ -32,5 +40,6 @@ public interface IWfcMapGenerator
         ulong seed,
         IBiomeStrengthField? strengths = null,
         Func<string, bool>? tileFilter = null,
+        BiomeListLayer biomeLists = BiomeListLayer.None,
         CancellationToken cancellationToken = default);
 }

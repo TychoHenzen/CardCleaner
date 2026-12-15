@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -28,8 +30,14 @@ internal sealed class GridMapWfcGenerator
         _context = context;
     }
 
+    /// <param name="size">The map size in cells.</param>
+    /// <param name="groupVariants">The variant this map picked for each per-generation variation group.</param>
+    /// <param name="cancellationToken">Stops the solve within one collapsed cell.</param>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled during a WFC solve.</exception>
-    public TwoPhaseWfcResult Generate(Vector2I size, CancellationToken cancellationToken = default)
+    public TwoPhaseWfcResult Generate(
+        Vector2I size,
+        IReadOnlyDictionary<string, string> groupVariants,
+        CancellationToken cancellationToken = default)
     {
         var layers = new WfcLayerBuffers(size);
         if (_context.WfcGenerator == null || _context.Biomes == null)
@@ -43,9 +51,12 @@ internal sealed class GridMapWfcGenerator
         var strengths = _context.SignatureAt == null
             ? null
             : BiomeStrengthGrid.Sample(size, _context.SignatureAt, biomes);
-        GenerateBackground(size, layers, biomes, strengths, cancellationToken);
-        GenerateForeground(size, layers, biomes, strengths, cancellationToken);
+        var input = new PhaseInput(size, biomes, strengths, groupVariants, cancellationToken);
+        GenerateBackground(layers, input);
+        GenerateForeground(layers, input);
         MergeLayers(size, layers);
+        if (_context.WfcGenerator.EnableConnectivity)
+            MergedMapJoin.Join(ToResult(layers), _context);
         return ToResult(layers);
     }
 
@@ -63,63 +74,83 @@ internal sealed class GridMapWfcGenerator
         }
     }
 
-    private void GenerateBackground(
-        Vector2I size,
-        WfcLayerBuffers layers,
-        BiomeSet biomes,
-        BiomeStrengthField? strengths,
-        CancellationToken cancellationToken)
+    private void GenerateBackground(WfcLayerBuffers layers, PhaseInput input)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
+        // The biome lists choose the mix of ground tiles, so a variation group that a list names is not cut down to
+        // the one variant this map picked; the foreground keeps every pick.
+        _context.WfcGenerator!.SetSelectedVariants(WithoutGroupsOnGroundLists(input.GroupVariants, input.Biomes));
+        var result = Solve(
+            input,
             tileId => _context.Tiles.GetTile(tileId)?.HasAutoTileVariants == false,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+            BiomeListLayer.Ground);
 
         if (result.Success && result.TileIds != null)
         {
             ILog.Print($"[WFC] Background phase succeeded in {result.Iterations} iterations");
-            CopyLayer(result.TileIds, layers.BackgroundLayer, size);
+            CopyLayer(result.TileIds, layers.BackgroundLayer, input.Size);
             return;
         }
 
         ILog.Print(
             $"[WFC] Background phase failed: {result.ErrorMessage}, " +
             "using default passable fallback");
-        FillLayer(layers.BackgroundLayer, size, _context.DefaultPassableTileId);
+        FillLayer(layers.BackgroundLayer, input.Size, _context.DefaultPassableTileId);
     }
 
-    private void GenerateForeground(
-        Vector2I size,
-        WfcLayerBuffers layers,
-        BiomeSet biomes,
-        BiomeStrengthField? strengths,
-        CancellationToken cancellationToken)
+    private void GenerateForeground(WfcLayerBuffers layers, PhaseInput input)
     {
-        var result = _context.WfcGenerator!.GenerateMultiBiome(
-            biomes,
-            position => _context.BiomeProvider.GetBiomeAt(position),
-            size,
-            _context.Rng.Randi(),
-            strengths,
-            cancellationToken: cancellationToken);
-        RecordTimings(result.Timings);
+        _context.WfcGenerator!.SetSelectedVariants(new Dictionary<string, string>(input.GroupVariants));
+        var result = Solve(input, tileFilter: null, BiomeListLayer.Foreground);
 
         if (result.Success && result.TileIds != null)
         {
             ILog.Print($"[WFC] Foreground phase succeeded in {result.Iterations} iterations");
-            CopyAutoTileLayer(result.TileIds, layers.ForegroundLayer, size);
+            CopyAutoTileLayer(result.TileIds, layers.ForegroundLayer, input.Size);
             return;
         }
 
         ILog.Print(
             $"[WFC] Foreground phase failed: {result.ErrorMessage}, " +
             "using empty foreground");
-        FillLayer(layers.ForegroundLayer, size, NoForegroundTile);
+        FillLayer(layers.ForegroundLayer, input.Size, NoForegroundTile);
+    }
+
+    /// <summary>
+    /// One WFC solve over the whole map with a seed drawn from the pipeline's random source, and its step totals
+    /// recorded in the profiler. Only tiles that pass the filter take part, and a null filter lets every tile in.
+    /// <paramref name="biomeLists"/> names the list of each cell's own biome that limits what the cell draws.
+    /// </summary>
+    private WfcGenerationResult Solve(PhaseInput input, Func<string, bool>? tileFilter, BiomeListLayer biomeLists)
+    {
+        var result = _context.WfcGenerator!.GenerateMultiBiome(
+            input.Biomes,
+            position => _context.BiomeProvider.GetBiomeAt(position),
+            input.Size,
+            _context.Rng.Randi(),
+            input.Strengths,
+            tileFilter,
+            biomeLists,
+            input.CancellationToken);
+        RecordTimings(result.Timings);
+        return result;
+    }
+
+    /// <summary>
+    /// The picks of the variation groups that no biome list names a tile of. A group with a tile on any biome's
+    /// passable list drops out, so its tiles take the weights the lists give them.
+    /// </summary>
+    private Dictionary<string, string> WithoutGroupsOnGroundLists(
+        IReadOnlyDictionary<string, string> groupVariants,
+        BiomeSet biomes)
+    {
+        var listed = biomes.Biomes.SelectMany(biome => biome.PassableTiles.GetAllTileIds()).ToHashSet();
+        var listedGroups = _context.Tiles.GetAllVariationGroups()
+            .Where(group => group.Variants.Any(variant => listed.Contains(variant.TileId)))
+            .Select(group => group.BaseName)
+            .ToHashSet();
+        return groupVariants
+            .Where(pick => !listedGroups.Contains(pick.Key))
+            .ToDictionary(pick => pick.Key, pick => pick.Value);
     }
 
     /// <summary>
@@ -183,4 +214,12 @@ internal sealed class GridMapWfcGenerator
             layers.ForegroundLayer,
             layers.MergedGrid);
     }
+
+    /// <summary>What both WFC phases solve from.</summary>
+    private readonly record struct PhaseInput(
+        Vector2I Size,
+        BiomeSet Biomes,
+        BiomeStrengthField? Strengths,
+        IReadOnlyDictionary<string, string> GroupVariants,
+        CancellationToken CancellationToken);
 }

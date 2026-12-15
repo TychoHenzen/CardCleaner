@@ -15,9 +15,9 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// <summary>
 ///     The player's one hand (<see cref="IHand" />): the live bodies of the held cards and sealed containers, or of
 ///     one carried pile, kept in one stack by <see cref="HandItems{T}" />, whose top item is the front. The wheel
-///     turns the stack and Q sets the front item down in front of the player. <see cref="HeldBodies" /> moves the
-///     bodies in and out, <see cref="HandLayout" /> poses them (its constants say what each layout export does), and
-///     <see cref="HandContainerUse" /> opens the front container.
+///     turns the stack, Q sets the front item down in front of the player, and the left button throws a carried pile.
+///     <see cref="HeldBodies" /> moves the bodies in and out, <see cref="HandLayout" /> poses them (its constants say
+///     what each layout export does), and <see cref="HandContainerUse" /> opens the front container.
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent
 {
@@ -32,7 +32,7 @@ public partial class Hand : Node3D, IHand, IDependent
     [Export] public float PutDownDistance = HandLayout.PutDownDistance;
     [Export] public Vector3 BoxHoldOffset = HandLayout.BoxHoldOffset;
 
-    private readonly HandItems<Node3D> _items = new(IsExclusive);
+    private readonly HandItems<Node3D> _items = new(HandPiles.IsExclusive);
     private readonly HeldBodies _bodies;
     private readonly HandContainerUse _containers;
 
@@ -101,7 +101,7 @@ public partial class Hand : Node3D, IHand, IDependent
         {
             CardController => true,
             CardContainer container => !container.IsOpened,
-            _ => PileCount(body) > 0
+            _ => HandPiles.PileCount(body) > 0
         }
         && _items.CanAdd(body);
 
@@ -174,22 +174,24 @@ public partial class Hand : Node3D, IHand, IDependent
         if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
-        Vector3 at;
-        if (PileCount(front) is { } count)
-        {
-            // ASSUMPTION: a pile goes down level, turned to the player's heading, as a strapped deck does (Risk Low);
-            // carried, it tilts with the view, and a tilted pile would land on its rim.
-            front.GlobalBasis = new Basis(Vector3.Up, _anchor.GlobalRotation.Y);
-            at = SightStop.LetGo(_anchor, front, _anchor.GlobalPosition,
-                HandLayout.PileSetDownPoint(_anchor.GlobalTransform, count, PutDownDistance));
-        }
-        else
-        {
-            at = SightStop.Ahead(_anchor, front, PutDownDistance);
-        }
-
+        var at = HandPiles.PutDownPoint(_anchor, front, PutDownDistance);
         _items.Remove(front);
         _bodies.SetDown(front, world, at);
+        PositionItems();
+        return true;
+    }
+
+    public bool ThrowPile()
+    {
+        if (IsOpening || Front is not CardBundle { Kind: CardBundleKind.Pile } pile || _anchor == null
+            || SpawnerNode() is not { } world)
+            return false;
+
+        var (at, velocity) = HandPiles.Throw(_anchor, pile);
+        _items.Remove(pile);
+        _bodies.SetDown(pile, world, at);
+        pile.LinearVelocity = velocity;
+        pile.AngularVelocity = Vector3.Zero;
         PositionItems();
         return true;
     }
@@ -250,9 +252,9 @@ public partial class Hand : Node3D, IHand, IDependent
         var items = Live().Items;
         var poses = FanPoses(items);
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = PileCount(items[i]) is { } count
+            items[i].Transform = HandPiles.PileCount(items[i]) is { } count
                 ? HandLayout.PileHoldPose(count)
-                : IsExclusive(items[i])
+                : HandPiles.IsExclusive(items[i])
                     ? new Transform3D(Basis.Identity, BoxHoldOffset)
                     : poses[i];
     }
@@ -277,9 +279,12 @@ public partial class Hand : Node3D, IHand, IDependent
     private void LayOutAgain()
     {
         if (_laidForDrop)
+        {
             PositionCardsForDrop();
-        else
-            PositionItems();
+            return;
+        }
+
+        PositionItems();
     }
 
     private Node? SpawnerNode()
@@ -313,12 +318,4 @@ public partial class Hand : Node3D, IHand, IDependent
     private bool StillHeld(Node3D body) =>
         GodotObject.IsInstanceValid(body) && body.GetParent() == _anchor
                                           && body is not CardContainer { IsOpened: true };
-
-    // A booster box, a cardboard box and a pile each fill the hand.
-    private static bool IsExclusive(Node3D body) =>
-        body is CardContainer { Kind: CardContainerKind.Box or CardContainerKind.Pack } || PileCount(body) != null;
-
-    // How many cards the body holds when it is a pile, the one kind of card bundle the hand carries; null otherwise.
-    private static int? PileCount(Node3D body) =>
-        body is CardBundle { Kind: CardBundleKind.Pile } pile ? pile.Count : null;
 }

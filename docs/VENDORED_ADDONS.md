@@ -40,7 +40,10 @@ import `Run-GdUnit.ps1` and CI run) the plugin builds no panel and no menu and p
 off each import. An upstream release is merged into the fork, where git keeps our edits or shows the conflict; the
 addon's update button only opens the store page. `node tools/asset-manager/sync.mjs` then copies the fork's
 `origin/main` (or `--commit=<ref>`) from a local clone (`--source=<dir>`, by default `../asset-manager`), `.uid`
-sidecars included, stages the copy and records the commit and every file's hash in `tools/asset-manager/pin.json`. It
+sidecars included, stages the copy and records the commit and every file's hash in `tools/asset-manager/pin.json`. A
+`.uid` sidecar whose script or shader is not in the fork commit is left out of the copy and named in the output (the fork
+still holds `core/catalog/godot/VariantShapes.cs.uid` without its `.cs`, so the copy here omits it and `pin.json` does not
+list it, as CLAUDE.md asks of a `.uid` whose source is gone). It
 refuses while the addon differs from the old pin, a committed file the pin lacks included, so an edit made here goes to
 the fork first. `node tools/asset-manager/sync.test.mjs` runs it against a throwaway fork and project (the
 `runner-fixture` CI job runs it too). `AssetManagerVendorPinTest` fails when the addon differs from the pin, and

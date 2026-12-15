@@ -163,6 +163,36 @@ public class ShelfStockSaveTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // Each card on the card display is saved under the place it lies in, so after a reload every card is back in its
+    // own place and the empty place between two cards is still empty (#691).
+    [TestCase]
+    public async Task CardsOnTheCardDisplayComeBackInTheirPlacesGapIncluded()
+    {
+        var table = _shop.GetNode<CardShelf>("World/Furniture/CardShelf/Content").Levels.First();
+        (int Seat, float Febris, int Price)[] placed = [(0, 0.25f, 3), (2, 0.5f, 12), (3, 0.75f, 20)];
+        foreach (var (seat, febris, price) in placed)
+        {
+            var card = ShopTestCards.Create(new CardSignature([0f, febris, 0f, 0f, 0f, 0f, 0f, 0f]));
+            card.ShopPrice = price;
+            _shop.GetNode<Node3D>("World").AddChild(card);
+            AssertBool(table.Seats[seat].TryLock(card)).IsTrue();
+        }
+
+        AssertBool(_saves.ManualSave()).IsTrue();
+        _saves.LoadGame();
+        await SettleAsync();
+
+        AssertThat(table.Seats.Select(seat => seat.Cards.Count).ToArray()).IsEqual(new[] { 1, 0, 1, 1, 0, 0, 0, 0 });
+        foreach (var (seat, febris, price) in placed)
+        {
+            var card = (CardController)table.Seats[seat].Cards.Single();
+            AssertThat(card.Signature.Elements[1]).IsEqual(febris);
+            AssertThat(card.ShopPrice).IsEqual(price);
+        }
+
+        await BoundedWait.ForQueuedFrees();
+    }
+
     [TestCase]
     public async Task ABoxOnAProductShelfSlotIsIgnoredAndStaysUnlockedAfterReload()
     {

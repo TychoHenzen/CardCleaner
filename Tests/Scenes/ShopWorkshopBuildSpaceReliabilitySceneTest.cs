@@ -100,10 +100,11 @@ public class ShopWorkshopBuildSpaceReliabilitySceneTest
         foreach (var cell in Sampled(paths.Clear))
         {
             var world = paths.WorldXz(cell);
-            var hit = Ray(new Vector3(world.X, RayStartHeight, world.Y),
-                new Vector3(world.X, RayStartHeight + 8f, world.Y));
+            var floorY = _workshop.GlobalPosition.Y;
+            var hit = Ray(new Vector3(world.X, floorY + RayStartHeight, world.Y),
+                new Vector3(world.X, floorY + RayStartHeight + 8f, world.Y));
 
-            AssertBool(hit.Count > 0 && hit["position"].AsVector3().Y < CeilingMaxHeight).IsTrue();
+            AssertBool(hit.Count > 0 && hit["position"].AsVector3().Y - floorY < CeilingMaxHeight).IsTrue();
         }
     }
 
@@ -112,13 +113,13 @@ public class ShopWorkshopBuildSpaceReliabilitySceneTest
     {
         var paths = new WorkshopGridPaths(_grid, ClearanceCells, WorkshopGridPaths.SolidProps(_workshop, _grid));
         var shape = (CapsuleShape3D)_player.GetNode<CollisionShape3D>("CollisionShape3D").Shape;
-        var probe = new ShopSceneProbe(_shop, shape);
+        var probe = new ShopSceneProbe(_shop, shape) { GroundY = _workshop.GlobalPosition.Y };
         var reachable = paths.ReachableFrom(paths.CellOf(_workshop.GetNode<Node3D>("WorkshopEntry").GlobalPosition));
 
         foreach (var cell in Sampled(reachable))
         {
             var world = paths.WorldXz(cell);
-            var centre = new Vector3(world.X, probe.CapsuleCenterHeight, world.Y);
+            var centre = new Vector3(world.X, probe.GroundY + probe.CapsuleCenterHeight, world.Y);
 
             AssertBool(probe.CapsuleFits(centre)).OverrideFailureMessage($"capsule does not fit at {centre}").IsTrue();
         }
@@ -167,7 +168,9 @@ public class ShopWorkshopBuildSpaceReliabilitySceneTest
 
     private float? GroundHeightAt(Vector3 world)
     {
-        var hit = Ray(new Vector3(world.X, RayStartHeight, world.Z), new Vector3(world.X, -RayStartHeight, world.Z));
+        var floorY = _workshop.GlobalPosition.Y;
+        var hit = Ray(new Vector3(world.X, floorY + RayStartHeight, world.Z),
+            new Vector3(world.X, floorY - RayStartHeight, world.Z));
         return hit.Count > 0 ? hit["position"].AsVector3().Y : null;
     }
 

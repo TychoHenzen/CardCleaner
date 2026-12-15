@@ -10,6 +10,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
 {
     private const float SafePositionRecordInterval = 1.0f; // Record safe position every 1 second
 
+    private PlayerPush? _push;
     private readonly StuckDetector _stuckDetector = new();
     private float _gravity;
     private Node3D? _head;
@@ -144,8 +145,13 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
             action();
     };
 
+    // Made on first use, once the scene has set the player's floor angle that a pushed step puts back.
+    private PlayerPush Push => _push ??= new PlayerPush(this);
+
     public override void _ExitTree()
     {
+        _push?.Dispose();
+        _push = null;
         // Clean up input registrations
         _inputService?.UnregisterAllActions(this);
 
@@ -192,7 +198,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
         // Gravity
         vel.Y -= _gravity * (float)delta;
 
-        Velocity = vel;
+        Velocity = Push.Walk(vel, (float)delta);
         MoveAndSlide();
 
         // Record safe position periodically when on floor
@@ -263,6 +269,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
     {
         GlobalPosition = position;
         Velocity = Vector3.Zero;
+        _stuckDetector.Teleported();
         ResetCount++;
         ILog.Print($"Player reset to position: {position}");
     }

@@ -181,17 +181,12 @@ public partial class BiomeSection : VBoxContainer
     {
         foreach (var (tileId, weight) in pool.OrderByDescending(pair => pair.Value))
         {
+            // A name tiles.json defines no tile for still gets its row, so the header count and the rows agree and
+            // the entry can be reweighted or removed.
             var tile = _service!.GetTile(tileId);
-            if (tile == null)
-                continue;
-
-            var entry = new BiomeTileEntry(
-                tile,
-                _biomeId!,
-                _service,
-                isUniversal: false,
-                weight,
-                isBlocked);
+            var entry = tile == null
+                ? new BiomeTileEntry(tileId, _biomeId!, _service, weight, isBlocked)
+                : new BiomeTileEntry(tile, _biomeId!, _service, isUniversal: false, weight, isBlocked);
             container.AddChild(entry);
         }
 

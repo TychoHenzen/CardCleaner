@@ -14,7 +14,11 @@ public static class TransferPrompt
     ///     item for a take.</param>
     /// <param name="kind">The aimed store's kind.</param>
     /// <param name="storeCount">How many items the aimed store holds now.</param>
-    public static string? For(TransferDecision decision, StoredItem? item, StoreKind kind, int storeCount)
+    /// <param name="itemName">What to call the one item a take from a shelf level picks up, when the kind's name
+    ///     does not say which item it is (a card on a card display is called by its rarity); null for the kind's
+    ///     name.</param>
+    public static string? For(
+        TransferDecision decision, StoredItem? item, StoreKind kind, int storeCount, string? itemName = null)
     {
         if (decision.Move == TransferMove.None || decision.Count < 1)
             return null;
@@ -30,7 +34,7 @@ public static class TransferPrompt
             TransferMove.Put => $"Put the {NameOf(item)} here",
             TransferMove.SetDown => $"Put the {NameOf(item)} on the floor",
             TransferMove.TakeWhole when kind == StoreKind.Deck => $"Unstrap the deck ({Count(storeCount, item)})",
-            TransferMove.TakeOne when kind == StoreKind.ShelfLevel => $"Pick up {NameOf(item)}",
+            TransferMove.TakeOne when ItemTransfer.IsShelf(kind) => $"Pick up {itemName ?? NameOf(item)}",
             _ => $"Take {Count(decision.Count, item)} from {PlaceOf(kind)} ({storeCount} in it)"
         };
     }
@@ -61,6 +65,8 @@ public static class TransferPrompt
         StoreKind.Pile => "the pile",
         StoreKind.Deck => "the deck",
         StoreKind.ShelfLevel => "the shelf",
+        StoreKind.CardTable => "the card table",
+        StoreKind.StorageRack => "the storage rack",
         _ => "the box"
     };
 }
