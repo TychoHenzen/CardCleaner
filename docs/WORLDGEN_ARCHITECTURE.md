@@ -613,7 +613,8 @@ steer nothing and both layers are drawn as before.
   that looks like one terrain names its auto-tiles here. `BiomeForegroundListConstraint` bans any other auto-tile in
   that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
   holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
-  bushes, hedges and rocks, and desert the two sand auto-tiles; the other eight biomes name none yet.
+  bushes, hedges and rocks, desert the two sand auto-tiles, forest the two hedges (sage green, like its moss) and
+  mountains the rocks (grey cobble); the other six biomes name none yet.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -626,8 +627,21 @@ steer nothing and both layers are drawn as before.
   reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
   `foregroundTiles`; saving writes that list back unchanged.
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
-  sand grounds (`base_sand1` to `3`). The other eight biomes name stand-in grounds (`base_grass1` to `6`,
-  `base_dirt1` to `3`) until each gets its own art.
+  sand grounds (`base_sand1` to `3`). Forest draws four leafy moss grounds (`forest_moss`, `forest_deep_moss`,
+  `forest_leaf_litter`, `forest_dark_leaves`, from `FD_Forest.png`) and mountains four grey grounds
+  (`rock_gravel`, `rock_slate`, `rock_flint`, `rock_shale`, from `FD_City.png`). The other six biomes name stand-in
+  grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
+- **A biome's own ground is a tile of its own.** It is a `<tile type="<id>">` of a Tiled tileset in `Data/Tiled`, on the
+  `terrain` layer, with the `biome` flag of its biome (forest 2, mountains 32; the flags are in
+  `Tiles.tiled-project`). The new tileset is a `<tileset>` line in `tileset.tmx`. Its id ends in no digit and no single
+  letter, because `VariationGroupBuilder` would make a variation group of it. The compiled atlas holds the ground only
+  after the tile editor dock's `Compile from TMX` has rewritten `Data/CompiledAtlas` (the atlas, its mapping and the
+  transition map), and each ground adds about 630 composite tiles to it. The 4096 by 2048 atlas holds 32,768 tiles and
+  32,278 are in use, so the next ground makes it 4096 by 4096, twice the texture memory.
+- **The irregular mesh map leaves a kept ground out.** Neither of its solves steers by biome, so `MeshBiomeGrounds`
+  keeps out of both any tile that carries a biome restriction and that a biome's passable list names. The forest and
+  mountain grounds therefore never reach it, and `MeshTerrainFingerprintTest` still holds its old hash. A restricted
+  tile that no list names, such as every restricted tile of the tiles.json fallback catalog, stays in.
 
 ### Tile Variations
 

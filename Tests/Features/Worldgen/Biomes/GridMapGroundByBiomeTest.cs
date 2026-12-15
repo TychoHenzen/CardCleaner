@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Core.Services;
@@ -76,6 +77,34 @@ public class GridMapGroundByBiomeTest
         var desertAll = ListOf("desert").Union(ForegroundListOf("desert"));
         AssertThat(Cells(plainsMap.TileIds).Except(plainsAll).ToArray()).IsEmpty();
         AssertThat(Cells(desertMap.TileIds).Except(desertAll).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
+    public static void AllForestAndAllMountainMapsDrawOnlyTheirOwnGroundsAndNoPlainOnes()
+    {
+        var forestMap = GenerateMap(TiledCatalog.Value, Size, "forest");
+        var mountainMap = GenerateMap(TiledCatalog.Value, Size, "mountains");
+
+        AssertThat(BiomesOn(forestMap)).IsEqual(new[] { "forest" });
+        AssertThat(BiomesOn(mountainMap)).IsEqual(new[] { "mountains" });
+        var forestGround = GroundOf(forestMap);
+        var mountainGround = GroundOf(mountainMap);
+        AssertThat(forestGround.Except(ListOf("forest")).ToArray()).IsEmpty();
+        AssertThat(mountainGround.Except(ListOf("mountains")).ToArray()).IsEmpty();
+        AssertThat(forestGround.Count).IsGreater(1);
+        AssertThat(mountainGround.Count).IsGreater(1);
+        AssertThat(forestGround.Intersect(mountainGround).ToArray()).IsEmpty();
+
+        // The plain grass, dirt and sand every biome drew before #705 are the tiles named base_grass, base_dirt and
+        // base_sand; the check would pass for nothing if the catalog held none of them.
+        var plainGrounds = TiledCatalog.Value.TileIds.Where(IsPlainGround).ToHashSet();
+        AssertThat(plainGrounds.Count).IsGreater(0);
+        AssertThat(forestGround.Intersect(plainGrounds).ToArray()).IsEmpty();
+        AssertThat(mountainGround.Intersect(plainGrounds).ToArray()).IsEmpty();
+
+        // The top layer keeps to each biome's own list too, so no grass, dirt or sand patch lies on the grounds.
+        AssertThat(TopOf(forestMap).Except(ForegroundListOf("forest")).ToArray()).IsEmpty();
+        AssertThat(TopOf(mountainMap).Except(ForegroundListOf("mountains")).ToArray()).IsEmpty();
     }
 
     [TestCase(Timeout = 120000)]
@@ -192,6 +221,9 @@ public class GridMapGroundByBiomeTest
     private static BiomeSet WithEmptyLists(BiomeSet biomes) =>
         BiomeSet.From(biomes.Biomes.Select(biome =>
             biome with { PassableTiles = TilePool.Empty, ForegroundTiles = new HashSet<string>() }));
+
+    private static bool IsPlainGround(string tileId) =>
+        Regex.IsMatch(tileId, "^base_(grass|dirt|sand)\\d+$");
 
     private static HashSet<string> TopOf(SimpleMapData map) =>
         Cells(map.ForegroundLayer!).Where(id => id.Length > 0).ToHashSet();
