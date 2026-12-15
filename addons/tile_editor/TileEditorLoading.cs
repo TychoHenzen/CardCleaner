@@ -233,7 +233,8 @@ public partial class TileEditorService
                 Signature = data.Signature ?? new float[8],
                 BlockedPercentage = data.BlockedPercentage,
                 PassableTiles = data.PassableTiles ?? new Dictionary<string, float>(),
-                BlockedTiles = data.BlockedTiles ?? new Dictionary<string, float>()
+                BlockedTiles = data.BlockedTiles ?? new Dictionary<string, float>(),
+                ForegroundTiles = data.ForegroundTiles ?? new List<string>()
             };
         }
 

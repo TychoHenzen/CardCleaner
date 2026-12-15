@@ -30,6 +30,8 @@ public interface IWfcMapGenerator
 
     /// <summary>
     /// Generates a map whose tiles follow the biome each cell falls in, optionally biased by a strength field.
+    /// <paramref name="biomeLists"/> names the list of each cell's own biome that also limits what it draws; a list
+    /// that names none of the tiles the solve can draw limits nothing.
     /// </summary>
     WfcGenerationResult GenerateMultiBiome(
         BiomeSet biomes,
@@ -38,5 +40,6 @@ public interface IWfcMapGenerator
         ulong seed,
         IBiomeStrengthField? strengths = null,
         Func<string, bool>? tileFilter = null,
+        BiomeListLayer biomeLists = BiomeListLayer.None,
         CancellationToken cancellationToken = default);
 }

@@ -290,6 +290,11 @@
             "minimum": 0
           },
           "description": "Map of tile IDs to weights for blocked tiles"
+        },
+        "foregroundTiles": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Auto-tiles the grid map's top layer may draw over this biome. Absent or empty allows all"
         }
       }
     }
