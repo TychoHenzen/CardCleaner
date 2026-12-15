@@ -42,7 +42,9 @@ public class BiomeGroundArtTest
     private static Image CellOf(string groundId)
     {
         var coords = Resolver.ResolveSolidFill(groundId);
-        AssertThat(coords.HasValue).OverrideFailureMessage($"{groundId} has no solid fill in the compiled atlas").IsTrue();
+        AssertThat(coords.HasValue)
+            .OverrideFailureMessage($"{groundId} has no solid fill in the compiled atlas")
+            .IsTrue();
         return Atlas.GetRegion(new Rect2I(coords!.Value.X * CellSize, coords.Value.Y * CellSize, CellSize, CellSize));
     }
 

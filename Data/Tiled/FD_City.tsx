@@ -196,6 +196,7 @@
    <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
    <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="name" value="Rock Gravel"/>
    <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
@@ -205,6 +206,7 @@
    <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
    <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="name" value="Rock Slate"/>
    <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
@@ -214,6 +216,7 @@
    <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
    <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="name" value="Rock Flint"/>
    <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
@@ -223,6 +226,7 @@
    <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
    <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="name" value="Rock Shale"/>
    <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
