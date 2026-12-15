@@ -120,11 +120,10 @@
       ],
       "blockedPercentage": 0.22,
       "passableTiles": {
-        "base_grass1": 0.35,
-        "base_grass2": 0.25,
-        "base_grass3": 0.15,
-        "base_dirt3": 0.15,
-        "base_dirt2": 0.1
+        "base_snow1": 0.25,
+        "base_snow2": 0.4,
+        "base_snow3": 0.2,
+        "base_snow4": 0.15
       },
       "blockedTiles": {
         "rocks1": 0.25,
@@ -132,7 +131,10 @@
         "mound5": 0.2,
         "bush5": 0.15,
         "hedge2": 0.15
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "swamp": {
       "displayName": "Swamp",
@@ -204,16 +206,20 @@
       ],
       "blockedPercentage": 0.3,
       "passableTiles": {
-        "base_grass1": 0.35,
-        "base_grass2": 0.25,
-        "base_grass3": 0.2,
-        "base_grass6": 0.2
+        "base_water1": 0.4,
+        "base_water2": 0.3,
+        "base_water3": 0.3
       },
       "blockedTiles": {
         "rocks1": 0.5,
         "mound4": 0.3,
         "bush2": 0.2
-      }
+      },
+      "foregroundTiles": [
+        "fdr_sand1",
+        "fdr_sand2",
+        "rocks1"
+      ]
     },
     "cave": {
       "displayName": "Cave",
