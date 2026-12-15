@@ -79,6 +79,39 @@ public class GridMapGroundByBiomeTest
     }
 
     [TestCase(Timeout = 120000)]
+    public static void AllTundraAndAllWaterMapsDrawOnlyTheirOwnGroundsAndNoPlainGrassDirtOrSand()
+    {
+        var tundraMap = GenerateMap(TiledCatalog.Value, Size, "tundra");
+        var waterMap = GenerateMap(TiledCatalog.Value, Size, "water");
+
+        AssertThat(BiomesOn(tundraMap)).IsEqual(new[] { "tundra" });
+        AssertThat(BiomesOn(waterMap)).IsEqual(new[] { "water" });
+        var tundraGround = GroundOf(tundraMap);
+        var waterGround = GroundOf(waterMap);
+        AssertThat(tundraGround.Except(ListOf("tundra")).ToArray()).IsEmpty();
+        AssertThat(waterGround.Except(ListOf("water")).ToArray()).IsEmpty();
+        AssertThat(tundraGround.Count).IsGreater(1);
+        AssertThat(waterGround.Count).IsGreater(1);
+        AssertThat(tundraGround.Intersect(waterGround).ToArray()).IsEmpty();
+
+        // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
+        var plain = PlainGrounds();
+        AssertThat(plain.Count).IsGreater(10);
+        AssertThat(tundraGround.Intersect(plain).ToArray()).IsEmpty();
+        AssertThat(waterGround.Intersect(plain).ToArray()).IsEmpty();
+
+        // The top layer keeps to the biome too: rocks on the snow, and sand banks and rocks in the water.
+        var tundraTop = TopOf(tundraMap);
+        var waterTop = TopOf(waterMap);
+        AssertThat(tundraTop.Except(ForegroundListOf("tundra")).ToArray()).IsEmpty();
+        AssertThat(waterTop.Except(ForegroundListOf("water")).ToArray()).IsEmpty();
+        AssertThat(tundraTop.Count).IsGreater(0);
+        AssertThat(waterTop.Overlaps(new[] { "fdr_sand1", "fdr_sand2" })).IsTrue();
+        AssertThat(Cells(tundraMap.TileIds).Except(tundraGround.Union(tundraTop)).ToArray()).IsEmpty();
+        AssertThat(Cells(waterMap.TileIds).Except(waterGround.Union(waterTop)).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
     public static void AMapThatTheJoinOpensTakesEachOpenedCellFromItsOwnBiomesGrounds()
     {
         var layers = new List<string[,]>();
@@ -195,6 +228,12 @@ public class GridMapGroundByBiomeTest
 
     private static HashSet<string> TopOf(SimpleMapData map) =>
         Cells(map.ForegroundLayer!).Where(id => id.Length > 0).ToHashSet();
+
+    // The grass, dirt and sand grounds of the tile set (base_grass1 to 12, base_dirt1 to 6, base_sand1 to 3).
+    private static HashSet<string> PlainGrounds() =>
+        TiledCatalog.Value.TileIds
+            .Where(id => id.StartsWith("base_grass") || id.StartsWith("base_dirt") || id.StartsWith("base_sand"))
+            .ToHashSet();
 
     private static HashSet<string> ForegroundListOf(string biomeId) =>
         Biomes.Value.Get(biomeId)!.ForegroundTiles.ToHashSet();

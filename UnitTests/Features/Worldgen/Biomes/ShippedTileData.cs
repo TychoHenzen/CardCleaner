@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Tests.TestUtilities;
 
@@ -23,8 +24,10 @@ internal static class ShippedTileData
     /// The ids of the tiles the game loads: the Tiled catalog while <c>Data/Tiled/tileset.tmx</c> exists, else
     /// tiles.json.
     /// </summary>
-    internal static HashSet<string> LoadedTileIds() =>
-        TileDataLoader.LoadTileRegistry(Paths).Tiles.Select(tile => tile.Id).ToHashSet();
+    internal static HashSet<string> LoadedTileIds() => LoadedTiles().Select(tile => tile.Id).ToHashSet();
+
+    /// <summary>The tiles the game loads, from the same catalog as <see cref="LoadedTileIds"/>.</summary>
+    internal static IReadOnlyList<TileDefinition> LoadedTiles() => TileDataLoader.LoadTileRegistry(Paths).Tiles;
 
     private static string ProjectFolder([CallerFilePath] string thisFile = "")
     {
