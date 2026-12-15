@@ -39,7 +39,7 @@ public partial class TileEditorService : RefCounted
     [Signal]
     public delegate void AutoTileFormatsLoadedEventHandler();
 
-    private const string TilesPath = "res://Data/Tiles/tiles.json";
+    private const string ShippedTilesPath = "res://Data/Tiles/tiles.json";
     private const string DefaultTilesetPath =
         "res://Assets/Terrain/TileSets/ByPack/FantasyDreamland.tres";
 
@@ -55,6 +55,9 @@ public partial class TileEditorService : RefCounted
     public IEnumerable<EditableBiome> AllBiomes => _biomes.Values;
     public IEnumerable<EditableAutoTileFormat> CustomAutoTileFormats => _customAutoTileFormats;
     public string TilesetPath { get; private set; } = DefaultTilesetPath;
+
+    /// <summary>The file the editor loads and saves: tiles.json, unless a test points it at a scratch copy.</summary>
+    public string TilesPath { get; set; } = ShippedTilesPath;
     public TileSet? TileSet => _tileSet;
 
     /// <summary>

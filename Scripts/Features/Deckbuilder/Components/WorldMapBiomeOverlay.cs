@@ -53,7 +53,8 @@ public class WorldMapBiomeOverlay
             if (!_biomeTextures.ContainsKey(biomeId))
                 _biomeTextures[biomeId] = CreateColorTexture(color, _tileSize);
 
-        // Create sprites for each tile position showing biome color
+        // Create sprites for each tile position showing biome color. A biome with no color above gets no sprite, so
+        // its own ground art shows as it is: a magenta stand-in hid the shallow water of the water biome (#712).
         for (var y = 0; y < mapData.Size.Y; y++)
         for (var x = 0; x < mapData.Size.X; x++)
         {
@@ -63,12 +64,8 @@ public class WorldMapBiomeOverlay
             biomeCounts.TryGetValue(biomeId, out var count);
             biomeCounts[biomeId] = count + 1;
 
-            // Get or create texture for this biome
             if (!_biomeTextures.TryGetValue(biomeId, out var texture))
-            {
-                texture = CreateColorTexture(new Color(1, 0, 1, 0.5f), _tileSize); // Magenta fallback
-                _biomeTextures[biomeId] = texture;
-            }
+                continue;
 
             var sprite = new Sprite2D
             {
