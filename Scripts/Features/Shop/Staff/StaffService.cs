@@ -104,19 +104,15 @@ public partial class StaffService : Node, IStaffService, IDependent, ISaveable
 
     /// <summary>
     ///     Replaces the hired roles with the saved ids that the catalog still holds. An id that is unknown or repeated
-    ///     is logged and dropped, and a list that cannot be read leaves the roster as it is.
+    ///     is logged and dropped, and a save with no entry (an older save) leaves the roster as it is. An entry that is
+    ///     there but is not a JSON list throws <see cref="FormatException" /> before the roster changes, so the load
+    ///     fails and the slot keeps the entry (<see cref="SavedIdList" />).
     /// </summary>
     public void Load(NodeSave save)
     {
-        if (!save.Properties.ContainsKey(HiredKey))
-            return;
-
-        var saved = ReadSavedIds(save);
+        var saved = SavedIdList.Read(save, HiredKey, "Staff");
         if (saved is null)
-        {
-            ILog.Warning("Staff save is unreadable; the hired roles are unchanged");
             return;
-        }
 
         var catalogue = Catalogue();
         var dropped = _roster.Restore(saved, id => id is not null && catalogue.ContainsKey(id));
@@ -124,21 +120,6 @@ public partial class StaffService : Node, IStaffService, IDependent, ISaveable
             ILog.Warning($"Staff save names {dropped} unknown or repeated role id(s); they are ignored");
 
         Changed?.Invoke();
-    }
-
-    // The saved id list, or null when the entry is not a string holding a JSON list (the save file is user data).
-    private static List<string>? ReadSavedIds(NodeSave save)
-    {
-        try
-        {
-            return save.TryGetProperty<string>(HiredKey, out var json) && json is not null
-                ? JsonSerializer.Deserialize<List<string>>(json)
-                : null;
-        }
-        catch (Exception ex) when (ex is JsonException or Newtonsoft.Json.JsonException)
-        {
-            return null;
-        }
     }
 
     private IReadOnlyDictionary<string, StaffRole> Catalogue() => Catalog?.ToRoles() ?? NoRoles;

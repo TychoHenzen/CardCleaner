@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
@@ -52,30 +53,34 @@ public partial class ShopProgression : Node, IShopProgression, ISaveable
 
     public void Save(NodeSave save) => save.SetOrAddProperty(XpKey, _xp);
 
+    /// <summary>
+    ///     Restores the XP total. A save with no entry (an older save) starts at 0, and a whole number outside the
+    ///     allowed range is clamped into it. An entry that is there but is not a whole number throws
+    ///     <see cref="FormatException" /> before the XP changes, so the load fails and the slot keeps the entry.
+    /// </summary>
     public void Load(NodeSave save)
     {
         _xp = ReadXp(save);
         ProgressChanged?.Invoke();
     }
 
-    // Read as object: a typed read of a corrupt value throws and would stop every later saveable's load.
+    // Read as object, so a value of the wrong type is told apart here instead of failing inside the typed read.
     private static int ReadXp(NodeSave save)
     {
         if (!save.TryGetProperty<object>(XpKey, out var raw))
             return 0;
 
-        long? whole = raw switch
+        BigInteger? whole = raw switch
         {
             long value => value,
             int value => value,
+            BigInteger value => value,
             _ => null,
         };
+        // The failed load logs nothing but the exception message, so it names the entry and what it held.
         if (whole is not { } number)
-        {
-            ILog.Warning("shop_progression: saved xp is not a whole number; XP set to 0.");
-            return 0;
-        }
+            throw new FormatException($"Shop XP save is unreadable: xp is not a whole number ({raw ?? "null"})");
 
-        return (int)Math.Clamp(number, 0, MaxXp);
+        return (int)BigInteger.Clamp(number, 0, MaxXp);
     }
 }

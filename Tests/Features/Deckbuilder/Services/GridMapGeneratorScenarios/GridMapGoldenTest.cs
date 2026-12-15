@@ -23,8 +23,8 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenar
 /// map recorded in GridMapGolden.txt. The file was recorded from master ab82cbc, through the session's default
 /// generator, before the grid generator moved behind IMapGenerator (#284); the test now generates through the
 /// grid form's pipeline generator with the seed and size the session derives from the cards. Its start and enemies
-/// lines were recorded again in #256, when MapPopulation began placing them; the tile rows are unchanged since
-/// ab82cbc.
+/// lines were recorded again in #256, when MapPopulation began placing them, and the whole file in #710, when the
+/// biome lists began to steer both solve phases; the tile rows had not moved between ab82cbc and #710.
 /// To record it again, run this suite with CARDCLEANER_RECORD_GRID_GOLDEN=1; never edit the file by hand.
 /// A Daily suite: the one case is a full WFC solve of a session-sized map, about 11 s, and a smaller map would no
 /// longer be the map a session makes. It runs once a day on master, and a red daily run fails every pull request.

@@ -17,17 +17,36 @@
       ],
       "blockedPercentage": 0.15,
       "passableTiles": {
-        "grass": 0.4,
-        "plains_grass_tall": 0.25,
-        "plains_wildflowers": 0.15,
-        "plains_fertile_soil": 0.1,
-        "plains_path": 0.1
+        "base_grass7": 0.22,
+        "base_grass8": 0.22,
+        "base_grass9": 0.16,
+        "base_grass10": 0.16,
+        "base_grass11": 0.14,
+        "base_grass12": 0.1
       },
       "blockedTiles": {
-        "plains_small_rock": 0.4,
-        "plains_boulder": 0.3,
-        "plains_shrub": 0.3
-      }
+        "rocks1": 0.4,
+        "mound1": 0.3,
+        "bush1": 0.3
+      },
+      "foregroundTiles": [
+        "grass3",
+        "fdr_grass1",
+        "fdr_grass2",
+        "fdr_grass3",
+        "fdr_grass4",
+        "mound1",
+        "mound4",
+        "mound5",
+        "bush1",
+        "bush2",
+        "bush3",
+        "bush4",
+        "bush5",
+        "hedge1",
+        "hedge2",
+        "rocks1"
+      ]
     },
     "forest": {
       "displayName": "Forest",
@@ -43,18 +62,18 @@
       ],
       "blockedPercentage": 0.4,
       "passableTiles": {
-        "forest_floor": 0.3,
-        "forest_moss": 0.25,
-        "forest_leaves": 0.2,
-        "grass": 0.15,
-        "forest_undergrowth": 0.1
+        "base_grass4": 0.3,
+        "base_grass5": 0.25,
+        "base_grass6": 0.2,
+        "base_dirt1": 0.15,
+        "base_dirt2": 0.1
       },
       "blockedTiles": {
-        "forest_tree": 0.35,
-        "forest_dense_trees": 0.25,
-        "forest_fallen_log": 0.15,
-        "forest_mushrooms": 0.1,
-        "forest_stump": 0.15
+        "bush3": 0.35,
+        "hedge1": 0.25,
+        "mound4": 0.15,
+        "rocks1": 0.1,
+        "bush4": 0.15
       }
     },
     "desert": {
@@ -71,19 +90,21 @@
       ],
       "blockedPercentage": 0.12,
       "passableTiles": {
-        "desert_sand": 0.35,
-        "desert_dune": 0.25,
-        "desert_cracked": 0.15,
-        "gravel": 0.15,
-        "rock": 0.1
+        "base_sand1": 0.4,
+        "base_sand2": 0.3,
+        "base_sand3": 0.3
       },
       "blockedTiles": {
-        "desert_rock": 0.3,
-        "desert_outcrop": 0.25,
-        "desert_cactus": 0.25,
-        "desert_bones": 0.1,
-        "desert_skull": 0.1
-      }
+        "rocks1": 0.3,
+        "mound2": 0.25,
+        "bush2": 0.25,
+        "mound3": 0.1,
+        "bush5": 0.1
+      },
+      "foregroundTiles": [
+        "fdr_sand1",
+        "fdr_sand2"
+      ]
     },
     "tundra": {
       "displayName": "Tundra",
@@ -99,18 +120,18 @@
       ],
       "blockedPercentage": 0.22,
       "passableTiles": {
-        "tundra_snow": 0.35,
-        "tundra_packed_snow": 0.25,
-        "tundra_frost": 0.15,
-        "tundra_permafrost": 0.15,
-        "tundra_ice_path": 0.1
+        "base_grass1": 0.35,
+        "base_grass2": 0.25,
+        "base_grass3": 0.15,
+        "base_dirt3": 0.15,
+        "base_dirt2": 0.1
       },
       "blockedTiles": {
-        "tundra_ice_block": 0.25,
-        "tundra_frozen_rock": 0.25,
-        "tundra_evergreen": 0.2,
-        "tundra_frozen_lake": 0.15,
-        "tundra_snowdrift": 0.15
+        "rocks1": 0.25,
+        "mound1": 0.25,
+        "mound5": 0.2,
+        "bush5": 0.15,
+        "hedge2": 0.15
       }
     },
     "swamp": {
@@ -127,18 +148,18 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "swamp_mud": 0.3,
-        "swamp_shallow_water": 0.25,
-        "swamp_reeds": 0.2,
-        "swamp_moss": 0.15,
-        "swamp_peat": 0.1
+        "base_grass4": 0.3,
+        "base_grass5": 0.25,
+        "base_dirt1": 0.2,
+        "base_grass6": 0.15,
+        "base_dirt2": 0.1
       },
       "blockedTiles": {
-        "swamp_murky_pool": 0.3,
-        "swamp_dead_tree": 0.25,
-        "swamp_gnarled_roots": 0.2,
-        "swamp_lily_pads": 0.15,
-        "swamp_fog_hollow": 0.1
+        "bush4": 0.3,
+        "bush5": 0.25,
+        "hedge2": 0.2,
+        "mound7": 0.15,
+        "mound5": 0.1
       }
     },
     "mountains": {
@@ -155,18 +176,18 @@
       ],
       "blockedPercentage": 0.38,
       "passableTiles": {
-        "rock": 0.3,
-        "gravel": 0.25,
-        "mountains_slate": 0.2,
-        "mountains_scree": 0.15,
-        "grass": 0.1
+        "base_dirt1": 0.3,
+        "base_dirt2": 0.25,
+        "base_dirt3": 0.2,
+        "base_grass1": 0.15,
+        "base_grass2": 0.1
       },
       "blockedTiles": {
-        "mountains_cliff": 0.3,
-        "mountains_boulder": 0.3,
-        "mountains_ore": 0.15,
-        "mountains_alpine_shrub": 0.15,
-        "mountains_cave_entrance": 0.1
+        "rocks1": 0.3,
+        "mound1": 0.3,
+        "mound2": 0.15,
+        "mound3": 0.15,
+        "bush1": 0.1
       }
     },
     "water": {
@@ -183,15 +204,15 @@
       ],
       "blockedPercentage": 0.3,
       "passableTiles": {
-        "water_shallow": 0.35,
-        "water_shore": 0.25,
-        "water_seaweed": 0.2,
-        "water_rapids": 0.2
+        "base_grass1": 0.35,
+        "base_grass2": 0.25,
+        "base_grass3": 0.2,
+        "base_grass6": 0.2
       },
       "blockedTiles": {
-        "water_deep": 0.5,
-        "water_coral": 0.3,
-        "water_rock": 0.2
+        "rocks1": 0.5,
+        "mound4": 0.3,
+        "bush2": 0.2
       }
     },
     "cave": {
@@ -208,17 +229,17 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "cave_floor": 0.5,
-        "cave_glowing_moss": 0.5
+        "base_dirt1": 0.5,
+        "base_dirt2": 0.5
       },
       "blockedTiles": {
-        "cave_wall": 0.25,
-        "cave_stalactite": 0.2,
-        "cave_crystal": 0.15,
-        "cave_underground_lake": 0.1,
-        "cave_boulder": 0.1,
-        "cave_rubble": 0.1,
-        "cave_wet_floor": 0.1
+        "mound1": 0.25,
+        "mound2": 0.2,
+        "rocks1": 0.15,
+        "mound3": 0.1,
+        "mound4": 0.1,
+        "mound5": 0.1,
+        "mound7": 0.1
       }
     },
     "volcanic": {
@@ -235,15 +256,15 @@
       ],
       "blockedPercentage": 0.3,
       "passableTiles": {
-        "volcanic_rock": 0.3,
-        "volcanic_cooled_lava": 0.25,
-        "volcanic_obsidian": 0.2,
-        "volcanic_ash": 0.15,
-        "volcanic_lava_crack": 0.1
+        "base_dirt1": 0.3,
+        "base_dirt2": 0.25,
+        "base_dirt3": 0.2,
+        "base_grass4": 0.15,
+        "base_grass5": 0.1
       },
       "blockedTiles": {
-        "volcanic_lava": 0.6,
-        "volcanic_magma_vent": 0.4
+        "rocks1": 0.6,
+        "mound1": 0.4
       }
     },
     "magical": {
@@ -260,14 +281,14 @@
       ],
       "blockedPercentage": 0.25,
       "passableTiles": {
-        "magical_enchanted_grass": 0.3,
-        "magical_mana_pool": 0.25,
-        "magical_rune_circle": 0.2,
-        "magical_arcane_glyph": 0.25
+        "base_grass1": 0.3,
+        "base_grass2": 0.25,
+        "base_grass3": 0.2,
+        "base_grass6": 0.25
       },
       "blockedTiles": {
-        "magical_crystal_spire": 0.55,
-        "magical_void_rift": 0.45
+        "bush1": 0.55,
+        "hedge2": 0.45
       }
     }
   },

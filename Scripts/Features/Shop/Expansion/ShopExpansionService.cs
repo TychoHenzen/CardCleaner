@@ -96,29 +96,16 @@ public partial class ShopExpansionService : Node, IShopExpansion, IDependent, IL
 
     /// <summary>
     ///     Replaces the owned lots with the saved ids. An id that is not in the catalog is logged and ignored, and a
-    ///     list that cannot be read leaves the plan as it is. Every lot now owned raises <see cref="Opened" />, so the
-    ///     scene opens the lots the same way a purchase does.
+    ///     save with no entry (an older save) leaves the plan as it is. An entry that is there but is not a JSON list
+    ///     throws <see cref="FormatException" /> before the plan changes, so the load fails and the slot keeps the
+    ///     entry (<see cref="SavedIdList" />). Every lot now owned raises <see cref="Opened" />, so the scene opens
+    ///     the lots the same way a purchase does.
     /// </summary>
     public void Load(NodeSave save)
     {
-        if (!save.TryGetProperty<string>(OwnedKey, out var json) || json is null)
-            return;
-
-        List<string>? saved;
-        try
-        {
-            saved = JsonSerializer.Deserialize<List<string>>(json);
-        }
-        catch (JsonException)
-        {
-            saved = null;
-        }
-
+        var saved = SavedIdList.Read(save, OwnedKey, "Expansion");
         if (saved is null)
-        {
-            ILog.Warning("Expansion save is unreadable; the owned lots are unchanged");
             return;
-        }
 
         var known = Plan.Lots.Select(lot => lot.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var id in saved.Where(id => !known.Contains(id)))

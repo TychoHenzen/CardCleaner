@@ -1,5 +1,5 @@
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
+using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
@@ -15,25 +15,42 @@ internal static class MergedMapJoin
     /// Opens the blocked cells of the merged map that join its walkable areas, and returns how many it opened.
     /// </summary>
     /// <param name="terrain">The layers of the map. An opened cell changes in all three.</param>
-    /// <param name="tiles">Tells which tiles can be walked on.</param>
-    /// <param name="openTileId">The passable tile an opened cell becomes.</param>
-    public static int Join(TwoPhaseWfcResult terrain, ITileCatalog tiles, string openTileId)
+    /// <param name="context">
+    /// Tells which tiles can be walked on, and gives each opened cell its tile (<see cref="OpenTileFor"/>).
+    /// </param>
+    public static int Join(TwoPhaseWfcResult terrain, GridMapGenerationContext context)
     {
         var merged = terrain.MergedGrid;
         var walkable = new bool[merged.GetLength(0), merged.GetLength(1)];
         for (var y = 0; y < walkable.GetLength(0); y++)
         for (var x = 0; x < walkable.GetLength(1); x++)
-            walkable[y, x] = tiles.IsPassable(merged[y, x]);
+            walkable[y, x] = context.Tiles.IsPassable(merged[y, x]);
 
-        // ASSUMPTION: the open tile fits any cell it opens. It is the catalog's plain passable fill, so an opened cell
-        // loses its wall and any foreground auto-tile over it, and shows no biome detail.
         var opened = WalkableAreaJoiner.FindCellsToOpen(walkable);
         foreach (var cell in opened)
-            OpenCell(terrain, cell, openTileId);
+            OpenCell(terrain, cell, OpenTileFor(context, cell));
 
         if (opened.Count > 0)
             ILog.Print($"[WFC] Opened {opened.Count} blocked cells to join the walkable areas of the merged map");
         return opened.Count;
+    }
+
+    /// <summary>
+    /// The tile an opened cell becomes: a walkable ground tile drawn by weight from the passable list of the cell's
+    /// biome, with the map's seeded random source. A list that names no such tile, as under the tiles.json fallback,
+    /// gives the catalog's default passable tile and draws no number.
+    /// </summary>
+    public static string OpenTileFor(GridMapGenerationContext context, Vector2I cell)
+    {
+        var ground = new TilePool.Builder();
+        foreach (var entry in context.BiomeProvider.GetBiomeAt(cell).PassableTiles.Entries)
+        {
+            if (entry.Weight > 0f &&
+                context.Tiles.GetTile(entry.TileId) is { IsPassable: true, HasAutoTileVariants: false })
+                ground.Add(entry.TileId, entry.Weight);
+        }
+
+        return TilePoolSelection.SelectRandom(ground.Build(), context.Rng) ?? context.DefaultPassableTileId;
     }
 
     /// <summary>Makes a cell the given tile in every layer, with no foreground tile drawn over it.</summary>

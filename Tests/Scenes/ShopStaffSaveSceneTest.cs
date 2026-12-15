@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -85,17 +86,14 @@ public class ShopStaffSaveSceneTest : ShopStaffSaveSceneTestBase
     }
 
     [TestCase]
-    public void Unreadable_staff_json_is_warned_and_ignored()
+    public void Unreadable_staff_json_fails_the_load_and_keeps_the_roster()
     {
         HireCashier();
-        var log = new RecordingLog();
-        using var sink = Capture(log);
         var save = new NodeSave();
         save.SetOrAddProperty(HiredKey, "{not a list");
 
-        _rig.Staff.Load(save);
+        AssertThrown(() => _rig.Staff.Load(save)).IsInstanceOf<FormatException>();
 
-        AssertInt(log.Warnings.Count).IsEqual(1);
         AssertBool(_rig.Staff.IsHired(StaffDefaults.CashierId)).IsTrue();
     }
 

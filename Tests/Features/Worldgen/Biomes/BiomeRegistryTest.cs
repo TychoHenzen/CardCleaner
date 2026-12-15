@@ -129,13 +129,14 @@ public class BiomeRegistryTest
     {
         _registry.RegisterDefaultBiomes(new GodotAssetPaths());
 
-        // Pinned from the biomes section of Data/Tiles/tiles.json on master (#205): affinity signature, blocked
-        // percentage, passable tile count and blocked tile count for each default biome.
+        // Pinned from the biomes section of Data/Tiles/tiles.json (#205): affinity signature, blocked percentage,
+        // passable tile count and blocked tile count for each default biome. Plains names 6 grounds of its own and
+        // desert 3 since #710; the other eight biomes keep the counts they had.
         var expected = new (string Id, float[] Signature, float BlockedPercentage, int Passable, int Blocked)[]
         {
-            ("plains", [0f, 0f, 0.2f, 0.1f, 0f, 0f, 0.2f, 0f], 0.15f, 5, 3),
+            ("plains", [0f, 0f, 0.2f, 0.1f, 0f, 0f, 0.2f, 0f], 0.15f, 6, 3),
             ("forest", [0f, -0.3f, -0.3f, -0.3f, 0f, 0.2f, 0.3f, 0f], 0.4f, 5, 5),
-            ("desert", [0.3f, 0.7f, 0.3f, 0.4f, 0f, -0.2f, -0.2f, 0.3f], 0.12f, 5, 5),
+            ("desert", [0.3f, 0.7f, 0.3f, 0.4f, 0f, -0.2f, -0.2f, 0.3f], 0.12f, 3, 5),
             ("tundra", [0.2f, -0.7f, 0.5f, 0.3f, 0f, 0.1f, 0f, -0.1f], 0.22f, 5, 5),
             ("swamp", [-0.2f, -0.2f, -0.5f, -0.5f, 0f, -0.3f, -0.1f, 0f], 0.35f, 5, 5),
             ("mountains", [0.7f, -0.2f, 0.4f, 0.2f, 0f, 0.4f, 0f, 0.3f], 0.38f, 5, 5),
