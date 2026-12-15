@@ -9,68 +9,93 @@ albedo_color = Color(0.62, 0.6, 0.58, 1)
 size = Vector3(160, 0.15, 0.3)
 material = SubResource("KerbMaterial")
 
+[sub_resource type="StandardMaterial3D" id="AsphaltMaterial"]
+albedo_color = Color(0.17, 0.17, 0.18, 1)
+roughness = 1.0
+
 [sub_resource type="BoxMesh" id="Box_Road_00"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_01"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_02"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_03"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_04"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_05"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_06"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_07"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_08"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_09"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_10"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_11"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_12"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_13"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_14"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_15"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_16"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_17"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_18"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_19"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_Road_20"]
-size = Vector3(7.5, 0.6486, 7.5)
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_FarSidewalk_00"]
 size = Vector3(4, 0.3459, 4)
@@ -416,235 +441,88 @@ mesh = SubResource("KerbBox")
 
 [node name="Road" type="Node3D" parent="."]
 
-[node name="Road_00" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_00"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_00" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_00")
 
-[node name="Road_01" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_01"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_01" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_01")
 
-[node name="Road_02" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_02"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_02" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_02")
 
-[node name="Road_03" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_03"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_03" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_03")
 
-[node name="Road_04" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_04"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_04" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_04")
 
-[node name="Road_05" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_05"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_05" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_05")
 
-[node name="Road_06" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_06"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_06" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_06")
 
-[node name="Road_07" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_07"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_07" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_07")
 
-[node name="Road_08" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_08"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_08" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_08")
 
-[node name="Road_09" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_09"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_09" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_09")
 
-[node name="Road_10" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_10"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_10" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_10")
 
-[node name="Road_11" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_11"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_11" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_11")
 
-[node name="Road_12" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_12"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_12" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_12")
 
-[node name="Road_13" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_13"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_13" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_13")
 
-[node name="Road_14" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_14"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_14" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_14")
 
-[node name="Road_15" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_15"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_15" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_15")
 
-[node name="Road_16" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_16"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_16" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_16")
 
-[node name="Road_17" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 71.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_17"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_17" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 71.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_17")
 
-[node name="Road_18" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_18"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_18" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_18")
 
-[node name="Road_19" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86.25, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_02.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_19"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_19" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86.25, -0.325, 20.15)
 mesh = SubResource("Box_Road_19")
 
-[node name="Road_20" type="Node3D" parent="Road" node_paths=PackedStringArray("Placeholder")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 93.75, 0, 20.15)
-script = ExtResource("ShopArtSlot")
-ArtPath = "res://Assets/Synty/PolygonMiniCity/SM_Tile_Cube_Road_Concrete_01.fbx"
-ArtScale = 1.5
-Placeholder = NodePath("Placeholder")
-
-[node name="Placeholder" type="MeshInstance3D" parent="Road/Road_20"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3229, 0)
+[node name="Road_20" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 93.75, -0.325, 20.15)
 mesh = SubResource("Box_Road_20")
 
 [node name="FarSidewalk" type="Node3D" parent="."]

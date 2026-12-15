@@ -89,13 +89,21 @@ internal static class HandClickPlans
     {
         ShelfLevelTarget { Level: { } level } shelf when GodotObject.IsInstanceValid(level) =>
             shelf.Place is { } place
-                ? new Aimed(place, StoreKind.ShelfLevel, place.Count > 0 ? AimPart.Stock : AimPart.Space)
-                : new Aimed(level, StoreKind.ShelfLevel, level.PartAt(point)),
+                ? new Aimed(place, KindOf(level), place.Count > 0 ? AimPart.Stock : AimPart.Space)
+                : new Aimed(level, KindOf(level), level.PartAt(point)),
         CardBundle bundle => new Aimed(bundle, bundle.Kind == CardBundleKind.Deck ? StoreKind.Deck : StoreKind.Pile,
             AimPart.Stock),
         CardContainer { IsHeld: false, IsLidOpen: true, Storage: { } storage } =>
             new Aimed(storage, StoreKind.OpenBox, storage.PartAt(point)),
         _ => null
+    };
+
+    // The furniture a level belongs to names the store, so a prompt calls it what the player bought.
+    private static StoreKind KindOf(ShelfLevel level) => level.Kind switch
+    {
+        ShelfKind.CardShelf => StoreKind.CardTable,
+        ShelfKind.StorageRack => StoreKind.StorageRack,
+        _ => StoreKind.ShelfLevel
     };
 
     // A plain click on a place of the card display moves that place's card only. Shift keeps the level's rule (as many

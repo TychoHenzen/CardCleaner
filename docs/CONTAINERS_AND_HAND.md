@@ -124,7 +124,10 @@ level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false o
 whole level on a product shelf and a storage rack, and one place on the card table (`Place`, a `PlaceStore`): there a
 plain click moves the card of that place only, and Shift takes by level from a stocked place
 (`HandClickPlans.ForShift`), except with an open cardboard box in front, where Shift changes nothing, so a place that
-already holds a card offers no put. `ItemTransfer.Apply` moves
+already holds a card offers no put. A Shift take names the furniture by the name it is bought under: `HandClickPlans`
+maps a level's `ShelfKind` to a `StoreKind` (`CardTable`, `StorageRack`, and `ShelfLevel` for a product shelf), and
+`TransferPrompt` prints "Take 5 cards from the card table (5 in it)", "...from the storage rack..." or "...from the
+shelf..."; a put and a one-item pick-up name no furniture. `ItemTransfer.Apply` moves
 records; picking up, setting down and throwing away a body in the world are carried out by the caller.
 
 **Cardboard box storage.** A cardboard box is storage: it never opens whole (`EmptyIntoHand` and `OpenInHand` refuse it)
