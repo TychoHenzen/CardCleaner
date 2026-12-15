@@ -423,6 +423,32 @@ public class CardHighlighterContainerTest
         await BoundedWait.ForQueuedFrees();
     }
 
+    // E2 (#717): two booster packs lie on one level of a storage rack and the player, with an empty hand, holds Shift
+    // aimed at that level. The prompt calls the furniture a storage rack, as the player bought it, not a shelf.
+    [TestCase]
+    public void E2_AShiftTakeFromAStorageRackLevelNamesTheStorageRack()
+    {
+        Build();
+        var rack = FirstLevelTarget(AddShelf(StorageRackScene, new Vector3(-5f, 0f, 0f)));
+        StockBoosters(rack.Level!, 2);
+
+        AssertThat(HandClickPlans.ShiftTakes(_hand, rack, rack.Level!.Seats[0].SeatPosition(0))).IsEqual(2);
+        AssertThat(RouterClicks.PromptAt(_router, rack, rack.Level.Seats[0].SeatPosition(0), shift: true))
+            .IsEqual("Take 2 booster packs from the storage rack (2 in it)");
+    }
+
+    // Keeps (#717): only the card table and the rack take a new name, because a product shelf is a shelf already.
+    [TestCase]
+    public void AShiftTakeFromAProductShelfLevelStillNamesTheShelf()
+    {
+        Build();
+        var shelf = FirstLevelTarget(AddProductShelf());
+        StockBoosters(shelf.Level!, 2);
+
+        AssertThat(RouterClicks.PromptAt(_router, shelf, shelf.Level!.Seats[0].SeatPosition(0), shift: true))
+            .IsEqual("Take 2 booster packs from the shelf (2 in it)");
+    }
+
     // Shift on an open cardboard box standing in the world takes as many items as the hand has room for.
     [TestCase]
     public async Task AShiftClickOnAnOpenBoxInTheWorldTakesAsManyBoosterPacksAsFit()
@@ -640,6 +666,14 @@ public class CardHighlighterContainerTest
     private CardShelf AddProductShelf() => AddShelf(ProductShelfScene, new Vector3(5f, 0f, 0f));
 
     private static ShelfLevelTarget FirstLevelTarget(CardShelf shelf) => shelf.LevelTargets.First();
+
+    // Puts booster packs on the level as records, each with a seed of its own.
+    private static void StockBoosters(ShelfLevel level, int count)
+    {
+        var booster = new StoredContainer(BoosterScene, CardContainerKind.Booster, Seed, null);
+        for (var i = 0; i < count; i++)
+            AssertBool(level.Put(booster with { Seed = Seed + (ulong)i })).IsTrue();
+    }
 
     private CardShelf AddShelf(string scene, Vector3 position)
     {

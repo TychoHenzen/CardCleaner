@@ -98,9 +98,8 @@ The baseline records `seams_leaky_or_missing` 0 with an empty `seam_classes` lis
 `BiomeAffinityConstraint` reads biome strengths through `IBiomeStrengthField` (`Scripts/Features/Worldgen/Wfc`), which
 `BiomeStrengthField` implements.
 
-`ui_up_edges` 4 and `ui_biggest_loop` 5 are an accepted exception to the rule that a hand edit only adds a missing
-number. The UI view first measured 3 and 4 (#484), and #690 raised them by hand: one reference from `Hand` to
-`CardBundle` regrouped shelf, customer and checkout classes that #690 did not touch, while the loops between classes
-stayed the same. All three placements the recovery rule allows (`HandLayout`, a `CardStacks` helper and one shared
-check in `HandClickPlans`) measured 4 and 5. A fix to the UI clustering, the discovery recorded on #690, should bring
-them back to 3 and 4, recorded with the switch.
+`ui_up_edges` 3 and `ui_biggest_loop` 4 are the UI view's first measure (#484). #690 raised them to 4 and 5 by hand,
+because one reference from `Hand` to `CardBundle` regrouped shelf, customer and checkout classes that it did not touch
+while the loops between classes stayed the same. #717 gave `HandClickPlans` a store kind of its own for each piece of
+furniture, the UI clustering moved again, the gate measured 3 and 4, and the baseline was re-recorded with the switch.
+A later change that raises them again is a rise like any other, so the first rule above applies.

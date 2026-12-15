@@ -34,7 +34,7 @@ public static class TransferPrompt
             TransferMove.Put => $"Put the {NameOf(item)} here",
             TransferMove.SetDown => $"Put the {NameOf(item)} on the floor",
             TransferMove.TakeWhole when kind == StoreKind.Deck => $"Unstrap the deck ({Count(storeCount, item)})",
-            TransferMove.TakeOne when kind == StoreKind.ShelfLevel => $"Pick up {itemName ?? NameOf(item)}",
+            TransferMove.TakeOne when ItemTransfer.IsShelf(kind) => $"Pick up {itemName ?? NameOf(item)}",
             _ => $"Take {Count(decision.Count, item)} from {PlaceOf(kind)} ({storeCount} in it)"
         };
     }
@@ -65,6 +65,8 @@ public static class TransferPrompt
         StoreKind.Pile => "the pile",
         StoreKind.Deck => "the deck",
         StoreKind.ShelfLevel => "the shelf",
+        StoreKind.CardTable => "the card table",
+        StoreKind.StorageRack => "the storage rack",
         _ => "the box"
     };
 }
