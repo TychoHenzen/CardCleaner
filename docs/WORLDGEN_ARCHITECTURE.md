@@ -626,11 +626,17 @@ steer nothing and both layers are drawn as before.
 - **The tile editor shows every weighted list name.** The editor loads only the `tiles` of tiles.json, so a list name from the
   game's catalog has no tile there. `BiomeSection` still shows a row for it (name, weight, remove), so the list can be
   reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
-  `foregroundTiles`; saving writes that list back unchanged.
+  `foregroundTiles`; saving writes that list back unchanged. `TileEditorService.TilesPath` is the file it loads and
+  saves (tiles.json by default); `TileEditorSavesTilesJsonTest` points it at a copy under `user://`, saves a biome
+  list edit and reads the file back.
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`), desert the
   sand grounds (`base_sand1` to `3`), tundra four snow grounds (`base_snow1` to `4`, from `FD_Winter_Village.png`) and
   water three rippled water grounds (`base_water1` to `3`, from `FDR_Water_Tiles_Godot.png`). The other six biomes name
   stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
+- **The grid map screen tints each cell in its biome's colour, and a biome with no colour gets no tint.**
+  `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
+  and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
+  how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
 - **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
   snow tiles have the Tiled `biome` property tundra and the water tiles water (`FD_Winter_Village.tsx`,
   `FDR_Water_Tiles_Godot.tsx`), so `AllowedBiomes` holds that one biome. The mesh map solves with every biome and no

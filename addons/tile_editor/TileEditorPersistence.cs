@@ -194,7 +194,7 @@ public partial class TileEditorService
             pair => (float)Math.Round(pair.Value / sum, 2));
     }
 
-    private static void WriteTileRegistry(TileRegistryData data)
+    private void WriteTileRegistry(TileRegistryData data)
     {
         var json = JsonSerializer.Serialize(data, CreateWriteOptions());
         var absolutePath = ProjectSettings.GlobalizePath(TilesPath);
