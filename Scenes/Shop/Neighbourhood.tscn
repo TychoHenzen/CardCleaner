@@ -13,9 +13,89 @@ material = SubResource("KerbMaterial")
 albedo_color = Color(0.17, 0.17, 0.18, 1)
 roughness = 1.0
 
-[sub_resource type="BoxMesh" id="AsphaltMesh"]
+[sub_resource type="BoxMesh" id="Box_Road_00"]
 material = SubResource("AsphaltMaterial")
-size = Vector3(157.5, 0.65, 7.7)
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_01"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_02"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_03"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_04"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_05"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_06"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_07"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_08"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_09"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_10"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_11"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_12"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_13"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_14"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_15"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_16"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_17"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_18"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_19"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
+
+[sub_resource type="BoxMesh" id="Box_Road_20"]
+material = SubResource("AsphaltMaterial")
+size = Vector3(7.5, 0.65, 7.7)
 
 [sub_resource type="BoxMesh" id="Box_FarSidewalk_00"]
 size = Vector3(4, 0.3459, 4)
@@ -361,9 +441,89 @@ mesh = SubResource("KerbBox")
 
 [node name="Road" type="Node3D" parent="."]
 
-[node name="Asphalt" type="MeshInstance3D" parent="Road"]
+[node name="Road_00" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_00")
+
+[node name="Road_01" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_01")
+
+[node name="Road_02" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_02")
+
+[node name="Road_03" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_03")
+
+[node name="Road_04" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_04")
+
+[node name="Road_05" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_05")
+
+[node name="Road_06" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_06")
+
+[node name="Road_07" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_07")
+
+[node name="Road_08" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_08")
+
+[node name="Road_09" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_09")
+
+[node name="Road_10" type="MeshInstance3D" parent="Road"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.75, -0.325, 20.15)
-mesh = SubResource("AsphaltMesh")
+mesh = SubResource("Box_Road_10")
+
+[node name="Road_11" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_11")
+
+[node name="Road_12" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_12")
+
+[node name="Road_13" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_13")
+
+[node name="Road_14" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_14")
+
+[node name="Road_15" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_15")
+
+[node name="Road_16" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_16")
+
+[node name="Road_17" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 71.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_17")
+
+[node name="Road_18" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_18")
+
+[node name="Road_19" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86.25, -0.325, 20.15)
+mesh = SubResource("Box_Road_19")
+
+[node name="Road_20" type="MeshInstance3D" parent="Road"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 93.75, -0.325, 20.15)
+mesh = SubResource("Box_Road_20")
 
 [node name="FarSidewalk" type="Node3D" parent="."]
 

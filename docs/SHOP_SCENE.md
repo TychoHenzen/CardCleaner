@@ -30,11 +30,16 @@ slot loads a POLYGON Mini City model from `Assets/Synty/PolygonMiniCity` and kee
 only while the pack file is missing, so the scene loads and the layout holds without the pack.
 
 The road is not made of slots. The pack's two road models are city-block tiles (a pale slab, grass and a cross street
-each), and a row of them shows a tile edge, grass or a slab every few metres, so the road is `Road/Asphalt`: one box
-mesh of dark grey asphalt, 7.7 m wide from the kerb's far face (z 16.3) to the far sidewalk (z 24), and 157.5 m long
-(x -60 to 97.5), past both hoardings and both boundary walls. Its top is the road deck's top (y 0) and it needs no pack
-file, so it fills the strip with or without the art. The look to keep is one unbroken band, so the road stays one
-piece. `NeighbourhoodRoadSceneTest` pins its place, colour and single piece.
+each), and a row of them shows a tile edge, grass or a slab every few metres, so the road is `Road/Road_00` to
+`Road/Road_20`: 21 plain `MeshInstance3D` boxes (`Box_Road_00` to `Box_Road_20`) of dark grey asphalt, each 7.5 m long
+and 7.7 m wide, laid end to end so they touch exactly and share the one `AsphaltMaterial` (no texture). Together they
+run from the kerb's far face (z 16.3) to the far sidewalk (z 24) and 157.5 m along the street (x -60 to 97.5), past both
+hoardings and both boundary walls, and their top is the road deck's top (y 0). They are not `ShopArtSlot`s and load no
+pack file, so they are the placeholder boxes that always show: the strip is filled with or without the art, and with
+the same material on every box no seam shows between them. A road box must not become a slot, because
+`NeighbourhoodArtSceneTest` requires every slot in the street to load a city pack model and hide its placeholder.
+`NeighbourhoodRoadSceneTest` pins the 21 boxes, their touching edges, their place, their colour and that they need no
+pack art.
 
 The fences, the walkway meshes, the kerb, the asphalt and the ground are box primitives that are not slots (the sky is
 set in `ShopScene.tscn`). The parked cars stand at the near kerb (z 17.7), and the planter is lifted so its whole body
