@@ -190,4 +190,40 @@
    <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
+ <tile id="192" type="rock_gravel">
+  <properties>
+   <property name="biome" type="int" propertytype="Biome" value="32"/>
+   <property name="elevation" type="float" value="0"/>
+   <property name="istransparent" type="bool" value="true"/>
+   <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="passability" propertytype="Passability" value="passable"/>
+  </properties>
+ </tile>
+ <tile id="1715" type="rock_slate">
+  <properties>
+   <property name="biome" type="int" propertytype="Biome" value="32"/>
+   <property name="elevation" type="float" value="0"/>
+   <property name="istransparent" type="bool" value="true"/>
+   <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="passability" propertytype="Passability" value="passable"/>
+  </properties>
+ </tile>
+ <tile id="1667" type="rock_flint">
+  <properties>
+   <property name="biome" type="int" propertytype="Biome" value="32"/>
+   <property name="elevation" type="float" value="0"/>
+   <property name="istransparent" type="bool" value="true"/>
+   <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="passability" propertytype="Passability" value="passable"/>
+  </properties>
+ </tile>
+ <tile id="1668" type="rock_shale">
+  <properties>
+   <property name="biome" type="int" propertytype="Biome" value="32"/>
+   <property name="elevation" type="float" value="0"/>
+   <property name="istransparent" type="bool" value="true"/>
+   <property name="layer" propertytype="Layer" value="terrain"/>
+   <property name="passability" propertytype="Passability" value="passable"/>
+  </properties>
+ </tile>
 </tileset>
