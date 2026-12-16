@@ -23,7 +23,7 @@ internal static class TerrainGeneratorFactory
     {
         // The mesh map has no biome lists, so it leaves out the grounds that belong to a biome (MeshTileScope).
         var biomeGrounds = MeshTileScope.BiomeGrounds(tiles, biomes);
-        var meshTiles = TileCatalogScopes.Excluding(tiles, biomeGrounds);
+        var meshTiles = tiles.Excluding(biomeGrounds);
 
         // The solver and the mesh code share the catalog: it drives the background and foreground solves and
         // decides passability in the terrain-type map.

@@ -645,7 +645,7 @@ steer nothing and both layers are drawn as before.
 - **The irregular mesh map leaves out the biome grounds.** The mesh map has no biome lists and draws from every catalog
   tile that any biome allows, so a ground added for one biome of the grid map would move it. `TerrainGeneratorFactory`
   therefore removes the grounds that belong to a biome (`MeshTileScope.BiomeGrounds`: a tile with a Tiled `biome` flag
-  that a biome's passable list names) from the catalog (`TileCatalogScopes.Excluding`) and from the transition pairs
+  that a biome's passable list names) from the catalog (`ITileCatalog.Excluding`) and from the transition pairs
   before it builds the mesh solver. `MeshTerrainFingerprintTest` and the mesh pin of `SeededMapPinTest` keep their
   values through #713. A new biome ground must carry the `biome` flag, or the mesh map picks it up. The grid map has no
   such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even one its biomes never draw, so the

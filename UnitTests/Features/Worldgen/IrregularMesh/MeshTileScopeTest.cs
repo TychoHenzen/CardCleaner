@@ -81,7 +81,7 @@ public class MeshTileScopeTest
     [TestCase]
     public static void ACatalogWithoutTilesHasNoSuchTileAndKeepsTheOthersInOrder()
     {
-        var scoped = TileCatalogScopes.Excluding(Catalog(), new HashSet<string> { Mud, Moss });
+        var scoped = Catalog().Excluding(new HashSet<string> { Mud, Moss });
 
         AssertThat(scoped.GetAllTiles().Select(tile => tile.Id).ToArray())
             .IsEqual(new[] { Universal, "stone", Unlisted });
@@ -94,7 +94,7 @@ public class MeshTileScopeTest
     {
         var catalog = Catalog();
 
-        AssertBool(ReferenceEquals(TileCatalogScopes.Excluding(catalog, new HashSet<string>()), catalog)).IsTrue();
+        AssertBool(ReferenceEquals(catalog.Excluding(new HashSet<string>()), catalog)).IsTrue();
     }
 
     [TestCase]
@@ -102,8 +102,8 @@ public class MeshTileScopeTest
     {
         var catalog = Catalog();
 
-        var oneLeft = TileCatalogScopes.Excluding(catalog, new HashSet<string> { Mud });
-        var noneLeft = TileCatalogScopes.Excluding(catalog, new HashSet<string> { Mud, Moss });
+        var oneLeft = catalog.Excluding(new HashSet<string> { Mud });
+        var noneLeft = catalog.Excluding(new HashSet<string> { Mud, Moss });
 
         AssertThat(catalog.GetAllVariationGroups().Count()).IsEqual(2);
         AssertThat(oneLeft.GetAllVariationGroups().Select(group => group.BaseName).ToArray())
