@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Services;
@@ -37,8 +38,12 @@ public class MeshForegroundTileCandidatesTest
         return registry;
     }
 
-    private static TileDefinition Tile(string id, TileLayer layer) =>
-        new(id, id, TilePassability.Passable, Vector2I.Zero, new TileDefinitionOptions { Layer = layer });
+    private static TileDefinition Tile(
+        string id, TileLayer layer, IReadOnlySet<string>? allowedBiomes = null, Vector2I?[]? autoTileVariants = null) =>
+        new(id, id, TilePassability.Passable, Vector2I.Zero, new TileDefinitionOptions
+        {
+            Layer = layer, AllowedBiomes = allowedBiomes, AutoTileVariants = autoTileVariants
+        });
 
     [TestCase]
     public void OnlyTerrainLayerTilesAreCandidates()
@@ -47,6 +52,37 @@ public class MeshForegroundTileCandidatesTest
             TileCatalogData.From(MixedLayerRegistry()), _biomes.ToBiomeSet().Ids);
 
         AssertThat(candidates.OrderBy(id => id).ToList()).IsEqual(new[] { "dirt", "grass" }.ToList());
+    }
+
+    [TestCase]
+    public void AGroundThatOnlySomeBiomesAllowIsLeftToTheGridMapButAnAutoTileIsNot()
+    {
+        var registry = TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource());
+        registry.Clear();
+        registry.RegisterTile(Tile("grass", TileLayer.Terrain));
+        registry.RegisterTile(Tile("snow", TileLayer.Terrain, allowedBiomes: new HashSet<string> { "tundra" }));
+        registry.RegisterTile(Tile(
+            "mound", TileLayer.Terrain, allowedBiomes: new HashSet<string> { "plains" },
+            autoTileVariants: new Vector2I?[] { Vector2I.Zero }));
+
+        var catalog = TileCatalogData.From(registry);
+        var candidates = MeshForegroundTileCandidates.Collect(catalog, _biomes.ToBiomeSet().Ids);
+
+        AssertThat(candidates.OrderBy(id => id).ToList()).IsEqual(new[] { "grass", "mound" }.ToList());
+        AssertThat(MeshForegroundTileCandidates.IsPlaceableOnMesh(registry.GetTile("snow")!)).IsFalse();
+    }
+
+    [TestCase]
+    public void TheShippedSnowAndWaterGroundsAreNotCandidatesButThePlainGroundsAre()
+    {
+        var registry = TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource());
+
+        var candidates = MeshForegroundTileCandidates.Collect(TileCatalogData.From(registry), _biomes.ToBiomeSet().Ids);
+
+        AssertThat(candidates.Where(id => id.StartsWith("base_snow") || id.StartsWith("base_water")).ToList())
+            .IsEmpty();
+        AssertThat(candidates.Contains("base_grass1")).IsTrue();
+        AssertThat(candidates.Contains("base_sand1")).IsTrue();
     }
 
     [TestCase]

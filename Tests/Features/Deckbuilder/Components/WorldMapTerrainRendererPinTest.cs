@@ -15,14 +15,16 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 /// path must keep these cells, their source ids, atlas coordinates and alternative tiles exactly. #679
 /// re-recorded the golden: a visual tile's base ground no longer comes from its north-west cell but from the
 /// walkable ground on most of its four cells.
-/// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, and #713 once more,
-/// when swamp and magical got grounds of their own.
+/// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, #712 once more, when
+/// tundra and water got grounds of their own and the compiled atlas was built again with them, #711 once more,
+/// when forest and mountains began to draw grounds of their own, and #713 once more, when swamp and magical got
+/// grounds of their own.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WorldMapTerrainRendererPinTest
 {
-    private const string Golden = "4eef31aa62c5d92dc3a96b732eb6ee71c4d89072a83d01f7670afc51fbe4f488";
+    private const string Golden = "d3d182cb78071afaf251297f3dabbb95552a1ca31863fc29c81892a2a63702d6";
 
     [TestCase]
     public static void SeededMapRendersTheSameCellsIntoAllFourLayers()

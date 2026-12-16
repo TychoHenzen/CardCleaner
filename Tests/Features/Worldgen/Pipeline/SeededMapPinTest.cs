@@ -14,15 +14,16 @@ namespace CardCleaner.Tests.Features.Worldgen.Pipeline;
 
 /// <summary>Pins the maps the grid and the irregular generator make from one fixed seed and the terrain cards, as
 /// hashes of terrain, start and enemies. Both were recorded on the generators of master 110f01b8, before the two map
-/// pipelines were unified (#485), and every later change has to reproduce them. The one exception is the grid hash
-/// in #710 and #713, recorded again when the biome lists began to steer the grid map's two layers and when swamp and
-/// magical got grounds of their own. The mesh hash never moved.
+/// pipelines were unified (#485), and every later change has to reproduce them. The exceptions are the grid hash in
+/// #710, recorded again when the biome lists began to steer the grid map's two layers, in #712, when tundra and
+/// water got grounds of their own, in #711, when forest and mountains began to draw grounds of their own, and in
+/// #713, when swamp and magical got grounds of their own. The mesh hash never moved.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class SeededMapPinTest
 {
-    private const string GridPin = "05a873d8ebb8279f22db01c9b31f00605a173be50a2954635fb7f737bec21c61";
+    private const string GridPin = "6d09c7acda8edb9ceebc588081ca50b9ccdb336484fc5424761ebc38d633f934";
     private const string MeshPin = "2f75d5bc4110f252925336e5be1f0333340f5d49b6506e3b5098674bec356d0e";
 
     [TestCase(Timeout = 120000)]

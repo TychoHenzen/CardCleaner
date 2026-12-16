@@ -21,15 +21,10 @@ internal static class TerrainGeneratorFactory
         TransitionPairs transitionPairs,
         IWfcTerrainSolver.IFactory solverFactory)
     {
-        // The mesh map has no biome lists, so it leaves out the grounds that belong to a biome (MeshTileScope).
-        var biomeGrounds = MeshTileScope.BiomeGrounds(tiles, biomes);
-        var meshTiles = tiles.Excluding(biomeGrounds);
-
         // The solver and the mesh code share the catalog: it drives the background and foreground solves and
         // decides passability in the terrain-type map.
-        var setup = MeshTerrainWfcSetup.ForCatalog(
-            MeshTileScope.Without(transitionPairs.Pairs, biomeGrounds), meshTiles, solverFactory);
-        var tileToTerrainType = AssignTerrainTypes(setup.Solver.RuleTileIds, meshTiles);
+        var setup = MeshTerrainWfcSetup.ForCatalog(transitionPairs.Pairs, tiles, solverFactory);
+        var tileToTerrainType = AssignTerrainTypes(setup.Solver.RuleTileIds, tiles);
         return new MeshTerrainGenerator(setup, tileToTerrainType, biomes);
     }
 

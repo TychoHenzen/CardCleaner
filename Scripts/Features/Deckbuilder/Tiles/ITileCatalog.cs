@@ -22,11 +22,4 @@ public interface ITileCatalog : IWfcTileCatalog
     IEnumerable<VariationGroup> GetAllVariationGroups();
 
     string? SelectPerMapVariant(string baseName, IRandom rng);
-
-    /// <summary>
-    /// A snapshot of the catalog without the named tiles, for a generator that must not see every tile the game loads.
-    /// A variation group loses the variants among them, and a group left with fewer than two variants is dropped, as a
-    /// catalog builds no group of one. With no tile to leave out, the catalog itself comes back.
-    /// </summary>
-    ITileCatalog Excluding(IReadOnlySet<string> tileIds);
 }

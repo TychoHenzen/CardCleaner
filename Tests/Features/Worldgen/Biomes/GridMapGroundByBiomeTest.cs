@@ -21,8 +21,8 @@ namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 /// <summary>
 /// The ground layer of a grid map, the bottom layer that bushes and mounds sit on, draws the tiles on the passable
 /// list of the biome each cell falls in, and the top layer draws no auto-tile that is missing from that biome's
-/// foreground list (#710), for swamp and magical too (#713). The maps are made from the tile data the game ships:
-/// the Tiled catalog, the biome lists of tiles.json and the compiled transition pairs, through the pipeline that
+/// foreground list (#710 to #713). The maps are made from the tile data the game ships: the Tiled
+/// catalog, the biome lists of tiles.json and the compiled transition pairs, through the pipeline that
 /// GridTerrainPhase builds.
 /// </summary>
 [TestSuite]
@@ -76,6 +76,67 @@ public class GridMapGroundByBiomeTest
         var desertAll = ListOf("desert").Union(ForegroundListOf("desert"));
         AssertThat(Cells(plainsMap.TileIds).Except(plainsAll).ToArray()).IsEmpty();
         AssertThat(Cells(desertMap.TileIds).Except(desertAll).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
+    public static void AllForestAndAllMountainMapsDrawOnlyTheirOwnGroundsAndNoPlainOnes()
+    {
+        var forestMap = GenerateMap(TiledCatalog.Value, Size, "forest");
+        var mountainMap = GenerateMap(TiledCatalog.Value, Size, "mountains");
+
+        AssertThat(BiomesOn(forestMap)).IsEqual(new[] { "forest" });
+        AssertThat(BiomesOn(mountainMap)).IsEqual(new[] { "mountains" });
+        var forestGround = GroundOf(forestMap);
+        var mountainGround = GroundOf(mountainMap);
+        AssertThat(forestGround.Except(ListOf("forest")).ToArray()).IsEmpty();
+        AssertThat(mountainGround.Except(ListOf("mountains")).ToArray()).IsEmpty();
+        AssertThat(forestGround.Count).IsGreater(1);
+        AssertThat(mountainGround.Count).IsGreater(1);
+        AssertThat(forestGround.Intersect(mountainGround).ToArray()).IsEmpty();
+
+        // The plain grass, dirt and sand every biome drew before #705 are the tiles named base_grass, base_dirt and
+        // base_sand; the check would pass for nothing if the catalog held none of them.
+        var plainGrounds = PlainGrounds();
+        AssertThat(plainGrounds.Count).IsGreater(0);
+        AssertThat(forestGround.Intersect(plainGrounds).ToArray()).IsEmpty();
+        AssertThat(mountainGround.Intersect(plainGrounds).ToArray()).IsEmpty();
+
+        // The top layer keeps to each biome's own list too, so no grass, dirt or sand patch lies on the grounds.
+        AssertThat(TopOf(forestMap).Except(ForegroundListOf("forest")).ToArray()).IsEmpty();
+        AssertThat(TopOf(mountainMap).Except(ForegroundListOf("mountains")).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
+    public static void AllTundraAndAllWaterMapsDrawOnlyTheirOwnGroundsAndNoPlainGrassDirtOrSand()
+    {
+        var tundraMap = GenerateMap(TiledCatalog.Value, Size, "tundra");
+        var waterMap = GenerateMap(TiledCatalog.Value, Size, "water");
+
+        AssertThat(BiomesOn(tundraMap)).IsEqual(new[] { "tundra" });
+        AssertThat(BiomesOn(waterMap)).IsEqual(new[] { "water" });
+        var tundraGround = GroundOf(tundraMap);
+        var waterGround = GroundOf(waterMap);
+        AssertThat(tundraGround.Except(ListOf("tundra")).ToArray()).IsEmpty();
+        AssertThat(waterGround.Except(ListOf("water")).ToArray()).IsEmpty();
+        AssertThat(tundraGround.Count).IsGreater(1);
+        AssertThat(waterGround.Count).IsGreater(1);
+        AssertThat(tundraGround.Intersect(waterGround).ToArray()).IsEmpty();
+
+        // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
+        var plain = PlainGrounds();
+        AssertThat(plain.Count).IsGreater(10);
+        AssertThat(tundraGround.Intersect(plain).ToArray()).IsEmpty();
+        AssertThat(waterGround.Intersect(plain).ToArray()).IsEmpty();
+
+        // The top layer keeps to the biome too: rocks on the snow, and sand banks and rocks in the water.
+        var tundraTop = TopOf(tundraMap);
+        var waterTop = TopOf(waterMap);
+        AssertThat(tundraTop.Except(ForegroundListOf("tundra")).ToArray()).IsEmpty();
+        AssertThat(waterTop.Except(ForegroundListOf("water")).ToArray()).IsEmpty();
+        AssertThat(tundraTop.Count).IsGreater(0);
+        AssertThat(waterTop.Overlaps(new[] { "fdr_sand1", "fdr_sand2" })).IsTrue();
+        AssertThat(Cells(tundraMap.TileIds).Except(tundraGround.Union(tundraTop)).ToArray()).IsEmpty();
+        AssertThat(Cells(waterMap.TileIds).Except(waterGround.Union(waterTop)).ToArray()).IsEmpty();
     }
 
     [TestCase(Timeout = 120000)]
@@ -229,6 +290,9 @@ public class GridMapGroundByBiomeTest
 
     private static HashSet<string> TopOf(SimpleMapData map) =>
         Cells(map.ForegroundLayer!).Where(id => id.Length > 0).ToHashSet();
+
+    // The grass, dirt and sand grounds of the tile set (base_grass1 to 12, base_dirt1 to 6, base_sand1 to 3).
+    private static HashSet<string> PlainGrounds() => TiledCatalog.Value.TileIds.Where(IsPlainGround).ToHashSet();
 
     private static HashSet<string> ForegroundListOf(string biomeId) =>
         Biomes.Value.Get(biomeId)!.ForegroundTiles.ToHashSet();

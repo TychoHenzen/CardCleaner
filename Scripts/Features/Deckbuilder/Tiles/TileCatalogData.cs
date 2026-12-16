@@ -54,20 +54,6 @@ public sealed class TileCatalogData : ITileCatalog
 
     public TileDefinition? GetTile(string id) => _index.GetValueOrDefault(id);
 
-    public ITileCatalog Excluding(IReadOnlySet<string> tileIds)
-    {
-        if (tileIds.Count == 0)
-            return this;
-
-        var groups = _variationGroups.GetAllGroups()
-            .Select(group => group.Variants.Any(variant => tileIds.Contains(variant.TileId))
-                ? new VariationGroup(
-                    group.BaseName, group.Mode, group.Variants.Where(variant => !tileIds.Contains(variant.TileId)))
-                : group)
-            .Where(group => group.Variants.Count >= 2);
-        return new TileCatalogData(_tiles.Where(tile => !tileIds.Contains(tile.Id)), groups);
-    }
-
     public IReadOnlyList<TileDefinition> GetAllTiles() => _tiles;
 
     public IReadOnlyList<TileDefinition> GetTilesByBiome(string biomeId) => _queries.GetTilesByBiome(biomeId);
