@@ -2,16 +2,8 @@ using System;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using CardCleaner.Scripts.Core.Randomness;
-using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Components;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
-using CardCleaner.Scripts.Features.Worldgen;
-using CardCleaner.Scripts.Features.Worldgen.Biomes;
-using CardCleaner.Scripts.Features.Worldgen.Wfc;
 using Godot;
 using CardCleaner.Tests.TestUtilities;
 
@@ -19,7 +11,7 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Pins the cells that WorldMapTerrainRenderer draws into its four layers for one seeded grid map.
-/// The map is built as WfcGridFingerprintTest builds it. A change to the rendering path must keep these cells,
+/// The map is the one SeededGridPipeline makes, which WfcGridFingerprintTest pins too. A change to the rendering path must keep these cells,
 /// their source ids, atlas coordinates and alternative tiles exactly. #679 re-recorded the golden: a visual tile's base
 /// ground no longer comes from its north-west cell but from the walkable ground on most of its four cells.
 /// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, and #713 once more,
@@ -30,25 +22,12 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 public class WorldMapTerrainRendererPinTest
 {
     private const string Golden = "4eef31aa62c5d92dc3a96b732eb6ee71c4d89072a83d01f7670afc51fbe4f488";
-    private const ulong GridSeed = 4242;
-    private static readonly Vector2I GridSize = new(16, 12);
 
     [TestCase]
     public static void SeededMapRendersTheSameCellsIntoAllFourLayers()
     {
-        var tileRegistry = TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource());
-        var biomeRegistry = new BiomeRegistry();
-        biomeRegistry.RegisterDefaultBiomes(new GodotAssetPaths());
-        var rng = RandomSources.Create(GridSeed);
-        var gradient = Gradients.FromCards(MapCards(), rng);
-        var biomeProvider = BiomeMaps.Create(biomeRegistry.ToBiomeSet(), gradient.GetSignatureAt, GridSize);
-        var transitionPairs = GameTransitionResolver.Shared.GetAllTransitionPairs().ToList();
-        var wfcGenerator = new WfcMapGenerator(
-            new WfcAdjacencyRules(transitionPairs),
-            TileCatalogData.From(tileRegistry));
-        var generator = GridTerrainPhase.CreatePipeline(
-            rng, biomeProvider, TileCatalogData.From(tileRegistry), wfcGenerator, biomeRegistry.ToBiomeSet(), gradient);
-        var map = generator.GenerateTerrain(GridSize);
+        var pipeline = SeededGridPipeline.Build();
+        var map = pipeline.Generator.GenerateTerrain(SeededGridPipeline.Size);
 
         var terrain = new TileMapLayer();
         var decoration = new TileMapLayer();
@@ -63,7 +42,7 @@ public class WorldMapTerrainRendererPinTest
             effect.TileSet = tileSet;
 
             var renderer = new WorldMapTerrainRenderer(
-                terrain, decoration, structure, effect, tileRegistry,
+                terrain, decoration, structure, effect, pipeline.Tiles,
                 TerrainTransitions.Create(
                     GameTransitionResolver.Shared,
                     CompiledAtlasLoader.LoadMapping()));
@@ -91,12 +70,6 @@ public class WorldMapTerrainRendererPinTest
             effect.Free();
         }
     }
-
-    private static CardSignature[] MapCards() => new[]
-    {
-        new CardSignature(new[] { 1f, 1f, 0f, -1f, 0f, 0.5f, 0f, 0f }),
-        new CardSignature(new[] { -1f, -1f, 1f, 1f, 0f, -0.5f, 0f, 0f })
-    };
 
     private static string Fingerprint(TileMapLayer[] layers)
     {
