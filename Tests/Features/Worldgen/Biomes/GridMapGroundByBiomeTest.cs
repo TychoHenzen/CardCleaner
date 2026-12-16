@@ -84,31 +84,29 @@ public class GridMapGroundByBiomeTest
         var tundraMap = GenerateMap(TiledCatalog.Value, Size, "tundra");
         var waterMap = GenerateMap(TiledCatalog.Value, Size, "water");
 
-        AssertThat(BiomesOn(tundraMap)).IsEqual(new[] { "tundra" });
-        AssertThat(BiomesOn(waterMap)).IsEqual(new[] { "water" });
-        var tundraGround = GroundOf(tundraMap);
-        var waterGround = GroundOf(waterMap);
-        AssertThat(tundraGround.Except(ListOf("tundra")).ToArray()).IsEmpty();
-        AssertThat(waterGround.Except(ListOf("water")).ToArray()).IsEmpty();
-        AssertThat(tundraGround.Count).IsGreater(1);
-        AssertThat(waterGround.Count).IsGreater(1);
+        var (tundraGround, tundraTop) = DrawnOnlyFromItsOwnLists(tundraMap, "tundra");
+        var (waterGround, waterTop) = DrawnOnlyFromItsOwnLists(waterMap, "water");
         AssertThat(tundraGround.Intersect(waterGround).ToArray()).IsEmpty();
+        AssertNoPlainGround(tundraGround.Union(waterGround));
 
-        // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
-        var plain = PlainGrounds();
-        AssertThat(plain.Count).IsGreater(10);
-        AssertThat(tundraGround.Intersect(plain).ToArray()).IsEmpty();
-        AssertThat(waterGround.Intersect(plain).ToArray()).IsEmpty();
-
-        // The top layer keeps to the biome too: rocks on the snow, and sand banks and rocks in the water.
-        var tundraTop = TopOf(tundraMap);
-        var waterTop = TopOf(waterMap);
-        AssertThat(tundraTop.Except(ForegroundListOf("tundra")).ToArray()).IsEmpty();
-        AssertThat(waterTop.Except(ForegroundListOf("water")).ToArray()).IsEmpty();
+        // Rocks lie on the snow, and sand banks (and rocks) in the water.
         AssertThat(tundraTop.Count).IsGreater(0);
         AssertThat(waterTop.Overlaps(new[] { "fdr_sand1", "fdr_sand2" })).IsTrue();
-        AssertThat(Cells(tundraMap.TileIds).Except(tundraGround.Union(tundraTop)).ToArray()).IsEmpty();
-        AssertThat(Cells(waterMap.TileIds).Except(waterGround.Union(waterTop)).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
+    public static void AllCaveAndAllVolcanicMapsDrawOnlyTheirOwnGroundsAndNoPlainGrassDirtOrSand()
+    {
+        var caveMap = GenerateMap(TiledCatalog.Value, Size, "cave");
+        var volcanicMap = GenerateMap(TiledCatalog.Value, Size, "volcanic");
+
+        var (caveGround, _) = DrawnOnlyFromItsOwnLists(caveMap, "cave");
+        var (volcanicGround, _) = DrawnOnlyFromItsOwnLists(volcanicMap, "volcanic");
+
+        // Neither map shares a ground with the other, and none of the plain grounds every biome drew before each got
+        // its own is on either.
+        AssertThat(caveGround.Intersect(volcanicGround).ToArray()).IsEmpty();
+        AssertNoPlainGround(caveGround.Union(volcanicGround));
     }
 
     [TestCase(Timeout = 120000)]
@@ -220,6 +218,32 @@ public class GridMapGroundByBiomeTest
         }
 
         return opened;
+    }
+
+    /// <summary>
+    /// Checks that a map made of <paramref name="biomeId"/> cells holds that biome only, that its ground layer uses two
+    /// or more tiles of the biome's ground list and nothing else, that its top layer uses only the biome's foreground
+    /// list, and that the merged map holds nothing but those two layers' tiles. Returns the two layers' tiles.
+    /// </summary>
+    private static (HashSet<string> Ground, HashSet<string> Top) DrawnOnlyFromItsOwnLists(
+        SimpleMapData map, string biomeId)
+    {
+        AssertThat(BiomesOn(map)).IsEqual(new[] { biomeId });
+        var ground = GroundOf(map);
+        var top = TopOf(map);
+        AssertThat(ground.Except(ListOf(biomeId)).ToArray()).IsEmpty();
+        AssertThat(ground.Count).IsGreater(1);
+        AssertThat(top.Except(ForegroundListOf(biomeId)).ToArray()).IsEmpty();
+        AssertThat(Cells(map.TileIds).Except(ground.Union(top)).ToArray()).IsEmpty();
+        return (ground, top);
+    }
+
+    // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
+    private static void AssertNoPlainGround(IEnumerable<string> grounds)
+    {
+        var plain = PlainGrounds();
+        AssertThat(plain.Count).IsGreater(10);
+        AssertThat(grounds.Intersect(plain).ToArray()).IsEmpty();
     }
 
     private static BiomeSet WithEmptyLists(BiomeSet biomes) =>
