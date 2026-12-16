@@ -18,12 +18,11 @@ public class TransitionMapCoordinateTest : TransitionMapValidationTestBase
         "mound6"
     };
 
-    // Default values - will be read from atlas_mapping.json if available
-    private const int DefaultAtlasWidth = 4096;
+    // The compiled atlas picture the renderer samples. Its size is whatever the last compile made it: it doubled from
+    // 4096 x 2048 to 4096 x 4096 when cave and volcanic got grounds of their own (#714).
+    private const string AtlasPath = "res://Data/CompiledAtlas/terrain_atlas.png";
 
-    private const int DefaultAtlasHeight = 2048;
-
-  // Must match atlas_mapping.json
+    // Must match atlas_mapping.json
     private const int DefaultTileSize = 16;
 
     // ==================== Coordinate Bounds Validation ====================
@@ -33,8 +32,10 @@ public class TransitionMapCoordinateTest : TransitionMapValidationTestBase
     {
         AssertThat(_transitionMap).IsNotNull();
 
-        var maxTileX = DefaultAtlasWidth / DefaultTileSize;
-        var maxTileY = DefaultAtlasHeight / DefaultTileSize;
+        var atlas = Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath));
+        AssertThat(atlas).IsNotNull();
+        var maxTileX = atlas.GetWidth() / DefaultTileSize;
+        var maxTileY = atlas.GetHeight() / DefaultTileSize;
         var outOfBounds = new System.Collections.Generic.List<string>();
 
         foreach (var (key, entry) in _transitionMap!.Transitions)
