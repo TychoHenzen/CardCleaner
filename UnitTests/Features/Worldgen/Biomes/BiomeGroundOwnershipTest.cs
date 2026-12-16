@@ -5,19 +5,22 @@ using CardCleaner.Scripts.Features.Worldgen.Biomes;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// The snow and water grounds belong to the tundra and water biomes (#712). The tile data restricts each ground to its
-/// biome, which keeps the irregular mesh map from drawing it in every biome, and no other biome's list names it.
+/// The snow, water, moss and rock grounds belong to the tundra, water, forest and mountains biomes (#712, #711). The
+/// tile data restricts each ground to its biome, which keeps the irregular mesh map from drawing it in every biome,
+/// and no other biome's list names it.
 /// </summary>
 [TestSuite]
 public class BiomeGroundOwnershipTest
 {
+    private static readonly string[] OwningBiomes = ["tundra", "water", "forest", "mountains"];
+
     [TestCase]
-    public static void EachTundraAndWaterGroundIsAWalkableGroundAllowedInItsOwnBiomeOnly()
+    public static void EachOwnedGroundIsAWalkableGroundAllowedInItsOwnBiomeOnly()
     {
         var biomes = BiomeDataLoader.LoadBiomes(ShippedTileData.Paths);
         var tiles = ShippedTileData.LoadedTiles().ToDictionary(tile => tile.Id);
 
-        foreach (var biomeId in new[] { "tundra", "water" })
+        foreach (var biomeId in OwningBiomes)
         {
             var grounds = biomes[biomeId].PassableTiles.Keys.ToList();
             AssertThat(grounds.Count).IsGreater(1);
@@ -33,16 +36,16 @@ public class BiomeGroundOwnershipTest
     }
 
     [TestCase]
-    public static void NoOtherBiomeNamesATundraOrWaterGround()
+    public static void NoOtherBiomeNamesAnOwnedGround()
     {
         var biomes = BiomeDataLoader.LoadBiomes(ShippedTileData.Paths);
-        var owned = new[] { "tundra", "water" }.SelectMany(id => biomes[id].PassableTiles.Keys).ToHashSet();
+        var owned = OwningBiomes.SelectMany(id => biomes[id].PassableTiles.Keys).ToHashSet();
 
-        var stray = biomes.Where(pair => pair.Key != "tundra" && pair.Key != "water")
+        var stray = biomes.Where(pair => !OwningBiomes.Contains(pair.Key))
             .SelectMany(pair => NamesOf(pair.Value).Where(owned.Contains).Select(name => $"{pair.Key} names {name}"))
             .ToList();
 
-        AssertThat(owned.Count).IsGreater(4);
+        AssertThat(owned.Count).IsGreater(10);
         AssertString(string.Join('\n', stray)).IsEmpty();
     }
 

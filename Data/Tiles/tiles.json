@@ -62,11 +62,10 @@
       ],
       "blockedPercentage": 0.4,
       "passableTiles": {
-        "base_grass4": 0.3,
-        "base_grass5": 0.25,
-        "base_grass6": 0.2,
-        "base_dirt1": 0.15,
-        "base_dirt2": 0.1
+        "forest_moss": 0.3,
+        "forest_deep_moss": 0.25,
+        "forest_leaf_litter": 0.25,
+        "forest_dark_leaves": 0.2
       },
       "blockedTiles": {
         "bush3": 0.35,
@@ -74,7 +73,11 @@
         "mound4": 0.15,
         "rocks1": 0.1,
         "bush4": 0.15
-      }
+      },
+      "foregroundTiles": [
+        "hedge1",
+        "hedge2"
+      ]
     },
     "desert": {
       "displayName": "Desert",
@@ -178,11 +181,10 @@
       ],
       "blockedPercentage": 0.38,
       "passableTiles": {
-        "base_dirt1": 0.3,
-        "base_dirt2": 0.25,
-        "base_dirt3": 0.2,
-        "base_grass1": 0.15,
-        "base_grass2": 0.1
+        "rock_gravel": 0.3,
+        "rock_slate": 0.3,
+        "rock_flint": 0.2,
+        "rock_shale": 0.2
       },
       "blockedTiles": {
         "rocks1": 0.3,
@@ -190,7 +192,10 @@
         "mound2": 0.15,
         "mound3": 0.15,
         "bush1": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "water": {
       "displayName": "Water",

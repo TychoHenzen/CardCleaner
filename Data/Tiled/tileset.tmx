@@ -5,6 +5,7 @@
  <tileset firstgid="1441" source="FD_City.tsx"/>
  <tileset firstgid="3745" source="FD_Winter_Village.tsx"/>
  <tileset firstgid="4865" source="FDR_Water_Tiles_Godot.tsx"/>
+ <tileset firstgid="5365" source="FD_Forest.tsx"/>
  <layer id="1" name="Tile Layer 1" width="30" height="20">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
