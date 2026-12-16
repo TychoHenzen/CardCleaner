@@ -613,7 +613,10 @@ steer nothing and both layers are drawn as before.
   that looks like one terrain names its auto-tiles here. `BiomeForegroundListConstraint` bans any other auto-tile in
   that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
   holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
-  bushes, hedges and rocks, and desert the two sand auto-tiles; the other eight biomes name none yet.
+  bushes, hedges and rocks, and desert the two sand auto-tiles. Swamp names the two brown dirt auto-tiles, the dark
+  mound and the rocks, and magical only the rocks, because with no list the top layer covered a third or more of both
+  biomes with grass, sand and rocks and hid their grounds. A list that names none of the drawable auto-tiles is not
+  steered, so a biome cannot ask for no top layer at all. The other six biomes name none yet.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -626,8 +629,27 @@ steer nothing and both layers are drawn as before.
   reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
   `foregroundTiles`; saving writes that list back unchanged.
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
-  sand grounds (`base_sand1` to `3`). The other eight biomes name stand-in grounds (`base_grass1` to `6`,
-  `base_dirt1` to `3`) until each gets its own art.
+  sand grounds (`base_sand1` to `3`). Swamp draws murky moss and brown mud, mostly mud, from the Fantasy Dreamland
+  marshland sheet (`marsh_moss_a`, `marsh_moss_b`, `marsh_mud_a`, `marsh_mud_b` in `Data/Tiled/FD_Marshlands.tsx`), and
+  magical the violet and mauve sparkling floors of its dream sheet (`dream_violet`, `dream_mauve` in
+  `Data/Tiled/FD_Dreams.tsx`). The other six biomes name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`)
+  until each gets its own art.
+- **A new ground is a Tiled tile and a recompiled atlas.** The map draws a ground from the compiled atlas
+  (`Data/CompiledAtlas`, `TerrainTransitionResolver`), so a ground needs a tile with a `type` in a tileset that
+  `tileset.tmx` lists, and then the atlas compiled again with the tile editor dock's Compile from TMX button
+  (`TmxAtlasCompiler`), which rewrites the three atlas files, every transition coordinate in them included.
+  `BiomeTileListsTest` fails for a ground the atlas lacks. The compiler files every sheet's packed tiles under one
+  mapping source keyed by their coordinates in their sheet, so a new tile whose coordinates match an entry already in
+  `atlas_mapping.json` overwrites it: `FD_Marshlands.tsx` takes the second copy of the moss and mud (columns 17 to 24
+  of row 0), not the first, for that reason.
+- **The irregular mesh map leaves out the biome grounds.** The mesh map has no biome lists and draws from every catalog
+  tile that any biome allows, so a ground added for one biome of the grid map would move it. `TerrainGeneratorFactory`
+  therefore removes the grounds that belong to a biome (`MeshTileScope.BiomeGrounds`: a tile with a Tiled `biome` flag
+  that a biome's passable list names) from the catalog (`TileCatalogScopes.Excluding`) and from the transition pairs
+  before it builds the mesh solver. `MeshTerrainFingerprintTest` and the mesh pin of `SeededMapPinTest` keep their
+  values through #713. A new biome ground must carry the `biome` flag, or the mesh map picks it up. The grid map has no
+  such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even one its biomes never draw, so the
+  grid pins are recorded again for it.
 
 ### Tile Variations
 
