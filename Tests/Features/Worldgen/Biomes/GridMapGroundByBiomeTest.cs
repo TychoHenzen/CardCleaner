@@ -33,8 +33,9 @@ public class GridMapGroundByBiomeTest
     private const string JsonCatalog = "res://Data/Tiles/tiles.json";
     private static readonly Vector2I Size = new(30, 20);
 
-    // A seed whose plains map the walls of dark grass split, so the join has cells to open.
-    private const ulong OpenedSeed = 2;
+    // The rock pile that the test draws into the top layer, as a wall from the top of the map to its bottom. A
+    // natural map rarely splits, because each solve keeps its own layer in one piece, so the test builds the split.
+    private const string WallTile = "rocks1";
 
     private static readonly Lazy<TileCatalogData> TiledCatalog =
         new(() => TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())));
@@ -143,11 +144,12 @@ public class GridMapGroundByBiomeTest
     public static void AMapThatTheJoinOpensTakesEachOpenedCellFromItsOwnBiomesGrounds()
     {
         var layers = new List<string[,]>();
-        var solves = Recording(BuildGenerator(TiledCatalog.Value), layers);
+        var solves = Recording(BuildGenerator(TiledCatalog.Value), layers, wallColumn: Size.X / 2);
 
-        var map = GenerateMap(TiledCatalog.Value, Size, "plains", seed: OpenedSeed, generator: solves);
+        var map = GenerateMap(TiledCatalog.Value, Size, "plains", generator: solves);
 
         var opened = OpenedCells(map, ground: layers[0], top: layers[1]);
+        AssertBool(TiledCatalog.Value.IsPassable(WallTile)).IsFalse();
         AssertThat(opened.Count).IsGreater(0);
         foreach (var cell in opened)
         {
@@ -212,9 +214,10 @@ public class GridMapGroundByBiomeTest
 
     /// <summary>
     /// A generator that runs each solve on <paramref name="real"/> and adds a copy of the layer it drew to
-    /// <paramref name="layers"/>: the ground first, then the top layer.
+    /// <paramref name="layers"/>: the ground first, then the top layer. With <paramref name="wallColumn"/>, the top
+    /// layer first gets a wall of <see cref="WallTile"/> down that column, so the merged map splits in two.
     /// </summary>
-    private static IWfcMapGenerator Recording(IWfcMapGenerator real, List<string[,]> layers)
+    private static IWfcMapGenerator Recording(IWfcMapGenerator real, List<string[,]> layers, int? wallColumn = null)
     {
         var solves = Substitute.For<IWfcMapGenerator>();
         solves.EnableConnectivity = real.EnableConnectivity;
@@ -227,6 +230,12 @@ public class GridMapGroundByBiomeTest
                 call.ArgAt<BiomeSet>(0), call.ArgAt<Func<Vector2I, BiomeDefinition>>(1), call.ArgAt<Vector2I>(2),
                 call.ArgAt<ulong>(3), call.ArgAt<IBiomeStrengthField?>(4), call.ArgAt<Func<string, bool>?>(5),
                 (BiomeListLayer)call[6], call.ArgAt<CancellationToken>(7));
+            if (wallColumn is { } column && layers.Count == 1)
+            {
+                for (var y = 0; y < result.TileIds!.GetLength(0); y++)
+                    result.TileIds[y, column] = WallTile;
+            }
+
             layers.Add((string[,])result.TileIds!.Clone());
             return result;
         });
