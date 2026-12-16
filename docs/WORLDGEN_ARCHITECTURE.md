@@ -652,6 +652,13 @@ steer nothing and both layers are drawn as before.
   compiled atlas and checks that tundra draws near-white, water blue, forest green and textured and mountains grey.
   Forest is checked for texture, not only green, because the mean colours of its moss cells and the plain grass cells
   are near each other: only the moss and leaf shapes tell a forest floor from plains grass.
+- **A tile drawn raised blocks movement and a tile drawn flat does not, whatever its name says.** In
+  `A2_Autotiles.tsx`, Rocks1, Hedge1, Hedge2, Bush1, Bush3 to Bush5, Mound1 to Mound4 and Mound7 are `solid`: each is
+  drawn with a shadow under it or a cliff edge. Grass1 to Grass3, Bush2 and Mound5 are drawn flat, so they stay
+  `passable`, and the other Tiled sheets hold only flat ground. `ShippedTilePassabilityTest` pins that list. On the
+  grid map a cell is transparent exactly when it is passable, so a blocking tile blocks sight too. Changing a tile's
+  passability moves every seeded map, so record `GridMapGolden.txt` (`CARDCLEANER_RECORD_GRID_GOLDEN=1`) and the hashes
+  in `WfcGridFingerprintTest`, `SeededMapPinTest` and `MeshTerrainFingerprintTest` again.
 
 #### Adding a ground to the Tiled catalog
 
