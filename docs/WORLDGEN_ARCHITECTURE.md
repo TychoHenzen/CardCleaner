@@ -613,9 +613,10 @@ steer nothing and both layers are drawn as before.
   that looks like one terrain names its auto-tiles here. `BiomeForegroundListConstraint` bans any other auto-tile in
   that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
   holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
-  bushes, hedges and rocks, desert the two sand auto-tiles, tundra only `rocks1` (grey stones on the snow) and water
-  `fdr_sand1`, `fdr_sand2` and `rocks1` (sand banks and stones in the water, which are its shore); the other six
-  biomes name none yet.
+  bushes, hedges and rocks, desert the two sand auto-tiles, tundra, cave and volcanic only `rocks1` (grey stones on
+  the snow, the cave floor and the basalt) and water `fdr_sand1`, `fdr_sand2` and `rocks1` (sand banks and stones in
+  the water, which are its shore); the other four biomes name none yet. Without a list the green grasses, bushes and
+  hedges would grow on a cave floor or on basalt.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -631,20 +632,24 @@ steer nothing and both layers are drawn as before.
   list edit and reads the file back.
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`), desert the
   sand grounds (`base_sand1` to `3`), tundra four snow grounds (`base_snow1` to `4`, from `FD_Winter_Village.png`) and
-  water three rippled water grounds (`base_water1` to `3`, from `FDR_Water_Tiles_Godot.png`). The other six biomes name
-  stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
+  water three rippled water grounds (`base_water1` to `3`, from `FDR_Water_Tiles_Godot.png`), cave three dark brown
+  cave floors (`base_cave1` to `3`, from `RA_Caverns.png`) and volcanic one dark rock ground (`base_basalt1`) and three
+  cooled lava grounds, dark rock with glowing orange cracks (`base_lava1` to `3`), all four from `RA_Hell.png`. The
+  other four biomes name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
 - **The grid map screen tints each cell in its biome's colour, and a biome with no colour gets no tint.**
   `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
   and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
   how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
 - **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
-  snow tiles have the Tiled `biome` property tundra and the water tiles water (`FD_Winter_Village.tsx`,
-  `FDR_Water_Tiles_Godot.tsx`), so `AllowedBiomes` holds that one biome. The mesh map solves with every biome and no
+  snow tiles have the Tiled `biome` property tundra, the water tiles water, the cave floors cave and the basalt and
+  lava tiles volcanic (`FD_Winter_Village.tsx`, `FDR_Water_Tiles_Godot.tsx`, `RA_Caverns.tsx`, `RA_Hell.tsx`), so
+  `AllowedBiomes` holds that one biome. The mesh map solves with every biome and no
   biome list, so it would draw snow and water everywhere; `MeshForegroundTileCandidates.IsPlaceableOnMesh` keeps a
   ground with a biome restriction out of both of its solves (background and direct mesh), which leaves the mesh map
   what it was (`SeededMapPinTest`, `MeshTerrainFingerprintTest`). An auto-tile with a restriction is still placed.
   `BiomeGroundOwnershipTest` pins both halves, and `BiomeGroundArtTest` reads each list's grounds from the compiled
-  atlas and checks that tundra draws near-white and water blue.
+  atlas and checks that tundra draws near-white, water blue, cave dark brown and volcanic dark rock, with glowing
+  cracks on at least two of its grounds (cooled lava), and that no plains or desert ground is that dark.
 
 #### Adding a ground to the Tiled catalog
 
@@ -657,7 +662,8 @@ tundra and water:
 
 1. Add a `.tsx` for the art sheet (or the tiles to an existing one) with a `type` on each tile, the properties of the
    `FD_City.tsx` grounds (layer `terrain`, passable, istransparent) and `biome` set to the biome's flag (tundra 8,
-   water 64; 0 means every biome, which also lets the mesh map draw it).
+   water 64, cave 128, volcanic 256; the others are plains 1, forest 2, desert 4, swamp 16, mountains 32 and magical
+   512; 0 means every biome, which also lets the mesh map draw it).
 2. Add the tileset to `tileset.tmx` with the next `firstgid` (the last one plus its `tilecount`).
 3. Compile the atlas. The compile is deterministic (an unchanged catalog reproduces the committed three files; the
    compiler writes CRLF on Windows and the repository keeps LF), so the diff holds only the new grounds.
@@ -666,8 +672,10 @@ tundra and water:
 
 **Atlas budget.** Every ground adds a composite of itself under each auto-tile (about 630 cells for 26 auto-tiles), so
 the atlas grows by that much per ground, whatever the art. #712 added 7 grounds: 27,222 to 31,646 cells in the
-4096 x 2048 picture, which holds 32,768. One more ground fits; the second doubles the picture to 4096 x 4096 (64 MB of
-texture), so the other biomes' art should share grounds, or the cost should be weighed first.
+4096 x 2048 picture, which holds 32,768. #714 added 7 more (3 cave, 4 volcanic): about 36,000 cells, so the picture
+doubled to 4096 x 4096 (65,536 cells, 64 MB of texture once loaded). About 29,000 cells are free, room for about 45
+more grounds; a ground that only repeats another biome's look costs its 630 cells too, so share a ground between
+biomes where the look allows it.
 
 **Mapping keys.** `TmxAtlasOutputWriter` writes every tileset's packed tiles under source `1` by their `x,y` in their
 own sheet, so two tilesets that use the same `x,y` overwrite each other's entry. Nothing reads those entries for the
