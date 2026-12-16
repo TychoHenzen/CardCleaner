@@ -11,8 +11,8 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
 /// <summary>
 /// Pins the cells that WorldMapTerrainRenderer draws into its four layers for one seeded grid map.
-/// The map is the one SeededGridPipeline makes, which WfcGridFingerprintTest pins too. A change to the rendering path must keep these cells,
-/// their source ids, atlas coordinates and alternative tiles exactly. #679 re-recorded the golden: a visual tile's base
+/// The map is the one SeededGridPipeline makes, which WfcGridFingerprintTest pins too. A change to the rendering
+/// path must keep these cells, their source ids, atlas coordinates and alternative tiles exactly. #679 re-recorded the golden: a visual tile's base
 /// ground no longer comes from its north-west cell but from the walkable ground on most of its four cells.
 /// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, and #713 once more,
 /// when swamp and magical got grounds of their own.
