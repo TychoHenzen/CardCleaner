@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
@@ -7,7 +8,8 @@ namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 /// <summary>
 /// Every name on a biome's passable, blocked or foreground tile list in tiles.json is a tile the game loads. The
 /// check reads the default Tiled catalog, which the game loads while Data/Tiled/tileset.tmx exists, not the
-/// tiles.json fallback.
+/// tiles.json fallback. Every ground on a passable list also has
+/// a tile in the compiled atlas (#713), which the map draws it from.
 /// </summary>
 [TestSuite]
 public class BiomeTileListsTest
@@ -71,6 +73,33 @@ public class BiomeTileListsTest
 
         AssertThat(missing.Count).IsEqual(1);
         AssertString(missing[0]).Contains("plains").Contains("plains_grass_tall");
+    }
+
+    [TestCase]
+    public static void EveryGroundOnAPassableListHasATileInTheCompiledAtlas()
+    {
+        // The map draws a ground from the compiled atlas, so a ground the atlas was not compiled with is a blank cell.
+        var biomes = BiomeDataLoader.LoadBiomes(ShippedTileData.Paths);
+        var atlas = new CompiledTransitionResolver(ShippedTileData.Paths);
+
+        var blank = biomes.OrderBy(pair => pair.Key)
+            .SelectMany(pair => pair.Value.PassableTiles.Keys, (pair, name) => (Biome: pair.Key, Name: name))
+            .Where(ground => atlas.ResolveSolidFill(ground.Name) == null)
+            .Select(ground => $"Biome '{ground.Biome}' draws '{ground.Name}' as ground, "
+                + "but the compiled atlas holds no tile for it.")
+            .ToList();
+
+        AssertThat(biomes.Count).IsEqual(10);
+        AssertString(string.Join('\n', blank)).IsEmpty();
+    }
+
+    [TestCase]
+    public static void AGroundTheAtlasWasNotCompiledWithHasNoTile()
+    {
+        var atlas = new CompiledTransitionResolver(ShippedTileData.Paths);
+
+        AssertThat(atlas.ResolveSolidFill("marsh_moss_a")).IsNotNull();
+        AssertThat(atlas.ResolveSolidFill("snow_drift")).IsNull();
     }
 
     /// <summary>One message for each list name that no loaded tile has: the biome, the list and the name.</summary>
