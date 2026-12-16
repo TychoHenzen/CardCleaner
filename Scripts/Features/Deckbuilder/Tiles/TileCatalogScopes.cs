@@ -14,7 +14,7 @@ public static class TileCatalogScopes
     /// left with fewer than two variants is dropped, as a catalog builds no group of one. With no tile to leave out,
     /// the catalog itself comes back.
     /// </summary>
-    public static ITileCatalog Excluding(this ITileCatalog tiles, IReadOnlySet<string> tileIds)
+    public static ITileCatalog Excluding(ITileCatalog tiles, IReadOnlySet<string> tileIds)
     {
         if (tileIds.Count == 0)
             return tiles;
