@@ -235,8 +235,9 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "base_dirt1": 0.5,
-        "base_dirt2": 0.5
+        "base_cave1": 0.4,
+        "base_cave2": 0.35,
+        "base_cave3": 0.25
       },
       "blockedTiles": {
         "mound1": 0.25,
@@ -246,7 +247,10 @@
         "mound4": 0.1,
         "mound5": 0.1,
         "mound7": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "volcanic": {
       "displayName": "Volcanic",
@@ -262,16 +266,18 @@
       ],
       "blockedPercentage": 0.3,
       "passableTiles": {
-        "base_dirt1": 0.3,
-        "base_dirt2": 0.25,
-        "base_dirt3": 0.2,
-        "base_grass4": 0.15,
-        "base_grass5": 0.1
+        "base_basalt1": 0.55,
+        "base_lava1": 0.15,
+        "base_lava2": 0.15,
+        "base_lava3": 0.15
       },
       "blockedTiles": {
         "rocks1": 0.6,
         "mound1": 0.4
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "magical": {
       "displayName": "Magical",

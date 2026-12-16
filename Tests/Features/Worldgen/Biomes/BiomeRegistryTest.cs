@@ -126,7 +126,8 @@ public class BiomeRegistryTest
 
     // Pinned from the biomes section of Data/Tiles/tiles.json (#205): affinity signature, blocked percentage,
     // passable tile count and blocked tile count for each default biome. Plains names 6 grounds of its own and
-    // desert 3 since #710, and tundra 4 and water 3 since #712; the other six biomes keep the counts they had.
+    // desert 3 since #710, tundra 4 and water 3 since #712, and cave 3 and volcanic 4 since #714; the other four
+    // biomes keep the counts they had.
     private static readonly (string Id, float[] Signature, float BlockedPercentage, int Passable, int Blocked)[]
         ExpectedDefaultBiomes =
         [
@@ -137,8 +138,8 @@ public class BiomeRegistryTest
             ("swamp", [-0.2f, -0.2f, -0.5f, -0.5f, 0f, -0.3f, -0.1f, 0f], 0.35f, 5, 5),
             ("mountains", [0.7f, -0.2f, 0.4f, 0.2f, 0f, 0.4f, 0f, 0.3f], 0.38f, 5, 5),
             ("water", [-0.5f, -0.3f, 0.2f, 0.3f, 0.2f, -0.5f, 0.1f, 0f], 0.3f, 3, 3),
-            ("cave", [0.6f, -0.1f, -0.2f, -0.7f, 0f, 0.5f, 0f, -0.3f], 0.35f, 2, 7),
-            ("volcanic", [0.3f, 0.9f, -0.4f, 0.4f, 0f, 0.3f, -0.6f, 0f], 0.3f, 5, 2),
+            ("cave", [0.6f, -0.1f, -0.2f, -0.7f, 0f, 0.5f, 0f, -0.3f], 0.35f, 3, 7),
+            ("volcanic", [0.3f, 0.9f, -0.4f, 0.4f, 0f, 0.3f, -0.6f, 0f], 0.3f, 4, 2),
             ("magical", [-0.2f, 0.1f, -0.6f, 0.5f, 0.5f, -0.3f, 0.3f, 0.4f], 0.25f, 4, 2),
         ];
 

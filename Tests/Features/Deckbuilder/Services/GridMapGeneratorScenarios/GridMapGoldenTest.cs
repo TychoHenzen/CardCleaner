@@ -24,8 +24,8 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Services.GridMapGeneratorScenar
 /// generator, before the grid generator moved behind IMapGenerator (#284); the test now generates through the
 /// grid form's pipeline generator with the seed and size the session derives from the cards. Its start and enemies
 /// lines were recorded again in #256, when MapPopulation began placing them, and the whole file in #710, when the
-/// biome lists began to steer both solve phases, and in #712, when tundra and water got grounds of their own; the tile
-/// rows had not moved between ab82cbc and #710.
+/// biome lists began to steer both solve phases, in #712, when tundra and water got grounds of their own, and in #714,
+/// when cave and volcanic did; the tile rows had not moved between ab82cbc and #710.
 /// To record it again, run this suite with CARDCLEANER_RECORD_GRID_GOLDEN=1; never edit the file by hand.
 /// A Daily suite: the one case is a full WFC solve of a session-sized map, about 11 s, and a smaller map would no
 /// longer be the map a session makes. It runs once a day on master, and a red daily run fails every pull request.
