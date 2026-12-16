@@ -225,8 +225,7 @@ public class GridMapGroundByBiomeTest
     /// or more tiles of the biome's ground list and nothing else, that its top layer uses only the biome's foreground
     /// list, and that the merged map holds nothing but those two layers' tiles. Returns the two layers' tiles.
     /// </summary>
-    private static (HashSet<string> Ground, HashSet<string> Top) DrawnOnlyFromItsOwnLists(
-        SimpleMapData map, string biomeId)
+    private static DrawnTiles DrawnOnlyFromItsOwnLists(SimpleMapData map, string biomeId)
     {
         AssertThat(BiomesOn(map)).IsEqual(new[] { biomeId });
         var ground = GroundOf(map);
@@ -235,7 +234,7 @@ public class GridMapGroundByBiomeTest
         AssertThat(ground.Count).IsGreater(1);
         AssertThat(top.Except(ForegroundListOf(biomeId)).ToArray()).IsEmpty();
         AssertThat(Cells(map.TileIds).Except(ground.Union(top)).ToArray()).IsEmpty();
-        return (ground, top);
+        return new DrawnTiles(ground, top);
     }
 
     // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
@@ -276,6 +275,9 @@ public class GridMapGroundByBiomeTest
         Enumerable.Range(0, layer.GetLength(0))
             .Select(y => string.Join(",", Enumerable.Range(0, layer.GetLength(1)).Select(x => layer[y, x])))
             .ToArray();
+
+    /// <summary>The tiles a map's ground layer and top layer draw.</summary>
+    private sealed record DrawnTiles(HashSet<string> Ground, HashSet<string> Top);
 
     private sealed class NoCompiledAtlas : ICompiledAtlasSource
     {
