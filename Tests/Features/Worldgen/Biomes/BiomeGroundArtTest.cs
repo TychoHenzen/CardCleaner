@@ -27,6 +27,10 @@ public class BiomeGroundArtTest
     // A grey cell has its strongest and weakest channel within this share of the strongest one.
     private const float GreyShare = 0.15f;
 
+    // A textured cell has pixels that stray from its mean colour by more than this, on average (0 to 1 per channel).
+    // The forest cells' moss and leaf shapes measure 0.05 to 0.10; the flat plain grass grounds measure 0 to 0.015.
+    private const float TexturedContrast = 0.03f;
+
     private static readonly Lazy<Image> Atlas =
         new(() => Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath)));
 
@@ -121,6 +125,29 @@ public class BiomeGroundArtTest
         }
     }
 
+    /// <summary>
+    /// What makes a forest floor tell apart from plains grass is its moss and leaf shapes, not its green: the mean
+    /// colours of forest_moss (101, 185, 139) and base_grass1 (107, 178, 130) are near each other, so a colour test
+    /// passes either. A flat plain ground has no such shapes (a look checked in a rendered frame of a map with forest,
+    /// mountain and plains cards, #711).
+    /// </summary>
+    [TestCase]
+    public static void ForestGroundsAreTexturedWhereEveryPlainGroundIsFlat()
+    {
+        var plain = PlainGrounds();
+        AssertThat(plain.Count).IsGreater(0);
+        // The bar only tells the two apart while every plain ground lies below it.
+        foreach (var id in plain)
+            AssertThat(Contrast(id)).OverrideFailureMessage($"{id} is textured like a forest floor").IsLess(
+                TexturedContrast);
+
+        var forest = GroundsOf("forest");
+        AssertThat(forest.Count).IsGreater(1);
+        foreach (var id in forest)
+            AssertThat(Contrast(id)).OverrideFailureMessage($"{id} is as flat as a plain ground").IsGreater(
+                TexturedContrast);
+    }
+
     // Snow is near white on every channel; water is strongly blue, far above its red.
     private static bool IsSnow(Color color) => color.R >= 0.85f && color.G >= 0.85f && color.B >= 0.85f;
 
@@ -141,6 +168,26 @@ public class BiomeGroundArtTest
         AssertThat(cell.HasValue).OverrideFailureMessage($"{groundId} has no cell in the compiled atlas").IsTrue();
 
         return Atlas.Value.GetRegion(new Rect2I(cell!.Value.X * CellSize, cell.Value.Y * CellSize, CellSize, CellSize));
+    }
+
+    /// <summary>
+    /// How far the pixels of the cell the renderer draws for a ground stray from the cell's mean colour, averaged over
+    /// the pixels and the three channels. A flat colour is 0.
+    /// </summary>
+    private static float Contrast(string groundId)
+    {
+        var cell = CellOf(groundId);
+        var mean = AverageColor(groundId);
+
+        var total = 0f;
+        for (var y = 0; y < CellSize; y++)
+        for (var x = 0; x < CellSize; x++)
+        {
+            var pixel = cell.GetPixel(x, y);
+            total += (Mathf.Abs(pixel.R - mean.R) + Mathf.Abs(pixel.G - mean.G) + Mathf.Abs(pixel.B - mean.B)) / 3f;
+        }
+
+        return total / (CellSize * CellSize);
     }
 
     /// <summary>The mean colour of the cell the renderer draws for a ground that no auto-tile covers.</summary>

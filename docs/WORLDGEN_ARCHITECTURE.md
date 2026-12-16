@@ -649,7 +649,9 @@ steer nothing and both layers are drawn as before.
   out of both of its solves (background and direct mesh), which leaves the mesh map what it was (`SeededMapPinTest`,
   `MeshTerrainFingerprintTest`). An auto-tile with a restriction is still placed. `BiomeGroundOwnershipTest` pins
   both halves for the four biomes that own grounds, and `BiomeGroundArtTest` reads each list's grounds from the
-  compiled atlas and checks that tundra draws near-white, water blue, forest green and mountains grey.
+  compiled atlas and checks that tundra draws near-white, water blue, forest green and textured and mountains grey.
+  Forest is checked for texture, not only green, because the mean colours of its moss cells and the plain grass cells
+  are near each other: only the moss and leaf shapes tell a forest floor from plains grass.
 
 #### Adding a ground to the Tiled catalog
 
