@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
@@ -30,9 +29,7 @@ internal sealed class MeshForegroundWfc
             return false;
         }
 
-        var initialTiles = MeshForegroundTileCandidates.Collect(tiles, biomes.Ids)
-            .Where(tileId => !MeshBiomeGrounds.IsKeptForABiome(tiles.GetTile(tileId)!, biomes))
-            .ToHashSet();
+        var initialTiles = MeshForegroundTileCandidates.Collect(tiles, biomes.Ids);
         if (initialTiles.Count == 0)
         {
             ILog.Error("[MeshTerrainGen] No valid tiles for mesh WFC");

@@ -126,17 +126,18 @@ public class BiomeRegistryTest
 
     // Pinned from the biomes section of Data/Tiles/tiles.json (#205): affinity signature, blocked percentage,
     // passable tile count and blocked tile count for each default biome. Plains names 6 grounds of its own and
-    // desert 3 since #710, forest and mountains 4 each since #711; the other six biomes keep the counts they had.
+    // desert 3 since #710, tundra 4 and water 3 since #712, forest and mountains 4 each since #711; the other four
+    // biomes keep the counts they had.
     private static readonly (string Id, float[] Signature, float BlockedPercentage, int Passable, int Blocked)[]
-        DefaultBiomePins =
+        ExpectedDefaultBiomes =
         [
             ("plains", [0f, 0f, 0.2f, 0.1f, 0f, 0f, 0.2f, 0f], 0.15f, 6, 3),
             ("forest", [0f, -0.3f, -0.3f, -0.3f, 0f, 0.2f, 0.3f, 0f], 0.4f, 4, 5),
             ("desert", [0.3f, 0.7f, 0.3f, 0.4f, 0f, -0.2f, -0.2f, 0.3f], 0.12f, 3, 5),
-            ("tundra", [0.2f, -0.7f, 0.5f, 0.3f, 0f, 0.1f, 0f, -0.1f], 0.22f, 5, 5),
+            ("tundra", [0.2f, -0.7f, 0.5f, 0.3f, 0f, 0.1f, 0f, -0.1f], 0.22f, 4, 5),
             ("swamp", [-0.2f, -0.2f, -0.5f, -0.5f, 0f, -0.3f, -0.1f, 0f], 0.35f, 5, 5),
             ("mountains", [0.7f, -0.2f, 0.4f, 0.2f, 0f, 0.4f, 0f, 0.3f], 0.38f, 4, 5),
-            ("water", [-0.5f, -0.3f, 0.2f, 0.3f, 0.2f, -0.5f, 0.1f, 0f], 0.3f, 4, 3),
+            ("water", [-0.5f, -0.3f, 0.2f, 0.3f, 0.2f, -0.5f, 0.1f, 0f], 0.3f, 3, 3),
             ("cave", [0.6f, -0.1f, -0.2f, -0.7f, 0f, 0.5f, 0f, -0.3f], 0.35f, 2, 7),
             ("volcanic", [0.3f, 0.9f, -0.4f, 0.4f, 0f, 0.3f, -0.6f, 0f], 0.3f, 5, 2),
             ("magical", [-0.2f, 0.1f, -0.6f, 0.5f, 0.5f, -0.3f, 0.3f, 0.4f], 0.25f, 4, 2),
@@ -147,7 +148,7 @@ public class BiomeRegistryTest
     {
         _registry.RegisterDefaultBiomes(new GodotAssetPaths());
 
-        foreach (var (id, signature, blockedPercentage, passable, blocked) in DefaultBiomePins)
+        foreach (var (id, signature, blockedPercentage, passable, blocked) in ExpectedDefaultBiomes)
         {
             var biome = _registry.GetBiome(id);
             AssertThat(biome).IsNotNull();

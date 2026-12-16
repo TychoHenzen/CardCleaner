@@ -44,7 +44,7 @@ internal sealed class MeshTerrainWfcRunner
             effectiveSize,
             seed,
             tileId => _tiles?.GetTile(tileId) is { HasAutoTileVariants: false } tile
-                      && !MeshBiomeGrounds.IsKeptForABiome(tile, biomes));
+                      && MeshForegroundTileCandidates.IsPlaceableOnMesh(tile));
 
         if (!backgroundResult.Success || backgroundResult.TileIds == null)
         {

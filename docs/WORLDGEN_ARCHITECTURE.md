@@ -613,8 +613,10 @@ steer nothing and both layers are drawn as before.
   that looks like one terrain names its auto-tiles here. `BiomeForegroundListConstraint` bans any other auto-tile in
   that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
   holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
-  bushes, hedges and rocks, desert the two sand auto-tiles, forest the two hedges (sage green, like its moss) and
-  mountains the rocks (grey cobble); the other six biomes name none yet.
+  bushes, hedges and rocks, desert the two sand auto-tiles, forest the two hedges (sage green, like its moss),
+  mountains the rocks (grey cobble), tundra only `rocks1` (grey stones on the snow) and water `fdr_sand1`,
+  `fdr_sand2` and `rocks1` (sand banks and stones in the water, which are its shore); the other four biomes name
+  none yet.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -625,23 +627,65 @@ steer nothing and both layers are drawn as before.
 - **The tile editor shows every weighted list name.** The editor loads only the `tiles` of tiles.json, so a list name from the
   game's catalog has no tile there. `BiomeSection` still shows a row for it (name, weight, remove), so the list can be
   reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
-  `foregroundTiles`; saving writes that list back unchanged.
-- **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`) and desert the
-  sand grounds (`base_sand1` to `3`). Forest draws four leafy moss grounds (`forest_moss`, `forest_deep_moss`,
-  `forest_leaf_litter`, `forest_dark_leaves`, from `FD_Forest.png`) and mountains four grey grounds
-  (`rock_gravel`, `rock_slate`, `rock_flint`, `rock_shale`, from `FD_City.png`). The other six biomes name stand-in
-  grounds (`base_grass1` to `6`, `base_dirt1` to `3`) until each gets its own art.
-- **A biome's own ground is a tile of its own.** It is a `<tile type="<id>">` of a Tiled tileset in `Data/Tiled`, on the
-  `terrain` layer, with the `biome` flag of its biome (forest 2, mountains 32; the flags are in
-  `Tiles.tiled-project`). The new tileset is a `<tileset>` line in `tileset.tmx`. Its id ends in no digit and no single
-  letter, because `VariationGroupBuilder` would make a variation group of it. The compiled atlas holds the ground only
-  after the tile editor dock's `Compile from TMX` has rewritten `Data/CompiledAtlas` (the atlas, its mapping and the
-  transition map), and each ground adds about 630 composite tiles to it. The 4096 by 2048 atlas holds 32,768 tiles and
-  32,278 are in use, so the next ground makes it 4096 by 4096, twice the texture memory.
-- **The irregular mesh map leaves a kept ground out.** Neither of its solves steers by biome, so `MeshBiomeGrounds`
-  keeps out of both any tile that carries a biome restriction and that a biome's passable list names. The forest and
-  mountain grounds therefore never reach it, and `MeshTerrainFingerprintTest` still holds its old hash. A restricted
-  tile that no list names, such as every restricted tile of the tiles.json fallback catalog, stays in.
+  `foregroundTiles`; saving writes that list back unchanged. `TileEditorService.TilesPath` is the file it loads and
+  saves (tiles.json by default); `TileEditorSavesTilesJsonTest` points it at a copy under `user://`, saves a biome
+  list edit and reads the file back.
+- **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`), desert the
+  sand grounds (`base_sand1` to `3`), tundra four snow grounds (`base_snow1` to `4`, from `FD_Winter_Village.png`),
+  water three rippled water grounds (`base_water1` to `3`, from `FDR_Water_Tiles_Godot.png`), forest four leafy moss
+  grounds (`forest_moss`, `forest_deep_moss`, `forest_leaf_litter`, `forest_dark_leaves`, from `FD_Forest.png`) and
+  mountains four grey grounds (`rock_gravel`, `rock_slate`, `rock_flint`, `rock_shale`, from `FD_City.png`). The other
+  four biomes (swamp, cave, volcanic and magical) name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`)
+  until each gets its own art.
+- **The grid map screen tints each cell in its biome's colour, and a biome with no colour gets no tint.**
+  `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
+  and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
+  how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
+- **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
+  snow tiles have the Tiled `biome` property tundra, the water tiles water, the moss tiles forest and the rock tiles
+  mountains (`FD_Winter_Village.tsx`, `FDR_Water_Tiles_Godot.tsx`, `FD_Forest.tsx`, `FD_City.tsx`), so
+  `AllowedBiomes` holds that one biome. The mesh map solves with every biome and no biome list, so it would draw
+  those grounds everywhere; `MeshForegroundTileCandidates.IsPlaceableOnMesh` keeps a ground with a biome restriction
+  out of both of its solves (background and direct mesh), which leaves the mesh map what it was (`SeededMapPinTest`,
+  `MeshTerrainFingerprintTest`). An auto-tile with a restriction is still placed. `BiomeGroundOwnershipTest` pins
+  both halves for the four biomes that own grounds, and `BiomeGroundArtTest` reads each list's grounds from the
+  compiled atlas and checks that tundra draws near-white, water blue, forest green and mountains grey.
+
+#### Adding a ground to the Tiled catalog
+
+A ground is a tile with a `type` (its id) in a `.tsx` under `Data/Tiled` whose tileset `tileset.tmx` references. The
+game draws a ground from the compiled atlas, so the atlas has to be compiled again with the tile editor's
+`TmxAtlasCompiler` (the dock's "Compile from TMX", which reads every `.tsx` in the folder and writes
+`Data/CompiledAtlas/terrain_atlas.png`, `atlas_mapping.json` and `transition_map.json`). A ground with no compiled
+transition has no cell to draw, and the renderer falls back to the atlas corner. The steps, as #712 did them for
+tundra and water and #711 for forest and mountains:
+
+1. Add a `.tsx` for the art sheet (or the tiles to an existing one) with a `type` on each tile, the properties of the
+   `FD_City.tsx` grounds (layer `terrain`, passable, istransparent) and `biome` set to the biome's flag (forest 2,
+   tundra 8, mountains 32, water 64; the flags are in `Tiles.tiled-project`; 0 means every biome, which also lets the
+   mesh map draw it). Give the id no trailing digit and no single trailing letter where you can (`forest_moss`),
+   because `VariationGroupBuilder` would make a variation group of such an id.
+2. Add the tileset to `tileset.tmx` with the next `firstgid` (the last one plus its `tilecount`). Two branches that
+   each add a tileset take the same `firstgid`, so the second one to merge renumbers.
+3. Compile the atlas. The compile is deterministic (an unchanged catalog reproduces the committed three files; the
+   compiler writes CRLF on Windows and the repository keeps LF), so the diff holds only the new grounds. The compiler
+   sits behind `#if TOOLS`, so a Debug build can call `new TmxAtlasCompiler().CompileFromTmx("res://Data/Tiled")`
+   from a throwaway test when the dock is not at hand.
+4. Name the ground on a biome's `passableTiles` in `tiles.json` (`BiomeTileListsTest` checks that it is loaded) and
+   record the seeded maps again through their switches.
+
+**Atlas budget.** Every ground adds a composite of itself under each auto-tile (632 cells for 26 auto-tiles), so the
+atlas grows by that much per ground, whatever the art. #712 added 7 grounds: 27,222 to 31,646 cells in a 4096 x 2048
+picture, which holds 32,768. #711 added 8 more, which made 36,702 cells and no longer fit, so the picture is now
+4096 x 4096 (64 MB of texture) and holds 65,536. About 45 more grounds fit before it needs the next size.
+
+**Mapping keys.** `TmxAtlasOutputWriter` writes every tileset's packed tiles under source `1` by their `x,y` in their
+own sheet, so two tilesets that use the same `x,y` overwrite each other's entry. Nothing reads those entries for the
+grounds (the renderer finds a ground through the transition map), but keep the coordinates of new grounds unique. Two
+pairs of grounds share a key: `forest_moss` and `base_snow1` both sit at `4,0` of their own sheets, and
+`forest_deep_moss` and `base_snow2` both at `3,1`, so in `atlas_mapping.json` one of each pair overwrites the other.
+All four have their 26 transition entries, so the renderer draws each from its own cell (`BiomeGroundArtTest`); only
+a tile's own coordinates, which the renderer reads when a ground has no solid fill, would find the other ground's art.
 
 ### Tile Variations
 

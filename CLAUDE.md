@@ -158,7 +158,7 @@ when a scene's `ext_resource` UID does not match its target.
 - `/refine-backlog-item` researches the issue and moves it to **Todo** when it is ready.
 - `/next-ticket` implements exactly one issue on one issue branch.
 - `/submit-draft-pr` publishes the branch as a draft pull request.
-- Review remains read-only until the user explicitly accepts the findings or requests remediation.
+- Review needs no user approval. The reviewer posts findings, the agent fixes the valid ones in one pass, and the pull request merges once required checks pass. The findings cap applies.
 - `/complete-pr` owns the ready-to-merge check, merge, linked-issue confirmation, and remote branch deletion.
 
 The project does not use OpenSpec. Git tracks only `openspec/.gdignore`; whatever a local tool writes under `openspec/`

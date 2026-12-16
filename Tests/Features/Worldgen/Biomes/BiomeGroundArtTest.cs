@@ -1,19 +1,21 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
+using CardCleaner.Tests.TestUtilities;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// The grounds on the forest and mountains lists are art of their own (#711): the compiled atlas holds each of them
-/// as a ground the renderer can draw, and the cell it draws is not the art of a plain grass, dirt or sand ground.
-/// Forest grounds are leafy green and mountain grounds are grey, which a player reads as moss and as rock.
+/// The grounds on the tundra, water, forest and mountains lists are art of their own (#711, #712): tundra draws as
+/// snow, water as shallow water, forest as leafy green moss and mountains as grey rock. Each ground is read the way the
+/// map renderer finds it, as the solid fill of the compiled transition map, and its cell in the compiled atlas picture
+/// is averaged. A ground with no cell there, or one that was never compiled into the atlas, fails.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -25,50 +27,54 @@ public class BiomeGroundArtTest
     // A grey cell has its strongest and weakest channel within this share of the strongest one.
     private const float GreyShare = 0.15f;
 
-    private static readonly CompiledTransitionResolver Resolver = new(new GodotAssetPaths());
-    private static readonly Image Atlas = Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath));
+    private static readonly Lazy<Image> Atlas =
+        new(() => Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath)));
 
-    private static BiomeSet Biomes()
+    private static readonly Lazy<BiomeSet> Biomes = new(() =>
     {
         var registry = new BiomeRegistry();
         registry.RegisterDefaultBiomes(new GodotAssetPaths());
         return registry.ToBiomeSet();
+    });
+
+    [TestCase]
+    public static void EveryTundraGroundDrawsAsSnow()
+    {
+        var grounds = GroundsOf("tundra");
+
+        AssertThat(grounds.Count).IsGreater(1);
+        foreach (var ground in grounds)
+            AssertThat(IsSnow(AverageColor(ground))).OverrideFailureMessage($"{ground} is not snow white").IsTrue();
     }
 
-    private static List<string> GroundsOf(string biomeId) =>
-        Biomes().Get(biomeId)!.PassableTiles.GetAllTileIds().ToList();
-
-    /// <summary>The cell the renderer draws for a ground with no neighbour of another terrain.</summary>
-    private static Image CellOf(string groundId)
+    [TestCase]
+    public static void EveryWaterGroundDrawsAsBlueWater()
     {
-        var coords = Resolver.ResolveSolidFill(groundId);
-        AssertThat(coords.HasValue)
-            .OverrideFailureMessage($"{groundId} has no solid fill in the compiled atlas")
-            .IsTrue();
-        return Atlas.GetRegion(new Rect2I(coords!.Value.X * CellSize, coords.Value.Y * CellSize, CellSize, CellSize));
+        var grounds = GroundsOf("water");
+
+        AssertThat(grounds.Count).IsGreater(1);
+        foreach (var ground in grounds)
+            AssertThat(IsWater(AverageColor(ground))).OverrideFailureMessage($"{ground} is not water blue").IsTrue();
     }
 
-    private static Color MeanOf(Image cell)
+    [TestCase]
+    public static void NoGroundOfAnotherBiomeDrawsAsSnowOrWater()
     {
-        float r = 0, g = 0, b = 0;
-        for (var y = 0; y < CellSize; y++)
-        for (var x = 0; x < CellSize; x++)
+        var others = Biomes.Value.Biomes
+            .Where(biome => biome.Id != "tundra" && biome.Id != "water")
+            .SelectMany(biome => biome.PassableTiles.GetAllTileIds())
+            .Distinct()
+            .ToList();
+
+        // Without other biomes' grounds the check says nothing about the two colour tests above.
+        AssertThat(others.Count).IsGreater(5);
+        foreach (var ground in others)
         {
-            var pixel = cell.GetPixel(x, y);
-            AssertThat(pixel.A).IsEqual(1f);
-            r += pixel.R;
-            g += pixel.G;
-            b += pixel.B;
+            var color = AverageColor(ground);
+            AssertThat(IsSnow(color) || IsWater(color)).OverrideFailureMessage($"{ground} looks like snow or water")
+                .IsFalse();
         }
-
-        var count = CellSize * CellSize;
-        return new Color(r / count, g / count, b / count);
     }
-
-    /// <summary>The plain grass, dirt and sand grounds of the loaded catalog.</summary>
-    private static List<string> PlainGrounds() =>
-        TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())).TileIds
-            .Where(id => Regex.IsMatch(id, "^base_(grass|dirt|sand)\\d+$")).ToList();
 
     [TestCase]
     public static void EveryForestAndMountainGroundIsInTheCompiledAtlas()
@@ -98,7 +104,7 @@ public class BiomeGroundArtTest
     {
         foreach (var id in GroundsOf("forest"))
         {
-            var mean = MeanOf(CellOf(id));
+            var mean = AverageColor(id);
             AssertThat(mean.G > mean.R && mean.G > mean.B)
                 .OverrideFailureMessage($"{id} is not green (mean {mean})")
                 .IsTrue();
@@ -106,12 +112,54 @@ public class BiomeGroundArtTest
 
         foreach (var id in GroundsOf("mountains"))
         {
-            var mean = MeanOf(CellOf(id));
+            var mean = AverageColor(id);
             var strongest = Mathf.Max(mean.R, Mathf.Max(mean.G, mean.B));
             var weakest = Mathf.Min(mean.R, Mathf.Min(mean.G, mean.B));
             AssertThat((strongest - weakest) / strongest)
                 .OverrideFailureMessage($"{id} is not grey (mean {mean})")
                 .IsLess(GreyShare);
         }
+    }
+
+    // Snow is near white on every channel; water is strongly blue, far above its red.
+    private static bool IsSnow(Color color) => color.R >= 0.85f && color.G >= 0.85f && color.B >= 0.85f;
+
+    private static bool IsWater(Color color) => color.B >= 0.85f && color.B - color.R >= 0.4f && color.B > color.G;
+
+    private static List<string> GroundsOf(string biomeId) =>
+        Biomes.Value.Get(biomeId)!.PassableTiles.GetAllTileIds().ToList();
+
+    /// <summary>The plain grass, dirt and sand grounds of the loaded catalog.</summary>
+    private static List<string> PlainGrounds() =>
+        TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())).TileIds
+            .Where(id => Regex.IsMatch(id, "^base_(grass|dirt|sand)\\d+$")).ToList();
+
+    /// <summary>The cell the renderer draws for a ground that no auto-tile covers.</summary>
+    private static Image CellOf(string groundId)
+    {
+        var cell = GameTransitionResolver.Shared.ResolveSolidFill(groundId);
+        AssertThat(cell.HasValue).OverrideFailureMessage($"{groundId} has no cell in the compiled atlas").IsTrue();
+
+        return Atlas.Value.GetRegion(new Rect2I(cell!.Value.X * CellSize, cell.Value.Y * CellSize, CellSize, CellSize));
+    }
+
+    /// <summary>The mean colour of the cell the renderer draws for a ground that no auto-tile covers.</summary>
+    private static Color AverageColor(string groundId)
+    {
+        var cell = CellOf(groundId);
+
+        var (red, green, blue) = (0f, 0f, 0f);
+        for (var y = 0; y < CellSize; y++)
+        for (var x = 0; x < CellSize; x++)
+        {
+            var pixel = cell.GetPixel(x, y);
+            AssertThat(pixel.A).IsEqual(1f);
+            red += pixel.R;
+            green += pixel.G;
+            blue += pixel.B;
+        }
+
+        var count = CellSize * CellSize;
+        return new Color(red / count, green / count, blue / count);
     }
 }

@@ -119,6 +119,25 @@ public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
         AssertThat(_interaction.Prompt).IsEqual(string.Empty);
     }
 
+    // E1 (#717): five cards lie on the card table and the player, with an empty hand, aims at the cards and holds
+    // Shift. The prompt calls the furniture the card table, as the player bought it, not a shelf.
+    [TestCase]
+    public async Task ShiftAimedAtFiveCardsOnTheCardTableNamesTheCardTable()
+    {
+        var level = _cardShelf.Levels.First();
+        for (var i = 0; i < 5; i++)
+            AssertBool(level.Put(new StoredCard(RowSignatures[i % RowSignatures.Length], 7 + i, null))).IsTrue();
+
+        await AimAt(level.Seats[1]);
+
+        var aimed = _interaction.Target;
+        AssertBool(aimed is ShelfLevelTarget)
+            .OverrideFailureMessage($"aimed at {Describe(aimed)}, expected a place of the card table").IsTrue();
+        AssertThat(RouterClicks.PromptAt(_interaction.Router!, aimed!, level.Seats[1].SeatPosition(0), shift: true))
+            .IsEqual("Take 5 cards from the card table (5 in it)");
+        await BoundedWait.ForQueuedFrees();
+    }
+
     // The request is about a single click: Shift keeps taking as many cards as the hand has room for, last put on
     // first, from a stocked place (the issue's third design decision).
     [TestCase]
@@ -178,7 +197,8 @@ public class ShopCardTablePlaceSceneTest : ShopShelfSceneTestBase
         AssertThat(box.Remaining).IsEqual(held);
     }
 
-    // The same box aimed at an empty place puts its card into that place, with the prompt naming the put.
+    // The other half of the occupied-place rule: an empty place is where the box's card belongs, so the plan puts it
+    // there and the prompt promises exactly that put.
     [TestCase]
     public async Task AnOpenBoxAimedAtAnEmptyPlacePutsItsCardThere()
     {
