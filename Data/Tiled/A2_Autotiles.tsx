@@ -65,7 +65,7 @@
     <property name="biome" type="int" propertytype="Biome" value="19"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="solid"/>
+    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Grass2" type="corner" tile="-1">
@@ -173,7 +173,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound2" type="corner" tile="-1">
@@ -209,7 +209,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound3" type="corner" tile="-1">
@@ -245,7 +245,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound4" type="corner" tile="-1">
@@ -281,7 +281,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush1" type="corner" tile="-1">
@@ -317,7 +317,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Rocks1" type="corner" tile="-1">
@@ -353,7 +353,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush2" type="corner" tile="-1">
@@ -425,7 +425,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Hedge1" type="corner" tile="-1">
@@ -457,7 +457,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush4" type="corner" tile="-1">
@@ -493,7 +493,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Hedge2" type="corner" tile="-1">
@@ -525,7 +525,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush5" type="corner" tile="-1">
@@ -561,7 +561,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound5" type="corner" tile="-1">
@@ -645,7 +645,7 @@
     <property name="biome" type="int" propertytype="Biome" value="0"/>
     <property name="elevation" type="float" value="0"/>
     <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
  </wangsets>
