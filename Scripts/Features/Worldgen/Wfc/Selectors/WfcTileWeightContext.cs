@@ -19,4 +19,5 @@ internal readonly record struct WfcTileWeightContext(
     IReadOnlyList<IWfcConstraint> Constraints,
     float DefaultTileWeight,
     float NonBiomeTilePenalty,
-    float ContinuityBiasMultiplier);
+    float ContinuityBiasMultiplier,
+    WfcTileBudget? Budget);

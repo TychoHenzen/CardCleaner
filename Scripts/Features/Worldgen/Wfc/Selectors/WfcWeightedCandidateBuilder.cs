@@ -77,6 +77,7 @@ internal static class WfcWeightedCandidateBuilder
             candidates.Add((tileId, weight));
         }
 
+        context.Budget?.Apply(candidates);
         return candidates;
     }
 
@@ -88,6 +89,7 @@ internal static class WfcWeightedCandidateBuilder
         foreach (var tileId in validTiles)
             weights[tileId] = CalculateWeight(tileId, context);
 
+        context.Budget?.Apply(weights);
         return weights;
     }
 

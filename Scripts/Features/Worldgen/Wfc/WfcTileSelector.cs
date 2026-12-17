@@ -38,7 +38,15 @@ public class WfcTileSelector
     public void ClearConstraints()
     {
         _constraints.Clear();
+        TileBudget = null;
     }
+
+    /// <summary>
+    /// Holds the combined weight of one group of tiles in every cell at what its baseline tiles weigh there, once the
+    /// constraints and the continuity bias have scaled each tile. Null leaves every tile with its own weight.
+    /// ClearConstraints resets it.
+    /// </summary>
+    internal WfcTileBudget? TileBudget { get; set; }
 
     /// <summary>
     /// Penalty for tiles outside the biome pool. ComputeWeights always applies it; SelectTile only without a cell and
@@ -190,6 +198,7 @@ public class WfcTileSelector
             _constraints,
             DefaultTileWeight,
             NonBiomeTilePenalty,
-            ContinuityBiasMultiplier);
+            ContinuityBiasMultiplier,
+            TileBudget);
     }
 }
