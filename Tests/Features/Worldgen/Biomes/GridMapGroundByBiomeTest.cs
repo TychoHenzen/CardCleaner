@@ -21,7 +21,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 /// <summary>
 /// The ground layer of a grid map, the bottom layer that bushes and mounds sit on, draws the tiles on the passable
 /// list of the biome each cell falls in, and the top layer draws no auto-tile that is missing from that biome's
-/// foreground list (#710 to #713). The maps are made from the tile data the game ships: the Tiled
+/// foreground list (#710 to #714). The maps are made from the tile data the game ships: the Tiled
 /// catalog, the biome lists of tiles.json and the compiled transition pairs, through the pipeline that
 /// GridTerrainPhase builds.
 /// </summary>
@@ -33,8 +33,9 @@ public class GridMapGroundByBiomeTest
     private const string JsonCatalog = "res://Data/Tiles/tiles.json";
     private static readonly Vector2I Size = new(30, 20);
 
-    // A seed whose plains map the walls of dark grass split, so the join has cells to open.
-    private const ulong OpenedSeed = 2;
+    // The rock pile that the test draws into the top layer, as a wall from the top of the map to its bottom. A
+    // natural map rarely splits, because each solve keeps its own layer in one piece, so the test builds the split.
+    private const string WallTile = "rocks1";
 
     private static readonly Lazy<TileCatalogData> TiledCatalog =
         new(() => TileCatalogData.From(TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource())));
@@ -112,31 +113,29 @@ public class GridMapGroundByBiomeTest
         var tundraMap = GenerateMap(TiledCatalog.Value, Size, "tundra");
         var waterMap = GenerateMap(TiledCatalog.Value, Size, "water");
 
-        AssertThat(BiomesOn(tundraMap)).IsEqual(new[] { "tundra" });
-        AssertThat(BiomesOn(waterMap)).IsEqual(new[] { "water" });
-        var tundraGround = GroundOf(tundraMap);
-        var waterGround = GroundOf(waterMap);
-        AssertThat(tundraGround.Except(ListOf("tundra")).ToArray()).IsEmpty();
-        AssertThat(waterGround.Except(ListOf("water")).ToArray()).IsEmpty();
-        AssertThat(tundraGround.Count).IsGreater(1);
-        AssertThat(waterGround.Count).IsGreater(1);
+        var (tundraGround, tundraTop) = DrawnOnlyFromItsOwnLists(tundraMap, "tundra");
+        var (waterGround, waterTop) = DrawnOnlyFromItsOwnLists(waterMap, "water");
         AssertThat(tundraGround.Intersect(waterGround).ToArray()).IsEmpty();
+        AssertNoPlainGround(tundraGround.Union(waterGround));
 
-        // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
-        var plain = PlainGrounds();
-        AssertThat(plain.Count).IsGreater(10);
-        AssertThat(tundraGround.Intersect(plain).ToArray()).IsEmpty();
-        AssertThat(waterGround.Intersect(plain).ToArray()).IsEmpty();
-
-        // The top layer keeps to the biome too: rocks on the snow, and sand banks and rocks in the water.
-        var tundraTop = TopOf(tundraMap);
-        var waterTop = TopOf(waterMap);
-        AssertThat(tundraTop.Except(ForegroundListOf("tundra")).ToArray()).IsEmpty();
-        AssertThat(waterTop.Except(ForegroundListOf("water")).ToArray()).IsEmpty();
+        // Rocks lie on the snow, and sand banks (and rocks) in the water.
         AssertThat(tundraTop.Count).IsGreater(0);
         AssertThat(waterTop.Overlaps(new[] { "fdr_sand1", "fdr_sand2" })).IsTrue();
-        AssertThat(Cells(tundraMap.TileIds).Except(tundraGround.Union(tundraTop)).ToArray()).IsEmpty();
-        AssertThat(Cells(waterMap.TileIds).Except(waterGround.Union(waterTop)).ToArray()).IsEmpty();
+    }
+
+    [TestCase(Timeout = 120000)]
+    public static void AllCaveAndAllVolcanicMapsDrawOnlyTheirOwnGroundsAndNoPlainGrassDirtOrSand()
+    {
+        var caveMap = GenerateMap(TiledCatalog.Value, Size, "cave");
+        var volcanicMap = GenerateMap(TiledCatalog.Value, Size, "volcanic");
+
+        var (caveGround, _) = DrawnOnlyFromItsOwnLists(caveMap, "cave");
+        var (volcanicGround, _) = DrawnOnlyFromItsOwnLists(volcanicMap, "volcanic");
+
+        // Neither map shares a ground with the other, and none of the plain grounds every biome drew before each got
+        // its own is on either.
+        AssertThat(caveGround.Intersect(volcanicGround).ToArray()).IsEmpty();
+        AssertNoPlainGround(caveGround.Union(volcanicGround));
     }
 
     [TestCase(Timeout = 120000)]
@@ -177,11 +176,12 @@ public class GridMapGroundByBiomeTest
     public static void AMapThatTheJoinOpensTakesEachOpenedCellFromItsOwnBiomesGrounds()
     {
         var layers = new List<string[,]>();
-        var solves = Recording(BuildGenerator(TiledCatalog.Value), layers);
+        var solves = Recording(BuildGenerator(TiledCatalog.Value), layers, wallColumn: Size.X / 2);
 
-        var map = GenerateMap(TiledCatalog.Value, Size, "plains", seed: OpenedSeed, generator: solves);
+        var map = GenerateMap(TiledCatalog.Value, Size, "plains", generator: solves);
 
         var opened = OpenedCells(map, ground: layers[0], top: layers[1]);
+        AssertBool(TiledCatalog.Value.IsPassable(WallTile)).IsFalse();
         AssertThat(opened.Count).IsGreater(0);
         foreach (var cell in opened)
         {
@@ -246,9 +246,10 @@ public class GridMapGroundByBiomeTest
 
     /// <summary>
     /// A generator that runs each solve on <paramref name="real"/> and adds a copy of the layer it drew to
-    /// <paramref name="layers"/>: the ground first, then the top layer.
+    /// <paramref name="layers"/>: the ground first, then the top layer. With <paramref name="wallColumn"/>, the top
+    /// layer first gets a wall of <see cref="WallTile"/> down that column, so the merged map splits in two.
     /// </summary>
-    private static IWfcMapGenerator Recording(IWfcMapGenerator real, List<string[,]> layers)
+    private static IWfcMapGenerator Recording(IWfcMapGenerator real, List<string[,]> layers, int? wallColumn = null)
     {
         var solves = Substitute.For<IWfcMapGenerator>();
         solves.EnableConnectivity = real.EnableConnectivity;
@@ -261,6 +262,12 @@ public class GridMapGroundByBiomeTest
                 call.ArgAt<BiomeSet>(0), call.ArgAt<Func<Vector2I, BiomeDefinition>>(1), call.ArgAt<Vector2I>(2),
                 call.ArgAt<ulong>(3), call.ArgAt<IBiomeStrengthField?>(4), call.ArgAt<Func<string, bool>?>(5),
                 (BiomeListLayer)call[6], call.ArgAt<CancellationToken>(7));
+            if (wallColumn is { } column && layers.Count == 1)
+            {
+                for (var y = 0; y < result.TileIds!.GetLength(0); y++)
+                    result.TileIds[y, column] = WallTile;
+            }
+
             layers.Add((string[,])result.TileIds!.Clone());
             return result;
         });
@@ -282,6 +289,31 @@ public class GridMapGroundByBiomeTest
         }
 
         return opened;
+    }
+
+    /// <summary>
+    /// Checks that a map made of <paramref name="biomeId"/> cells holds that biome only, that its ground layer uses two
+    /// or more tiles of the biome's ground list and nothing else, that its top layer uses only the biome's foreground
+    /// list, and that the merged map holds nothing but those two layers' tiles. Returns the two layers' tiles.
+    /// </summary>
+    private static DrawnTiles DrawnOnlyFromItsOwnLists(SimpleMapData map, string biomeId)
+    {
+        AssertThat(BiomesOn(map)).IsEqual(new[] { biomeId });
+        var ground = GroundOf(map);
+        var top = TopOf(map);
+        AssertThat(ground.Except(ListOf(biomeId)).ToArray()).IsEmpty();
+        AssertThat(ground.Count).IsGreater(1);
+        AssertThat(top.Except(ForegroundListOf(biomeId)).ToArray()).IsEmpty();
+        AssertThat(Cells(map.TileIds).Except(ground.Union(top)).ToArray()).IsEmpty();
+        return new DrawnTiles(ground, top);
+    }
+
+    // The plain grounds are the ones every biome drew before each got its own; the check is empty without them.
+    private static void AssertNoPlainGround(IEnumerable<string> grounds)
+    {
+        var plain = PlainGrounds();
+        AssertThat(plain.Count).IsGreater(10);
+        AssertThat(grounds.Intersect(plain).ToArray()).IsEmpty();
     }
 
     private static BiomeSet WithEmptyLists(BiomeSet biomes) =>
@@ -317,6 +349,9 @@ public class GridMapGroundByBiomeTest
         Enumerable.Range(0, layer.GetLength(0))
             .Select(y => string.Join(",", Enumerable.Range(0, layer.GetLength(1)).Select(x => layer[y, x])))
             .ToArray();
+
+    /// <summary>The tiles a map's ground layer and top layer draw.</summary>
+    private sealed record DrawnTiles(HashSet<string> Ground, HashSet<string> Top);
 
     private sealed class NoCompiledAtlas : ICompiledAtlasSource
     {

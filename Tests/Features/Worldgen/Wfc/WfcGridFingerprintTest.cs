@@ -12,15 +12,16 @@ namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 /// Pins the grid map of one seed and two cards, built from one RNG as GridTerrainPhase and the shared placement
 /// build it. A grid WFC refactor must keep GridGolden: since master 17e3c3f only placement changes have moved it,
 /// #710, which made the biome lists steer both layers, #712, which gave tundra and water grounds of their own, #711,
-/// which gave forest and mountains grounds of their own, and #713, which gave swamp and magical grounds of their
-/// own. The pinned map holds only plains, water and cave cells, and each of those changes still moved it.
-/// Record it again only for a change meant to move the grid map.
+/// which gave forest and mountains grounds of their own, #713, which gave swamp and magical grounds of their own,
+/// #714, which did the same for cave and volcanic, and #719, which made raised rocks, hedges, bushes and mounds block
+/// movement and Grass3 walkable. The pinned map holds only plains, water and cave cells, and each of the grounds
+/// changes still moved it. Record it again only for a change meant to move the grid map.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WfcGridFingerprintTest
 {
-    private const string GridGolden = "4fe6f2e85da65f8c3428db48a9af4694ba495b66f7f498102099c984f9471a50";
+    private const string GridGolden = "c2dd96d0b4c3856148cdf9286453a935131da42573444d3c322d5863572d2dad";
 
     [TestCase]
     public static void DefaultSessionGridPathMatchesMasterFingerprint()

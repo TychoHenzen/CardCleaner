@@ -17,14 +17,14 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 /// walkable ground on most of its four cells.
 /// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, #712 once more, when
 /// tundra and water got grounds of their own and the compiled atlas was built again with them, #711 once more,
-/// when forest and mountains began to draw grounds of their own, and #713 once more, when swamp and magical got
-/// grounds of their own.
+/// when forest and mountains began to draw grounds of their own, #713 once more, when swamp and magical got grounds
+/// of their own, and #714 again, when cave and volcanic got theirs. That makes #710 to #714, every biome.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WorldMapTerrainRendererPinTest
 {
-    private const string Golden = "d3d182cb78071afaf251297f3dabbb95552a1ca31863fc29c81892a2a63702d6";
+    private const string Golden = "b82c07dfe37327f9ced206671b417200bf58d1fcd466a363f286a5e280ed6b63";
 
     [TestCase]
     public static void SeededMapRendersTheSameCellsIntoAllFourLayers()
