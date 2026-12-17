@@ -658,7 +658,10 @@ steer nothing and both layers are drawn as before.
   `passable`, and the other Tiled sheets hold only flat ground. `ShippedTilePassabilityTest` pins that list. On the
   grid map a cell is transparent exactly when it is passable, so a blocking tile blocks sight too. Changing a tile's
   passability moves every seeded map, so record `GridMapGolden.txt` (`CARDCLEANER_RECORD_GRID_GOLDEN=1`) and the hashes
-  in `WfcGridFingerprintTest`, `SeededMapPinTest` and `MeshTerrainFingerprintTest` again.
+  in `WfcGridFingerprintTest`, `SeededMapPinTest` and `MeshTerrainFingerprintTest` again. `A2_Autotiles.tsx` leaves out
+  every property equal to the loader's default (a missing `passability` means `passable`), because the same property
+  block repeated in about 20 Wang sets fails the quality gate as duplicate blocks; `OuterTerrain` `*` has no default and
+  stays.
 
 #### Adding a ground to the Tiled catalog
 
