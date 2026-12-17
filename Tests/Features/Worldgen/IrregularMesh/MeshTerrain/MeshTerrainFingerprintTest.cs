@@ -16,13 +16,14 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh.MeshTerrain;
 /// <summary>
 /// Pins the terrain that mesh generation produces for the fixed-seed factory path with cards
 /// (background WFC plus mesh foreground WFC). A refactor of the WFC front door
-/// must reproduce this fingerprint exactly. The golden value was recorded on master 857068e.
+/// must reproduce this fingerprint exactly. The golden value was recorded on master 857068e and
+/// again in #719, when raised rocks, hedges, bushes and mounds began to block movement and Grass3 became walkable.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class MeshTerrainFingerprintTest
 {
-    private const string FactoryGolden = "f6d30692addfccf5cae860c8a3885223b81ad0bd4963d4c100b270556d6621ff";
+    private const string FactoryGolden = "075c519b1950260aaa814c9af373b3c46e6310e46eeed243cf30fe2af5e6eb06";
 
     [TestCase]
     public static void FactoryPathWithCardsMatchesMasterFingerprint()
