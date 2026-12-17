@@ -738,6 +738,9 @@ Wang sets, which the compiler draws as composites (`A2_Autotiles.tsx`, `FDR_Grou
 tile of its own and so no source in the file. The renderer finds a ground through the transition map and reaches the
 mapping only for a ground with no solid fill (`TerrainTransitionResolver`); the catalog load translates each tile's
 coordinates through it (`CompiledAtlasTileTranslator`) and reports the ones it has no entry for in one line.
+A compile in which no tileset with packed tiles gets a source id (every map unreadable, or no map file at all) fails
+with a message that names the maps it could not read, and writes none of the three files, so it never replaces the
+committed mapping with an empty one (`TmxAtlasMappingTest`).
 
 ### Tile Variations
 

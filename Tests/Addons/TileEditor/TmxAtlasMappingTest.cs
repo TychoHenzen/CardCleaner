@@ -82,6 +82,63 @@ public class TmxAtlasMappingTest
     }
 
     [TestCase]
+    public void AMapThatCannotBeReadFailsTheCompileAndLeavesTheEarlierOutputAsItWas()
+    {
+        using var scratch = new TmxAtlasScratch();
+        var red = scratch.AddTileset("red", Red, 0, 3);
+        var output = scratch.Compile([red], [scratch.AddMap((red, 1))]);
+        var before = TmxAtlasScratch.HashesOfOutput(output);
+        var unreadable = scratch.AddUnreadableMap();
+
+        var result = scratch.TryCompile([red], [unreadable]);
+
+        AssertBool(result.Success).IsFalse();
+        // The compiler names the map by its full path, the way the file system writes it.
+        AssertString(result.Message).Contains(Path.GetFullPath(unreadable));
+        // A compile that wrote an empty mapping over the committed one would leave the game with no tile it can find.
+        var after = TmxAtlasScratch.HashesOfOutput(output);
+        foreach (var (file, hash) in before)
+            AssertString(after[file]).OverrideFailureMessage($"{file} changed").IsEqual(hash);
+    }
+
+    [TestCase]
+    public void AFailedCompileWritesNoOutputFiles()
+    {
+        using var scratch = new TmxAtlasScratch();
+        var red = scratch.AddTileset("red", Red, 0);
+
+        var result = scratch.TryCompile([red], [scratch.AddUnreadableMap()]);
+
+        AssertBool(result.Success).IsFalse();
+        AssertBool(Directory.Exists(scratch.OutputFolder)).IsFalse();
+    }
+
+    [TestCase]
+    public void NoMapFileFailsTheCompile()
+    {
+        using var scratch = new TmxAtlasScratch();
+        var red = scratch.AddTileset("red", Red, 0);
+
+        var result = scratch.TryCompile([red], []);
+
+        AssertBool(result.Success).IsFalse();
+        AssertString(result.Message).Contains("0 map file(s) found");
+    }
+
+    [TestCase]
+    public void MapsThatReferenceNoCompiledTilesetFailTheCompile()
+    {
+        using var scratch = new TmxAtlasScratch();
+        var red = scratch.AddTileset("red", Red, 0);
+        var blue = scratch.AddTileset("blue", Blue, 0);
+
+        var result = scratch.TryCompile([red], [scratch.AddMap((blue, 1))]);
+
+        AssertBool(result.Success).IsFalse();
+        AssertString(result.Message).Contains("1 map file(s) found");
+    }
+
+    [TestCase]
     public void TheCommittedMappingFilesEachEntryUnderAFirstgidOfTheCatalogMap()
     {
         var firstGids = XDocument.Load(ProjectSettings.GlobalizePath(CatalogMapPath)).Root!

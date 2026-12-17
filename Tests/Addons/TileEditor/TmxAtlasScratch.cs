@@ -33,6 +33,9 @@ internal sealed class TmxAtlasScratch : IDisposable
 
     private string OutputUserFolder => $"{_userFolder}/compiled";
 
+    /// <summary>The full path of the folder the compiler writes to.</summary>
+    public string OutputFolder => ProjectSettings.GlobalizePath(OutputUserFolder);
+
     /// <summary>
     /// Writes a 2 x 2 sheet of one colour and a tileset file for it with a ground (a tile with a type) at each of the
     /// given tile ids, and returns the tileset's full path.
@@ -68,6 +71,14 @@ internal sealed class TmxAtlasScratch : IDisposable
         return tmxPath;
     }
 
+    /// <summary>Writes a map file that is not XML, so the compiler cannot read it, and returns its full path.</summary>
+    public string AddUnreadableMap()
+    {
+        var tmxPath = Path.Combine(AbsoluteFolder, "unreadable.tmx");
+        File.WriteAllText(tmxPath, "<map version=\"1.10\"><tileset firstgid=\"1\" source=");
+        return tmxPath;
+    }
+
     /// <summary>
     /// Compiles the tilesets into the scratch folder's output folder, over what an earlier compile wrote there, and
     /// returns the folder's full path. The mapping names the output folder, so a test that compares two compiles
@@ -75,12 +86,16 @@ internal sealed class TmxAtlasScratch : IDisposable
     /// </summary>
     public string Compile(string[] tsxFiles, string[] tmxFiles)
     {
-        var result = new TmxAtlasCompiler(OutputUserFolder).Compile(tsxFiles, tmxFiles, TileSize);
+        var result = TryCompile(tsxFiles, tmxFiles);
         if (!result.Success)
             throw new InvalidOperationException(result.Message);
 
-        return ProjectSettings.GlobalizePath(OutputUserFolder);
+        return OutputFolder;
     }
+
+    /// <summary>Compiles as <see cref="Compile" /> does, and returns the result whether or not it succeeded.</summary>
+    public TmxCompilationResult TryCompile(string[] tsxFiles, string[] tmxFiles)
+        => new TmxAtlasCompiler(OutputUserFolder).Compile(tsxFiles, tmxFiles, TileSize);
 
     /// <summary>The SHA-256 of each file the compiler wrote, by file name.</summary>
     public static Dictionary<string, string> HashesOfOutput(string outputFolder)

@@ -53,7 +53,9 @@ public class TmxAtlasCompiler
     /// <summary>
     /// Compiles the given tilesets. The result does not depend on the order of <paramref name="tsxFiles"/> or
     /// <paramref name="tmxFiles"/>: the file system lists a folder in an order of its own, and the packed tiles and
-    /// every composite are placed in the order the tilesets load.
+    /// every composite are placed in the order the tilesets load. A compile in which no tileset that has tiles to pack
+    /// gets a source id fails before it writes anything, because its mapping would be empty and the game could look up
+    /// no tile.
     /// </summary>
     internal TmxCompilationResult Compile(string[] tsxFiles, string[] tmxFiles, int targetTileSize)
     {
@@ -62,15 +64,18 @@ public class TmxAtlasCompiler
             return Failure("No TSX files found in directory");
 
         GD.Print($"[TmxAtlasCompiler] Found {tsxFiles.Length} TSX file(s)");
-        EnsureOutputDirectory();
         var sourceIds = TmxTilesetSourceIds.Read(InOrdinalOrder(tmxFiles));
-        LogUnreferencedTilesets(tsxFiles, sourceIds);
+        LogUnreferencedTilesets(tsxFiles, sourceIds.SourceIds);
         var sources = LoadSources(tsxFiles, targetTileSize);
         if (sources.Tiles.Count == 0)
             return Failure("No tiles found in TSX files");
 
         var selection = TmxTerrainSelector.Create(sources.Tiles, sources.WangSets);
         LogTerrainSelection(selection);
+        if (!selection.TilesToPack.Any(tile => sourceIds.SourceIds.ContainsKey(tile.TsxPath)))
+            return Failure(NoSourceIdMessage(tmxFiles.Length, sourceIds.UnreadMaps));
+
+        EnsureOutputDirectory();
         var totalEstimatedTiles = selection.TilesToPack.Count + selection.EstimatedCompositeCount;
         var atlasWidth = _atlasPacker.CalculateOptimalAtlasWidth(totalEstimatedTiles, targetTileSize);
         GD.Print(
@@ -105,7 +110,7 @@ public class TmxAtlasCompiler
         return SaveOutputs(
             composition,
             packResult,
-            sourceIds,
+            sourceIds.SourceIds,
             targetTileSize,
             selection.TilesToPack.Count,
             tsxFiles.Length);
@@ -114,6 +119,14 @@ public class TmxAtlasCompiler
     /// <summary>Full paths in ordinal order, which no file system's listing order changes.</summary>
     private static string[] InOrdinalOrder(string[] paths)
         => paths.Select(Path.GetFullPath).Order(StringComparer.Ordinal).ToArray();
+
+    private static string NoSourceIdMessage(int mapCount, IReadOnlyList<string> unreadMaps)
+    {
+        var cause = unreadMaps.Count > 0
+            ? $"could not read the map file(s) {string.Join(", ", unreadMaps)}"
+            : $"no map references a tileset with tiles to pack ({mapCount} map file(s) found)";
+        return $"No tileset has a source id, so the mapping would be empty and nothing was written: {cause}";
+    }
 
     private static void LogUnreferencedTilesets(string[] tsxFiles, Dictionary<string, int> sourceIds)
     {
