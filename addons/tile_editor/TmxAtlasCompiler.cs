@@ -1,6 +1,8 @@
 #if TOOLS
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using static CardCleaner.Addons.TileEditor.TmxAtlasCompilerModels;
 
@@ -32,6 +34,7 @@ public class TmxAtlasCompiler
 
     /// <summary>
     /// Compiles all tiles from TSX files in the specified directory into a single atlas.
+    /// The map files (TMX) of the directory give each tileset the source id the game looks its tiles up by.
     /// Returns a result containing success and a message.
     /// </summary>
     /// <param name="tiledDirectory">Directory containing TSX files (e.g., "res://Data/Tiled")</param>
@@ -43,11 +46,25 @@ public class TmxAtlasCompiler
             return Failure($"Directory not found: {absoluteDirectory}");
 
         var tsxFiles = Directory.GetFiles(absoluteDirectory, "*.tsx", SearchOption.AllDirectories);
+        var tmxFiles = Directory.GetFiles(absoluteDirectory, "*.tmx", SearchOption.AllDirectories);
+        return Compile(tsxFiles, tmxFiles, targetTileSize);
+    }
+
+    /// <summary>
+    /// Compiles the given tilesets. The result does not depend on the order of <paramref name="tsxFiles"/> or
+    /// <paramref name="tmxFiles"/>: the file system lists a folder in an order of its own, and the packed tiles and
+    /// every composite are placed in the order the tilesets load.
+    /// </summary>
+    internal TmxCompilationResult Compile(string[] tsxFiles, string[] tmxFiles, int targetTileSize)
+    {
+        tsxFiles = InOrdinalOrder(tsxFiles);
         if (tsxFiles.Length == 0)
             return Failure("No TSX files found in directory");
 
         GD.Print($"[TmxAtlasCompiler] Found {tsxFiles.Length} TSX file(s)");
         EnsureOutputDirectory();
+        var sourceIds = TmxTilesetSourceIds.Read(InOrdinalOrder(tmxFiles));
+        LogUnreferencedTilesets(tsxFiles, sourceIds);
         var sources = LoadSources(tsxFiles, targetTileSize);
         if (sources.Tiles.Count == 0)
             return Failure("No tiles found in TSX files");
@@ -88,9 +105,27 @@ public class TmxAtlasCompiler
         return SaveOutputs(
             composition,
             packResult,
+            sourceIds,
             targetTileSize,
             selection.TilesToPack.Count,
             tsxFiles.Length);
+    }
+
+    /// <summary>Full paths in ordinal order, which no file system's listing order changes.</summary>
+    private static string[] InOrdinalOrder(string[] paths)
+        => paths.Select(Path.GetFullPath).Order(StringComparer.Ordinal).ToArray();
+
+    private static void LogUnreferencedTilesets(string[] tsxFiles, Dictionary<string, int> sourceIds)
+    {
+        foreach (var tsxPath in tsxFiles)
+        {
+            if (!sourceIds.ContainsKey(tsxPath))
+            {
+                GD.Print(
+                    $"[TmxAtlasCompiler] No map references {Path.GetFileName(tsxPath)}, "
+                    + "so its tiles are packed but not entered in the mapping");
+            }
+        }
     }
 
     private TmxSourceCollection LoadSources(string[] tsxFiles, int targetTileSize)
@@ -127,6 +162,7 @@ public class TmxAtlasCompiler
     private TmxCompilationResult SaveOutputs(
         CompositionResult composition,
         TilePackResult packResult,
+        Dictionary<string, int> sourceIds,
         int targetTileSize,
         int packedTileCount,
         int sourceFileCount)
@@ -141,6 +177,7 @@ public class TmxAtlasCompiler
         GD.Print($"[TmxAtlasCompiler] Saved atlas {finalAtlasSize.X}x{finalAtlasSize.Y} to {atlasPath}");
         var mappingResult = _outputWriter.SaveAtlasMapping(
             packResult.Mapping,
+            sourceIds,
             finalAtlasSize,
             targetTileSize,
             atlasPath);

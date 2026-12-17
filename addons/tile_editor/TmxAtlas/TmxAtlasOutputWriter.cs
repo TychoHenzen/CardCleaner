@@ -1,6 +1,7 @@
 #if TOOLS
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -34,15 +35,21 @@ internal sealed class TmxAtlasOutputWriter(string outputDirectory)
             };
     }
 
+    /// <summary>
+    /// Writes the mapping: <paramref name="mapping"/> holds each packed tile's cell by the full path of its tileset and
+    /// then its x,y, and <paramref name="sourceIds"/> the source id of each tileset's full path
+    /// (<see cref="TmxTilesetSourceIds"/>), which the written file keys each tileset's tiles by.
+    /// </summary>
     internal AtlasSaveResult SaveAtlasMapping(
         Dictionary<string, Dictionary<string, TileAtlasRect>> mapping,
+        IReadOnlyDictionary<string, int> sourceIds,
         Vector2I atlasSize,
         int tileSize,
         string atlasPath)
     {
         try
         {
-            var sourcesMapping = CreateSourcesMapping(mapping);
+            var sourcesMapping = CreateSourcesMapping(mapping, sourceIds);
             var data = new AtlasMappingData
             {
                 Atlas = new AtlasInfo
@@ -92,20 +99,29 @@ internal sealed class TmxAtlasOutputWriter(string outputDirectory)
         }
     }
 
+    /// <summary>
+    /// Files each tileset's tiles under the source id the game's loader gives that tileset's tiles, so that a tile's
+    /// own source id and sheet coordinates find its cell, and two tilesets with a tile at the same coordinates keep
+    /// both entries. A tileset that no map references has no source id to look it up by, so it gets no entry.
+    /// </summary>
     private static Dictionary<string, Dictionary<string, TileAtlasRect>> CreateSourcesMapping(
-        Dictionary<string, Dictionary<string, TileAtlasRect>> mapping)
+        Dictionary<string, Dictionary<string, TileAtlasRect>> mapping,
+        IReadOnlyDictionary<string, int> sourceIds)
     {
         var sourcesMapping = new Dictionary<string, Dictionary<string, TileAtlasRect>>();
-        foreach (var sourceMapping in mapping.Values)
+        foreach (var (tsxPath, tileMapping) in mapping)
         {
-            const string sourceId = "1";
-            if (!sourcesMapping.TryGetValue(sourceId, out var targetMapping))
+            if (!sourceIds.TryGetValue(tsxPath, out var sourceId))
+                continue;
+
+            var key = sourceId.ToString(CultureInfo.InvariantCulture);
+            if (!sourcesMapping.TryGetValue(key, out var targetMapping))
             {
                 targetMapping = new Dictionary<string, TileAtlasRect>();
-                sourcesMapping[sourceId] = targetMapping;
+                sourcesMapping[key] = targetMapping;
             }
 
-            foreach (var (coordKey, rect) in sourceMapping)
+            foreach (var (coordKey, rect) in tileMapping)
                 targetMapping[coordKey] = rect;
         }
 
