@@ -1,24 +1,20 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardCleaner.Scripts.Features.Deckbuilder.Components;
-using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
+using static CardCleaner.Tests.Features.Deckbuilder.Components.DrawnBiomeStrips;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 
 /// <summary>
 /// The biome preview draws one strip for each biome of the split it is given, as wide as the biome's share, with the
 /// biome's name and percentage on it. Water, cave, volcanic and magical strips drew the same magenta stand-in; each of
-/// the ten biomes the game ships draws a colour of its own now (#734).
+/// the ten biomes the game ships draws a color of its own now (#734).
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class BiomeDistributionPreviewTest
 {
-    private const float ViewportWidth = 400f;
-    private const int SettleFrames = 2;
-
     [TestCase]
     public static async Task WaterCaveVolcanicAndMagicalEachDrawAColorOfTheirOwn()
     {
@@ -27,7 +23,7 @@ public class BiomeDistributionPreviewTest
             { "water", 0.25f }, { "cave", 0.25f }, { "volcanic", 0.25f }, { "magical", 0.25f }
         };
 
-        var strips = await DrawnStrips(split);
+        var strips = await Draw(split);
 
         AssertThat(strips.Select(strip => strip.Name).ToArray())
             .ContainsExactlyInAnyOrder("water", "cave", "volcanic", "magical");
@@ -47,7 +43,7 @@ public class BiomeDistributionPreviewTest
             "plains", "forest", "desert", "tundra", "mountains", "swamp", "water", "cave", "volcanic", "magical"
         ];
 
-        var strips = await DrawnStrips(shipped.ToDictionary(id => id, _ => 0.1f));
+        var strips = await Draw(shipped.ToDictionary(id => id, _ => 0.1f));
 
         AssertThat(strips.Count).IsEqual(10);
         AssertThat(strips.Select(strip => strip.Color).Distinct().Count()).IsEqual(10);
@@ -59,7 +55,7 @@ public class BiomeDistributionPreviewTest
     {
         var split = new Dictionary<string, float> { { "plains", 0.5f }, { "desert", 0.3f }, { "forest", 0.2f } };
 
-        var strips = await DrawnStrips(split);
+        var strips = await Draw(split);
 
         // Largest share first, as before: width is the share of the container, whose width is the viewport's.
         AssertThat(strips.Select(strip => strip.Name).ToArray()).ContainsExactly("plains", "desert", "forest");
@@ -75,34 +71,4 @@ public class BiomeDistributionPreviewTest
         AssertThat(strips.Select(strip => strip.PercentTextColor).ToArray())
             .ContainsExactly(Colors.Black, Colors.Black, Colors.White);
     }
-
-    /// <summary>Puts a preview in a viewport, gives it the split and reads what it drew, in the order it drew.</summary>
-    private static async Task<List<DrawnStrip>> DrawnStrips(Dictionary<string, float> split)
-    {
-        var viewport = AutoFree(new SubViewport { Size = new Vector2I((int)ViewportWidth, 300) })!;
-        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(viewport);
-        var preview = new BiomeDistributionPreview();
-        preview.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        viewport.AddChild(preview);
-        await BoundedWait.ProcessFrames(SettleFrames);
-
-        preview.UpdateDistribution(split);
-
-        var container = preview.GetChildren().OfType<Control>().Single(child => child.GetChildCount() > 0);
-        var drawn = new List<DrawnStrip>();
-        // Each biome adds its strip, then its name label, then its percentage label.
-        foreach (var triple in container.GetChildren().Chunk(3))
-        {
-            var strip = (ColorRect)triple[0];
-            var name = (Label)triple[1];
-            var percent = (Label)triple[2];
-            drawn.Add(new DrawnStrip(name.Text, percent.Text, strip.Color, strip.Size.X,
-                name.GetThemeColor("font_color"), percent.GetThemeColor("font_color")));
-        }
-
-        return drawn;
-    }
-
-    private sealed record DrawnStrip(
-        string Name, string Percent, Color Color, float Width, Color NameTextColor, Color PercentTextColor);
 }
