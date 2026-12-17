@@ -679,6 +679,16 @@ steer nothing and both layers are drawn as before.
   grey olive mud with darker olive moss squares and the cave as warm red-brown, so the two dark browns differ by tone
   at a glance. The grid map has no such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even
   one its biomes never draw, so the grid pins are recorded again for it.
+- **A tile drawn raised blocks movement and a tile drawn flat does not, whatever its name says.** In
+  `A2_Autotiles.tsx`, Rocks1, Hedge1, Hedge2, Bush1, Bush3 to Bush5, Mound1 to Mound4 and Mound7 are `solid`: each is
+  drawn with a shadow under it or a cliff edge. Grass1 to Grass3, Bush2 and Mound5 are drawn flat, so they stay
+  `passable`, and the other Tiled sheets hold only flat ground. `ShippedTilePassabilityTest` pins that list. On the
+  grid map a cell is transparent exactly when it is passable, so a blocking tile blocks sight too. Changing a tile's
+  passability moves every seeded map, so record `GridMapGolden.txt` (`CARDCLEANER_RECORD_GRID_GOLDEN=1`) and the hashes
+  in `WfcGridFingerprintTest`, `SeededMapPinTest` and `MeshTerrainFingerprintTest` again. `A2_Autotiles.tsx` leaves out
+  every property equal to the loader's default (a missing `passability` means `passable`), because the same property
+  block repeated across the sheet's 18 Wang sets fails the quality gate as duplicate blocks; `OuterTerrain` `*` has no default and
+  stays.
 
 #### Adding a ground to the Tiled catalog
 

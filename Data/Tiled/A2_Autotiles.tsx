@@ -6,29 +6,17 @@
  <image source="../../Assets/Graphics/Terrain/7souls/A2_autotile_sheet.png" width="256" height="240"/>
  <tile id="0">
   <properties>
-   <property name="biome" type="int" propertytype="Biome" value="0"/>
-   <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="false"/>
-   <property name="layer" propertytype="Layer" value="terrain"/>
-   <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
  <tile id="12">
   <properties>
-   <property name="biome" type="int" propertytype="Biome" value="0"/>
-   <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
-   <property name="layer" propertytype="Layer" value="terrain"/>
-   <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
  <tile id="204">
   <properties>
-   <property name="biome" type="int" propertytype="Biome" value="0"/>
-   <property name="elevation" type="float" value="0"/>
    <property name="istransparent" type="bool" value="true"/>
-   <property name="layer" propertytype="Layer" value="terrain"/>
-   <property name="passability" propertytype="Passability" value="passable"/>
   </properties>
  </tile>
  <wangsets>
@@ -59,13 +47,8 @@
    <wangtile tileid="746" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="747" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
     <property name="biome" type="int" propertytype="Biome" value="19"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Grass2" type="corner" tile="-1">
@@ -95,13 +78,8 @@
    <wangtile tileid="742" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="743" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
     <property name="biome" type="int" propertytype="Biome" value="388"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Grass1" type="corner" tile="497">
@@ -131,13 +109,8 @@
    <wangtile tileid="738" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="739" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
     <property name="biome" type="int" propertytype="Biome" value="616"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Mound1" type="corner" tile="-1">
@@ -167,13 +140,8 @@
    <wangtile tileid="750" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="751" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound2" type="corner" tile="-1">
@@ -203,13 +171,8 @@
    <wangtile tileid="754" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="755" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound3" type="corner" tile="-1">
@@ -239,13 +202,8 @@
    <wangtile tileid="758" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="759" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound4" type="corner" tile="-1">
@@ -275,13 +233,8 @@
    <wangtile tileid="762" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="763" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush1" type="corner" tile="-1">
@@ -311,13 +264,8 @@
    <wangtile tileid="766" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="767" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Rocks1" type="corner" tile="-1">
@@ -347,13 +295,8 @@
    <wangtile tileid="570" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="571" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush2" type="corner" tile="-1">
@@ -383,13 +326,7 @@
    <wangtile tileid="574" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="575" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Bush3" type="corner" tile="-1">
@@ -419,13 +356,8 @@
    <wangtile tileid="954" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="955" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Hedge1" type="corner" tile="-1">
@@ -451,13 +383,8 @@
    <wangtile tileid="950" wangid="0,1,1,0,0,0,1,1"/>
    <wangtile tileid="951" wangid="1,0,0,0,0,0,1,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush4" type="corner" tile="-1">
@@ -487,13 +414,8 @@
    <wangtile tileid="946" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="947" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Hedge2" type="corner" tile="-1">
@@ -519,13 +441,8 @@
    <wangtile tileid="942" wangid="0,1,1,0,0,0,1,1"/>
    <wangtile tileid="943" wangid="1,0,0,0,0,0,1,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Bush5" type="corner" tile="-1">
@@ -555,13 +472,8 @@
    <wangtile tileid="938" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="939" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
   <wangset name="Mound5" type="corner" tile="-1">
@@ -591,25 +503,13 @@
    <wangtile tileid="934" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="935" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Mound6" type="corner" tile="-1">
    <wangcolor name="" color="#ff0000" tile="-1" probability="1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
    </properties>
   </wangset>
   <wangset name="Mound7" type="corner" tile="-1">
@@ -639,13 +539,8 @@
    <wangtile tileid="930" wangid="0,1,0,0,0,0,0,1"/>
    <wangtile tileid="931" wangid="0,0,0,0,0,0,0,1"/>
    <properties>
-    <property name="InnerTerrain" value="$self"/>
     <property name="OuterTerrain" value="*"/>
-    <property name="TransparentBackground" type="bool" value="true"/>
-    <property name="biome" type="int" propertytype="Biome" value="0"/>
-    <property name="elevation" type="float" value="0"/>
-    <property name="layer" propertytype="Layer" value="terrain"/>
-    <property name="passability" propertytype="Passability" value="passable"/>
+    <property name="passability" propertytype="Passability" value="solid"/>
    </properties>
   </wangset>
  </wangsets>
