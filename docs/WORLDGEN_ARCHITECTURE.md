@@ -131,6 +131,9 @@ SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
 ```
 
 `WfcWeightedCandidateBuilder` builds the weighted candidates for a cell and `WfcConstraintModifierApplier` multiplies in the constraints (both in `Wfc/Selectors/`).
+After that, `WfcTileBudget` (same folder) holds the combined weight of one group of tiles at what that group's
+baseline tiles weigh, when the selector has a `TileBudget`. The grid map's top layer is its only user, see "Biome Tile
+Lists".
 
 ### Comparison: Hard vs Soft Constraints
 
@@ -631,6 +634,21 @@ steer nothing and both layers are drawn as before.
   All ten biomes name a list. With no list the top layer covered a third or more of swamp and magical with grass, sand
   and rocks and hid their grounds, and the green grasses, bushes and hedges would grow on a cave floor or on basalt.
   A list that names none of the drawable auto-tiles is not steered, so a biome cannot ask for no top layer at all.
+- **No decoration has odds of its own (#733).** Every tile with no auto-tile variants, a ground, is one choice to
+  draw no decoration in the top layer, so the odds of none used to rise with each ground the catalog gained and
+  thinned the decorations of every biome (plains fell from 1105 decorated cells of 2601 to 260 as grounds came in,
+  #711). The top layer's solve now sets a `WfcTileBudget` on the selector
+  (`WfcMapGenerator.AddBiomeListConstraint`): the grounds of the catalog the owner chose the amount for
+  (`NoDecorationBaseline.GroundIds`, 49 ids) hold their combined weight in every cell, and a ground outside that set
+  takes a share of that weight instead of adding to it. The baseline is the amount of decoration each biome had on
+  master 5168c074, so the budget scales nothing on that catalog, and the recorded maps, the seeded map pin and the
+  grid fingerprint did not move. A ground added to the catalog needs nothing here, and it needs no id in the
+  baseline. Remove or rename a baseline ground and the odds of none fall, so `NoDecorationBaselineTest` names each
+  id that is no ground of the catalog. The weights of the other modifiers still differ per tile (continuity, spatial
+  coherence), so a map with more grounds drifts by about a point of share, not by the tens of percent it did.
+  `NoDecorationOddsTest` checks one cell's odds on a small catalog and `GridMapDecorationShareTest` (Daily) the
+  recorded map with ten more grounds, with biome affinity and without. The mesh map solves no top layer with lists,
+  so it sets no budget.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -951,6 +969,7 @@ Scripts/Features/Worldgen/
 |   |-- BiomeStrengthGrid.cs
 |   |-- IBiomeCatalog.cs
 |   |-- IBiomeProvider.cs
+|   |-- NoDecorationBaseline.cs      # The grounds whose weight holds the odds of no top-layer decoration
 |   |-- TilePool.cs
 |   |-- TilePoolSelection.cs
 |   `-- Pools/
@@ -1041,6 +1060,7 @@ Scripts/Features/Worldgen/
     |       `-- DiminishingReturnsSoftModifier.cs
     |-- Selectors/
     |   |-- WfcConstraintModifierApplier.cs
+    |   |-- WfcTileBudget.cs         # Holds a tile group's combined weight at its baseline tiles' weight
     |   |-- WfcTileWeightContext.cs
     |   |-- WfcWeightedCandidateBuilder.cs
     |   `-- WfcWeightedTileChooser.cs
