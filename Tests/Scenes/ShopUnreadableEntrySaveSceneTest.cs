@@ -104,64 +104,20 @@ public class ShopUnreadableEntrySaveSceneTest
     }
 
     [TestCase]
-    public async Task AnUnreadableShopDaySurvivesTheNextAutosave()
-    {
-        var damaged = SaveWithDay("two", 40L);
-        var log = new RecordingLog();
-        ILog.Sink = log;
-
-        _rig.Saves.LoadGame();
-        await NextAutosave();
-
-        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
-        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
-        AssertBool(_rig.Saves.ManualSave()).IsFalse();
-    }
+    public async Task AnUnreadableShopDaySurvivesTheNextAutosave() =>
+        await DamagedDayKeepsTheFile(SaveWithDay("two", 40L));
 
     [TestCase]
-    public async Task AnUnreadableShopDebtSurvivesTheNextAutosave()
-    {
-        var damaged = SaveWithDay(5L, "many");
-        var log = new RecordingLog();
-        ILog.Sink = log;
-
-        _rig.Saves.LoadGame();
-        await NextAutosave();
-
-        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
-        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
-        AssertBool(_rig.Saves.ManualSave()).IsFalse();
-    }
+    public async Task AnUnreadableShopDebtSurvivesTheNextAutosave() =>
+        await DamagedDayKeepsTheFile(SaveWithDay(5L, "many"));
 
     [TestCase]
-    public async Task ADayWithNoDebtEntrySurvivesTheNextAutosave()
-    {
-        var damaged = SaveWithDay(5L, null);
-        var log = new RecordingLog();
-        ILog.Sink = log;
-
-        _rig.Saves.LoadGame();
-        await NextAutosave();
-
-        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
-        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
-        AssertBool(_rig.Saves.ManualSave()).IsFalse();
-    }
+    public async Task ADayWithNoDebtEntrySurvivesTheNextAutosave() =>
+        await DamagedDayKeepsTheFile(SaveWithDay(5L, null));
 
     [TestCase]
-    public async Task ADebtTooLargeForTheGameSurvivesTheNextAutosave()
-    {
-        var damaged = SaveWithDay(5L, 3_000_000_000L);
-        var log = new RecordingLog();
-        ILog.Sink = log;
-
-        _rig.Saves.LoadGame();
-        await NextAutosave();
-
-        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
-        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
-        AssertBool(_rig.Saves.ManualSave()).IsFalse();
-    }
+    public async Task ADebtTooLargeForTheGameSurvivesTheNextAutosave() =>
+        await DamagedDayKeepsTheFile(SaveWithDay(5L, 3_000_000_000L));
 
     [TestCase]
     public async Task ASavedDayBelowOneAndDebtBelowZeroLoadClampedAndTheNextAutosaveWritesThem()
@@ -223,23 +179,43 @@ public class ShopUnreadableEntrySaveSceneTest
 
     /// <summary>
     ///     Writes a slot of the shop as it stands, then replaces its saved day with <paramref name="day" /> and its
-    ///     saved debt with <paramref name="debt" />, or removes the entry when that is null. Returns the slot file's new
-    ///     text.
+    ///     saved debt with <paramref name="debt" />, or removes the entry when that is null. Returns the slot file's
+    ///     new text.
     /// </summary>
     private string SaveWithDay(object? day, object? debt)
     {
         AssertBool(_rig.Saves.ManualSave()).IsTrue();
         var tree = ReadTree();
         var saved = tree.GetCollection(Day)!;
-        foreach (var (key, value) in new[] { (DayKey, day), (DebtKey, debt) })
+        Replace(saved, DayKey, day);
+        Replace(saved, DebtKey, debt);
+        return Seed(tree);
+    }
+
+    private static void Replace(NodeSave saved, string key, object? value)
+    {
+        if (value is null)
         {
-            if (value is null)
-                AssertBool(saved.RemoveProperty(key)).IsTrue();
-            else
-                saved.SetOrAddProperty(key, value);
+            AssertBool(saved.RemoveProperty(key)).IsTrue();
+            return;
         }
 
-        return Seed(tree);
+        saved.SetOrAddProperty(key, value);
+    }
+
+    // Loads the damaged slot and lets the autosave run: the file keeps its bytes, the failed load is logged with the
+    // exception message, and no save goes through until the slot loads.
+    private async Task DamagedDayKeepsTheFile(string damaged)
+    {
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
+        AssertBool(_rig.Saves.ManualSave()).IsFalse();
     }
 
     /// <summary>
@@ -250,8 +226,8 @@ public class ShopUnreadableEntrySaveSceneTest
     {
         AssertBool(_rig.Saves.ManualSave()).IsTrue();
         var tree = ReadTree();
-        var removed = new[] { (Lots, LotsKey), (Staff, StaffKey), (Xp, XpKey), (Day, DayKey), (Day, DebtKey) }
-            .Count(entry => tree.GetCollection(entry.Item1)!.RemoveProperty(entry.Item2));
+        var entries = new[] { (Lots, LotsKey), (Staff, StaffKey), (Xp, XpKey), (Day, DayKey), (Day, DebtKey) };
+        var removed = entries.Count(entry => tree.GetCollection(entry.Item1)!.RemoveProperty(entry.Item2));
         AssertInt(removed).IsEqual(5);
         return Seed(tree);
     }
