@@ -654,11 +654,15 @@ steer nothing and both layers are drawn as before.
   out of both of its solves (background and direct mesh), which leaves the mesh map what it was (`SeededMapPinTest`,
   `MeshTerrainFingerprintTest`). An auto-tile with a restriction is still placed. `BiomeGroundOwnershipTest` pins
   both halves for the six biomes that own grounds, and `BiomeGroundArtTest` reads each list's grounds from the
-  compiled atlas and checks that tundra draws near-white, water blue, forest green and textured and mountains grey.
+  compiled atlas and checks that tundra draws near-white, water blue, forest green and textured, mountains grey, swamp
+  dark mud and moss, and magical violet or mauve, with no ground of another biome drawn like swamp or magical ground.
   Forest is checked for texture, not only green, because the mean colours of its moss cells and the plain grass cells
-  are near each other: only the moss and leaf shapes tell a forest floor from plains grass. The grid map has no such
-  scope: a fixed-seed grid map moves whenever the catalog gains a ground, even one its biomes never draw, so the grid
-  pins are recorded again for it.
+  are near each other: only the moss and leaf shapes tell a forest floor from plains grass. The swamp and magical
+  cells are flat fills, so their check is hue and darkness alone; how they look next to each other is judged in a
+  rendered frame (E9 of #713, a map of 3 swamp and 2 magical cards: swamp areas dark olive-brown mud with a few tan dirt
+  patches, magical areas violet and mauve with sparkle dots, neither like the bright plains grass). The grid map has no
+  such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even one its biomes never draw, so the
+  grid pins are recorded again for it.
 
 #### Adding a ground to the Tiled catalog
 

@@ -12,10 +12,12 @@ using Godot;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// The grounds on the tundra, water, forest and mountains lists are art of their own (#711, #712): tundra draws as
-/// snow, water as shallow water, forest as leafy green moss and mountains as grey rock. Each ground is read the way the
-/// map renderer finds it, as the solid fill of the compiled transition map, and its cell in the compiled atlas picture
-/// is averaged. A ground with no cell there, or one that was never compiled into the atlas, fails.
+/// The grounds on the tundra, water, forest, mountains, swamp and magical lists are art of their own (#711, #712,
+/// #713): tundra draws as snow, water as shallow water, forest as leafy green moss, mountains as grey rock, swamp as
+/// dark mud and moss and magical as violet and mauve sparkling floors. Each ground is read the way the map renderer
+/// finds it, as the solid fill of the compiled transition map, and its cell in the compiled atlas picture is averaged.
+/// A ground with no cell there, or one that was never compiled into the atlas, fails. These are colour checks on the
+/// atlas: how the biomes look side by side is judged in a rendered frame (E9 of #713).
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -30,6 +32,17 @@ public class BiomeGroundArtTest
     // A textured cell has pixels that stray from its mean colour by more than this, on average (0 to 1 per channel).
     // The forest cells' moss and leaf shapes measure 0.05 to 0.10; the flat plain grass grounds measure 0 to 0.015.
     private const float TexturedContrast = 0.03f;
+
+    // A swamp ground is dark: its strongest mean channel stays at or below this. The marsh moss measures 0.31 and the
+    // mud 0.40; the plain, forest, sand, snow and water grounds are all lighter, and the grey rocks have no hue.
+    private const float MurkyBrightness = 0.5f;
+
+    // A magical ground is violet or mauve: its green stays at least this far below the weaker of its red and blue. The
+    // violet floor measures 0.07 and the mauve 0.09; no ground of another biome comes near it.
+    private const float VioletMargin = 0.04f;
+
+    // The biomes whose grounds are told apart from the plain ones by their art (tundra and water by colour alone).
+    private static readonly string[] OwnArtBiomes = { "forest", "mountains", "swamp", "magical" };
 
     private static readonly Lazy<Image> Atlas =
         new(() => Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath)));
@@ -64,11 +77,7 @@ public class BiomeGroundArtTest
     [TestCase]
     public static void NoGroundOfAnotherBiomeDrawsAsSnowOrWater()
     {
-        var others = Biomes.Value.Biomes
-            .Where(biome => biome.Id != "tundra" && biome.Id != "water")
-            .SelectMany(biome => biome.PassableTiles.GetAllTileIds())
-            .Distinct()
-            .ToList();
+        var others = GroundsOfOtherBiomes("tundra", "water");
 
         // Without other biomes' grounds the check says nothing about the two colour tests above.
         AssertThat(others.Count).IsGreater(5);
@@ -81,20 +90,20 @@ public class BiomeGroundArtTest
     }
 
     [TestCase]
-    public static void EveryForestAndMountainGroundIsInTheCompiledAtlas()
+    public static void EveryForestMountainSwampAndMagicalGroundIsInTheCompiledAtlas()
     {
-        foreach (var id in GroundsOf("forest").Concat(GroundsOf("mountains")))
+        foreach (var id in OwnArtGrounds())
             AssertThat(CellOf(id).GetWidth()).IsEqual(CellSize);
     }
 
     [TestCase]
-    public static void NoForestOrMountainGroundIsTheArtOfAPlainGround()
+    public static void NoForestMountainSwampOrMagicalGroundIsTheArtOfAPlainGround()
     {
         var plain = PlainGrounds();
         AssertThat(plain.Count).IsGreater(0);
         var plainCells = plain.Select(id => CellOf(id).GetData()).ToList();
 
-        foreach (var id in GroundsOf("forest").Concat(GroundsOf("mountains")))
+        foreach (var id in OwnArtGrounds())
         {
             var data = CellOf(id).GetData();
             AssertThat(plainCells.Any(plainData => plainData.SequenceEqual(data)))
@@ -148,13 +157,86 @@ public class BiomeGroundArtTest
                 TexturedContrast);
     }
 
+    /// <summary>
+    /// A swamp is dark mud and moss and nothing else: every ground on its list is murky mud (brown) or murky moss
+    /// (green), and the list holds some of each (#713).
+    /// </summary>
+    [TestCase]
+    public static void SwampGroundsAreDarkMudAndMoss()
+    {
+        var means = GroundsOf("swamp").ToDictionary(id => id, AverageColor);
+
+        AssertThat(means.Count).IsGreater(1);
+        foreach (var (id, mean) in means)
+            AssertThat(IsMurkyMud(mean) || IsMurkyMoss(mean))
+                .OverrideFailureMessage($"{id} is neither dark mud nor dark moss (mean {mean})").IsTrue();
+
+        AssertThat(means.Values.Any(IsMurkyMud)).OverrideFailureMessage("the swamp list has no mud ground").IsTrue();
+        AssertThat(means.Values.Any(IsMurkyMoss)).OverrideFailureMessage("the swamp list has no moss ground").IsTrue();
+    }
+
+    [TestCase]
+    public static void MagicalGroundsAreVioletOrMauve()
+    {
+        var grounds = GroundsOf("magical");
+
+        AssertThat(grounds.Count).IsGreater(1);
+        foreach (var id in grounds)
+        {
+            var mean = AverageColor(id);
+            AssertThat(IsViolet(mean)).OverrideFailureMessage($"{id} is not violet or mauve (mean {mean})").IsTrue();
+        }
+    }
+
+    /// <summary>
+    /// What makes a swamp and a magical area tell apart at a glance is that no other biome draws such a ground, so a
+    /// dark mud or moss ground, or a violet one, on another biome's list would blur them (E9 of #713).
+    /// </summary>
+    [TestCase]
+    public static void NoGroundOfAnotherBiomeLooksLikeASwampOrMagicalGround()
+    {
+        var notSwamp = GroundsOfOtherBiomes("swamp");
+        var notMagical = GroundsOfOtherBiomes("magical");
+
+        // Without other biomes' grounds the check says nothing about the colour tests above.
+        AssertThat(notSwamp.Count).IsGreater(5);
+        AssertThat(notMagical.Count).IsGreater(5);
+        foreach (var id in notSwamp)
+        {
+            var mean = AverageColor(id);
+            AssertThat(IsMurkyMud(mean) || IsMurkyMoss(mean)).OverrideFailureMessage($"{id} looks like swamp ground")
+                .IsFalse();
+        }
+
+        foreach (var id in notMagical)
+            AssertThat(IsViolet(AverageColor(id))).OverrideFailureMessage($"{id} looks like magical ground").IsFalse();
+    }
+
     // Snow is near white on every channel; water is strongly blue, far above its red.
     private static bool IsSnow(Color color) => color.R >= 0.85f && color.G >= 0.85f && color.B >= 0.85f;
 
     private static bool IsWater(Color color) => color.B >= 0.85f && color.B - color.R >= 0.4f && color.B > color.G;
 
+    // Dark mud is brown, red leading and blue weakest; dark moss is green. Plain dirt has equal green and blue.
+    private static bool IsMurkyMud(Color color) =>
+        color.R > color.G && color.G > color.B && color.R <= MurkyBrightness;
+
+    private static bool IsMurkyMoss(Color color) =>
+        color.G > color.R && color.G > color.B && color.G <= MurkyBrightness;
+
+    private static bool IsViolet(Color color) => color.G + VioletMargin <= Mathf.Min(color.R, color.B);
+
     private static List<string> GroundsOf(string biomeId) =>
         Biomes.Value.Get(biomeId)!.PassableTiles.GetAllTileIds().ToList();
+
+    private static List<string> GroundsOfOtherBiomes(params string[] biomeIds) =>
+        Biomes.Value.Biomes
+            .Where(biome => !biomeIds.Contains(biome.Id))
+            .SelectMany(biome => biome.PassableTiles.GetAllTileIds())
+            .Distinct()
+            .ToList();
+
+    private static List<string> OwnArtGrounds() => OwnArtBiomes.SelectMany(GroundsOf).ToList();
 
     /// <summary>The plain grass, dirt and sand grounds of the loaded catalog.</summary>
     private static List<string> PlainGrounds() =>
