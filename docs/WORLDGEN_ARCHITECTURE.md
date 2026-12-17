@@ -512,7 +512,7 @@ Phases 3 to 5 (a tile weight pipeline, fixed structures and contextual tile vari
 **Goal**: Cards create meaningful biome zones on the map
 
 **Implemented Features:**
-- 6 pre-configured biomes with signature affinities
+- The pre-configured biomes of `Data/Tiles/tiles.json` (the count is under Biome System), each with signature affinities
 - Gradient-based biome selection via signature distance
 - Per-biome passable/blocked tile pools
 - Configurable blocked percentage per biome
@@ -678,6 +678,11 @@ steer nothing and both layers are drawn as before.
   `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
   and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
   how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
+- **The biome preview gives every biome of tiles.json a strip colour of its own.** `BiomeDistributionPreview` (the
+  strips shown while the map waits to be generated) takes each colour from `BiomeStripColors`, which holds all ten
+  biomes, and draws magenta only for an id it does not know (#734). A biome added to tiles.json needs an entry there
+  that is not close to any other: `BiomeStripColorsTest` (a unit test) names the biome without one, or two that look
+  alike. The overlay above is a separate table and stays without water, cave, volcanic and magical.
 - **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
   snow tiles have the Tiled `biome` property tundra, the water tiles water, the moss tiles forest, the rock tiles
   mountains, the marsh tiles swamp, the dream tiles magical, the cave floors cave and the basalt and lava tiles
@@ -736,8 +741,10 @@ tundra and water, #711 for forest and mountains and #713 for swamp and magical:
    variation group of such an id.
 2. Add the tileset to `tileset.tmx` with the next `firstgid` (the last one plus its `tilecount`). Two branches that
    each add a tileset take the same `firstgid`, so the second one to merge renumbers.
-3. Compile the atlas. The compile is deterministic (an unchanged catalog reproduces the committed three files; the
-   compiler writes CRLF on Windows and the repository keeps LF, so save the two JSON files with LF). A new ground
+3. Compile the atlas. The compile is deterministic (an unchanged catalog reproduces the committed three files, whatever
+   order the file system lists the `.tsx` files in, because the compiler sorts their paths with an ordinal comparer
+   before it loads them, `TmxAtlasCompileOrderTest`; the compiler writes CRLF on Windows and the repository keeps LF,
+   so save the two JSON files with LF). A new ground
    moves the sheet coordinates of the tiles packed after it, so most transition entries change along with the new
    ones; never merge the three files as text, compile them again. The compiler sits behind `#if TOOLS`, so a Debug
    build can call `new TmxAtlasCompiler().CompileFromTmx("res://Data/Tiled")` from a throwaway test when the dock is
@@ -755,18 +762,19 @@ composites). The compiler picks the picture's width from an estimate of the cell
 8192 x 2048, which holds the same 65,536 cells in the same 64 MB of texture. About 32 more grounds fit before the
 picture needs the next size. The size is the `atlas` entry of `atlas_mapping.json`; nothing reads it as a constant.
 
-**Mapping keys.** `TmxAtlasOutputWriter` writes every tileset's packed tiles under source `1` by their `x,y` in their
-own sheet, so two tilesets that use the same `x,y` overwrite each other's entry. Nothing reads those entries for the
-grounds (the renderer finds a ground through the transition map), but keep the coordinates of new grounds unique. Two
-pairs of grounds share a key: `forest_moss` and `base_snow1` both sit at `4,0` of their own sheets, and
-`forest_deep_moss` and `base_snow2` both at `3,1`, so in `atlas_mapping.json` one of each pair overwrites the other.
-All four have their 26 transition entries, so the renderer draws each from its own cell (`BiomeGroundArtTest`); only
-a tile's own coordinates, which the renderer reads when a ground has no solid fill, would find the other ground's art.
-The marsh and dream grounds clash with none of them: `FD_Marshlands.tsx` holds the second copy of the moss and mud
-(columns 17 to 24 of row 0), not the first, and its four grounds take the keys `17,0`, `20,0`, `22,0` and `23,0`, the
-two dream grounds `6,5` and `14,5`, and each of the six has its 26 transition entries. The three cave floors
-(`RA_Caverns.tsx`) take `11,0`, `11,3` and `9,1` and the four volcanic grounds (`RA_Hell.tsx`) `2,7`, `0,5`, `1,5` and
-`3,5`; none of the seven is among the earlier keys, and each has its 26 transition entries.
+**Mapping keys.** `TmxAtlasOutputWriter` files each tileset's packed tiles in `atlas_mapping.json` under the tileset's
+`firstgid` in `tileset.tmx` (`TmxTilesetSourceIds` reads it from the map files of the folder), by their `x,y` in
+their own sheet. That is the source id `TiledTilesetLoader` gives each of the tileset's tiles, so
+`AtlasMapping.Translate(sourceId, x, y)` finds the cell of exactly that tile, and two tilesets that use the same `x,y`
+(`forest_moss` and `base_snow1` both sit at `4,0` of their own sheets) keep one entry each (`TmxAtlasMappingTest`).
+A tileset that no map references gets no entry, because the game never loads its tiles, and a tileset that holds only
+Wang sets, which the compiler draws as composites (`A2_Autotiles.tsx`, `FDR_Ground_Tiles_Godot.tsx`), has no packed
+tile of its own and so no source in the file. The renderer finds a ground through the transition map and reaches the
+mapping only for a ground with no solid fill (`TerrainTransitionResolver`); the catalog load translates each tile's
+coordinates through it (`CompiledAtlasTileTranslator`) and reports the ones it has no entry for in one line.
+A compile in which no tileset with packed tiles gets a source id (every map unreadable, or no map file at all) fails
+with a message that names the maps it could not read, and writes none of the three files, so it never replaces the
+committed mapping with an empty one (`TmxAtlasMappingTest`).
 
 ### Tile Variations
 
