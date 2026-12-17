@@ -153,11 +153,10 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "base_grass4": 0.3,
-        "base_grass5": 0.25,
-        "base_dirt1": 0.2,
-        "base_grass6": 0.15,
-        "base_dirt2": 0.1
+        "marsh_mud_a": 0.3,
+        "marsh_mud_b": 0.3,
+        "marsh_moss_a": 0.2,
+        "marsh_moss_b": 0.2
       },
       "blockedTiles": {
         "bush4": 0.3,
@@ -165,7 +164,13 @@
         "hedge2": 0.2,
         "mound7": 0.15,
         "mound5": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "fdr_dirt1",
+        "fdr_dirt2",
+        "mound4",
+        "rocks1"
+      ]
     },
     "mountains": {
       "displayName": "Mountains",
@@ -292,15 +297,16 @@
       ],
       "blockedPercentage": 0.25,
       "passableTiles": {
-        "base_grass1": 0.3,
-        "base_grass2": 0.25,
-        "base_grass3": 0.2,
-        "base_grass6": 0.25
+        "dream_violet": 0.5,
+        "dream_mauve": 0.5
       },
       "blockedTiles": {
         "bush1": 0.55,
         "hedge2": 0.45
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     }
   },
   "autoTileFormats": [
