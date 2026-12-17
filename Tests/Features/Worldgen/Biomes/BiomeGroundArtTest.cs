@@ -12,12 +12,13 @@ using Godot;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// The grounds on the tundra, water, forest, mountains, swamp and magical lists are art of their own (#711, #712,
-/// #713): tundra draws as snow, water as shallow water, forest as leafy green moss, mountains as grey rock, swamp as
-/// dark mud and moss and magical as violet and mauve sparkling floors. Each ground is read the way the map renderer
-/// finds it, as the solid fill of the compiled transition map, and its cell in the compiled atlas picture is averaged.
-/// A ground with no cell there, or one that was never compiled into the atlas, fails. These are colour checks on the
-/// atlas: how the biomes look side by side is judged in a rendered frame (E9 of #713).
+/// The grounds on the tundra, water, forest, mountains, swamp, magical, cave and volcanic lists are art of their own
+/// (#711 to #714): tundra draws as snow, water as shallow water, forest as leafy green moss, mountains as grey rock,
+/// swamp as dark mud and moss, magical as violet and mauve sparkling floors, cave as a dark brown cave floor and
+/// volcanic as dark rock and cooled lava. Each ground is read the way the map renderer finds it, as the solid fill of
+/// the compiled transition map, and its cell in the compiled atlas picture is averaged. A ground with no cell there,
+/// or one that was never compiled into the atlas, fails. These are colour checks on the atlas: how the biomes look
+/// side by side is judged in a rendered frame (E9 of #713, E11 of #714).
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -36,6 +37,10 @@ public class BiomeGroundArtTest
     // A swamp ground is dark: its strongest mean channel stays at or below this. The marsh moss measures 0.31 and the
     // mud 0.40; the plain, forest, sand, snow and water grounds are all lighter, and the grey rocks have no hue.
     private const float MurkyBrightness = 0.5f;
+
+    // The green of a swamp mud ground is at least this share of its red (the marsh mud measures 0.89, the cave grounds
+    // at most 0.76 and the volcanic ones at most 0.70).
+    private const float MudGreenShare = 0.82f;
 
     // A magical ground is violet or mauve: its green stays at least this far below the weaker of its red and blue. The
     // violet floor measures 0.07 and the mauve 0.09; no ground of another biome comes near it.
@@ -212,14 +217,64 @@ public class BiomeGroundArtTest
             AssertThat(IsViolet(AverageColor(id))).OverrideFailureMessage($"{id} looks like magical ground").IsFalse();
     }
 
+    [TestCase]
+    public static void EveryCaveGroundDrawsAsADarkBrownCaveFloor()
+    {
+        var grounds = GroundsOf("cave");
+
+        AssertThat(grounds.Count).IsGreater(1);
+        foreach (var ground in grounds)
+        {
+            var color = AverageColor(ground);
+            AssertThat(IsDark(color) && color.R > color.G && color.G > color.B)
+                .OverrideFailureMessage($"{ground} is not dark brown: {color}").IsTrue();
+        }
+    }
+
+    [TestCase]
+    public static void EveryVolcanicGroundDrawsAsDarkRockOrCooledLava()
+    {
+        var grounds = GroundsOf("volcanic");
+
+        AssertThat(grounds.Count).IsGreater(1);
+        foreach (var ground in grounds)
+        {
+            var color = AverageColor(ground);
+            AssertThat(IsDark(color) && color.R > color.G && color.R > color.B)
+                .OverrideFailureMessage($"{ground} is not dark reddish rock: {color}").IsTrue();
+        }
+
+        // Cooled lava is dark rock with glowing cracks; the rock beside it has none.
+        var cooledLava = grounds.Where(ground => GlowPixels(ground) > 0).ToList();
+        AssertThat(cooledLava.Count).IsGreater(1);
+        AssertThat(grounds.Except(cooledLava).Count()).IsGreater(0);
+    }
+
+    [TestCase]
+    public static void PlainsAndDesertGroundsAreNotDarkSoCaveAndVolcanicAreToldApartFromThem()
+    {
+        var grounds = GroundsOf("plains").Concat(GroundsOf("desert")).ToList();
+
+        AssertThat(grounds.Count).IsGreater(5);
+        foreach (var ground in grounds)
+            AssertThat(IsDark(AverageColor(ground))).OverrideFailureMessage($"{ground} is as dark as a cave").IsFalse();
+    }
+
     // Snow is near white on every channel; water is strongly blue, far above its red.
     private static bool IsSnow(Color color) => color.R >= 0.85f && color.G >= 0.85f && color.B >= 0.85f;
 
     private static bool IsWater(Color color) => color.B >= 0.85f && color.B - color.R >= 0.4f && color.B > color.G;
 
-    // Dark mud is brown, red leading and blue weakest; dark moss is green. Plain dirt has equal green and blue.
+    // Dark is no channel above 40 percent: the cave and volcanic grounds peak at 36 percent, and the plain grass, dirt
+    // and sand start at 65 percent. The swamp's mud (40 percent) and moss (31 percent) are as dark, so darkness alone
+    // does not tell a cave from a swamp; IsMurkyMud does that by hue.
+    private static bool IsDark(Color color) => Math.Max(color.R, Math.Max(color.G, color.B)) <= 0.4f;
+
+    // Dark mud is olive brown, red leading and blue weakest, with green at least 82 percent of the red: the marsh mud
+    // measures 89 percent, while the cave floors reach at most 76 percent and the volcanic rock and lava at most 70, so
+    // their redder brown is not swamp mud. Dark moss is green. Plain dirt has equal green and blue.
     private static bool IsMurkyMud(Color color) =>
-        color.R > color.G && color.G > color.B && color.R <= MurkyBrightness;
+        color.R > color.G && color.G > color.B && color.R <= MurkyBrightness && color.G >= MudGreenShare * color.R;
 
     private static bool IsMurkyMoss(Color color) =>
         color.G > color.R && color.G > color.B && color.G <= MurkyBrightness;
@@ -275,20 +330,35 @@ public class BiomeGroundArtTest
     /// <summary>The mean colour of the cell the renderer draws for a ground that no auto-tile covers.</summary>
     private static Color AverageColor(string groundId)
     {
-        var cell = CellOf(groundId);
-
         var (red, green, blue) = (0f, 0f, 0f);
-        for (var y = 0; y < CellSize; y++)
-        for (var x = 0; x < CellSize; x++)
+        var pixels = PixelsOf(groundId);
+        foreach (var pixel in pixels)
         {
-            var pixel = cell.GetPixel(x, y);
-            AssertThat(pixel.A).IsEqual(1f);
             red += pixel.R;
             green += pixel.G;
             blue += pixel.B;
         }
 
-        var count = CellSize * CellSize;
-        return new Color(red / count, green / count, blue / count);
+        return new Color(red / pixels.Count, green / pixels.Count, blue / pixels.Count);
+    }
+
+    /// <summary>The pixels of that cell that glow: bright orange or red, as lava cracks do.</summary>
+    private static int GlowPixels(string groundId) =>
+        PixelsOf(groundId).Count(pixel => pixel.R >= 0.8f && pixel.G <= 0.7f && pixel.B <= 0.3f);
+
+    /// <summary>Every pixel of the cell the renderer draws for a ground that no auto-tile covers, all opaque.</summary>
+    private static List<Color> PixelsOf(string groundId)
+    {
+        var cell = CellOf(groundId);
+        var pixels = new List<Color>(CellSize * CellSize);
+        for (var y = 0; y < CellSize; y++)
+        for (var x = 0; x < CellSize; x++)
+        {
+            var pixel = cell.GetPixel(x, y);
+            AssertThat(pixel.A).IsEqual(1f);
+            pixels.Add(pixel);
+        }
+
+        return pixels;
     }
 }
