@@ -670,9 +670,15 @@ steer nothing and both layers are drawn as before.
   70, so none of them counts as mud. The swamp and magical cells are flat fills, so their check is hue and darkness
   alone; how they look next to each other is judged in a rendered frame (E9 of #713, a map of 3 swamp and 2 magical
   cards: swamp areas dark olive-brown mud with a few tan dirt patches, magical areas violet and mauve with sparkle
-  dots, neither like the bright plains grass), and how cave and volcanic look, with swamp beside cave, in one for #714
-  (E11). The grid map has no such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even one its
-  biomes never draw, so the grid pins are recorded again for it.
+  dots, neither like the bright plains grass), and so are cave and volcanic (E11 of #714). A map of 3 cave and 2
+  volcanic cards (57 x 57, 844 cave cells, 477 volcanic cells), fully revealed, showed the cave areas as flat dark
+  brown floors with a faint speckle and the volcanic areas as near-black cracked rock, neither like the bright plains
+  grass, and where they touch the brown against the black told them apart. Only 65 of the 477 volcanic cells are the
+  lava grounds, so the glowing orange-red cracks sit in a few small patches and most of a volcanic area is plain
+  dark rock. A map of 3 swamp and 2 cave cards (56 x 56, 895 swamp cells, 305 cave cells) showed the swamp as flat
+  grey olive mud with darker olive moss squares and the cave as warm red-brown, so the two dark browns differ by tone
+  at a glance. The grid map has no such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even
+  one its biomes never draw, so the grid pins are recorded again for it.
 
 #### Adding a ground to the Tiled catalog
 
