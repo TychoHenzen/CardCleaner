@@ -6,6 +6,7 @@ using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
 using CardCleaner.Tests.Features.SaveSlots.Services;
+using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 using Saveable;
 using Saveable.Extensions;
@@ -112,11 +113,14 @@ public class SaveSlotAutosaveTest
     }
 
     // The timer's Timeout handler (SaveGame) was connected in _Ready, before this await, so it runs first. A deferred
-    // load runs before any timer does.
+    // load runs before any timer does. The awaiter's continuation runs inside the timer's emission, so the wait of one
+    // frame hands the rest of the test, and the end-of-test SaveWorld.Dispose that frees the timer's service, to a
+    // point after the emission has returned: Godot prints an error for an object freed while it emits a signal.
     private static async Task NextAutosave(GameSaveService service)
     {
         var timer = service.GetChildren().OfType<Timer>().Single();
         await service.ToSignal(timer, Timer.SignalName.Timeout);
+        await BoundedWait.ProcessFrames(1);
     }
 
     private static SaveSlotName SlotName(string raw)
