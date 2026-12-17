@@ -100,6 +100,21 @@ public class ShopDaySaveTest
         AssertThat(second.Day).IsEqual(2);
     }
 
+    // The format stays as it was: two whole-number entries, "day" and "debt", and nothing else (#726).
+    [TestCase]
+    public static void SaveWritesOnlyTheDayAndTheDebtAsWholeNumbers()
+    {
+        var day = ShopDayTest.NewDay(10);
+        day.Restore(7, 12);
+        var save = new NodeSave();
+
+        day.Save(save);
+
+        AssertThat(save.Properties.Count).IsEqual(2);
+        AssertThat(save.Properties["day"]).IsEqual(7);
+        AssertThat(save.Properties["debt"]).IsEqual(12);
+    }
+
     [TestCase]
     public static void MidDaySaveRestoresClosedAtOpening()
     {
@@ -154,32 +169,121 @@ public class ShopDaySaveTest
         AssertThat(day.Debt).IsEqual(0);
     }
 
-    [TestCase]
-    public static void MalformedStateLoadsDayOne()
+    // A day or debt that is there but cannot be read fails the load, so the slot is not written over it (#726).
+    [TestCase("two")]
+    [TestCase("")]
+    [TestCase("5")]
+    [TestCase(3.5)]
+    [TestCase(true)]
+    public static void ADayThatIsNoWholeNumberFailsTheLoadAndKeepsTheDay(object value)
     {
         var day = ShopDayTest.NewDay(500);
-        var save = new NodeSave();
-        save.SetOrAddProperty("day", "two");
-        save.SetOrAddProperty("debt", "many");
+        day.Restore(7, 12);
+        var save = SaveOf(value, 40L);
 
-        day.Load(save, Owner);
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
 
-        AssertThat(day.Day).IsEqual(1);
-        AssertThat(day.Debt).IsEqual(0);
+        AssertThat(day.Day).IsEqual(7);
+        AssertThat(day.Debt).IsEqual(12);
+    }
+
+    [TestCase("many")]
+    [TestCase("")]
+    [TestCase("40")]
+    [TestCase(3.5)]
+    [TestCase(true)]
+    public static void ADebtThatIsNoWholeNumberFailsTheLoadAndKeepsTheDay(object value)
+    {
+        var day = ShopDayTest.NewDay(500);
+        day.Restore(7, 12);
+        var save = SaveOf(5L, value);
+
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
+
+        AssertThat(day.Day).IsEqual(7);
+        AssertThat(day.Debt).IsEqual(12);
     }
 
     [TestCase]
-    public static void OutOfRangeLoadsDayOne()
+    public static void ANullDayOrDebtFailsTheLoad()
     {
         var day = ShopDayTest.NewDay(500);
+        var nullDay = new NodeSave();
+        nullDay.SetOrAddProperty<string?>("day", null);
+        nullDay.SetOrAddProperty("debt", 0L);
+        var nullDebt = new NodeSave();
+        nullDebt.SetOrAddProperty("day", 5L);
+        nullDebt.SetOrAddProperty<string?>("debt", null);
+
+        AssertThrown(() => day.Load(nullDay, Owner)).IsInstanceOf<FormatException>();
+        AssertThrown(() => day.Load(nullDebt, Owner)).IsInstanceOf<FormatException>();
+    }
+
+    // The game writes the day and the debt together, so one without the other is a damaged save, not an older one.
+    [TestCase]
+    public static void ADayWithNoDebtFailsTheLoadAndKeepsTheDay()
+    {
+        var day = ShopDayTest.NewDay(500);
+        day.Restore(7, 12);
         var save = new NodeSave();
-        save.SetOrAddProperty("day", long.MaxValue);
-        save.SetOrAddProperty("debt", long.MaxValue);
+        save.SetOrAddProperty("day", 5L);
 
-        day.Load(save, Owner);
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
 
-        AssertThat(day.Day).IsEqual(1);
-        AssertThat(day.Debt).IsEqual(0);
+        AssertThat(day.Day).IsEqual(7);
+        AssertThat(day.Debt).IsEqual(12);
+    }
+
+    [TestCase]
+    public static void ADebtWithNoDayFailsTheLoadAndKeepsTheDay()
+    {
+        var day = ShopDayTest.NewDay(500);
+        day.Restore(7, 12);
+        var save = new NodeSave();
+        save.SetOrAddProperty("debt", 40L);
+
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
+
+        AssertThat(day.Day).IsEqual(7);
+        AssertThat(day.Debt).IsEqual(12);
+    }
+
+    // Clamping a number beyond the int range would leave a debt of two billion, so it fails the load instead.
+    [TestCase(3_000_000_000L, 0L)]
+    [TestCase(-3_000_000_000L, 0L)]
+    [TestCase(5L, 3_000_000_000L)]
+    [TestCase(5L, -3_000_000_000L)]
+    [TestCase(long.MaxValue, long.MaxValue)]
+    public static void AWholeNumberBeyondTheIntRangeFailsTheLoadAndKeepsTheDay(long saved, long debt)
+    {
+        var day = ShopDayTest.NewDay(500);
+        day.Restore(7, 12);
+        var save = SaveOf(saved, debt);
+
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
+
+        AssertThat(day.Day).IsEqual(7);
+        AssertThat(day.Debt).IsEqual(12);
+    }
+
+    [TestCase]
+    public static void AWholeNumberBeyondALongFailsTheLoad()
+    {
+        var day = ShopDayTest.NewDay(500);
+        var save = SaveOf(System.Numerics.BigInteger.Pow(10, 30), 0L);
+
+        AssertThrown(() => day.Load(save, Owner)).IsInstanceOf<FormatException>();
+    }
+
+    [TestCase]
+    public static void TheLargestWholeDayAndDebtStillLoad()
+    {
+        var day = ShopDayTest.NewDay(500);
+
+        day.Load(SaveOf((long)int.MaxValue, (long)int.MaxValue), Owner);
+
+        AssertThat(day.Day).IsEqual(int.MaxValue);
+        AssertThat(day.Debt).IsEqual(int.MaxValue);
     }
 
     [TestCase]
@@ -207,6 +311,14 @@ public class ShopDaySaveTest
 
         AssertThat(day.Day).IsEqual(4);
         AssertThat(day.Debt).IsEqual(0);
+    }
+
+    private static NodeSave SaveOf(object day, object debt)
+    {
+        var save = new NodeSave();
+        save.SetOrAddProperty("day", day);
+        save.SetOrAddProperty("debt", debt);
+        return save;
     }
 
     // Records each day-close save and runs the given check inside the save, as the slot writer would.

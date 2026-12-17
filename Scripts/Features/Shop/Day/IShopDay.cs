@@ -38,8 +38,9 @@ public interface IShopDay : IShopDayService, IComplaintLog
     void Save(NodeSave save);
 
     /// <summary>
-    ///     Restores the saved day and debt, closed at opening time. <paramref name="owner" /> names the saved node in a
-    ///     warning about a bad save.
+    ///     Restores the saved day and debt, closed at opening time. A save with neither entry loads as day 1 with no
+    ///     debt; one with only one of them, or one that cannot be read, throws <see cref="System.FormatException" />
+    ///     and changes nothing. <paramref name="owner" /> names the saved node in the message about a bad save.
     /// </summary>
     void Load(NodeSave save, string owner);
 }
