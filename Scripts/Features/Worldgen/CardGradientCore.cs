@@ -126,35 +126,34 @@ public class CardGradientCore
         }
     }
 
+    /// <summary>
+    /// Draws a point uniformly from the ball of <paramref name="radius"/> around <paramref name="center"/>. The
+    /// direction is eight normal draws scaled to length one, which is uniform on the sphere because the normal
+    /// distribution is the same in every direction, and the distance is the eighth root of a uniform draw, which
+    /// makes the ball's volume uniform. No draw is thrown away, so every call returns a point near the centre. An
+    /// earlier version kept eight draws from [-1, 1] only when they fell inside the unit ball, a share of 1.6
+    /// percent, and returned the all-zero signature after 20 failed tries, which happened in 73 percent of the
+    /// calls.
+    /// </summary>
     private CardSignature SampleFromHypersphere(CardSignature center, float radius)
     {
-        var elements = new float[8];
-        var attempts = 0;
+        var direction = new float[8];
+        var lengthSquared = 0f;
 
-        while (attempts < 20)
+        for (var i = 0; i < 8; i++)
         {
-            var components = new float[8];
-            var lengthSquared = 0f;
-
-            for (var i = 0; i < 8; i++)
-            {
-                components[i] = _rng.RandfRange(-1f, 1f);
-                lengthSquared += components[i] * components[i];
-            }
-
-            if (lengthSquared <= 1f && lengthSquared > 0f)
-            {
-                var actualRadius = CoreMath.Pow(_rng.Randf(), 1f / 8f) * radius;
-                var scale = actualRadius / CoreMath.Sqrt(lengthSquared);
-
-                for (var i = 0; i < 8; i++)
-                    elements[i] = CoreMath.Clamp(center[i] + components[i] * scale, -1f, 1f);
-
-                break;
-            }
-
-            attempts++;
+            direction[i] = _rng.Randfn(0f, 1f);
+            lengthSquared += direction[i] * direction[i];
         }
+
+        var distance = CoreMath.Pow(_rng.Randf(), 1f / 8f) * radius;
+        // ASSUMPTION: eight normal draws are never all zero, so a zero length (the centre itself) is a safeguard,
+        // not a path a map reaches. Low risk, because the centre is a valid signature near the card.
+        var scale = lengthSquared > 0f ? distance / CoreMath.Sqrt(lengthSquared) : 0f;
+
+        var elements = new float[8];
+        for (var i = 0; i < 8; i++)
+            elements[i] = CoreMath.Clamp(center[i] + direction[i] * scale, -1f, 1f);
 
         return new CardSignature(elements);
     }
