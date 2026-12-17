@@ -498,7 +498,7 @@ Phases 3 to 5 (a tile weight pipeline, fixed structures and contextual tile vari
 **Goal**: Cards create meaningful biome zones on the map
 
 **Implemented Features:**
-- 6 pre-configured biomes with signature affinities
+- The pre-configured biomes of `Data/Tiles/tiles.json` (the count is under Biome System), each with signature affinities
 - Gradient-based biome selection via signature distance
 - Per-biome passable/blocked tile pools
 - Configurable blocked percentage per biome
