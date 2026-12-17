@@ -12,7 +12,7 @@ CardCleaner is a Godot 4.4+ game built with C# (.NET 8.0) featuring a card-based
 # Build the game project
 dotnet build
 
-# Unit tier, the development loop: plain .NET tests with no Godot process (budget 10 s, not counting the build)
+# Unit tier, the development loop: plain .NET tests with no Godot process (budget 15 s, not counting the build)
 dotnet test UnitTests
 
 # One unit test class
@@ -40,7 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/ci/Test-InstallGodot
 
 **Test tiers.** Each tier has a time budget, measured without the build:
 
-- **Unit** (`UnitTests/`, budget 10 s): plain .NET suites run by `dotnet test UnitTests`, with no Godot process. Run
+- **Unit** (`UnitTests/`, budget 15 s): plain .NET suites run by `dotnet test UnitTests`, with no Godot process. Run
   only this tier during development. A suite belongs here only when neither it nor the code it calls needs the engine:
   a Godot native call (a node, a resource, `GD`, `ProjectSettings`) crashes the plain test host. `UnitTests/` has a
   `.gdignore`, so its files get no `.uid` sidecars, and `CardCleaner.csproj` leaves the folder out of the game.

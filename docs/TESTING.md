@@ -104,14 +104,25 @@ turns it green.
 
 ## The Unit Tier's Time
 
-The unit tier's 10 s budget (Test tiers in CLAUDE.md) is the `Duration` that `dotnet test UnitTests` prints: the time
-from the first test's start to the last test's end, so it leaves out the build and the test host's start. Five runs in
-a row on the dev machine on 2026-12-01 printed 8, 7, 8, 9 and 7 s (median 8 s). The budget is a
-stated target, not a check: the same unit tests printed 7 s on one CI run and 12 s on the next (master `ed3adaff` and
+The unit tier's 15 s budget (Test tiers in CLAUDE.md) is the `Duration` that `dotnet test UnitTests` prints: the time
+from the first test's start to the last test's end, so it leaves out the build and the test host's start. The budget is
+a stated target, not a check: the same unit tests printed 7 s on one CI run and 12 s on the next (master `ed3adaff` and
 `fbdd2aed`), so a time limit would fail at random. When the tier drifts over it, `unit.trx` in CI's `unit-reports`
 artifact lists every test's duration. A suite with a large one-time start stays out of the tier:
 `ClassGraphExtractorTest` loads the Roslyn compiler, which took 1.7 to 4.6 s on CI, so it runs in the pull-request
 tier beside `DependencyGateTest`, which loads Roslyn anyway (#514).
+
+The budget was 10 s after #514 (five runs in a row on 2026-12-01 printed 8, 7, 8, 9 and 7 s, median 8 s, for about
+1600 tests). By 2026-12-14 the tier printed 12 and 13 s (#717), and #728 measured it again on 2026-12-17: 1674 tests,
+five runs in a row printing 13, 11, 14, 12 and 12 s (median 12 s). Other programs were running on the dev machine, so
+the test host ran at High priority; without that the same runs printed 24 to 119 s, which says nothing about the
+tests. #728 sped up what a single change could: the two whole-assembly scans of `DependencyInjectionBoundaryTest` read
+the IL of every type, so they now run in parallel (about 2.1 s of test time became 0.4 s; the quietest run before the
+change printed 13 s). What is left is spread over map generation and seeded samples that #514 had already cut down
+(`MapPipelineTest`, `MeshMapTerrainTest`, `MapPopulationTest`, `CardPackGeneratorSpecialCardTest`, `BoxPackerTest`),
+where a smaller fixture would check less, so the budget was raised to 15 s, a quarter above the measured median as the
+10 s was above 8 s. A run that prints more than 15 s on an otherwise idle machine is the signal to open `unit.trx` and
+look for the new slow test.
 
 ## The gdUnit Runner
 
