@@ -334,6 +334,17 @@ Example: dirt tile with NE+SE corners → bitmask 3 → autoTileVariants[3] coor
 - 2 cards: Capsule interpolation between signatures
 - 3+ cards: Bezier curve through all signature points
 
+**Sampling.** `CardGradientCore` fills a 16 x 16 grid of samples and the map reads it with bilinear interpolation. Each
+sample is a point drawn straight from the ball of the sampling radius (0.1 times the card count, scaled by 0.8 for
+two cards and 0.6 for three or more) around a centre: eight normal draws scaled to length one give the direction, and
+the eighth root of a uniform draw gives the distance. No draw is thrown away, so no sample is blank unless its centre
+is. #727 replaced a version that kept eight draws from [-1, 1] only when they fell inside the unit ball (1.6 percent of
+tries) and returned the all-zero signature after 20 failed tries, which happened in 73 percent of the calls and made a
+one-card map mostly plains, the biome nearest to a blank signature. Now a map from one card is that card's biome on
+every cell, unless the card sits within 0.1 of another biome's border (`CardGradientCoreTest`,
+`CardMapBiomeShareTest`). The grid pins (`SeededMapPinTest`, `WfcGridFingerprintTest`,
+`WorldMapTerrainRendererPinTest`, `GridMapGolden.txt`) move with any change to the order or number of draws here.
+
 ---
 
 ## Generation Pipeline
