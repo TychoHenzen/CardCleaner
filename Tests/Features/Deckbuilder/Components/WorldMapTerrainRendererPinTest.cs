@@ -18,13 +18,15 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Components;
 /// #710 re-recorded it again, when the biome lists began to steer the grid map's two layers, #712 once more, when
 /// tundra and water got grounds of their own and the compiled atlas was built again with them, #711 once more,
 /// when forest and mountains began to draw grounds of their own, #713 once more, when swamp and magical got grounds
-/// of their own, and #714 again, when cave and volcanic got theirs. That makes #710 to #714, every biome.
+/// of their own, and #714 again, when cave and volcanic got theirs. That makes #710 to #714, every biome. #727
+/// re-recorded it, when the card gradient stopped giving a blank signature to most places, so the cards decide
+/// which biomes the map holds.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WorldMapTerrainRendererPinTest
 {
-    private const string Golden = "b82c07dfe37327f9ced206671b417200bf58d1fcd466a363f286a5e280ed6b63";
+    private const string Golden = "a246c56deb87d866c672353783a241d05b17985bdfa180dee600f09349f396a5";
 
     [TestCase]
     public static void SeededMapRendersTheSameCellsIntoAllFourLayers()
