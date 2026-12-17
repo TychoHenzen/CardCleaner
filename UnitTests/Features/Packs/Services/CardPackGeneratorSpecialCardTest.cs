@@ -10,7 +10,7 @@ namespace CardCleaner.Tests.Features.Packs.Services;
 
 /// <summary>
 /// The special cards over hundreds of boxes. Each check counts the cards that break it and asserts once, and the seeded
-/// run is drawn once: per-card assertions cost most of a second of the unit tier, whose budget was 10 s then (#514).
+/// run is drawn once: per-card assertions cost most of a second of the unit tier's 10 s budget (#514).
 /// </summary>
 [TestSuite]
 public class CardPackGeneratorSpecialCardTest
