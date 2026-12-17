@@ -12,10 +12,11 @@ using Saveable.Extensions;
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
-///     The bought lots, the hired staff and the shop XP through the real save path of the shop. A slot whose entry for
-///     one of them is there but cannot be read fails to load, so the next autosave does not write a fresh shop over
-///     it (the slot file keeps the same bytes), as an unreadable furniture list does. A slot with no entry at all is an
-///     older save, which loads as a fresh shop and is written again.
+///     The bought lots, the hired staff, the shop XP and the shop day with its debt through the real save path of the
+///     shop. A slot whose entry for one of them is there but cannot be read fails to load, so the next autosave does
+///     not write a fresh shop over it (the slot file keeps the same bytes), as an unreadable furniture list does. The
+///     day and the debt are written together, so a slot with only one of them is damaged too. A slot with no entry at
+///     all is an older save, which loads as a fresh shop and is written again.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -28,6 +29,9 @@ public class ShopUnreadableEntrySaveSceneTest
     private const string StaffKey = "hired";
     private const string Xp = "shop_progression";
     private const string XpKey = "xp";
+    private const string Day = "shop_day";
+    private const string DayKey = "day";
+    private const string DebtKey = "debt";
     private const double ShortAutosaveSeconds = 0.05;
 
     private InMemorySlotFileSystem _files = null!;
@@ -100,6 +104,86 @@ public class ShopUnreadableEntrySaveSceneTest
     }
 
     [TestCase]
+    public async Task AnUnreadableShopDaySurvivesTheNextAutosave()
+    {
+        var damaged = SaveWithDay("two", 40L);
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
+        AssertBool(_rig.Saves.ManualSave()).IsFalse();
+    }
+
+    [TestCase]
+    public async Task AnUnreadableShopDebtSurvivesTheNextAutosave()
+    {
+        var damaged = SaveWithDay(5L, "many");
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
+        AssertBool(_rig.Saves.ManualSave()).IsFalse();
+    }
+
+    [TestCase]
+    public async Task ADayWithNoDebtEntrySurvivesTheNextAutosave()
+    {
+        var damaged = SaveWithDay(5L, null);
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
+        AssertBool(_rig.Saves.ManualSave()).IsFalse();
+    }
+
+    [TestCase]
+    public async Task ADebtTooLargeForTheGameSurvivesTheNextAutosave()
+    {
+        var damaged = SaveWithDay(5L, 3_000_000_000L);
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertString(_files.Peek(_slotFile)!).IsEqual(damaged);
+        AssertBool(log.Errors.Any(error => error.Contains("Shop day save is unreadable"))).IsTrue();
+        AssertBool(_rig.Saves.ManualSave()).IsFalse();
+    }
+
+    [TestCase]
+    public async Task ASavedDayBelowOneAndDebtBelowZeroLoadClampedAndTheNextAutosaveWritesThem()
+    {
+        var clamped = SaveWithDay(-5L, -3L);
+        var log = new RecordingLog();
+        ILog.Sink = log;
+
+        _rig.Saves.LoadGame();
+        await NextAutosave();
+
+        AssertBool(log.Errors.Any(error => error.Contains("is unreadable"))).IsFalse();
+        AssertInt(_rig.Day.Day).IsEqual(1);
+        AssertInt(_rig.Day.Debt).IsEqual(0);
+        AssertBool(_files.Peek(_slotFile) != clamped).IsTrue();
+        var written = ReadTree().Collections[Day];
+        AssertInt((int)written.GetProperty<long>(DayKey)).IsEqual(1);
+        AssertInt((int)written.GetProperty<long>(DebtKey)).IsEqual(0);
+        AssertBool(_rig.Saves.ManualSave()).IsTrue();
+    }
+
+    [TestCase]
     public async Task AnOlderSaveWithNoEntriesLoadsAFreshShopAndTheNextAutosaveWritesIt()
     {
         var older = SaveWithoutEntries();
@@ -118,6 +202,10 @@ public class ShopUnreadableEntrySaveSceneTest
         AssertBool(written.Collections[Lots].Properties.ContainsKey(LotsKey)).IsTrue();
         AssertBool(written.Collections[Staff].Properties.ContainsKey(StaffKey)).IsTrue();
         AssertBool(written.Collections[Xp].Properties.ContainsKey(XpKey)).IsTrue();
+        AssertInt(_rig.Day.Day).IsEqual(1);
+        AssertInt(_rig.Day.Debt).IsEqual(0);
+        AssertBool(written.Collections[Day].Properties.ContainsKey(DayKey)).IsTrue();
+        AssertBool(written.Collections[Day].Properties.ContainsKey(DebtKey)).IsTrue();
         AssertBool(_rig.Saves.ManualSave()).IsTrue();
     }
 
@@ -134,16 +222,37 @@ public class ShopUnreadableEntrySaveSceneTest
     }
 
     /// <summary>
-    ///     Writes a slot of the shop as it stands, then removes the three entries, as an older save lacks them. Returns
+    ///     Writes a slot of the shop as it stands, then replaces its saved day with <paramref name="day" /> and its
+    ///     saved debt with <paramref name="debt" />, or removes the entry when that is null. Returns the slot file's new
+    ///     text.
+    /// </summary>
+    private string SaveWithDay(object? day, object? debt)
+    {
+        AssertBool(_rig.Saves.ManualSave()).IsTrue();
+        var tree = ReadTree();
+        var saved = tree.GetCollection(Day)!;
+        foreach (var (key, value) in new[] { (DayKey, day), (DebtKey, debt) })
+        {
+            if (value is null)
+                AssertBool(saved.RemoveProperty(key)).IsTrue();
+            else
+                saved.SetOrAddProperty(key, value);
+        }
+
+        return Seed(tree);
+    }
+
+    /// <summary>
+    ///     Writes a slot of the shop as it stands, then removes the five entries, as an older save lacks them. Returns
     ///     the slot file's new text.
     /// </summary>
     private string SaveWithoutEntries()
     {
         AssertBool(_rig.Saves.ManualSave()).IsTrue();
         var tree = ReadTree();
-        var removed = new[] { (Lots, LotsKey), (Staff, StaffKey), (Xp, XpKey) }
+        var removed = new[] { (Lots, LotsKey), (Staff, StaffKey), (Xp, XpKey), (Day, DayKey), (Day, DebtKey) }
             .Count(entry => tree.GetCollection(entry.Item1)!.RemoveProperty(entry.Item2));
-        AssertInt(removed).IsEqual(3);
+        AssertInt(removed).IsEqual(5);
         return Seed(tree);
     }
 
