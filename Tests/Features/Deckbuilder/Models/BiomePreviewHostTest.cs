@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Core.Services;
@@ -10,7 +11,8 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Models;
 
 /// <summary>
 /// The biome preview lives inside the map viewport. Without a viewport there is nowhere to put it, so no preview is
-/// created: a parentless Control would never be freed.
+/// created: a parentless Control would never be freed. A preview in the tree shows the card's own biome: one desert
+/// card gives one strip, labelled desert, at 100 percent (#727).
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -105,6 +107,32 @@ public class BiomePreviewHostTest
         host.Update(new[] { new CardSignature() });
 
         AssertThat(recorder.Lookups).IsEqual(0);
+    }
+
+    [TestCase]
+    public static void OneDesertCardShowsOneStripLabelledDesertAtOneHundredPercent()
+    {
+        // ASSUMPTION: the desert card is the desert biome's own signature in tiles.json, so its map is desert alone.
+        var desert = new CardSignature(new[] { 0.3f, 0.7f, 0.3f, 0.4f, 0f, -0.2f, -0.2f, 0.3f });
+        var viewport = AutoFree(new SubViewport())!;
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(viewport);
+        var catalog = new BiomeRegistry();
+        catalog.RegisterDefaultBiomes(new GodotAssetPaths());
+        var host = new BiomePreviewHost();
+        host.Setup(viewport);
+        host.UseCatalog(catalog);
+
+        host.Update(new[] { desert });
+
+        var preview = viewport.GetChild(0);
+        var strips = preview.FindChildren("*", nameof(ColorRect), true, false);
+        var shownTexts = preview.FindChildren("*", nameof(Label), true, false)
+            .Cast<Label>()
+            .Where(label => label.Visible)
+            .Select(label => label.Text)
+            .ToArray();
+        AssertThat(strips.Count).IsEqual(1);
+        AssertThat(shownTexts).ContainsExactlyInAnyOrder("Biome Distribution Preview", "desert", "100%");
     }
 
     private static double OrphanNodeCount() => Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
