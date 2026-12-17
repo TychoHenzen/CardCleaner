@@ -614,9 +614,12 @@ steer nothing and both layers are drawn as before.
   that biome's cells and leaves every tile with no auto-tile variants alone, so a cell can always draw none. The list
   holds names only, with no weights. A biome with no list is not steered. Plains names the green grasses, mounds,
   bushes, hedges and rocks, desert the two sand auto-tiles, forest the two hedges (sage green, like its moss),
-  mountains the rocks (grey cobble), tundra only `rocks1` (grey stones on the snow) and water `fdr_sand1`,
-  `fdr_sand2` and `rocks1` (sand banks and stones in the water, which are its shore); the other four biomes name
-  none yet.
+  mountains the rocks (grey cobble), tundra, cave, volcanic and magical only `rocks1` (grey stones on the snow, the
+  cave floor, the basalt and the enchanted ground), water `fdr_sand1`, `fdr_sand2` and `rocks1` (sand banks and
+  stones in the water, which are its shore), and swamp the two brown dirt auto-tiles, the dark mound and the rocks.
+  All ten biomes name a list. With no list the top layer covered a third or more of swamp and magical with grass, sand
+  and rocks and hid their grounds, and the green grasses, bushes and hedges would grow on a cave floor or on basalt.
+  A list that names none of the drawable auto-tiles is not steered, so a biome cannot ask for no top layer at all.
 - **No pool weights the entropy of a multi-biome solve.** `GenerateMultiBiome` passes the solver no run biome: it used
   to pass the first biome in the set, whose pool then weighted the entropy of every cell, so renaming that pool to
   loaded tiles moved the irregular mesh map too.
@@ -633,25 +636,49 @@ steer nothing and both layers are drawn as before.
 - **Grounds today.** Plains draws the bright green and lime grounds (`base_grass7` to `base_grass12`), desert the
   sand grounds (`base_sand1` to `3`), tundra four snow grounds (`base_snow1` to `4`, from `FD_Winter_Village.png`),
   water three rippled water grounds (`base_water1` to `3`, from `FDR_Water_Tiles_Godot.png`), forest four leafy moss
-  grounds (`forest_moss`, `forest_deep_moss`, `forest_leaf_litter`, `forest_dark_leaves`, from `FD_Forest.png`) and
-  mountains four grey grounds (`rock_gravel`, `rock_slate`, `rock_flint`, `rock_shale`, from `FD_City.png`). The other
-  four biomes (swamp, cave, volcanic and magical) name stand-in grounds (`base_grass1` to `6`, `base_dirt1` to `3`)
-  until each gets its own art.
+  grounds (`forest_moss`, `forest_deep_moss`, `forest_leaf_litter`, `forest_dark_leaves`, from `FD_Forest.png`),
+  mountains four grey grounds (`rock_gravel`, `rock_slate`, `rock_flint`, `rock_shale`, from `FD_City.png`), swamp
+  murky moss and brown mud, mostly mud, from the Fantasy Dreamland marshland sheet (`marsh_moss_a`, `marsh_moss_b`,
+  `marsh_mud_a`, `marsh_mud_b`, from `FD_Marshlands.tsx`), magical the violet and mauve sparkling floors of its
+  dream sheet (`dream_violet`, `dream_mauve`, from `FD_Dreams.tsx`), cave three dark brown cave floors
+  (`base_cave1` to `3`, from `RA_Caverns.png`) and volcanic one dark rock ground (`base_basalt1`) and three cooled
+  lava grounds, dark rock with glowing orange cracks (`base_lava1` to `3`), all four from `RA_Hell.png`. Every biome
+  now has grounds of its own, and none uses stand-in grounds any more (`base_grass1` to `6` and `base_dirt1` to
+  `3` belong to no biome's list).
 - **The grid map screen tints each cell in its biome's colour, and a biome with no colour gets no tint.**
   `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
   and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
   how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
 - **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
-  snow tiles have the Tiled `biome` property tundra, the water tiles water, the moss tiles forest and the rock tiles
-  mountains (`FD_Winter_Village.tsx`, `FDR_Water_Tiles_Godot.tsx`, `FD_Forest.tsx`, `FD_City.tsx`), so
-  `AllowedBiomes` holds that one biome. The mesh map solves with every biome and no biome list, so it would draw
-  those grounds everywhere; `MeshForegroundTileCandidates.IsPlaceableOnMesh` keeps a ground with a biome restriction
-  out of both of its solves (background and direct mesh), which leaves the mesh map what it was (`SeededMapPinTest`,
+  snow tiles have the Tiled `biome` property tundra, the water tiles water, the moss tiles forest, the rock tiles
+  mountains, the marsh tiles swamp, the dream tiles magical, the cave floors cave and the basalt and lava tiles
+  volcanic (`FD_Winter_Village.tsx`, `FDR_Water_Tiles_Godot.tsx`, `FD_Forest.tsx`, `FD_City.tsx`,
+  `FD_Marshlands.tsx`, `FD_Dreams.tsx`, `RA_Caverns.tsx`, `RA_Hell.tsx`), so `AllowedBiomes` holds that one biome.
+  The mesh map solves with every biome and no biome list, so it would draw those grounds everywhere;
+  `MeshForegroundTileCandidates.IsPlaceableOnMesh` keeps a ground with a biome restriction out of both of its solves
+  (background and direct mesh), which leaves the mesh map what it was (`SeededMapPinTest`,
   `MeshTerrainFingerprintTest`). An auto-tile with a restriction is still placed. `BiomeGroundOwnershipTest` pins
-  both halves for the four biomes that own grounds, and `BiomeGroundArtTest` reads each list's grounds from the
-  compiled atlas and checks that tundra draws near-white, water blue, forest green and textured and mountains grey.
+  both halves for the eight biomes that own grounds, and also fails when one owning biome names another's ground.
+  `BiomeGroundArtTest` reads each list's grounds from the compiled atlas and checks that tundra draws near-white,
+  water blue, forest green and textured, mountains grey, swamp dark mud and moss, magical violet or mauve, cave dark
+  brown and volcanic dark rock with glowing cracks on at least two of its grounds (cooled lava), with no ground of
+  another biome drawn like swamp or magical ground and no plains or desert ground as dark as a cave.
   Forest is checked for texture, not only green, because the mean colours of its moss cells and the plain grass cells
-  are near each other: only the moss and leaf shapes tell a forest floor from plains grass.
+  are near each other: only the moss and leaf shapes tell a forest floor from plains grass. Cave and swamp are both
+  dark brown, so darkness cannot tell them apart: `IsMurkyMud` asks for olive brown, a green at least 82 percent of
+  the red. The marsh mud measures 89 percent, while the cave floors reach at most 76 percent and the volcanic grounds
+  70, so none of them counts as mud. The swamp and magical cells are flat fills, so their check is hue and darkness
+  alone; how they look next to each other is judged in a rendered frame (E9 of #713, a map of 3 swamp and 2 magical
+  cards: swamp areas dark olive-brown mud with a few tan dirt patches, magical areas violet and mauve with sparkle
+  dots, neither like the bright plains grass), and so are cave and volcanic (E11 of #714). A map of 3 cave and 2
+  volcanic cards (57 x 57, 844 cave cells, 477 volcanic cells), fully revealed, showed the cave areas as flat dark
+  brown floors with a faint speckle and the volcanic areas as near-black cracked rock, neither like the bright plains
+  grass, and where they touch the brown against the black told them apart. Only 65 of the 477 volcanic cells are the
+  lava grounds, so the glowing orange-red cracks sit in a few small patches and most of a volcanic area is plain
+  dark rock. A map of 3 swamp and 2 cave cards (56 x 56, 895 swamp cells, 305 cave cells) showed the swamp as flat
+  grey olive mud with darker olive moss squares and the cave as warm red-brown, so the two dark browns differ by tone
+  at a glance. The grid map has no such scope: a fixed-seed grid map moves whenever the catalog gains a ground, even
+  one its biomes never draw, so the grid pins are recorded again for it.
 - **A tile drawn raised blocks movement and a tile drawn flat does not, whatever its name says.** In
   `A2_Autotiles.tsx`, Rocks1, Hedge1, Hedge2, Bush1, Bush3 to Bush5, Mound1 to Mound4 and Mound7 are `solid`: each is
   drawn with a shadow under it or a cliff edge. Grass1 to Grass3, Bush2 and Mound5 are drawn flat, so they stay
@@ -670,26 +697,34 @@ game draws a ground from the compiled atlas, so the atlas has to be compiled aga
 `TmxAtlasCompiler` (the dock's "Compile from TMX", which reads every `.tsx` in the folder and writes
 `Data/CompiledAtlas/terrain_atlas.png`, `atlas_mapping.json` and `transition_map.json`). A ground with no compiled
 transition has no cell to draw, and the renderer falls back to the atlas corner. The steps, as #712 did them for
-tundra and water and #711 for forest and mountains:
+tundra and water, #711 for forest and mountains and #713 for swamp and magical:
 
 1. Add a `.tsx` for the art sheet (or the tiles to an existing one) with a `type` on each tile, the properties of the
-   `FD_City.tsx` grounds (layer `terrain`, passable, istransparent) and `biome` set to the biome's flag (forest 2,
-   tundra 8, mountains 32, water 64; the flags are in `Tiles.tiled-project`; 0 means every biome, which also lets the
-   mesh map draw it). Give the id no trailing digit and no single trailing letter where you can (`forest_moss`),
-   because `VariationGroupBuilder` would make a variation group of such an id.
+   `FD_City.tsx` grounds (layer `terrain`, passable, istransparent) and `biome` set to the biome's flag (plains 1,
+   forest 2, desert 4, tundra 8, swamp 16, mountains 32, water 64, cave 128, volcanic 256, magical 512; the flags are
+   in `Tiles.tiled-project`; 0 means every biome, which also lets the mesh map draw it). Give the id no trailing digit
+   and no single trailing letter where you can (`forest_moss`), because `VariationGroupBuilder` would make a
+   variation group of such an id.
 2. Add the tileset to `tileset.tmx` with the next `firstgid` (the last one plus its `tilecount`). Two branches that
    each add a tileset take the same `firstgid`, so the second one to merge renumbers.
 3. Compile the atlas. The compile is deterministic (an unchanged catalog reproduces the committed three files; the
-   compiler writes CRLF on Windows and the repository keeps LF), so the diff holds only the new grounds. The compiler
-   sits behind `#if TOOLS`, so a Debug build can call `new TmxAtlasCompiler().CompileFromTmx("res://Data/Tiled")`
-   from a throwaway test when the dock is not at hand.
+   compiler writes CRLF on Windows and the repository keeps LF, so save the two JSON files with LF). A new ground
+   moves the sheet coordinates of the tiles packed after it, so most transition entries change along with the new
+   ones; never merge the three files as text, compile them again. The compiler sits behind `#if TOOLS`, so a Debug
+   build can call `new TmxAtlasCompiler().CompileFromTmx("res://Data/Tiled")` from a throwaway test when the dock is
+   not at hand.
 4. Name the ground on a biome's `passableTiles` in `tiles.json` (`BiomeTileListsTest` checks that it is loaded) and
    record the seeded maps again through their switches.
 
 **Atlas budget.** Every ground adds a composite of itself under each auto-tile (632 cells for 26 auto-tiles), so the
 atlas grows by that much per ground, whatever the art. #712 added 7 grounds: 27,222 to 31,646 cells in a 4096 x 2048
-picture, which holds 32,768. #711 added 8 more, which made 36,702 cells and no longer fit, so the picture is now
-4096 x 4096 (64 MB of texture) and holds 65,536. About 45 more grounds fit before it needs the next size.
+picture, which holds 32,768. #711 added 8 more, which made 36,702 cells and no longer fit, so the picture became
+4096 x 4096 (64 MB of texture) and holds 65,536. #713 added 6 more (four marsh and two dream grounds), which made
+40,494 cells (40,452 of them composites). #714 added 7 more (3 cave, 4 volcanic): 44,918 cells (44,869 of them
+composites). The compiler picks the picture's width from an estimate of the cell count that runs about 1.5 times high
+(70,291 estimated for these 44,918), so once the estimate passes 65,536 the width doubles: the picture is now
+8192 x 2048, which holds the same 65,536 cells in the same 64 MB of texture. About 32 more grounds fit before the
+picture needs the next size. The size is the `atlas` entry of `atlas_mapping.json`; nothing reads it as a constant.
 
 **Mapping keys.** `TmxAtlasOutputWriter` writes every tileset's packed tiles under source `1` by their `x,y` in their
 own sheet, so two tilesets that use the same `x,y` overwrite each other's entry. Nothing reads those entries for the
@@ -698,6 +733,11 @@ pairs of grounds share a key: `forest_moss` and `base_snow1` both sit at `4,0` o
 `forest_deep_moss` and `base_snow2` both at `3,1`, so in `atlas_mapping.json` one of each pair overwrites the other.
 All four have their 26 transition entries, so the renderer draws each from its own cell (`BiomeGroundArtTest`); only
 a tile's own coordinates, which the renderer reads when a ground has no solid fill, would find the other ground's art.
+The marsh and dream grounds clash with none of them: `FD_Marshlands.tsx` holds the second copy of the moss and mud
+(columns 17 to 24 of row 0), not the first, and its four grounds take the keys `17,0`, `20,0`, `22,0` and `23,0`, the
+two dream grounds `6,5` and `14,5`, and each of the six has its 26 transition entries. The three cave floors
+(`RA_Caverns.tsx`) take `11,0`, `11,3` and `9,1` and the four volcanic grounds (`RA_Hell.tsx`) `2,7`, `0,5`, `1,5` and
+`3,5`; none of the seven is among the earlier keys, and each has its 26 transition entries.
 
 ### Tile Variations
 

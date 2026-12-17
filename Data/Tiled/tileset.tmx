@@ -6,6 +6,10 @@
  <tileset firstgid="3745" source="FD_Winter_Village.tsx"/>
  <tileset firstgid="4865" source="FDR_Water_Tiles_Godot.tsx"/>
  <tileset firstgid="5365" source="FD_Forest.tsx"/>
+ <tileset firstgid="6645" source="FD_Marshlands.tsx"/>
+ <tileset firstgid="7541" source="FD_Dreams.tsx"/>
+ <tileset firstgid="8465" source="RA_Caverns.tsx"/>
+ <tileset firstgid="10257" source="RA_Hell.tsx"/>
  <layer id="1" name="Tile Layer 1" width="30" height="20">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">

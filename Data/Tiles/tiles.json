@@ -153,11 +153,10 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "base_grass4": 0.3,
-        "base_grass5": 0.25,
-        "base_dirt1": 0.2,
-        "base_grass6": 0.15,
-        "base_dirt2": 0.1
+        "marsh_mud_a": 0.3,
+        "marsh_mud_b": 0.3,
+        "marsh_moss_a": 0.2,
+        "marsh_moss_b": 0.2
       },
       "blockedTiles": {
         "bush4": 0.3,
@@ -165,7 +164,13 @@
         "hedge2": 0.2,
         "mound7": 0.15,
         "mound5": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "fdr_dirt1",
+        "fdr_dirt2",
+        "mound4",
+        "rocks1"
+      ]
     },
     "mountains": {
       "displayName": "Mountains",
@@ -240,8 +245,9 @@
       ],
       "blockedPercentage": 0.35,
       "passableTiles": {
-        "base_dirt1": 0.5,
-        "base_dirt2": 0.5
+        "base_cave1": 0.4,
+        "base_cave2": 0.35,
+        "base_cave3": 0.25
       },
       "blockedTiles": {
         "mound1": 0.25,
@@ -251,7 +257,10 @@
         "mound4": 0.1,
         "mound5": 0.1,
         "mound7": 0.1
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "volcanic": {
       "displayName": "Volcanic",
@@ -267,16 +276,18 @@
       ],
       "blockedPercentage": 0.3,
       "passableTiles": {
-        "base_dirt1": 0.3,
-        "base_dirt2": 0.25,
-        "base_dirt3": 0.2,
-        "base_grass4": 0.15,
-        "base_grass5": 0.1
+        "base_basalt1": 0.55,
+        "base_lava1": 0.15,
+        "base_lava2": 0.15,
+        "base_lava3": 0.15
       },
       "blockedTiles": {
         "rocks1": 0.6,
         "mound1": 0.4
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     },
     "magical": {
       "displayName": "Magical",
@@ -292,15 +303,16 @@
       ],
       "blockedPercentage": 0.25,
       "passableTiles": {
-        "base_grass1": 0.3,
-        "base_grass2": 0.25,
-        "base_grass3": 0.2,
-        "base_grass6": 0.25
+        "dream_violet": 0.5,
+        "dream_mauve": 0.5
       },
       "blockedTiles": {
         "bush1": 0.55,
         "hedge2": 0.45
-      }
+      },
+      "foregroundTiles": [
+        "rocks1"
+      ]
     }
   },
   "autoTileFormats": [
