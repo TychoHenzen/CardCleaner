@@ -113,6 +113,21 @@ artifact lists every test's duration. A suite with a large one-time start stays 
 `ClassGraphExtractorTest` loads the Roslyn compiler, which took 1.7 to 4.6 s on CI, so it runs in the pull-request
 tier beside `DependencyGateTest`, which loads Roslyn anyway (#514).
 
+By 2026-12-14 the dev machine printed 12 and 13 s (#717), and #728 asked whether the tier had outgrown the budget. The
+dev machine is never idle: other programs and other sessions' builds kept the CPU at 43 to 93 % on 2026-12-17, so its
+runs only give a ceiling for the idle time. With 1674 tests, five runs in a row printed 13, 11, 14, 12 and 12 s at High
+priority and 16, 11, 12, 11 and 11 s at normal priority, and an earlier set at normal priority under a heavier load
+printed 24 to 119 s, which says nothing about the tests. The idle measurement is CI's, where a hosted runner runs
+nothing but its job. The five newest CI runs on 2026-12-17 (master and the #728 pull request, 1674 to 1705 tests,
+newest first) printed 13, 7, 6, 6 and 10 s, median 7 s, and the two before them 13 and 10 s, so the budget stays 10 s.
+
+#728 also sped up what a single change could: the two whole-assembly scans of `DependencyInjectionBoundaryTest` read
+the IL of every type, so they now run in parallel (about 2.1 s of test time became 0.4 s; the quietest run before the
+change printed 13 s). What is left is spread over map generation and seeded samples that #514 had already cut down
+(`MapPipelineTest`, `MeshMapTerrainTest`, `MapPopulationTest`, `CardPackGeneratorSpecialCardTest`, `BoxPackerTest`),
+where a smaller fixture would check less. A median of five CI runs that passes 10 s is the signal to open `unit.trx`
+and look for the new slow test.
+
 ## The gdUnit Runner
 
 Tests use the gdUnit4 framework. The suites in `Tests/` require the Godot runtime (`[RequireGodotRuntime]` attribute);

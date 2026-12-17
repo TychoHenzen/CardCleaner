@@ -126,6 +126,13 @@ public class TileEditorWiringSmokeTest
               <tile id="0" type="smoke_tile"/>
             </tileset>
             """);
+        // The compile files each tileset under the firstgid a map gives it, and fails when no tileset has one.
+        File.WriteAllText(GetFixturePath("smoke.tmx"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+              <tileset firstgid="1" source="smoke.tsx"/>
+            </map>
+            """);
     }
 
     private string GetFixturePath(string fileName) =>
