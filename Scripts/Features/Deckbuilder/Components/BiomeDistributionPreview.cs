@@ -13,16 +13,6 @@ public partial class BiomeDistributionPreview : Control
     private const int LabelFontSize = 12;
     private const int PercentageFontSize = 14;
 
-    private static readonly Dictionary<string, Color> BiomeColors = new()
-    {
-        { "plains", new Color(0.3f, 0.8f, 0.3f) },
-        { "forest", new Color(0.1f, 0.5f, 0.1f) },
-        { "desert", new Color(0.9f, 0.8f, 0.4f) },
-        { "tundra", new Color(0.7f, 0.9f, 1.0f) },
-        { "mountains", new Color(0.5f, 0.5f, 0.5f) },
-        { "swamp", new Color(0.3f, 0.4f, 0.2f) }
-    };
-
     private readonly List<ColorRect> _strips = new();
     private readonly List<Label> _nameLabels = new();
     private readonly List<Label> _percentLabels = new();
@@ -123,7 +113,7 @@ public partial class BiomeDistributionPreview : Control
 
     private void AddBiomeStrip(Control container, string biomeId, float percentage)
     {
-        var color = BiomeColors.GetValueOrDefault(biomeId, Colors.Magenta);
+        var color = BiomeStripColors.Of(biomeId);
 
         // Color strip
         var strip = new ColorRect { Color = color };
