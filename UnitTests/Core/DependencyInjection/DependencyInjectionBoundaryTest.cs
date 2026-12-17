@@ -28,7 +28,7 @@ public class DependencyInjectionBoundaryTest
     public static void NoDiTypeNamesAFeatureServiceOrCompositionType()
     {
         var types = typeof(ILog).Assembly.GetTypes().Where(type => IsIn(type, DiNamespace)).ToList();
-        var hits = types.SelectMany(type => TypeReferences.Lines(type, IsForbiddenFromDi)).ToList();
+        var hits = ScanInParallel(types, IsForbiddenFromDi);
 
         // A scan that sees too few types passes trivially, so it must find the whole folder, the service host included.
         AssertInt(types.Count(type => !type.IsNested)).IsGreater(3);
@@ -42,11 +42,16 @@ public class DependencyInjectionBoundaryTest
     public static void NoFeatureTypeNamesTheCompositionRoot()
     {
         var features = typeof(ILog).Assembly.GetTypes().Where(type => IsIn(type, FeaturesNamespace)).ToList();
-        var hits = features.SelectMany(type => TypeReferences.Lines(type, IsComposition)).ToList();
+        var hits = ScanInParallel(features, IsComposition);
 
         AssertInt(features.Count).IsGreater(100);
         AssertThat(string.Join(System.Environment.NewLine, hits)).IsEmpty();
     }
+
+    // The scan reads the IL of every type in the assembly, which took 2 s of the unit tier on one thread (#728). The reads
+    // touch no shared state, and AsOrdered keeps the lines in the order of the types, so a failure reads the same.
+    private static List<string> ScanInParallel(List<Type> types, Func<Type, bool> selected) =>
+        types.AsParallel().AsOrdered().SelectMany(type => TypeReferences.Lines(type, selected)).ToList();
 
     [TestCase]
     public static void CoreServiceInABodyIsReported()
