@@ -660,6 +660,11 @@ steer nothing and both layers are drawn as before.
   `WorldMapBiomeOverlay` holds colours for plains, forest, desert, tundra, mountains and swamp. Water, cave, volcanic
   and magical have none, so their ground shows as drawn (a magenta stand-in used to cover the shallow water, which is
   how #712 found it). Judge a biome's look in a frame of the game with the overlay on, not from the atlas colours.
+- **The biome preview gives every biome of tiles.json a strip colour of its own.** `BiomeDistributionPreview` (the
+  strips shown while the map waits to be generated) takes each colour from `BiomeStripColors`, which holds all ten
+  biomes, and draws magenta only for an id it does not know (#734). A biome added to tiles.json needs an entry there
+  that is not close to any other: `BiomeStripColorsTest` (a unit test) names the biome without one, or two that look
+  alike. The overlay above is a separate table and stays without water, cave, volcanic and magical.
 - **A ground that belongs to a biome carries that biome in the tile data, and the irregular mesh map skips it.** The
   snow tiles have the Tiled `biome` property tundra, the water tiles water, the moss tiles forest, the rock tiles
   mountains, the marsh tiles swamp, the dream tiles magical, the cave floors cave and the basalt and lava tiles
