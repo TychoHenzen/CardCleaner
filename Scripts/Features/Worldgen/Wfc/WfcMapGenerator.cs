@@ -247,17 +247,19 @@ internal sealed class WfcMapGenerator : IWfcMapGenerator, IWfcTerrainSolver
         if (biomeLists == BiomeListLayer.Ground)
         {
             _selector.AddConstraint(new BiomeGroundListConstraint(biomes, getBiomeAt, size, allTiles));
+            return;
         }
-        else if (biomeLists == BiomeListLayer.Foreground && _tileCatalog != null)
-        {
-            var autoTiles = allTiles.Where(_tileCatalog.IsAutoTile).ToHashSet();
-            _selector.AddConstraint(new BiomeForegroundListConstraint(biomes, getBiomeAt, size, autoTiles));
 
-            // Every tile with no auto-tile variants is one choice to draw no decoration. The grounds of the catalog the
-            // owner chose the amount of decoration for hold their total weight, so a later ground does not add to it.
-            var grounds = allTiles.Where(tileId => !autoTiles.Contains(tileId)).ToHashSet();
-            _selector.TileBudget = new WfcTileBudget(grounds, NoDecorationBaseline.GroundIds);
-        }
+        if (biomeLists != BiomeListLayer.Foreground || _tileCatalog == null)
+            return;
+
+        var autoTiles = allTiles.Where(_tileCatalog.IsAutoTile).ToHashSet();
+        _selector.AddConstraint(new BiomeForegroundListConstraint(biomes, getBiomeAt, size, autoTiles));
+
+        // Every tile with no auto-tile variants is one choice to draw no decoration. The grounds of the catalog the
+        // owner chose the amount of decoration for hold their total weight, so a later ground does not add to it.
+        var grounds = allTiles.Where(tileId => !autoTiles.Contains(tileId)).ToHashSet();
+        _selector.TileBudget = new WfcTileBudget(grounds, NoDecorationBaseline.GroundIds);
     }
 
     /// <summary>

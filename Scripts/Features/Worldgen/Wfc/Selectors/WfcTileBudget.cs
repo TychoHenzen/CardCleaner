@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CardCleaner.Scripts.Features.Worldgen.Wfc.Selectors;
 
@@ -29,12 +30,7 @@ internal sealed class WfcTileBudget
     /// <summary>Scales the weights of the group's tiles in a cell, in place. Other tiles keep their weight.</summary>
     internal void Apply(List<(string tileId, float weight)> candidates)
     {
-        var all = 0f;
-        var baseline = 0f;
-        foreach (var (tileId, weight) in candidates)
-            Add(tileId, weight, ref all, ref baseline);
-
-        var scale = ScaleOf(all, baseline);
+        var scale = ScaleOf(candidates.Select(c => new KeyValuePair<string, float>(c.tileId, c.weight)));
         if (scale == 1f)
             return;
 
@@ -49,12 +45,7 @@ internal sealed class WfcTileBudget
     /// <summary>Scales the weights of the group's tiles in a cell, in place. Other tiles keep their weight.</summary>
     internal void Apply(Dictionary<string, float> weights)
     {
-        var all = 0f;
-        var baseline = 0f;
-        foreach (var (tileId, weight) in weights)
-            Add(tileId, weight, ref all, ref baseline);
-
-        var scale = ScaleOf(all, baseline);
+        var scale = ScaleOf(weights);
         if (scale == 1f)
             return;
 
@@ -65,16 +56,21 @@ internal sealed class WfcTileBudget
         }
     }
 
-    private void Add(string tileId, float weight, ref float all, ref float baseline)
-    {
-        if (!_members.Contains(tileId))
-            return;
-
-        all += weight;
-        if (_baseline.Contains(tileId))
-            baseline += weight;
-    }
-
     // A group with no weight, or with no baseline tile weighing anything, has nothing to hold the total to.
-    private static float ScaleOf(float all, float baseline) => all <= 0f || baseline <= 0f ? 1f : baseline / all;
+    private float ScaleOf(IEnumerable<KeyValuePair<string, float>> weights)
+    {
+        var all = 0f;
+        var baseline = 0f;
+        foreach (var (tileId, weight) in weights)
+        {
+            if (!_members.Contains(tileId))
+                continue;
+
+            all += weight;
+            if (_baseline.Contains(tileId))
+                baseline += weight;
+        }
+
+        return all <= 0f || baseline <= 0f ? 1f : baseline / all;
+    }
 }
