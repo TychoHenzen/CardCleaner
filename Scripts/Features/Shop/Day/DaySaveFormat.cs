@@ -39,10 +39,15 @@ public static class DaySaveFormat
                 + "(each must be a whole number within the int range).");
         }
 
+        WarnIfClamped(owner, state, day, debt);
+        return state;
+    }
+
+    private static void WarnIfClamped(string owner, DayState state, Entry day, Entry debt)
+    {
         if (state.Day != day.Whole || state.Debt != debt.Whole)
             ILog.Warning($"{owner}: saved day or debt was out of range and has been clamped to day {state.Day}, "
                 + $"debt {state.Debt}.");
-        return state;
     }
 
     /// <summary>One saved value as it was read: whether the entry is there and what it holds.</summary>
