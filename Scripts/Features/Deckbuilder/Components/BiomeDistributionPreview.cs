@@ -115,7 +115,6 @@ public partial class BiomeDistributionPreview : Control
     {
         var color = BiomeStripColors.Of(biomeId);
 
-        // Color strip
         var strip = new ColorRect { Color = color };
         container.AddChild(strip);
         _strips.Add(strip);
@@ -174,11 +173,9 @@ public partial class BiomeDistributionPreview : Control
 
             var stripWidth = (pct / totalPercentage) * containerSize.X;
 
-            // Position and size the strip
             _strips[i].Position = new Vector2(currentX, 0);
             _strips[i].Size = new Vector2(stripWidth, containerSize.Y);
 
-            // Position name label at top of strip
             _nameLabels[i].Position = new Vector2(currentX + 4, 4);
             _nameLabels[i].Size = new Vector2(stripWidth - 8, 20);
 
