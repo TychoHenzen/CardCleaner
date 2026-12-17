@@ -48,8 +48,9 @@ public class DependencyInjectionBoundaryTest
         AssertThat(string.Join(System.Environment.NewLine, hits)).IsEmpty();
     }
 
-    // The scan reads the IL of every type in the assembly, which took 2 s of the unit tier on one thread (#728). The reads
-    // touch no shared state, and AsOrdered keeps the lines in the order of the types, so a failure reads the same.
+    // The scan reads the IL of every type in the assembly, which took 2 s of the unit tier on one thread (#728).
+    // The reads touch no shared state, and AsOrdered keeps the lines in the order of the types, so a failure
+    // reads the same.
     private static List<string> ScanInParallel(List<Type> types, Func<Type, bool> selected) =>
         types.AsParallel().AsOrdered().SelectMany(type => TypeReferences.Lines(type, selected)).ToList();
 
