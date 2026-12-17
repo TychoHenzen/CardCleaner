@@ -25,17 +25,18 @@ public class ShopDayLoadTest
         AssertThat(day.Debt).IsEqual(0);
     }
 
-    [TestCase(-5L, 0L, 1, 0)]
-    [TestCase(4L, -3L, 4, 0)]
-    [TestCase(2_147_483_647L, 2_147_483_647L, int.MaxValue, int.MaxValue)]
-    public static void AWholeDayAndDebtLoadAsSavedOrRaisedToTheirMinimum(long saved, long debt, int day, int owed)
+    // A whole day below 1 or debt below 0 is raised to the minimum; anything inside the int range loads as saved.
+    [TestCase(-5L, 0L)]
+    [TestCase(4L, -3L)]
+    [TestCase(2_147_483_647L, 2_147_483_647L)]
+    public static void AWholeDayAndDebtLoadAsSavedOrRaisedToTheirMinimum(long saved, long debt)
     {
-        var shopDay = ShopDayTest.NewDay(500);
+        var day = ShopDayTest.NewDay(500);
 
-        shopDay.Load(SaveOf(saved, debt), Owner);
+        day.Load(SaveOf(saved, debt), Owner);
 
-        AssertThat(shopDay.Day).IsEqual(day);
-        AssertThat(shopDay.Debt).IsEqual(owed);
+        AssertThat(day.Day).IsEqual((int)Math.Max(1, saved));
+        AssertThat(day.Debt).IsEqual((int)Math.Max(0, debt));
     }
 
     // The slot keeps what it holds, so none of these may load: text, an empty value, a fraction, or a flag in either
