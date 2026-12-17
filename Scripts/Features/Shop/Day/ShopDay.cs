@@ -180,10 +180,7 @@ public sealed class ShopDay : IShopDay
     /// <summary>Writes the day and the debt; the clock and the takings are not saved.</summary>
     public void Save(NodeSave save) => DaySaveFormat.Write(save, Day, Debt);
 
-    /// <summary>
-    ///     Restores the saved day and debt. A load always lands closed at opening time, so the report is never shown
-    ///     again after a reload. <paramref name="owner" /> names the saved node in a warning about a bad save.
-    /// </summary>
+    /// <inheritdoc />
     public void Load(NodeSave save, string owner)
     {
         var state = DaySaveFormat.Read(save, owner);
