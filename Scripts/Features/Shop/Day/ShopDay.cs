@@ -180,13 +180,7 @@ public sealed class ShopDay : IShopDay
     /// <summary>Writes the day and the debt; the clock and the takings are not saved.</summary>
     public void Save(NodeSave save) => DaySaveFormat.Write(save, Day, Debt);
 
-    /// <summary>
-    ///     Restores the saved day and debt. A load always lands closed at opening time, so the report is never shown
-    ///     again after a reload. A save with neither entry is an older save and loads as day 1 with no debt. A save
-    ///     with only one of them, or with one that cannot be read, throws <see cref="FormatException" /> before the day
-    ///     changes, so the load fails and the slot keeps the entries (see <see cref="DaySaveFormat" />).
-    ///     <paramref name="owner" /> names the saved node in the message about a bad save.
-    /// </summary>
+    /// <inheritdoc />
     public void Load(NodeSave save, string owner)
     {
         var state = DaySaveFormat.Read(save, owner);

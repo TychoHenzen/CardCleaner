@@ -27,34 +27,42 @@ public static class DaySaveFormat
     /// <exception cref="FormatException">Only one of the day and the debt is saved, or one is unreadable.</exception>
     public static DayState Read(NodeSave save, string owner)
     {
-        var hasDay = save.TryGetProperty<object>(DayKey, out var rawDay);
-        var hasDebt = save.TryGetProperty<object>(DebtKey, out var rawDebt);
-        if (!hasDay && !hasDebt)
+        var day = Entry.From(save, DayKey);
+        var debt = Entry.From(save, DebtKey);
+        if (!day.Present && !debt.Present)
             return new DayState(1, 0);
 
-        var day = hasDay ? AsWhole(rawDay) : null;
-        var debt = hasDebt ? AsWhole(rawDebt) : null;
-        if (!DayState.TryParse(day, debt, out var state))
+        if (!DayState.TryParse(day.Whole, debt.Whole, out var state))
         {
             // The failed load logs nothing but the exception message, so it names both entries and what they held.
-            throw new FormatException($"{owner}: Shop day save is unreadable: {DayKey} is {Describe(hasDay, rawDay)}, "
-                + $"{DebtKey} is {Describe(hasDebt, rawDebt)} (each must be a whole number within the int range).");
+            throw new FormatException($"{owner}: Shop day save is unreadable: {DayKey} is {day}, {DebtKey} is {debt} "
+                + "(each must be a whole number within the int range).");
         }
 
-        if (state.Day != day || state.Debt != debt)
+        if (state.Day != day.Whole || state.Debt != debt.Whole)
             ILog.Warning($"{owner}: saved day or debt was out of range and has been clamped to day {state.Day}, "
                 + $"debt {state.Debt}.");
         return state;
     }
 
-    // Read as object: a typed read of a corrupt value throws a type error instead of telling the entry apart.
-    private static long? AsWhole(object? raw) => raw switch
+    /// <summary>One saved value as it was read: whether the entry is there and what it holds.</summary>
+    private readonly record struct Entry(bool Present, object? Raw)
     {
-        long whole => whole,
-        int whole => whole,
-        _ => null,
-    };
+        /// <summary>The value as a whole number, or null when the entry is missing or holds anything else.</summary>
+        public long? Whole => Raw switch
+        {
+            long whole => whole,
+            int whole => whole,
+            _ => null,
+        };
 
-    private static string Describe(bool present, object? raw) =>
-        !present ? "missing" : raw is null ? "null" : $"'{raw}'";
+        // Read as object: a typed read of a corrupt value throws a type error instead of telling the entry apart.
+        public static Entry From(NodeSave save, string key)
+        {
+            var present = save.TryGetProperty<object>(key, out var raw);
+            return new Entry(present, raw);
+        }
+
+        public override string ToString() => !Present ? "missing" : Raw is null ? "null" : $"'{Raw}'";
+    }
 }
