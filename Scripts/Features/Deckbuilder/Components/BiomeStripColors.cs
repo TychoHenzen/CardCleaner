@@ -27,9 +27,9 @@ internal static class BiomeStripColors
         { "magical", new Color(0.65f, 0.3f, 0.85f) }
     };
 
-    /// <summary>Gives the strip colour of a biome, and false when the table has none for it.</summary>
-    internal static bool TryGet(string biomeId, out Color color) => ByBiome.TryGetValue(biomeId, out color);
+    /// <summary>The strip colour of a biome, or null when the table has none for it.</summary>
+    internal static Color? Find(string biomeId) => ByBiome.TryGetValue(biomeId, out var color) ? color : null;
 
     /// <summary>The strip colour of a biome, or <see cref="Fallback"/> when the table has none for it.</summary>
-    internal static Color Of(string biomeId) => ByBiome.GetValueOrDefault(biomeId, Fallback);
+    internal static Color Of(string biomeId) => Find(biomeId) ?? Fallback;
 }

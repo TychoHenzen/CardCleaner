@@ -59,7 +59,7 @@ public class BiomeStripColorsTest
         var withoutColour = BiomesWithoutAColour(["plains", "lava", "water", "ice"]);
 
         AssertThat(withoutColour).ContainsExactly("lava", "ice");
-        AssertThat(BiomeStripColors.TryGet("lava", out _)).IsFalse();
+        AssertThat(BiomeStripColors.Find("lava")).IsNull();
         AssertThat(BiomeStripColors.Of("lava")).IsEqual(Colors.Magenta);
     }
 
@@ -81,7 +81,7 @@ public class BiomeStripColorsTest
     }
 
     private static string[] BiomesWithoutAColour(IEnumerable<string> biomeIds) =>
-        biomeIds.Where(id => !BiomeStripColors.TryGet(id, out _)).ToArray();
+        biomeIds.Where(id => BiomeStripColors.Find(id) == null).ToArray();
 
     private static float Gap(Color a, Color b) =>
         MathF.Sqrt((a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B));
