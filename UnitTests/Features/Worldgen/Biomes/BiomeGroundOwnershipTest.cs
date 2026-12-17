@@ -5,14 +5,15 @@ using CardCleaner.Scripts.Features.Worldgen.Biomes;
 namespace CardCleaner.Tests.Features.Worldgen.Biomes;
 
 /// <summary>
-/// The snow, water, cave floor, basalt and cooled lava grounds belong to the tundra, water, cave and volcanic biomes
-/// (#712, #714). The tile data restricts each ground to its biome, which keeps the irregular mesh map from drawing it
-/// in every biome, and no other biome's list names it.
+/// The snow, water, moss, rock, marsh, dream, cave floor, basalt and cooled lava grounds belong to the tundra, water,
+/// forest, mountains, swamp, magical, cave and volcanic biomes (#710 to #714). The tile data restricts each ground to
+/// its biome, which keeps the irregular mesh map from drawing it in every biome, and no other biome's list names it.
 /// </summary>
 [TestSuite]
 public class BiomeGroundOwnershipTest
 {
-    private static readonly string[] OwningBiomes = { "tundra", "water", "cave", "volcanic" };
+    private static readonly string[] OwningBiomes =
+        ["tundra", "water", "forest", "mountains", "swamp", "magical", "cave", "volcanic"];
 
     [TestCase]
     public static void EachOwnedGroundIsAWalkableGroundAllowedInItsOwnBiomeOnly()

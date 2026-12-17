@@ -2,16 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using CardCleaner.Scripts.Core.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
-using CardCleaner.Scripts.Features.Worldgen;
-using CardCleaner.Scripts.Features.Worldgen.Biomes;
-using CardCleaner.Scripts.Features.Worldgen.Wfc;
-using CardCleaner.Scripts.Core.Randomness;
 using Godot;
 using CardCleaner.Tests.TestUtilities;
 
@@ -20,40 +11,29 @@ namespace CardCleaner.Tests.Features.Worldgen.Wfc;
 /// <summary>
 /// Pins the grid map of one seed and two cards, built from one RNG as GridTerrainPhase and the shared placement
 /// build it. A grid WFC refactor must keep GridGolden: since master 17e3c3f only placement changes have moved it,
-/// #710, which made the biome lists steer both layers, #712, which gave tundra and water grounds of their own, and
-/// #714, which did the same for cave and volcanic. Record it again only for a change meant to move the grid map.
+/// #710, which made the biome lists steer both layers, #712, which gave tundra and water grounds of their own, #711,
+/// which gave forest and mountains grounds of their own, #713, which gave swamp and magical grounds of their own, and
+/// #714, which did the same for cave and volcanic. The pinned map holds only plains, water and cave cells, and each of
+/// those changes still moved it. Record it again only for a change meant to move the grid map.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class WfcGridFingerprintTest
 {
-    private const string GridGolden = "f201574a162e2c491200f018236a2d71e20760f6736292bbf42d8e7c319dc024";
-    private const ulong GridSeed = 4242;
-    private static readonly Vector2I GridSize = new(16, 12);
+    private const string GridGolden = "21e29845772ba53c9bbe697410a0ed259d352e32dc627db588e78377f584e2a5";
 
     [TestCase]
     public static void DefaultSessionGridPathMatchesMasterFingerprint()
     {
-        var tileRegistry = TileCatalogLoad.Load(new GodotAssetPaths(), new CompiledAtlasSource());
-        var biomeRegistry = new BiomeRegistry();
-        biomeRegistry.RegisterDefaultBiomes(new GodotAssetPaths());
-        var rng = RandomSources.Create(GridSeed);
-        var gradient = Gradients.FromCards(MapCards(), rng);
-        var biomeProvider = BiomeMaps.Create(biomeRegistry.ToBiomeSet(), gradient.GetSignatureAt, GridSize);
-        var transitionPairs = GameTransitionResolver.Shared.GetAllTransitionPairs().ToList();
-        var wfcGenerator = new WfcMapGenerator(
-            new WfcAdjacencyRules(transitionPairs),
-            TileCatalogData.From(tileRegistry));
-        var generator = GridTerrainPhase.CreatePipeline(
-            rng, biomeProvider, TileCatalogData.From(tileRegistry), wfcGenerator, biomeRegistry.ToBiomeSet(), gradient);
+        var pipeline = SeededGridPipeline.Build();
 
         // ASSUMPTION: the progress and cancellation profiler that GridTerrainPhase.Build installs
         // does not change the map, so the pin runs the pipeline with the default profiler.
-        var map = generator.GeneratePopulated(GridSize, rng);
+        var map = pipeline.Generator.GeneratePopulated(SeededGridPipeline.Size, pipeline.Rng);
 
         // ASSUMPTION: the default biomes load in the test process, so the closest-biome lookup never
         // reaches the fallback biome, whose tile pools are empty because no ITileMetadataProvider is passed.
-        AssertThat(biomeRegistry.Count).IsGreater(0);
+        AssertThat(pipeline.Biomes.Count).IsGreater(0);
         // ASSUMPTION: a real background WFC run on seed 4242 yields several tile ids; a failed phase writes one.
         AssertThat(Cells(map.BackgroundLayer).Where(id => !string.IsNullOrEmpty(id)).Distinct().Count())
             .IsGreater(1);
@@ -61,15 +41,9 @@ public class WfcGridFingerprintTest
         AssertBool(Cells(map.ForegroundLayer).Any(id => !string.IsNullOrEmpty(id))).IsTrue();
 
         var hash = Fingerprint(map);
-        GD.Print($"[WfcGridFingerprint] grid seed {GridSeed} hash {hash}");
+        GD.Print($"[WfcGridFingerprint] grid seed {SeededGridPipeline.Seed} hash {hash}");
         AssertString(hash).IsEqual(GridGolden);
     }
-
-    private static CardSignature[] MapCards() => new[]
-    {
-        new CardSignature(new[] { 1f, 1f, 0f, -1f, 0f, 0.5f, 0f, 0f }),
-        new CardSignature(new[] { -1f, -1f, 1f, 1f, 0f, -0.5f, 0f, 0f })
-    };
 
     private static IEnumerable<string> Cells(string[,]? layer) =>
         layer == null ? Array.Empty<string>() : layer.Cast<string>();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using Godot;
 
@@ -18,12 +19,8 @@ public class TransitionMapCoordinateTest : TransitionMapValidationTestBase
         "mound6"
     };
 
-    // The compiled atlas picture the renderer samples. Its size is whatever the last compile made it: it doubled from
-    // 4096 x 2048 to 4096 x 4096 when cave and volcanic got grounds of their own (#714).
-    private const string AtlasPath = "res://Data/CompiledAtlas/terrain_atlas.png";
-
-    // Must match atlas_mapping.json
-    private const int DefaultTileSize = 16;
+    // The compiler writes the atlas size next to the transition map, so a bigger atlas needs no edit here.
+    private const string AtlasMappingPath = "res://Data/CompiledAtlas/atlas_mapping.json";
 
     // ==================== Coordinate Bounds Validation ====================
 
@@ -32,10 +29,11 @@ public class TransitionMapCoordinateTest : TransitionMapValidationTestBase
     {
         AssertThat(_transitionMap).IsNotNull();
 
-        var atlas = Image.LoadFromFile(ProjectSettings.GlobalizePath(AtlasPath));
+        var atlas = AtlasMapping.Load(ProjectSettings.GlobalizePath(AtlasMappingPath))?.Atlas;
         AssertThat(atlas).IsNotNull();
-        var maxTileX = atlas.GetWidth() / DefaultTileSize;
-        var maxTileY = atlas.GetHeight() / DefaultTileSize;
+
+        var maxTileX = atlas!.Width / atlas.TileSize;
+        var maxTileY = atlas.Height / atlas.TileSize;
         var outOfBounds = new System.Collections.Generic.List<string>();
 
         foreach (var (key, entry) in _transitionMap!.Transitions)
