@@ -87,8 +87,11 @@ The project uses a custom DI container with no static service state: an instance
     `TileGeometry`, `BiomeStripLayout`, `CombatHealthSheet`, `ScreenQuad`, `ButtonRules`, `BiomePreviewRules`. Plan
     (a static class that turns a map into the cells a layer paints, plus log lines, and the node paints them):
     `TerrainTransitionPlan`, `NonTerrainTilePlan`, `BiomeOverlayPlan`, `TileDebugSample`, `AtlasTilePlan` and
-    `TransitionMapReader`. `WorldMapOverlayNodesTest` checks the node wiring; `UnitTests/Features/Deckbuilder` tests the
-    rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot` resolves `ICompiledAtlasSource` and never names it.
+    `TransitionMapReader`. `AtlasLoadOrder` holds the order `CompiledAtlasLoader` tries things in (cached build,
+    mapping, texture from the resource then the file, build and cache), taking each lookup as a function.
+    `WorldMapOverlayNodesTest` and `BiomePreviewHostTest` check the node wiring of every node class above;
+    `UnitTests/Features/Deckbuilder` tests the rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot`
+    resolves `ICompiledAtlasSource` and never names it.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

@@ -1,4 +1,3 @@
-using System;
 using CardCleaner.Scripts.Core.Services;
 using System.IO;
 using System.Text.Json;
@@ -70,53 +69,15 @@ public static class CompiledAtlasLoader
     {
         ILog.Print("[CompiledAtlasLoader] LoadCompiledTileSet called");
 
-        if (CachedTileSets.Find(mappingPath) is { } cached)
-        {
-            ILog.Print("[CompiledAtlasLoader] Returning cached TileSet");
-            return cached.TileSet;
-        }
-
-        var mapping = LoadMapping(mappingPath);
-        if (mapping?.Atlas == null)
-        {
-            ILog.Print($"[CompiledAtlasLoader] FAILED: mapping={mapping != null}, atlas={mapping?.Atlas != null}");
-            return null;
-        }
-
-        ILog.Print(
-            $"[CompiledAtlasLoader] Atlas info: path={mapping.Atlas.Path}, " +
-            $"size={mapping.Atlas.Width}x{mapping.Atlas.Height}, " +
-            $"tileSize={mapping.Atlas.TileSize}");
-
-        try
-        {
-            var atlasTexture = LoadAtlasTexture(mapping.Atlas.Path);
-            if (atlasTexture == null)
-            {
-                ILog.Print(
-                    $"[CompiledAtlasLoader] FAILED: All load methods failed for: " +
-                    mapping.Atlas.Path);
-                return null;
-            }
-
-            var tiles = CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions());
-
-            CachedTileSets.Store(mappingPath, tiles);
-            LogTileSetDetails(tiles.TileSet);
-
-            return tiles.TileSet;
-        }
-        catch (Exception ex)
-        {
-            ILog.Print($"[CompiledAtlasLoader] Error creating TileSet: {ex.Message}");
-            return null;
-        }
-    }
-
-    private static Texture2D? LoadAtlasTexture(string atlasPath)
-    {
-        var atlasTexture = TryLoadAtlasResource(atlasPath);
-        return atlasTexture ?? LoadAtlasTextureFromFile(atlasPath);
+        return AtlasLoadOrder.Load(
+            mappingPath,
+            CachedTileSets.Find,
+            CachedTileSets.Store,
+            LoadMapping,
+            TryLoadAtlasResource,
+            LoadAtlasTextureFromFile,
+            (mapping, atlasTexture) => CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions()),
+            tiles => LogTileSetDetails(tiles.TileSet))?.TileSet;
     }
 
     private static Texture2D? TryLoadAtlasResource(string atlasPath)
