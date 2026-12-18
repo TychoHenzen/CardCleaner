@@ -31,8 +31,6 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
     [Export] public Label? StatusLabel { get; set; }
     [Export] public Node3D? LootSpawnPoint { get; set; }
 
-    private const float LootCardSpacing = 0.5f;
-
     private IrregularMeshDebugRenderer? _debugRenderer;
     private Camera2D? _camera2D;
 
@@ -160,21 +158,11 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
 
     void ISessionView.OnStateChanged(SessionState state)
     {
-        if (StatusText(state) is { } text)
+        if (IrregularMapScreenSheet.StatusText(state) is { } text)
             ShowStatus(text);
         if (state == SessionState.GeneratingLoot)
             RevealAll();
     }
-
-    private static string? StatusText(SessionState state) => state switch
-    {
-        SessionState.GeneratingMap => "Generating map...",
-        SessionState.Exploring => "Exploring map...",
-        SessionState.InCombat => "Combat started!",
-        SessionState.GeneratingLoot => "Generating loot...",
-        SessionState.SessionComplete => "Session complete!",
-        _ => null
-    };
 
     void ISessionView.OnSessionReleased() => _presenter.ReleaseSession();
 
@@ -184,8 +172,7 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
     /// </summary>
     void ISessionView.OnMapReady(IGeneratedMap generated)
     {
-        if (generated is not IMeshGeneratedMap meshMap)
-            throw new InvalidOperationException("The session's generator returned no irregular mesh map");
+        var meshMap = IrregularMapScreenSheet.RequireMeshMap(generated);
 
         _presenter.ShowMap(meshMap, CreateSettings(meshMap.WorldScale));
         MapGenerated?.Invoke();
@@ -196,7 +183,7 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
     private void OnStepShown(int cellId, Vector2 worldPos)
     {
         PlayerMoved?.Invoke(cellId, worldPos);
-        ShowStatus($"Cell: {cellId} Pos: {worldPos:F1}");
+        ShowStatus(IrregularMapScreenSheet.StepText(cellId, worldPos));
     }
 
     void ISessionView.OnVisibilityUpdated(IReadOnlySet<int> seenCells, IReadOnlySet<int> visibleCells) =>
@@ -226,7 +213,7 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
             return;
         }
 
-        var rowDirection = lootPoint.Basis.Orthonormalized().X;
+        var origins = IrregularMapScreenSheet.LootOrigins(lootPoint, lootSignatures.Count);
         var services = _services;
 
         services.Get<ICardSpawningService>(spawningService =>
@@ -235,7 +222,7 @@ public partial class IrregularWorldMapScreen : Node3D, ISessionView, IDependent
                 for (var i = 0; i < lootSignatures.Count; i++)
                 {
                     var spawnTransform = Transform3D.Identity;
-                    spawnTransform.Origin = lootPoint.Origin + rowDirection * (i * LootCardSpacing);
+                    spawnTransform.Origin = origins[i];
                     spawningService.SpawnCard(lootSignatures[i], spawnTransform, spawner.GetNode());
                 }
 
