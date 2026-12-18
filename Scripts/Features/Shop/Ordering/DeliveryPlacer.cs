@@ -60,7 +60,9 @@ public static class DeliveryPlacer
         return null;
     }
 
-    /// <summary>The world box over every cell, from the marker's ground up to the area's maximum stack height.</summary>
+    /// <summary>
+    ///     The world box over every cell, from the marker's ground up to the area's maximum stack height.
+    /// </summary>
     public static Aabb CellsBounds(DeliveryArea area)
     {
         var size = new Vector3(area.CellSize.X, area.MaxStackHeight, area.CellSize.Y);
@@ -78,7 +80,9 @@ public static class DeliveryPlacer
         return bounds ?? new Aabb(Vector3.Zero, Vector3.Zero);
     }
 
-    /// <summary>Where an item placed in <paramref name="slotOffset" /> with <paramref name="lift" /> stands, in the world.</summary>
+    /// <summary>
+    ///     Where an item placed in <paramref name="slotOffset" /> with <paramref name="lift" /> stands, in the world.
+    /// </summary>
     public static Vector3 WorldPosition(Vector3 origin, Vector3 slotOffset, float lift) =>
         origin + slotOffset + Vector3.Up * lift;
 }

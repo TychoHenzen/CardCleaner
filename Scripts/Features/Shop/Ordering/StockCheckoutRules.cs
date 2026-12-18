@@ -4,7 +4,9 @@ using CardCleaner.Scripts.Features.Shop.Checkout;
 
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
-/// <summary>What pressing Checkout on the Stock app does to a cart, and what the player is told. No engine types.</summary>
+/// <summary>
+///     What pressing Checkout on the Stock app does to a cart, and what the player is told. No engine types.
+/// </summary>
 public static class StockCheckoutRules
 {
     /// <summary>

@@ -42,6 +42,7 @@ public class OrderingRulesTest
     public static void TheLogLinesNameTheItemAndWhatHappened()
     {
         AssertThat(OrderingRules.Rejected("crate", OrderStatus.Locked)).IsEqual("Order rejected: crate (Locked)");
-        AssertThat(OrderingRules.Succeeded("crate", 100, 200)).IsEqual("Order succeeded: crate for 100, balance now 200");
+        AssertThat(OrderingRules.Succeeded("crate", 100, 200))
+            .IsEqual("Order succeeded: crate for 100, balance now 200");
     }
 }

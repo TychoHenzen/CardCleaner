@@ -6,7 +6,9 @@ namespace CardCleaner.Tests.Features.Shop.Ordering;
 /// <summary>Builds the plain delivery area and shapes the placement suites share.</summary>
 internal static class DeliveryAreas
 {
-    /// <summary>A row of <paramref name="columns" /> cells of one metre square, centred on <paramref name="origin" />.</summary>
+    /// <summary>
+    ///     A row of <paramref name="columns" /> cells of one metre square, centred on <paramref name="origin" />.
+    /// </summary>
     public static DeliveryArea Row(
         int columns, float maxStackHeight = 2f, Rect2 clearance = default, Vector3 origin = default)
     {
@@ -23,7 +25,9 @@ internal static class DeliveryAreas
     /// <summary>A half metre cube whose feet are at its own origin, centred over it, as a small item reads.</summary>
     public static Aabb[] Cube() => [Box(-0.25f, 0f, -0.25f, 0.5f, 0.5f, 0.5f)];
 
-    /// <summary>A half metre cube standing on the ground of slot <paramref name="slot" /> of a row of two cells.</summary>
+    /// <summary>
+    ///     A half metre cube standing on the ground of slot <paramref name="slot" /> of a row of two cells.
+    /// </summary>
     public static Aabb[] CubeOn(int slot, float height = 0.5f) =>
         [Box(slot == 0 ? -0.75f : 0.25f, 0f, -0.25f, 0.5f, height, 0.5f)];
 

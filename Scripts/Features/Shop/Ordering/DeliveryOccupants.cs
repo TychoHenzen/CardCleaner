@@ -48,7 +48,9 @@ public static class DeliveryOccupants
         return new DeliveryOccupant(shapes, lowest, highest);
     }
 
-    /// <summary>The lowest point of an item, never below its feet. An item with no shapes has its feet as bottom.</summary>
+    /// <summary>
+    ///     The lowest point of an item, never below its feet. An item with no shapes has its feet as bottom.
+    /// </summary>
     // ASSUMPTION: an item rests on its origin (FindPlacement takes the origin to be its feet), so shape bounds below
     // the origin are no real reach downward. The workshop conveyor's tilted belt has such bounds; counting them would
     // put a stacked conveyor's lowest point under the top it rests on and refuse a free stack. Delivered items are read
@@ -56,7 +58,9 @@ public static class DeliveryOccupants
     public static float ItemBottom(IEnumerable<Aabb> shapes, float feetY) =>
         CoreMath.Max(shapes.Select(box => box.Position.Y).DefaultIfEmpty(feetY).Min(), feetY);
 
-    /// <summary>Whether a footprint, seen from above, overlaps the slot cell centred on <paramref name="cellCentre" />.</summary>
+    /// <summary>
+    ///     Whether a footprint, seen from above, overlaps the slot cell centred on <paramref name="cellCentre" />.
+    /// </summary>
     public static bool TouchesCell(Rect2 footprint, Vector3 cellCentre, Vector2 cellSize)
     {
         var left = cellCentre.X - cellSize.X / 2f;

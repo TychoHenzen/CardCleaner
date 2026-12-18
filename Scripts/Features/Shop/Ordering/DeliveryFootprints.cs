@@ -4,7 +4,9 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
-/// <summary>Reads the footprint of an item's collision shapes off its nodes, as boxes the placement rules can use.</summary>
+/// <summary>
+///     Reads the footprint of an item's collision shapes off its nodes, as boxes the placement rules can use.
+/// </summary>
 internal static class DeliveryFootprints
 {
     /// <summary>

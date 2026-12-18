@@ -9,7 +9,7 @@ namespace CardCleaner.Scripts.Features.Shop.Ordering;
 /// <param name="SlotOffset">Offset of a slot's centre from the marker.</param>
 /// <param name="CellSize">Width (X) and depth (Z) of one slot's cell.</param>
 /// <param name="MaxStackHeight">Clearance above the marker that stacked deliveries must stay under.</param>
-/// <param name="FloorClearance">Floor area, as offsets from the marker, every shape must stay inside. Empty is no limit.</param>
+/// <param name="FloorClearance">Floor area, as marker offsets, that every shape stays inside. Empty: no limit.</param>
 public readonly record struct DeliveryArea(
     Vector3 Origin,
     int SlotCount,

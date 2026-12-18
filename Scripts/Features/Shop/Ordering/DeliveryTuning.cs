@@ -1,6 +1,8 @@
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
-/// <summary>The sizes and tolerances of a delivery area, in metres. <see cref="DeliveryMarker" /> exposes the public ones.</summary>
+/// <summary>
+///     The sizes and tolerances of a delivery area, in metres. <see cref="DeliveryMarker" /> exposes the public ones.
+/// </summary>
 public static class DeliveryTuning
 {
     /// <summary>Vertical gap left between a new item and the top of the item it is stacked on.</summary>
@@ -19,8 +21,8 @@ public static class DeliveryTuning
     public const float SupportTolerance = 0.05f;
 
     /// <summary>
-    ///     How far below the marker's ground a shape's top may sit and still count as standing on it. A body rests a few
-    ///     millimetres into the floor, and a shapeless item is a point at its feet; a fallen item is far lower.
+    ///     How far below the marker's ground a shape's top may sit and still count as standing on it. A body rests a
+    ///     few millimetres into the floor, and a shapeless item is a point at its feet; a fallen item is far lower.
     /// </summary>
     public const float BelowAreaTolerance = 0.05f;
 

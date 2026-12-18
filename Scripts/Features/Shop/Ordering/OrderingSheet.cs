@@ -1,6 +1,8 @@
 namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
-/// <summary>The lines the ordering terminal and the Stock app show, as the player reads them. Plain values only.</summary>
+/// <summary>
+///     The lines the ordering terminal and the Stock app show, as the player reads them. Plain values only.
+/// </summary>
 public static class OrderingSheet
 {
     /// <summary>The line shown when an order is pressed while no ordering or money service is there.</summary>
@@ -34,7 +36,9 @@ public static class OrderingSheet
     public static string CardInitial(string? name) =>
         string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
 
-    /// <summary>The text of a Stock card button that cannot add: the level that unlocks the item, or Unavailable.</summary>
+    /// <summary>
+    ///     The text of a Stock card button that cannot add: the level that unlocks the item, or Unavailable.
+    /// </summary>
     public static string LockLabel(int? requiredLevel) =>
         requiredLevel is { } level ? $"Level {level}" : "Unavailable";
 

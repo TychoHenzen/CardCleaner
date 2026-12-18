@@ -17,7 +17,9 @@ public interface IOrderCart
 
     int Quantity(string id);
 
-    /// <summary>Adds one of the item. False, with the cart unchanged, when it is locked, unpriced or at the cap.</summary>
+    /// <summary>
+    ///     Adds one of the item. False, with the cart unchanged, when it is locked, unpriced or at the cap.
+    /// </summary>
     bool TryAdd(StockEntry entry, int shopLevel);
 
     /// <summary>Takes one of the item out; the line is dropped at zero. An unknown id is ignored.</summary>
