@@ -18,8 +18,10 @@ freed. `SessionDirectorStartTest`, `SessionDirectorGenerationTest`, `SessionDire
 
 The deck builder cabinet works the same way: `DeckBuilderController` holds an `ICabinet` (`Cabinets.Create`, class
 `Cabinet`, with `CabinetCycle` for its phase) and passes it what the slots and screens hold. It answers which press
-resets, starts or is refused, which map kind the toggle switches to, and what a session state change means for the
-cabinet (`CabinetTest`).
+resets, starts or is refused, which map kind the toggle switches to, which of the two map screens shows for the picked
+kind and which screen a start or reset press works on (`CabinetView`, `CabinetScreen`), and what a session state
+change means for the cabinet (`CabinetTest`). The controller only sets `Visible` and calls `ShowMapKind`,
+`Initialize` and `Reset` on the screen the model names.
 
 The `GameSessionService` manages the game loop through states: `WaitingForCards` -> `GeneratingMap` -> `Exploring` ->
 `InCombat` -> `GeneratingLoot` -> `SessionComplete`. Key supporting systems:

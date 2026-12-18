@@ -12,6 +12,9 @@ internal sealed class Cabinet : ICabinet
 
     public bool CanActivate(bool hasAbilityCards, bool hasMapCard) => hasAbilityCards && hasMapCard;
 
+    public CabinetView ViewOf(MapGenerationType picked) =>
+        new(ScreenOf(picked), MapKindToggle.Describe(picked), MapKindToggle.IsGrid(picked));
+
     public MapGenerationType? PressMapKind(MapGenerationType picked)
     {
         if (!_cycle.CanToggleMapKind)
@@ -33,21 +36,22 @@ internal sealed class Cabinet : ICabinet
         if (_cycle.IsAwaitingReset)
         {
             ILog.Print("Resetting map view after session complete");
-            return new CabinetPress(CabinetPressKind.Reset, _cycle.Reset());
+            var finished = _cycle.Reset();
+            return new CabinetPress(CabinetPressKind.Reset, finished, ScreenOf(finished));
         }
 
         var refusal = CabinetCycle.StartRefusal(picked, slotsFilled, hasIrregularScreen, hasPipeline);
         if (refusal != null)
         {
             ILog.Error(refusal);
-            return new CabinetPress(CabinetPressKind.Refused, picked, refusal);
+            return new CabinetPress(CabinetPressKind.Refused, picked, ScreenOf(picked), refusal);
         }
 
         ILog.Print($"Cards present - starting {picked} map session...");
 
         // Record the kind before the slots change, so every refresh from here on sees a running session.
         _cycle.Start(picked);
-        return new CabinetPress(CabinetPressKind.Start, picked);
+        return new CabinetPress(CabinetPressKind.Start, picked, ScreenOf(picked));
     }
 
     public CabinetReaction SessionStateChanged(SessionState newState)
@@ -69,4 +73,7 @@ internal sealed class Cabinet : ICabinet
         _cycle.ReturnToIdle();
         return CabinetReaction.ReturnedToIdle;
     }
+
+    private static CabinetScreen ScreenOf(MapGenerationType kind) =>
+        MapKindToggle.IsGrid(kind) ? CabinetScreen.Grid : CabinetScreen.Irregular;
 }

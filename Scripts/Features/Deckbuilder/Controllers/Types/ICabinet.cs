@@ -15,6 +15,9 @@ internal interface ICabinet
     /// <summary>Whether the activate button is lit: both slots hold cards.</summary>
     bool CanActivate(bool hasAbilityCards, bool hasMapCard);
 
+    /// <summary>The screen that shows for the picked kind, the text that names it and the biome preview rule.</summary>
+    CabinetView ViewOf(MapGenerationType picked);
+
     /// <summary>
     /// A press of the map kind toggle: the kind it switches to, or null when the cabinet is busy and the kind stays.
     /// </summary>

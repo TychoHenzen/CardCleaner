@@ -6,8 +6,9 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Controllers;
 /// <summary>
 /// The deck builder cabinet's decisions with no node: a press of the activate button resets a finished session,
 /// starts one or is refused, the map kind toggle works only while the cabinet is idle, and a change of the session's
-/// state matters only while a session the cabinet started runs. Which buttons light on a screen is covered by
-/// DeckBuilderControllerGridSessionTest.
+/// state matters only while a session the cabinet started runs. Each picked kind has its screen, status text and
+/// biome preview rule, and each press names the screen of the kind it starts, resets or refuses. Which buttons light
+/// on a screen is covered by DeckBuilderControllerGridSessionTest.
 /// </summary>
 [TestSuite]
 public class CabinetTest
@@ -24,6 +25,44 @@ public class CabinetTest
         AssertBool(cabinet.CanActivate(true, false)).IsFalse();
         AssertBool(cabinet.CanActivate(false, true)).IsFalse();
         AssertBool(cabinet.CanActivate(false, false)).IsFalse();
+    }
+
+    [TestCase]
+    public void EachPickedKindShowsItsOwnScreenAndNamesItself()
+    {
+        var cabinet = Cabinets.Create();
+
+        var grid = cabinet.ViewOf(Grid);
+        var irregular = cabinet.ViewOf(Irregular);
+
+        AssertThat(grid.Shown.ToString()).IsEqual(nameof(CabinetScreen.Grid));
+        AssertThat(grid.KindText).IsEqual(MapKindToggle.Describe(Grid));
+        AssertThat(irregular.Shown.ToString()).IsEqual(nameof(CabinetScreen.Irregular));
+        AssertThat(irregular.KindText).IsEqual(MapKindToggle.Describe(Irregular));
+    }
+
+    [TestCase]
+    public void OnlyTheGridViewHasTheBiomePreview()
+    {
+        var cabinet = Cabinets.Create();
+
+        AssertBool(cabinet.ViewOf(Grid).ShowsBiomePreview).IsTrue();
+        AssertBool(cabinet.ViewOf(Irregular).ShowsBiomePreview).IsFalse();
+    }
+
+    [TestCase]
+    public void EveryPressNamesTheScreenOfItsKind()
+    {
+        var cabinet = Cabinets.Create();
+
+        var refused = cabinet.PressActivate(Irregular, false, true, true);
+        var started = cabinet.PressActivate(Irregular, true, true, true);
+        cabinet.SessionStateChanged(SessionState.SessionComplete);
+        var reset = cabinet.PressActivate(Grid, false, true, true);
+
+        AssertThat(refused.Screen.ToString()).IsEqual(nameof(CabinetScreen.Irregular));
+        AssertThat(started.Screen.ToString()).IsEqual(nameof(CabinetScreen.Irregular));
+        AssertThat(reset.Screen.ToString()).IsEqual(nameof(CabinetScreen.Irregular));
     }
 
     [TestCase]
@@ -86,6 +125,7 @@ public class CabinetTest
 
         AssertThat(press.Kind.ToString()).IsEqual(nameof(CabinetPressKind.Reset));
         AssertThat(press.MapKind).IsEqual(Grid);
+        AssertThat(press.Screen.ToString()).IsEqual(nameof(CabinetScreen.Grid));
         AssertBool(cabinet.CanToggleMapKind).IsTrue();
     }
 

@@ -116,18 +116,24 @@ public partial class DeckBuilderController : Node, IDependent
     }
 
     /// <summary>
-    /// Shows the screen of the picked kind, hides the other, and has the shown screen name the kind in its status.
-    /// This is the only place that applies which map screen is visible.
+    /// Applies the cabinet's view of the picked kind: the screen it names shows and names the kind in its status,
+    /// and the other hides. This is the only place that applies which map screen is visible.
     /// </summary>
     private void ShowPickedKind()
     {
-        var grid = MapKindToggle.IsGrid(MapType);
-        if (WorldTileMapScreenScene != null) WorldTileMapScreenScene.Visible = grid;
-        if (IrregularMapScreen != null) IrregularMapScreen.Visible = !grid;
+        var view = _cabinet.ViewOf(MapType);
+        if (WorldTileMapScreenScene != null) WorldTileMapScreenScene.Visible = view.Shown == CabinetScreen.Grid;
+        if (IrregularMapScreen != null) IrregularMapScreen.Visible = view.Shown == CabinetScreen.Irregular;
 
-        var kindText = MapKindToggle.Describe(MapType);
-        if (grid) WorldTileMapScreenScene?.ShowMapKind(kindText);
-        else IrregularMapScreen?.ShowMapKind(kindText);
+        switch (view.Shown)
+        {
+            case CabinetScreen.Grid:
+                WorldTileMapScreenScene?.ShowMapKind(view.KindText);
+                break;
+            case CabinetScreen.Irregular:
+                IrregularMapScreen?.ShowMapKind(view.KindText);
+                break;
+        }
     }
 
     /// <summary>
@@ -157,12 +163,12 @@ public partial class DeckBuilderController : Node, IDependent
     }
 
     /// <summary>
-    /// Updates the biome distribution preview based on current MapCardSlot cards.
-    /// Only applicable for regular grid maps.
+    /// Updates the biome distribution preview based on current MapCardSlot cards, when the cabinet's view of the
+    /// picked kind has one.
     /// </summary>
     private void UpdateBiomePreview()
     {
-        if (!MapKindToggle.IsGrid(MapType)) return;
+        if (!_cabinet.ViewOf(MapType).ShowsBiomePreview) return;
 
         var signatures = MapCardSlot.GetCardSignatures();
         WorldTileMapScreenScene.UpdateBiomePreview(signatures.ToArray());
@@ -189,29 +195,29 @@ public partial class DeckBuilderController : Node, IDependent
         switch (press.Kind)
         {
             case CabinetPressKind.Reset:
-                ResetFinishedSession(press.MapKind);
+                ResetFinishedSession(press.Screen);
                 break;
             case CabinetPressKind.Start:
-                StartSession(press.MapKind);
+                StartSession(press);
                 break;
         }
     }
 
     // Consumes the slotted cards and has the kind's screen start the session with the kind's generator.
-    private void StartSession(MapGenerationType kind)
+    private void StartSession(CabinetPress press)
     {
         ShowPickedKind();
 
         var mapSeeds = MapCardSlot.ConsumeAllCardSignatures();
         var abilities = AbilityDeckSlot.ConsumeAllCardSignatures();
 
-        switch (kind)
+        switch (press.Screen)
         {
-            case MapGenerationType.RegularGrid:
+            case CabinetScreen.Grid:
                 WorldTileMapScreenScene.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _pipeline!.Grid);
                 break;
 
-            case MapGenerationType.IrregularMesh:
+            case CabinetScreen.Irregular:
                 IrregularMapScreen.Initialize(mapSeeds.ToArray(), abilities.ToArray(), _pipeline!.Irregular);
                 break;
         }
@@ -220,15 +226,15 @@ public partial class DeckBuilderController : Node, IDependent
         MapCardSlot.Clear();
         UpdateButtonState();
 
-        ILog.Print($"{kind} map session started");
+        ILog.Print($"{press.MapKind} map session started");
     }
 
     /// <summary>
     /// The reset press after a finished session: the finished screen is reset, and the picked kind's screen shows.
     /// </summary>
-    private void ResetFinishedSession(MapGenerationType finishedKind)
+    private void ResetFinishedSession(CabinetScreen finishedScreen)
     {
-        ResetScreen(finishedKind);
+        ResetScreen(finishedScreen);
         ShowPickedKind();
 
         // Update biome preview and button state based on current slot contents
@@ -237,15 +243,15 @@ public partial class DeckBuilderController : Node, IDependent
     }
 
     /// <summary>Resets the screen of the session that just finished to its initial state.</summary>
-    private void ResetScreen(MapGenerationType finishedKind)
+    private void ResetScreen(CabinetScreen finishedScreen)
     {
-        switch (finishedKind)
+        switch (finishedScreen)
         {
-            case MapGenerationType.RegularGrid:
+            case CabinetScreen.Grid:
                 WorldTileMapScreenScene.ResetToInitialState();
                 break;
 
-            case MapGenerationType.IrregularMesh:
+            case CabinetScreen.Irregular:
                 IrregularMapScreen?.Reset();
                 break;
         }
