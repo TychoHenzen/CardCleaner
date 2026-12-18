@@ -9,35 +9,30 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 /// Hosts a GodotProgress reporter under the owner node for one generation
 /// and forwards its main-thread updates.
 /// </summary>
-internal sealed class GenerationProgressBinding : IDisposable
+internal static class GenerationProgressBinding
 {
-    private readonly GodotProgress _progress;
-    private readonly GodotProgress.ProgressUpdatedEventHandler _handler;
+    /// <summary>The factory that hosts each generation's reporter under <paramref name="owner"/>.</summary>
+    internal static ProgressHostFactory HostUnder(Node owner) =>
+        (onProgress, cancellationToken) => Attach(owner, onProgress, cancellationToken);
 
-    internal GenerationProgressBinding(Node owner, Action<float> onProgress, CancellationToken cancellationToken)
+    private static ProgressHost Attach(Node owner, Action<float> onProgress, CancellationToken cancellationToken)
     {
-        _progress = new GodotProgress(cancellationToken);
-        owner.AddChild(_progress);
-        _handler = value => onProgress(value);
-        _progress.ProgressUpdated += _handler;
+        var progress = new GodotProgress(cancellationToken);
+        owner.AddChild(progress);
+        GodotProgress.ProgressUpdatedEventHandler handler = value => onProgress(value);
+        progress.ProgressUpdated += handler;
+        return new ProgressHost(progress, () => Detach(progress, handler));
     }
 
-    internal IProgress<float> Progress => _progress;
-
-    void IDisposable.Dispose()
+    private static void Detach(GodotProgress progress, GodotProgress.ProgressUpdatedEventHandler handler)
     {
-        Detach();
-    }
-
-    internal void Detach()
-    {
-        _progress.ProgressUpdated -= _handler;
-        if (!GodotObject.IsInstanceValid(_progress))
+        progress.ProgressUpdated -= handler;
+        if (!GodotObject.IsInstanceValid(progress))
             return;
 
         try
         {
-            _progress.QueueFree();
+            progress.QueueFree();
         }
         catch (ObjectDisposedException)
         {
