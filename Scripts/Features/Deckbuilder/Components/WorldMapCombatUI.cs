@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
@@ -49,16 +48,16 @@ public class WorldMapCombatUI
     public void UpdateHealth(int playerHealth, int playerMaxHealth, int enemyHealth, int enemyMaxHealth)
     {
         if (_playerHealthBar != null)
-            _playerHealthBar.Value = (float)playerHealth / playerMaxHealth * 100f;
+            _playerHealthBar.Value = CombatHealthSheet.BarValue(playerHealth, playerMaxHealth);
 
         if (_enemyHealthBar != null)
-            _enemyHealthBar.Value = (float)enemyHealth / enemyMaxHealth * 100f;
+            _enemyHealthBar.Value = CombatHealthSheet.BarValue(enemyHealth, enemyMaxHealth);
 
         if (_playerHealthLabel != null)
-            _playerHealthLabel.Text = $"Player: {Math.Max(0, playerHealth)}/{playerMaxHealth}";
+            _playerHealthLabel.Text = CombatHealthSheet.PlayerText(playerHealth, playerMaxHealth);
 
         if (_enemyHealthLabel != null)
-            _enemyHealthLabel.Text = $"Enemy: {Math.Max(0, enemyHealth)}/{enemyMaxHealth}";
+            _enemyHealthLabel.Text = CombatHealthSheet.EnemyText(enemyHealth, enemyMaxHealth);
     }
 
     /// <summary>

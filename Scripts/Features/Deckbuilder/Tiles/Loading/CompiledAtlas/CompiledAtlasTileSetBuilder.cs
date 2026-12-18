@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
@@ -35,12 +33,10 @@ internal static class CompiledAtlasTileSetBuilder
         CreateMappedTiles(atlasSource, mapping.Sources);
 
         var deferred = CollectTransitionMapTiles(atlasSource, jsonOptions);
-        ILog.Print(
-            $"[CompiledAtlasLoader] Deferred {deferred.Count} additional tiles " +
-            "from transition_map until a cell shows them");
+        ILog.Print(AtlasTilePlan.DeferredMessage(deferred.Count));
 
         tileSet.AddSource(atlasSource, CompiledAtlasTiles.SourceId);
-        return new CompiledAtlasTiles(tileSet, atlasSource, deferred);
+        return new CompiledAtlasTiles(tileSet, atlasSource, DeferredTileSets.Create(deferred));
     }
 
     private static void CreateMappedTiles(
@@ -57,7 +53,7 @@ internal static class CompiledAtlasTileSetBuilder
             // it is skipped with a warning and the rest of the atlas still loads.
             if (rect is null)
             {
-                WarnNullRow(sourceId, coordKey);
+                ILog.Warning(AtlasTilePlan.NullRowMessage(sourceId, coordKey));
                 continue;
             }
 
@@ -73,10 +69,11 @@ internal static class CompiledAtlasTileSetBuilder
                 continue;
             }
 
-            WarnRefusedTile(sourceId, coordKey, rect);
+            ILog.Warning(AtlasTilePlan.RefusedTileMessage(
+                sourceId, coordKey, new Vector2I(rect.X, rect.Y), new Vector2I(rect.W, rect.H)));
         }
 
-        LogMappedTileCounts(tilesCreated, tilesSkipped);
+        ILog.Print(AtlasTilePlan.MappedCountsMessage(tilesCreated, tilesSkipped));
     }
 
     // Godot refuses a tile outside the texture or over another one by printing its own error and returning, with no
@@ -88,146 +85,33 @@ internal static class CompiledAtlasTileSetBuilder
         return atlasSource.HasTile(atlasCoords);
     }
 
-    private static void WarnRefusedTile(string sourceId, string coordKey, AtlasMapping.TileAtlasRect rect)
-    {
-        ILog.Warning(
-            $"[CompiledAtlasLoader] Godot created no tile at {new Vector2I(rect.X, rect.Y)} " +
-            $"size {new Vector2I(rect.W, rect.H)} for atlas_mapping source \"{sourceId}\", key \"{coordKey}\"");
-    }
-
-    private static void WarnNullRow(string sourceId, string coordKey)
-    {
-        ILog.Warning(
-            $"[CompiledAtlasLoader] atlas_mapping source \"{sourceId}\", key \"{coordKey}\" is null; " +
-            "no tile was created for it");
-    }
-
-    private static void LogMappedTileCounts(int tilesCreated, int tilesSkipped)
-    {
-        ILog.Print(
-            $"[CompiledAtlasLoader] Created {tilesCreated} tiles from atlas_mapping, " +
-            $"skipped {tilesSkipped} existing");
-    }
-
     // The in-bounds transition-map coordinates that hold no tile yet. None is created here.
     private static HashSet<Vector2I> CollectTransitionMapTiles(
         TileSetAtlasSource atlasSource,
         JsonSerializerOptions jsonOptions)
     {
-        var deferred = new HashSet<Vector2I>();
         var absolutePath = ProjectSettings.GlobalizePath(DefaultTransitionMapPath);
         if (!File.Exists(absolutePath))
         {
             ILog.Print($"[CompiledAtlasLoader] Transition map not found: {absolutePath}");
-            return deferred;
+            return [];
         }
 
-        if (!TryReadTransitionMap(absolutePath, jsonOptions, out var transitionMap))
-            return deferred;
-
-        var transitions = transitionMap?.Transitions;
-        if (transitions == null)
-        {
-            ILog.Print("[CompiledAtlasLoader] Transition map has no transitions");
-            return deferred;
-        }
-
-        CollectTransitionTiles(atlasSource, transitions, deferred);
-        return deferred;
-    }
-
-    private static bool TryReadTransitionMap(
-        string absolutePath,
-        JsonSerializerOptions jsonOptions,
-        out TransitionMapData? transitionMap)
-    {
-        transitionMap = null;
-
-        try
-        {
-            var json = File.ReadAllText(absolutePath);
-            transitionMap = JsonSerializer.Deserialize<TransitionMapData>(json, jsonOptions);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            ILog.Print($"[CompiledAtlasLoader] Error loading transition map: {ex.Message}");
-            return false;
-        }
-    }
-
-    private static void CollectTransitionTiles(
-        TileSetAtlasSource atlasSource,
-        Dictionary<string, TransitionEntry> transitions,
-        HashSet<Vector2I> deferred)
-    {
+        var read = TransitionMapReader.Read(() => File.ReadAllText(absolutePath), jsonOptions);
         var texture = atlasSource.Texture;
-        if (texture == null)
-            return;
-
-        var regionSize = atlasSource.TextureRegionSize;
-        var textureSize = new Vector2I(texture.GetWidth(), texture.GetHeight());
-        var alreadyTiles = 0;
-        foreach (var atlasCoords in TransitionCoordinates(transitions))
+        if (read.Coordinates == null || texture == null)
         {
-            if (!InsideTexture(atlasCoords, regionSize, textureSize))
-                continue;
-
-            if (atlasSource.HasTile(atlasCoords))
-            {
-                alreadyTiles++;
-                continue;
-            }
-
-            deferred.Add(atlasCoords);
+            if (read.Message != null)
+                ILog.Print(read.Message);
+            return [];
         }
 
-        ILog.Print(
-            $"[CompiledAtlasLoader] Transition tiles: {deferred.Count} deferred, {alreadyTiles} already mapped tiles");
-    }
-
-    private static IEnumerable<Vector2I> TransitionCoordinates(Dictionary<string, TransitionEntry> transitions)
-    {
-        // A null entry or variant ("key": null in the JSON) is skipped, so one bad row cannot fail the whole load.
-        foreach (var entry in transitions.Values)
-        foreach (var variantOptions in entry?.Variants ?? [])
-        foreach (var variant in variantOptions ?? [])
-        {
-            if (variant != null)
-                yield return variant.GetAtlasCoordinates();
-        }
-    }
-
-    // Whether the tile at these atlas coordinates starts inside the texture.
-    private static bool InsideTexture(Vector2I atlasCoords, Vector2I regionSize, Vector2I textureSize) =>
-        atlasCoords.X >= 0 && atlasCoords.Y >= 0
-        && atlasCoords.X * regionSize.X < textureSize.X
-        && atlasCoords.Y * regionSize.Y < textureSize.Y;
-
-    private sealed class TransitionMapData
-    {
-        [JsonInclude]
-        [JsonPropertyName("transitions")]
-        internal Dictionary<string, TransitionEntry>? Transitions { get; set; }
-    }
-
-    private sealed class TransitionEntry
-    {
-        [JsonInclude]
-        [JsonPropertyName("variants")]
-        internal VariantCoord[]?[]? Variants { get; set; }
-    }
-
-    private sealed class VariantCoord
-    {
-        [JsonInclude]
-        [JsonPropertyName("x")]
-        internal int X { get; set; }
-
-        [JsonInclude]
-        [JsonPropertyName("y")]
-        internal int Y { get; set; }
-
-        internal Vector2I GetAtlasCoordinates() => new(X, Y);
+        var plan = AtlasTilePlan.Defer(
+            read.Coordinates,
+            atlasSource.HasTile,
+            atlasSource.TextureRegionSize,
+            new Vector2I(texture.GetWidth(), texture.GetHeight()));
+        ILog.Print(AtlasTilePlan.TransitionCountsMessage(plan.Deferred.Count, plan.AlreadyTiles));
+        return plan.Deferred;
     }
 }

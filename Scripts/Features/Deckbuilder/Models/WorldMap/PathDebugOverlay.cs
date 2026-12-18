@@ -6,13 +6,13 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Models;
 
 /// <summary>
-/// Draws the exploration path and target onto the overlay layer and remembers which cells it painted.
+/// Draws the exploration path and target onto the overlay layer, as <see cref="IPathPaint"/> says.
 /// </summary>
 internal sealed class PathDebugOverlay
 {
-    private readonly HashSet<Vector2I> _renderedTiles = new();
+    private readonly IPathPaint _paint = PathPaints.Create();
 
-    internal void ForgetRenderedTiles() => _renderedTiles.Clear();
+    internal void ForgetRenderedTiles() => _paint.Forget();
 
     internal void Show(
         TileMapLayer overlayLayer,
@@ -20,25 +20,14 @@ internal sealed class PathDebugOverlay
         IReadOnlyList<Vector2I> path,
         Vector2I? target)
     {
-        // Clear previous debug overlay tiles
-        foreach (var pos in _renderedTiles)
-            overlayLayer.EraseCell(pos);
-        _renderedTiles.Clear();
+        var repaint = _paint.Replace(path, target);
+        foreach (var cell in repaint.Erase)
+            overlayLayer.EraseCell(cell);
 
-        // Render new path tiles
-        var (pathSourceId, pathAtlasCoords) = terrainRenderer.GetTileRenderInfo("debug_path");
-        foreach (var pos in path)
+        foreach (var (cell, tileId) in repaint.Paint)
         {
-            AtlasCells.Set(overlayLayer, pos, pathSourceId, pathAtlasCoords);
-            _renderedTiles.Add(pos);
-        }
-
-        // Render target tile
-        if (target.HasValue)
-        {
-            var (targetSourceId, targetAtlasCoords) = terrainRenderer.GetTileRenderInfo("debug_target");
-            AtlasCells.Set(overlayLayer, target.Value, targetSourceId, targetAtlasCoords);
-            _renderedTiles.Add(target.Value);
+            var (sourceId, atlasCoords) = terrainRenderer.GetTileRenderInfo(tileId);
+            AtlasCells.Set(overlayLayer, cell, sourceId, atlasCoords);
         }
     }
 }

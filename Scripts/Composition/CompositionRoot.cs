@@ -4,6 +4,7 @@ using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
 using CardCleaner.Scripts.Features.Player.Services;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
@@ -173,7 +174,8 @@ public partial class CompositionRoot : Node
         // build a workshop or a map never load it. The [Service] scan builds TileCatalogData and the terrain phases
         // from these entries.
         container.RegisterLazy<ITileRegistry>(
-            () => TileCatalogLoad.Load(assetPaths, new CompiledAtlasSource()), typeof(ITileMetadataProvider));
+            () => TileCatalogLoad.Load(assetPaths, container.Resolve<ICompiledAtlasSource>()),
+            typeof(ITileMetadataProvider));
         var biomeRegistry = new Lazy<BiomeRegistry>(() =>
         {
             var registry = new BiomeRegistry();

@@ -1,6 +1,4 @@
-using System;
 using CardCleaner.Scripts.Core.Services;
-using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
@@ -31,7 +29,7 @@ public static class CompiledAtlasLoader
     // One TileSet per mapping file, built on its first load, so a TileSet built for another mapping (a test's) never
     // replaces the game's. Its transition tiles are created as cells show them (CompiledAtlasTiles), so a replaced
     // TileSet would lose the ones already created. A failed build caches nothing.
-    private static readonly Dictionary<string, CompiledAtlasTiles> CachedTileSets = new();
+    private static readonly MappingTileSetCache<CompiledAtlasTiles> CachedTileSets = new(DefaultMappingPath);
 
     static CompiledAtlasLoader()
     {
@@ -43,8 +41,7 @@ public static class CompiledAtlasLoader
     /// </summary>
     public static bool IsCompiledAtlasAvailable(string? mappingPath = null)
     {
-        mappingPath ??= DefaultMappingPath;
-        var absolutePath = ProjectSettings.GlobalizePath(mappingPath);
+        var absolutePath = ProjectSettings.GlobalizePath(mappingPath ?? DefaultMappingPath);
         var exists = File.Exists(absolutePath);
         ILog.Print($"[CompiledAtlasLoader] IsCompiledAtlasAvailable: path={absolutePath}, exists={exists}");
         return exists;
@@ -61,8 +58,7 @@ public static class CompiledAtlasLoader
     /// </summary>
     public static AtlasMapping.AtlasMappingData? LoadMapping(string? mappingPath = null)
     {
-        mappingPath ??= DefaultMappingPath;
-        return AtlasMapping.Load(ProjectSettings.GlobalizePath(mappingPath));
+        return AtlasMapping.Load(ProjectSettings.GlobalizePath(mappingPath ?? DefaultMappingPath));
     }
 
     /// <summary>
@@ -73,54 +69,22 @@ public static class CompiledAtlasLoader
     {
         ILog.Print("[CompiledAtlasLoader] LoadCompiledTileSet called");
 
-        var cacheKey = mappingPath ?? DefaultMappingPath;
-        if (CachedTileSets.TryGetValue(cacheKey, out var cached))
+        var lookups = new AtlasLookups<Texture2D, CompiledAtlasTiles>
         {
-            ILog.Print("[CompiledAtlasLoader] Returning cached TileSet");
-            return cached.TileSet;
-        }
-
-        var mapping = LoadMapping(mappingPath);
-        if (mapping?.Atlas == null)
-        {
-            ILog.Print($"[CompiledAtlasLoader] FAILED: mapping={mapping != null}, atlas={mapping?.Atlas != null}");
-            return null;
-        }
-
-        ILog.Print(
-            $"[CompiledAtlasLoader] Atlas info: path={mapping.Atlas.Path}, " +
-            $"size={mapping.Atlas.Width}x{mapping.Atlas.Height}, " +
-            $"tileSize={mapping.Atlas.TileSize}");
-
-        try
-        {
-            var atlasTexture = LoadAtlasTexture(mapping.Atlas.Path);
-            if (atlasTexture == null)
-            {
-                ILog.Print(
-                    $"[CompiledAtlasLoader] FAILED: All load methods failed for: " +
-                    mapping.Atlas.Path);
-                return null;
-            }
-
-            var tiles = CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions());
-
-            CachedTileSets[cacheKey] = tiles;
-            LogTileSetDetails(tiles.TileSet);
-
-            return tiles.TileSet;
-        }
-        catch (Exception ex)
-        {
-            ILog.Print($"[CompiledAtlasLoader] Error creating TileSet: {ex.Message}");
-            return null;
-        }
+            FindCached = CachedTileSets.Find,
+            Store = CachedTileSets.Store,
+            LoadMapping = LoadMapping,
+            LoadResource = TryLoadAtlasResource,
+            LoadFile = LoadAtlasTextureFromFile
+        };
+        return AtlasLoadOrder.Load(mappingPath, lookups, BuildTiles)?.TileSet;
     }
 
-    private static Texture2D? LoadAtlasTexture(string atlasPath)
+    private static CompiledAtlasTiles BuildTiles(AtlasMapping.AtlasMappingData mapping, Texture2D atlasTexture)
     {
-        var atlasTexture = TryLoadAtlasResource(atlasPath);
-        return atlasTexture ?? LoadAtlasTextureFromFile(atlasPath);
+        var tiles = CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions());
+        LogTileSetDetails(tiles.TileSet);
+        return tiles;
     }
 
     private static Texture2D? TryLoadAtlasResource(string atlasPath)
@@ -188,7 +152,7 @@ public static class CompiledAtlasLoader
     internal static CompiledAtlasTiles? TilesFor(TileSet tileSet)
     {
         var id = tileSet.GetInstanceId();
-        foreach (var tiles in CachedTileSets.Values)
+        foreach (var tiles in CachedTileSets.All)
         {
             if (tiles.TileSetId == id)
                 return tiles;

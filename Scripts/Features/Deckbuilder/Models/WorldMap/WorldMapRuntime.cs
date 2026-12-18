@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Card.Models;
@@ -19,8 +17,6 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Models;
 /// </summary>
 internal sealed class WorldMapRuntime : ISessionView
 {
-    private const float LootCardSpacing = 0.5f;
-
     private readonly SimpleWorldMapScreen _screen;
     private readonly WorldMapComponents _components;
     private readonly BiomePreviewHost _biomePreview = new();
@@ -52,7 +48,7 @@ internal sealed class WorldMapRuntime : ISessionView
         _combatUI.Hide();
         _biomePreview.Setup(_screen.Viewport);
         _cameraRig.ConfigureForPreview();
-        ShowStatus("Waiting for map data...");
+        ShowStatus(WorldMapSheet.WaitingStatus);
 
         _services.Get<ITileRegistry>(registry =>
             _components.Initialize(registry, () => _services.Get<ITransitionResolver>()));
@@ -96,7 +92,7 @@ internal sealed class WorldMapRuntime : ISessionView
             _screen.PlayerSprite.Visible = false;
 
         _combatUI.Hide();
-        ShowStatus("Waiting for map data...");
+        ShowStatus(WorldMapSheet.WaitingStatus);
 
         // Show and clear biome preview
         _biomePreview.ShowCleared();
@@ -108,17 +104,16 @@ internal sealed class WorldMapRuntime : ISessionView
     internal void EndCombat(bool playerWon)
     {
         _combatUI.Hide();
-        ShowStatus(playerWon ? "Victory! Generating loot..." : "Defeat!");
+        ShowStatus(WorldMapSheet.CombatEndStatus(playerWon));
     }
 
     void ISessionView.OnStateChanged(SessionState newState)
     {
-        ShowStatus($"Status: {newState}");
+        ShowStatus(WorldMapSheet.StatusFor(newState));
 
         switch (newState)
         {
             case SessionState.GeneratingMap:
-                ShowStatus("Generating map...");
                 _biomePreview.Hide();
                 break;
             case SessionState.Exploring:
@@ -128,12 +123,10 @@ internal sealed class WorldMapRuntime : ISessionView
                 HandleCombatStart();
                 break;
             case SessionState.GeneratingLoot:
-                ShowStatus("Generating loot...");
                 _components.Fog?.RevealAll();
                 ILog.Print("[FOG] Revealed entire map");
                 break;
             case SessionState.SessionComplete:
-                ShowStatus("Session complete!");
                 ILog.Print("Session complete - ready for next round!");
                 break;
         }
@@ -141,18 +134,15 @@ internal sealed class WorldMapRuntime : ISessionView
 
     private void HandleExplorationStart()
     {
-        ShowStatus("Exploring map...");
-
         if (_screen.PlayerSprite != null)
         {
             _screen.PlayerSprite.Visible = true;
-            _screen.PlayerSprite.ZIndex = 200;
+            _screen.PlayerSprite.ZIndex = WorldMapSheet.TokenZIndex;
         }
     }
 
     private void HandleCombatStart()
     {
-        ShowStatus("Combat started!");
         _combatUI.Show();
 
         var combat = new CombatVisualization(
@@ -168,9 +158,7 @@ internal sealed class WorldMapRuntime : ISessionView
     /// </summary>
     void ISessionView.OnMapReady(IGeneratedMap generated)
     {
-        if (generated is not IGridGeneratedMap gridMap)
-            throw new InvalidOperationException("The session's generator returned no grid map");
-
+        var gridMap = WorldMapSheet.RequireGridMap(generated);
         var mapData = gridMap.RawMapData;
         _grid = gridMap.GridMapData;
         ILog.Print($"Received map from GameSessionService: {mapData.Size.X}x{mapData.Size.Y}");
@@ -219,13 +207,8 @@ internal sealed class WorldMapRuntime : ISessionView
     void ISessionView.OnPlayerMoved(Vector2 worldPosition)
     {
         if (_screen.PlayerSprite != null && _grid != null)
-        {
-            var tile = _grid.WorldToGrid(worldPosition);
-            _screen.PlayerSprite.Position = new Vector2(
-                tile.X * _components.TileSize + _components.TileSize / 2,
-                tile.Y * _components.TileSize + _components.TileSize / 2
-            );
-        }
+            _screen.PlayerSprite.Position =
+                WorldMapSheet.PlayerTokenPosition(_grid, worldPosition, _components.TileSize);
 
         // The grid view shows a move at once, so it reports it shown straight away.
         _link.ReportStepShown();
@@ -237,9 +220,8 @@ internal sealed class WorldMapRuntime : ISessionView
 
         if (_screen.OverlayLayer == null || _components.Terrain == null) return;
 
-        var path = pathCells.Select(grid.CellIdToPosition).ToList();
-        Vector2I? target = targetCell.HasValue ? grid.CellIdToPosition(targetCell.Value) : null;
-        _pathOverlay.Show(_screen.OverlayLayer, _components.Terrain, path, target);
+        var path = WorldMapSheet.PathTiles(grid, pathCells, targetCell);
+        _pathOverlay.Show(_screen.OverlayLayer, _components.Terrain, path.Tiles, path.Target);
     }
 
     // The fog numbers its tiles row by row like the grid's cell ids, so it takes the session's cells as they are.
@@ -266,10 +248,9 @@ internal sealed class WorldMapRuntime : ISessionView
         SpawnLootRow(lootSignatures, _screen.LootSpawnPoint!.GlobalTransform);
     }
 
-    // Lays the loot cards out in a row that starts at the loot point and runs along that point's X axis.
     private void SpawnLootRow(List<CardSignature> lootSignatures, Transform3D lootPoint)
     {
-        var rowDirection = lootPoint.Basis.Orthonormalized().X;
+        var origins = WorldMapSheet.LootCardOrigins(lootPoint, lootSignatures.Count);
 
         _services.Get<ICardSpawningService>(spawningService =>
             _services.Get<ICardSpawner>(spawner =>
@@ -277,7 +258,7 @@ internal sealed class WorldMapRuntime : ISessionView
                 for (var i = 0; i < lootSignatures.Count; i++)
                 {
                     var spawnTransform = Transform3D.Identity;
-                    spawnTransform.Origin = lootPoint.Origin + rowDirection * (i * LootCardSpacing);
+                    spawnTransform.Origin = origins[i];
                     spawningService.SpawnCard(lootSignatures[i], spawnTransform, spawner.GetNode());
                 }
 
