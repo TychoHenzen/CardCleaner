@@ -109,6 +109,24 @@ The project uses a custom DI container with no static service state: an instance
     `IrregularMeshPreviewTest`) pin the wiring. The slice moved the share of lines in classes that need the engine
     from 49.5% (13,407 of 27,102) on master `6358eb1a` to 48.2% (13,156 of 27,279), counted as #585's baseline
     describes. It left every gated number of the dependency gate where it was.
+  - The shop checkout (`Scripts/Features/Shop/Checkout`, #592) uses the same forms. The sale is a model:
+    `ICheckoutDesk` (`CheckoutDesks.Create`) holds the queue, the front customer's session, the cashier's claim,
+    payment and the text of the register, and `CheckoutCounter` holds it as `Model`. The desk asks for the engine
+    through events: `Changed` (the node sets its interaction layer and display), `BasketLaid`, `ItemScanned`,
+    `BasketRejected` and `BasketCleared` (the tray adds, bags and frees the props), and it is told where the queue
+    spots are (`SetQueueSpots`) and how to take a customer's item copies (`SetLookSource`, answered by the node with
+    `IBasketLooks`). The screens read a session as `ICheckoutSession`, not the concrete `CheckoutSession`, which keeps
+    the gate's seam rating at 0. `ITrayLayout` (`TrayLayouts.Create`) decides which spot each item takes, its height
+    in the stack and which props settle when one is bagged; `IPaymentEntry` (`PaymentEntries.Create`) holds what the
+    payment screen has typed, picked and said, and `CheckoutPaymentUi` copies it onto its controls on `Changed`.
+    Sheets and rules: `PaymentSheet`, `CheckoutPropRules`, `StockLayout` (how a captured item lies flat) and
+    `MarkerNames`. `IStockLook` is the plain view of a copy (its size); `StockItemLook` owns the nodes. Their tests are
+    in `UnitTests/Features/Shop/Checkout`; `CheckoutCounterTest`, `StockItemLookTest` and `ShopCheckoutSceneTest` pin
+    the wiring. The slice moved the share of lines in classes that need the engine from 46.6% (12,778 of 27,417) on
+    master `b56dc30b` to 45.7% (12,624 of 27,603), counted by the rule of #585's baseline over the gate's UI classes.
+    A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
+    cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
+    `StockItemLook`, and the gate measured 2 and 4 as before.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
