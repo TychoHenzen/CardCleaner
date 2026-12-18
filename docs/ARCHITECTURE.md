@@ -70,6 +70,16 @@ The project uses a custom DI container with no static service state: an instance
     `Model`, calls `Resolve` in `_Ready`, `Attach` in `_EnterTree` and `Detach` in `_ExitTree`, and on an event
     copies the presenter onto its controls. A presenter starts attached, so a unit test needs no node. One scene test
     (`ShopDaySceneTest`) checks that each node shows what its presenter says.
+  - The deck builder's world map (#588) uses the same forms. Model: `IFogGrid` (`FogGrids.Create`) keeps which cells
+    are hidden, revealed or visible, `IMockCombat` (`MockCombats.Create`) plays the mock fight, `IPathPaint`
+    (`PathPaints.Create`) remembers the painted path, `ISessionStartQueue` (`SessionStartQueues.Create`) holds a session
+    start that arrives before the screen is ready, and `IDeferredTiles` (`DeferredTileSets.Create`) holds the atlas
+    transition tiles not created yet. Sheet: `WorldMapSheet` (status text, grid tiles, loot row), `WorldMapCameraMath`,
+    `TileGeometry`, `BiomeStripLayout`, `CombatHealthSheet`, `ScreenQuad`, `ButtonRules`, `BiomePreviewRules`. Plan
+    (a static class that turns a map into the cells a layer paints, plus log lines, and the node paints them):
+    `TerrainTransitionPlan`, `NonTerrainTilePlan`, `BiomeOverlayPlan`, `TileDebugSample`, `AtlasTilePlan` and
+    `TransitionMapReader`. `WorldMapOverlayNodesTest` checks the node wiring; `UnitTests/Features/Deckbuilder` tests the
+    rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot` resolves `ICompiledAtlasSource` and never names it.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
