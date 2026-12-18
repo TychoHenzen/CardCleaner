@@ -89,18 +89,11 @@ internal sealed class WorldMapRenderLayer
         var camera = _settings.Camera;
         if (camera == null) return;
 
-        var scale = _settings.WorldScale;
-        var bounds = _mesh.Bounds;
-        var meshWidth = (bounds.Max.X - bounds.Min.X) * scale;
-        var meshHeight = (bounds.Max.Y - bounds.Min.Y) * scale;
-
-        var padding = scale * 2;
-        viewport.Size = new Vector2I((int)(meshWidth + padding * 2), (int)(meshHeight + padding * 2));
+        var framing = ViewportFraming.For(_mesh.Bounds, _settings.WorldScale);
+        viewport.Size = framing.Size;
         viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.WhenParentVisible;
 
-        var centerX = (bounds.Min.X + bounds.Max.X) / 2 * scale;
-        var centerY = (bounds.Min.Y + bounds.Max.Y) / 2 * scale;
-        camera.GlobalPosition = new Vector2(centerX, centerY);
+        camera.GlobalPosition = framing.CameraCenter;
         camera.Zoom = Vector2.One;
         camera.Enabled = true;
     }

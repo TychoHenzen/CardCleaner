@@ -12,7 +12,9 @@ public class IrregularMapEnemyManager
 {
     private readonly IMapData _mapData;
     private readonly Node _parent;
-    private readonly List<(int CellId, Sprite2D Sprite)> _enemySprites = new();
+    // The markers' cells and sprites, in the same order
+    private readonly List<int> _enemyCells = new();
+    private readonly List<Sprite2D> _enemySprites = new();
     private IrregularMeshFogOfWar? _fogOfWar;
 
     public IrregularMapEnemyManager(IMapData mapData, Node parent)
@@ -43,7 +45,8 @@ public class IrregularMapEnemyManager
             enemySprite.Position = _mapData.GetCellCenter(enemyCellId);
 
             _parent.AddChild(enemySprite);
-            _enemySprites.Add((enemyCellId, enemySprite));
+            _enemyCells.Add(enemyCellId);
+            _enemySprites.Add(enemySprite);
         }
 
         GD.Print($"[IrregularMapEnemyManager] Created {_enemySprites.Count} enemy sprites");
@@ -77,8 +80,9 @@ public class IrregularMapEnemyManager
         if (_fogOfWar == null)
             return;
 
-        foreach (var (cellId, sprite) in _enemySprites)
-            sprite.Visible = _fogOfWar.IsVisible(cellId);
+        var visibility = EnemyMarkers.Visibility(_enemyCells, _fogOfWar);
+        for (var i = 0; i < _enemySprites.Count; i++)
+            _enemySprites[i].Visible = visibility[i];
     }
 
     /// <summary>
@@ -86,14 +90,13 @@ public class IrregularMapEnemyManager
     /// </summary>
     public void RemoveEnemyAt(int cellId)
     {
-        var spriteIndex = _enemySprites.FindIndex(s =>
-            s.Sprite.Position == _mapData.GetCellCenter(cellId));
+        var spriteIndex = EnemyMarkers.IndexOf(_enemyCells, cellId);
+        if (spriteIndex < 0)
+            return;
 
-        if (spriteIndex >= 0 && spriteIndex < _enemySprites.Count)
-        {
-            _enemySprites[spriteIndex].Sprite.QueueFree();
-            _enemySprites.RemoveAt(spriteIndex);
-        }
+        _enemySprites[spriteIndex].QueueFree();
+        _enemySprites.RemoveAt(spriteIndex);
+        _enemyCells.RemoveAt(spriteIndex);
     }
 
     /// <summary>
@@ -102,9 +105,10 @@ public class IrregularMapEnemyManager
     public void ClearSprites()
     {
         UnbindFog();
-        foreach (var (_, sprite) in _enemySprites)
-            sprite?.QueueFree();
+        foreach (var sprite in _enemySprites)
+            sprite.QueueFree();
         _enemySprites.Clear();
+        _enemyCells.Clear();
     }
 
     /// <summary>
