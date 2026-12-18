@@ -97,30 +97,7 @@ public class WorldMapTerrainRenderer
         if (_hasLoggedTileInfo) return;
         _hasLoggedTileInfo = true;
 
-        ILog.Print($"[TILE DEBUG] === Tile Rendering Debug ===");
-        ILog.Print($"[TILE DEBUG] TileRegistry available: {_tileRegistry != null}");
-        ILog.Print($"[TILE DEBUG] TerrainLayer available: {_terrainLayer != null}");
-
-        if (_tileRegistry != null)
-        {
-            foreach (var tile in _tileRegistry.GetAllTiles())
-            {
-                ILog.Print(
-                    $"[TILE DEBUG] Registered: id='{tile.Id}' sourceId={tile.SourceId} " +
-                    $"atlas={tile.AtlasCoords} passable={tile.IsPassable}");
-            }
-        }
-
-        // Log sample of actual map tiles
-        var sampleCount = 0;
-        for (var y = 0; y < mapData.Size.Y && sampleCount < 10; y++)
-        for (var x = 0; x < mapData.Size.X && sampleCount < 10; x++)
-        {
-            var pos = new Vector2I(x, y);
-            var tileId = mapData.GetTileId(pos);
-            var (sourceId, atlasCoords) = GetTileRenderInfo(tileId);
-            ILog.Print($"[TILE DEBUG] Map[{x},{y}] = '{tileId}' -> sourceId={sourceId} atlas={atlasCoords}");
-            sampleCount++;
-        }
+        foreach (var line in TileDebugSample.Lines(_tileRegistry, _terrainLayer != null, mapData, _tileInfoResolver))
+            ILog.Print(line);
     }
 }

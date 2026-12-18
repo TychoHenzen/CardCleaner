@@ -79,6 +79,19 @@ The project uses a custom DI container with no static service state: an instance
     `ui_up_edges` 3 and `ui_biggest_loop` 4, while a version that put the calls in the owner measured 4 and 5.
     The slice moved the share of lines that sit in classes needing the engine from 50.9% (13,680 of 26,896) on master
     `69b989cd` to 49.5% (13,389 of 27,061), counted as #585's baseline describes.
+  - The deck builder's world map (#588) uses the same forms. Model: `IFogGrid` (`FogGrids.Create`) keeps which cells
+    are hidden, revealed or visible, `IMockCombat` (`MockCombats.Create`) plays the mock fight, `IPathPaint`
+    (`PathPaints.Create`) remembers the painted path, `ISessionStartQueue` (`SessionStartQueues.Create`) holds a session
+    start that arrives before the screen is ready, and `IDeferredTiles` (`DeferredTileSets.Create`) holds the atlas
+    transition tiles not created yet. Sheet: `WorldMapSheet` (status text, grid tiles, loot row), `WorldMapCameraMath`,
+    `TileGeometry`, `BiomeStripLayout`, `CombatHealthSheet`, `ScreenQuad`, `ButtonRules`, `BiomePreviewRules`. Plan
+    (a static class that turns a map into the cells a layer paints, plus log lines, and the node paints them):
+    `TerrainTransitionPlan`, `NonTerrainTilePlan`, `BiomeOverlayPlan`, `TileDebugSample`, `AtlasTilePlan` and
+    `TransitionMapReader`. `AtlasLoadOrder` holds the order `CompiledAtlasLoader` tries things in (cached build,
+    mapping, texture from the resource then the file, build and cache), taking each lookup as a function.
+    `WorldMapOverlayNodesTest` and `BiomePreviewHostTest` check the node wiring of every node class above;
+    `UnitTests/Features/Deckbuilder` tests the rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot`
+    resolves `ICompiledAtlasSource` and never names it.
   - The irregular world map (`Scripts/Features/Worldgen/IrregularMesh`, #589) uses the three forms. Stateless plans are
     pure static classes that return value data: `TerrainMeshPlan`, `SolidColorMeshBuilder` and `FogMeshPlan` return
     `MeshVertex2D` lists that the one engine class `VertexMeshBuilder` writes into an `ArrayMesh`;

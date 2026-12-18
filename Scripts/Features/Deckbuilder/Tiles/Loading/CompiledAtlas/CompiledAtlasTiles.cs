@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
@@ -15,9 +14,9 @@ internal sealed class CompiledAtlasTiles
     internal const int SourceId = 0;
 
     private readonly TileSetAtlasSource _source;
-    private readonly HashSet<Vector2I> _deferred;
+    private readonly IDeferredTiles _deferred;
 
-    internal CompiledAtlasTiles(TileSet tileSet, TileSetAtlasSource source, HashSet<Vector2I> deferred)
+    internal CompiledAtlasTiles(TileSet tileSet, TileSetAtlasSource source, IDeferredTiles deferred)
     {
         TileSet = tileSet;
         TileSetId = tileSet.GetInstanceId();
@@ -39,7 +38,7 @@ internal sealed class CompiledAtlasTiles
     /// <summary>Creates the tile at these atlas coordinates if it is a transition tile not created yet.</summary>
     internal void Ensure(int sourceId, Vector2I atlasCoords)
     {
-        if (sourceId == SourceId && _deferred.Remove(atlasCoords))
+        if (sourceId == SourceId && _deferred.Take(atlasCoords))
             _source.CreateTile(atlasCoords);
     }
 }

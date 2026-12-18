@@ -5,8 +5,8 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
 /// <summary>
-/// Manages biome overlay visualization for the world map.
-/// Creates colored sprites to show biome distribution.
+/// Draws the biome overlay of the world map: one colored sprite on each cell that <see cref="BiomeOverlayPlan"/>
+/// tints.
 /// </summary>
 public class WorldMapBiomeOverlay
 {
@@ -14,17 +14,6 @@ public class WorldMapBiomeOverlay
     private readonly Dictionary<string, ImageTexture> _biomeTextures = new();
     private readonly Node _parent;
     private readonly int _tileSize;
-
-    // Biome colors for overlay visualization (semi-transparent)
-    private static readonly Dictionary<string, Color> BiomeColors = new()
-    {
-        { "plains", new Color(0.3f, 0.8f, 0.3f, 0.4f) },   // Green
-        { "forest", new Color(0.1f, 0.5f, 0.1f, 0.4f) },   // Dark Green
-        { "desert", new Color(0.9f, 0.8f, 0.4f, 0.4f) },   // Sandy Yellow
-        { "tundra", new Color(0.7f, 0.9f, 1.0f, 0.4f) },   // Ice Blue
-        { "mountains", new Color(0.5f, 0.5f, 0.5f, 0.4f) }, // Grey
-        { "swamp", new Color(0.3f, 0.4f, 0.2f, 0.4f) }     // Murky Green
-    };
 
     public WorldMapBiomeOverlay(Node parent, int tileSize)
     {
@@ -39,38 +28,19 @@ public class WorldMapBiomeOverlay
     {
         Clear();
 
-        if (mapData.BiomeMap == null)
+        var drawing = BiomeOverlayPlan.Plan(mapData);
+        foreach (var (biomeId, color) in BiomeOverlayPlan.Tints)
         {
-            ILog.Print("[BIOME OVERLAY] No biome data available");
-            return;
-        }
-
-        // Count biomes for logging
-        var biomeCounts = new Dictionary<string, int>();
-
-        // Create textures for each biome type if not cached
-        foreach (var (biomeId, color) in BiomeColors)
             if (!_biomeTextures.ContainsKey(biomeId))
                 _biomeTextures[biomeId] = CreateColorTexture(color, _tileSize);
+        }
 
-        // Create sprites for each tile position showing biome color. A biome with no color above gets no sprite, so
-        // its own ground art shows as it is: a magenta stand-in hid the shallow water of the water biome (#712).
-        for (var y = 0; y < mapData.Size.Y; y++)
-        for (var x = 0; x < mapData.Size.X; x++)
+        foreach (var (cell, biomeId) in drawing.Cells)
         {
-            var biomeId = mapData.GetBiomeAt(new Vector2I(x, y));
-
-            // Track counts
-            biomeCounts.TryGetValue(biomeId, out var count);
-            biomeCounts[biomeId] = count + 1;
-
-            if (!_biomeTextures.TryGetValue(biomeId, out var texture))
-                continue;
-
             var sprite = new Sprite2D
             {
-                Texture = texture,
-                Position = new Vector2(x * _tileSize + _tileSize / 2, y * _tileSize + _tileSize / 2),
+                Texture = _biomeTextures[biomeId],
+                Position = TileGeometry.CellCenter(cell, _tileSize),
                 ZIndex = 10 // Above tiles but below player/enemies
             };
 
@@ -78,14 +48,8 @@ public class WorldMapBiomeOverlay
             _biomeOverlaySprites.Add(sprite);
         }
 
-        // Log biome distribution
-        ILog.Print("[BIOME OVERLAY] Biome distribution from map data:");
-        var totalTiles = mapData.Size.X * mapData.Size.Y;
-        foreach (var (biomeId, bcount) in biomeCounts)
-        {
-            var percentage = (float)bcount / totalTiles * 100;
-            ILog.Print($"  {biomeId}: {bcount} tiles ({percentage:F1}%)");
-        }
+        foreach (var line in drawing.Report)
+            ILog.Print(line);
     }
 
     /// <summary>
@@ -94,7 +58,7 @@ public class WorldMapBiomeOverlay
     public void Clear()
     {
         foreach (var sprite in _biomeOverlaySprites)
-            sprite?.QueueFree();
+            sprite.QueueFree();
         _biomeOverlaySprites.Clear();
     }
 

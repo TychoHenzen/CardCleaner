@@ -1,11 +1,14 @@
+using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 
 /// <summary>
-/// The production <see cref="ICompiledAtlasSource"/>: answers from <see cref="CompiledAtlasLoader"/>.
+/// The production <see cref="ICompiledAtlasSource"/>: answers from <see cref="CompiledAtlasLoader"/>. The
+/// container finds it by its [Service] attribute, so the composition root never names it.
 /// </summary>
+[Service(typeof(ICompiledAtlasSource))]
 internal sealed class CompiledAtlasSource : ICompiledAtlasSource
 {
     public bool IsAvailable(string? mappingPath) => CompiledAtlasLoader.IsCompiledAtlasAvailable(mappingPath);

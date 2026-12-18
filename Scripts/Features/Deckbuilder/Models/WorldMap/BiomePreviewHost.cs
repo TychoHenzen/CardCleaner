@@ -40,16 +40,16 @@ internal sealed class BiomePreviewHost
 
     internal void Update(CardSignature[] cards)
     {
-        if (_biomePreview == null || _catalog == null) return;
-
-        if (cards.Length == 0)
+        switch (BiomePreviewRules.ActionFor(_biomePreview != null && _catalog != null, cards.Length))
         {
-            _biomePreview.Clear();
-            return;
+            case PreviewAction.Clear:
+                _biomePreview!.Clear();
+                break;
+            case PreviewAction.Distribute:
+                var biomes = BiomeSet.From(_catalog!.GetAllBiomes());
+                _biomePreview!.UpdateDistribution(BiomeDistributionCalculator.Calculate(cards, biomes));
+                break;
         }
-
-        var distribution = BiomeDistributionCalculator.Calculate(cards, BiomeSet.From(_catalog.GetAllBiomes()));
-        _biomePreview.UpdateDistribution(distribution);
     }
 
     internal void Hide()
