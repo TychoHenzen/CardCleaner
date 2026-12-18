@@ -92,6 +92,17 @@ The project uses a custom DI container with no static service state: an instance
     `WorldMapOverlayNodesTest` and `BiomePreviewHostTest` check the node wiring of every node class above;
     `UnitTests/Features/Deckbuilder` tests the rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot`
     resolves `ICompiledAtlasSource` and never names it.
+  - Shop ordering (#591) uses the sheet and plan forms and one model. Sheet: `OrderingSheet` (every line the terminal
+    and the Stock app show), `StockCardRules` (what a card's button reads), `OrderingRules` (which orders are refused
+    before anything is built or charged), `WholesalePrices`. Model: `IOrderCart` (`OrderCarts.Create`), which the Stock
+    app and its cart panel hold instead of the class. `StockCheckoutRules.Run` runs a checkout and takes the ordering
+    call as a function. Where a delivery goes is `DeliveryPlacer` (the search), `DeliveryFit` (the overlap, support
+    and clearance rules), `DeliveryOccupants` (what a standing item holds up), over a `DeliveryArea` of value inputs
+    and `DeliveryTuning`. `DeliveryMarker` gathers the bodies and `DeliveryFootprints` reads the shapes off the nodes.
+    The groups `DeliveryMarker.FootprintGroup` and `NoFootprintGroup` are aliases of `DeliveryTuning`'s, so
+    `DeliveryFootprints` never names the marker (a mutual reference moved the UI clustering of the gate).
+    `StockAppTest`, `OrderingServiceTest`, `OrderTerminalTest` and `BackofficeCatalogTest` check the node wiring;
+    `UnitTests/Features/Shop/Ordering` tests the rest.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
