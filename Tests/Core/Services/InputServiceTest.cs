@@ -4,7 +4,7 @@ using Godot;
 
 namespace CardCleaner.Tests.Core.Services;
 
-/// <summary>The node's wiring: engine input events reach the router. The router's rules are in InputRouterTest.</summary>
+/// <summary>The node's wiring: engine input events reach the router. The rules are in InputRouterTest.</summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class InputServiceTest
@@ -48,7 +48,10 @@ public class InputServiceTest
         MouseActionArgs? seen = null;
         _service.RegisterAction(this, "test_mouse", MouseButton.Left, args => seen = args);
 
-        _service._Input(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ShiftPressed = true });
+        _service._Input(new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left, Pressed = true, ShiftPressed = true
+        });
 
         Assertions.AssertThat(seen).IsEqual(new MouseActionArgs(true, true));
     }

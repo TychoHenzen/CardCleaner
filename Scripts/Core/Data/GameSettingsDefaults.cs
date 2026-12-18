@@ -15,8 +15,8 @@ public static class GameSettingsDefaults
     public const float LightIntensity = 1.5f;
 
     /// <summary>
-    ///     The default of the named setting (a float, a bool or, for the light mode, an int), or null for a name that is
-    ///     not a setting.
+    ///     The default of the named setting (a float, a bool or, for the light mode, an int), or null for a name
+    ///     that is not a setting.
     /// </summary>
     public static object? For(string property) => property switch
     {

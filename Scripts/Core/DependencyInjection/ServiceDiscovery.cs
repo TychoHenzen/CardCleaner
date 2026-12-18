@@ -23,10 +23,11 @@ public static class ServiceDiscovery
         attribute.ServiceTypes.Length > 0
             ? attribute.ServiceTypes
             : nodeType.GetInterfaces()
-                .Where(i => i != typeof(Interfaces.IServiceProvider) && !i.Name.StartsWith("Godot", StringComparison.Ordinal))
+                .Where(i => i != typeof(Interfaces.IServiceProvider) &&
+                            !i.Name.StartsWith("Godot", StringComparison.Ordinal))
                 .ToArray();
 
-    /// <summary>Whether the node also registers under its own type, which it does unless the types already name it.</summary>
+    /// <summary>Whether the node also registers under its own type, unless the types already name it.</summary>
     public static bool RegistersConcreteType(Type nodeType, Type[] serviceTypes) => !serviceTypes.Contains(nodeType);
 
     /// <summary>The default of the named setting, or null for a name that is not a setting.</summary>

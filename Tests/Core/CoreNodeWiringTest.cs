@@ -36,9 +36,9 @@ public class CoreNodeWiringTest
 
         Assertions.AssertBool(settings._PropertyCanRevert(name)).IsTrue();
         Assertions.AssertFloat((float)settings._PropertyGetRevert(name)).IsEqual(GameSettingsDefaults.MovementSpeed);
-        Assertions.AssertBool(settings._PropertyCanRevert(new StringName(nameof(GameSettings.CurrentLightMode)))).IsTrue();
-        Assertions.AssertInt((int)settings._PropertyGetRevert(new StringName(nameof(GameSettings.CurrentLightMode))))
-            .IsEqual((int)LightMode.Off);
+        var lightMode = new StringName(nameof(GameSettings.CurrentLightMode));
+        Assertions.AssertBool(settings._PropertyCanRevert(lightMode)).IsTrue();
+        Assertions.AssertInt((int)settings._PropertyGetRevert(lightMode)).IsEqual((int)LightMode.Off);
         Assertions.AssertBool(settings._PropertyCanRevert(new StringName("NotASetting"))).IsFalse();
     }
 

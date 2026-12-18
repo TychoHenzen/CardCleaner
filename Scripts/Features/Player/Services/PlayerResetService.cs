@@ -49,7 +49,7 @@ public partial class PlayerResetService : Node, IPlayerResetService, IDependent
 
     public override void _Process(double delta) => _policy.Tick((float)delta);
 
-    /// <summary>Lazy-finds the player controller, and finds it again once a scene change has freed the old one.</summary>
+    /// <summary>Finds the player controller lazily, and again once a scene change has freed the old one.</summary>
     private bool EnsurePlayerController()
     {
         if (!IsInstanceValid(_playerController))
