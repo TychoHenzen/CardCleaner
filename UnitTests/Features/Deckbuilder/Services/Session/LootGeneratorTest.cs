@@ -9,7 +9,7 @@ namespace CardCleaner.Tests.Features.Deckbuilder.Services.Session;
 
 /// <summary>
 /// The loot a won session awards: 5 to 10 cards, each element drawn around the map seed's and clamped to [-1, 1].
-/// The session's own wiring (a won fight raises loot, a lost one none) is pinned by GameSessionFlowTest.
+/// The session's own wiring (a won fight raises loot, a lost one none) is pinned by SessionDirectorFlowTest.
 /// </summary>
 [TestSuite]
 public class LootGeneratorTest

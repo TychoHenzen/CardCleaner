@@ -70,6 +70,15 @@ The project uses a custom DI container with no static service state: an instance
     `Model`, calls `Resolve` in `_Ready`, `Attach` in `_EnterTree` and `Detach` in `_ExitTree`, and on an event
     copies the presenter onto its controls. A presenter starts attached, so a unit test needs no node. One scene test
     (`ShopDaySceneTest`) checks that each node shows what its presenter says.
+  - The game session (`GameSessionService`) and the deck builder cabinet (`DeckBuilderController`, #587) are models of
+    the first form with the interface and factory pattern: `ISessionDirector` (`SessionDirectors.Create`) and `ICabinet`
+    (`Cabinets.Create`). A model that needs the engine asks for it through events instead of holding a node: the session
+    director raises timer and deferred-call requests, and the node's `SessionClock` and `GenerationProgressBinding`
+    answer them (see `docs/GAME_SESSION_FLOW.md`). The UI clustering of the gate is sensitive to how much reference
+    weight the node classes keep: a `SessionClock` that asks its owner for the deferred calls by `MethodName` kept
+    `ui_up_edges` 3 and `ui_biggest_loop` 4, while a version that put the calls in the owner measured 4 and 5.
+    The slice moved the share of lines that sit in classes needing the engine from 50.9% (13,680 of 26,896) on master
+    `69b989cd` to 49.5% (13,389 of 27,061), counted as #585's baseline describes.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

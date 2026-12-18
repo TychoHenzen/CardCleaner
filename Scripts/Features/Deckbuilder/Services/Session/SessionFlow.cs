@@ -2,25 +2,23 @@ using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Models;
-using Godot;
-using Timer = Godot.Timer;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session;
 
 /// <summary>
 /// Drives the session after its map exists: the state machine, the game timer,
 /// exploration steps paced by the view, combat turns, loot, and cleanup.
+/// It never touches a node: it asks for the game timer and for deferred calls through events, and the owner node
+/// applies them.
 /// </summary>
 internal sealed class SessionFlow
 {
     private const float ExplorationStepDelay = 0.1f;
     private const float CombatTurnDelay = 1.0f;
 
-    private readonly Node _owner;
     private readonly ISessionWorld _world;
     private readonly IExplorationSession _exploration;
     private readonly ICombatSystemFactory _combatFactory;
-    private Timer _gameTimer = null!;
     private SessionState _state = SessionState.WaitingForCards;
     private ICombatSystem? _combatSystem;
     // Moves the view has reported shown. Exploration waits while the session is ahead of the view.
@@ -30,13 +28,26 @@ internal sealed class SessionFlow
     internal event Action<SessionState>? StateChanged;
     internal event Action<List<CardSignature>>? LootGenerated;
 
+    /// <summary>Raised with the seconds between two ticks of the game timer.</summary>
+    internal event Action<float>? TimerWaitChanged;
+
+    /// <summary>Raised when the game timer must run.</summary>
+    internal event Action? TimerStartRequested;
+
+    /// <summary>Raised when the game timer must stop.</summary>
+    internal event Action? TimerStopRequested;
+
+    /// <summary>Raised when the session must advance on the next idle frame.</summary>
+    internal event Action? AdvanceRequested;
+
+    /// <summary>Raised when the finished session must be reset on the next idle frame.</summary>
+    internal event Action? ResetForNextSessionRequested;
+
     internal SessionFlow(
-        Node owner,
         ISessionWorld world,
         IExplorationSession exploration,
         ICombatSystemFactory combatFactory)
     {
-        _owner = owner;
         _world = world;
         _exploration = exploration;
         _combatFactory = combatFactory;
@@ -55,28 +66,19 @@ internal sealed class SessionFlow
         }
     }
 
-    /// <summary>
-    /// Drives the session from the given timer, which the owner node has already added to the tree.
-    /// </summary>
-    internal void AttachTimer(Timer gameTimer)
-    {
-        _gameTimer = gameTimer;
-        _gameTimer.Timeout += OnTimerTimeout;
-    }
-
     internal void StartExploration()
     {
         if (!_exploration.Start())
             return;
 
-        _gameTimer.WaitTime = ExplorationStepDelay;
+        TimerWaitChanged?.Invoke(ExplorationStepDelay);
         if (IsAheadOfView())
         {
             _waitingForView = true;
             return;
         }
 
-        _gameTimer.Start();
+        TimerStartRequested?.Invoke();
     }
 
     /// <summary>
@@ -93,7 +95,7 @@ internal sealed class SessionFlow
 
         _waitingForView = false;
         if (State == SessionState.Exploring)
-            _gameTimer.Start();
+            TimerStartRequested?.Invoke();
     }
 
     private bool IsAheadOfView() => _shownMoves < _exploration.MoveCount;
@@ -106,8 +108,8 @@ internal sealed class SessionFlow
         _combatSystem.CombatEnded += OnCombatEnded;
 
         // Start combat timer
-        _gameTimer.WaitTime = CombatTurnDelay;
-        _gameTimer.Start();
+        TimerWaitChanged?.Invoke(CombatTurnDelay);
+        TimerStartRequested?.Invoke();
     }
 
     internal void GenerateLoot(CardSignature baseSeed)
@@ -122,7 +124,7 @@ internal sealed class SessionFlow
         LootGenerated?.Invoke(lootSignatures);
 
         ILog.Print($"Session complete! Generated {lootSignatures.Count} loot cards");
-        _owner.CallDeferred(GameSessionService.MethodName.ResetForNextSession);
+        ResetForNextSessionRequested?.Invoke();
     }
 
     /// <summary>
@@ -130,15 +132,11 @@ internal sealed class SessionFlow
     /// </summary>
     internal void Reset()
     {
-        _gameTimer.Stop();
-        _world.ClearMap();
-        _exploration.Clear();
-        _combatSystem = null;
-        _shownMoves = 0;
-        _waitingForView = false;
+        CleanupCurrentSession();
     }
 
-    private void OnTimerTimeout()
+    /// <summary>One tick of the game timer.</summary>
+    internal void OnTimerTimeout()
     {
         switch (State)
         {
@@ -176,7 +174,7 @@ internal sealed class SessionFlow
             return;
 
         _waitingForView = true;
-        _gameTimer.Stop();
+        TimerStopRequested?.Invoke();
     }
 
     /// <summary>
@@ -184,9 +182,9 @@ internal sealed class SessionFlow
     /// </summary>
     private void EnterState(SessionState state)
     {
-        _gameTimer.Stop();
+        TimerStopRequested?.Invoke();
         State = state;
-        _owner.CallDeferred(GameSessionService.MethodName.AdvanceSession);
+        AdvanceRequested?.Invoke();
     }
 
     private void ProcessCombatTurn()
@@ -195,7 +193,7 @@ internal sealed class SessionFlow
 
         var shouldContinue = _combatSystem.ProcessTurn();
 
-        if (!shouldContinue) _gameTimer.Stop();
+        if (!shouldContinue) TimerStopRequested?.Invoke();
     }
 
     private void OnCombatEnded()
@@ -205,14 +203,14 @@ internal sealed class SessionFlow
             ILog.Print("Combat lost! Session ending...");
             CleanupCurrentSession();
             State = SessionState.SessionComplete;
-            _owner.CallDeferred(GameSessionService.MethodName.ResetForNextSession);
+            ResetForNextSessionRequested?.Invoke();
             return;
         }
 
         _exploration.ResolveDefeatedEnemy();
 
         State = NextStateAfterVictory();
-        _owner.CallDeferred(GameSessionService.MethodName.AdvanceSession);
+        AdvanceRequested?.Invoke();
     }
 
     private SessionState NextStateAfterVictory()
@@ -229,7 +227,7 @@ internal sealed class SessionFlow
 
     private void CleanupCurrentSession()
     {
-        _gameTimer?.Stop();
+        TimerStopRequested?.Invoke();
 
         _world.ClearMap();
 
