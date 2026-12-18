@@ -62,9 +62,7 @@ public partial class CursorOwner : Node, ICursorOwner, IDependent
 
     private void Apply()
     {
-        AppliedMode = Claims.HasClaims
-            ? Input.MouseModeEnum.Visible
-            : Input.MouseModeEnum.Captured;
+        AppliedMode = CursorModes.For(Claims.HasClaims);
         Input.MouseMode = AutomationLaunch.SafeMouseMode(AppliedMode);
         if (_input != null)
             _input.ActionsSuspended = Claims.HasClaims;

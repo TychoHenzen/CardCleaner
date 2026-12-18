@@ -14,6 +14,8 @@ public partial class PauseController : Node, IDependent
     private Label? _saveStatusLabel;
     private Control? _optionsMenu;
     private IServiceResolver? _services;
+    private readonly IPauseModel _model = PauseModels.Create();
+    private bool _wasPaused;
 
     private const string MainMenuScenePath = "res://Scenes/UI/MainMenu.tscn";
 
@@ -38,7 +40,7 @@ public partial class PauseController : Node, IDependent
         _pauseMenuRoot = PauseMenuLayer.GetNode<Control>("Panel");
         _pauseMenuRoot.Visible = false;
         _pauseMenuRoot.SetProcessMode(ProcessModeEnum.WhenPaused);
-        PauseMenuLayer.GetNode<Button>("Panel/ResumeButton").Pressed += Resume;
+        PauseMenuLayer.GetNode<Button>("Panel/ResumeButton").Pressed += _model.Unpause;
 
         // The Save button and its status line are optional: a menu without them still pauses and resumes
         _saveStatusLabel = PauseMenuLayer.GetNodeOrNull<Label>("Panel/SaveStatusLabel");
@@ -52,17 +54,17 @@ public partial class PauseController : Node, IDependent
         {
             _optionsMenu.SetProcessMode(ProcessModeEnum.WhenPaused);
             _optionsMenu.Visible = false;
-            _optionsMenu.Connect("Closed", Callable.From(() => CloseOptions()));
+            _optionsMenu.Connect("Closed", Callable.From(() => _model.CloseOptions()));
             if (PauseMenuLayer.GetNodeOrNull<Button>("Panel/OptionsButton") is { } optionsButton)
-                optionsButton.Pressed += OpenOptions;
+                optionsButton.Pressed += _model.OpenOptions;
         }
 
         if (PauseMenuLayer.GetNodeOrNull<Button>("Panel/QuitToMenuButton") is { } quitButton)
             quitButton.Pressed += OnQuitToMenuPressed;
 
-        // In-game UI starts visible
-        if (UILayer != null)
-            UILayer.Visible = true;
+        // The model starts with the menu hidden and the in-game UI visible
+        _model.Changed += Apply;
+        Apply();
 
         if (_services == null)
         {
@@ -70,82 +72,45 @@ public partial class PauseController : Node, IDependent
             return;
         }
 
-        _services.Get<ICursorOwner>(cursor => _cursor = cursor);
-        _services.Get<ISaveGameCommand>(saveGame => _saveGame = saveGame);
+        _services.Get<ICursorOwner>(cursor =>
+        {
+            _cursor = cursor;
+            _model.Attach(_cursor, _saveGame);
+        });
+        _services.Get<ISaveGameCommand>(saveGame =>
+        {
+            _saveGame = saveGame;
+            _model.Attach(_cursor, _saveGame);
+        });
     }
 
-    private void OnSavePressed()
-    {
-        // No save command (for example, no save service in this scene) reports as a failed save
-        var saved = _saveGame?.ManualSave() ?? false;
-        if (_saveStatusLabel != null)
-            _saveStatusLabel.Text = saved ? "Saved" : "Save failed";
-    }
-
-    private void OpenOptions()
-    {
-        if (_optionsMenu != null)
-            _optionsMenu.Visible = true;
-    }
-
-    private void CloseOptions()
-    {
-        if (_optionsMenu != null)
-            _optionsMenu.Visible = false;
-    }
+    private void OnSavePressed() => _model.SavePressed();
 
     private void OnQuitToMenuPressed()
     {
-        // Leave only after the save went through: a failed save keeps the player here, paused, with the message shown
-        var saved = _saveGame?.ManualSave() ?? false;
-        if (_saveStatusLabel != null)
-            _saveStatusLabel.Text = saved ? "Saved" : "Save failed - not leaving";
-        if (!saved)
-            return;
+        if (_model.QuitToMenuPressed())
+            ChangeScene!(MainMenuScenePath);
+    }
 
-        Resume();
-        ChangeScene!(MainMenuScenePath);
+    /// <summary>Copies what the model says onto the tree and the controls.</summary>
+    private void Apply()
+    {
+        // The tree is touched only when the pause state moves, so a pause set from elsewhere survives other changes
+        if (_model.Paused != _wasPaused)
+            GetTree().Paused = _model.Paused;
+        _wasPaused = _model.Paused;
+        _pauseMenuRoot.Visible = _model.MenuVisible;
+        if (_optionsMenu != null)
+            _optionsMenu.Visible = _model.OptionsVisible;
+        if (UILayer != null)
+            UILayer.Visible = _model.HudVisible;
+        if (_saveStatusLabel != null && _model.SaveStatus != null)
+            _saveStatusLabel.Text = _model.SaveStatus;
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!@event.IsActionPressed("ui_cancel"))
-            return;
-
-        if (GetTree().Paused)
-        {
-            Resume();
-            return;
-        }
-
-        // While something else holds the cursor (a PC screen), Escape belongs
-        // to that screen, not to pause
-        if (_cursor != null && _cursor.HasClaimOtherThan(this))
-            return;
-
-        Pause();
-    }
-
-    private void Pause()
-    {
-        GetTree().Paused = true;
-        _pauseMenuRoot.Visible = true;
-        if (UILayer != null)
-            UILayer.Visible = false;
-
-        // The pause menu holds a cursor claim while it is open
-        _cursor?.Claim(this);
-    }
-
-    private void Resume()
-    {
-        GetTree().Paused = false;
-        _pauseMenuRoot.Visible = false;
-        if (_optionsMenu != null)
-            _optionsMenu.Visible = false;
-        if (UILayer != null)
-            UILayer.Visible = true;
-
-        _cursor?.Release(this);
+        if (@event.IsActionPressed("ui_cancel"))
+            _model.EscapePressed(GetTree().Paused);
     }
 }
