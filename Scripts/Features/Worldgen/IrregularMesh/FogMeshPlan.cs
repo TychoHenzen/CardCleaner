@@ -21,6 +21,7 @@ internal static class FogMeshPlan
         float scale, Vector2 offset, bool smoothEdges)
     {
         var vertices = new List<MeshVertex2D>();
+        var context = new FogContext(fogOfWar, palette, scale, offset, smoothEdges);
 
         foreach (var quad in mesh.Quads)
         {
@@ -36,15 +37,13 @@ internal static class FogMeshPlan
             if (color.A < 0.01f && !smoothEdges)
                 continue;
 
-            AddQuad(vertices, quad, color, mesh, fogOfWar, palette, scale, offset, smoothEdges);
+            AddQuad(vertices, quad, color, context);
         }
 
         return vertices;
     }
 
-    private static void AddQuad(
-        List<MeshVertex2D> vertices, IMeshQuad quad, Color baseColor, IIrregularMesh mesh,
-        IrregularMeshFogOfWar fogOfWar, FogPalette palette, float scale, Vector2 offset, bool smoothEdges)
+    private static void AddQuad(List<MeshVertex2D> vertices, IMeshQuad quad, Color baseColor, FogContext context)
     {
         var corners = quad.GetCornerPositions();
         if (corners.Length != 4)
@@ -52,11 +51,11 @@ internal static class FogMeshPlan
 
         var worldCorners = new Vector2[4];
         for (var i = 0; i < 4; i++)
-            worldCorners[i] = corners[i] * scale + offset;
+            worldCorners[i] = corners[i] * context.Scale + context.Offset;
 
         // Per-vertex colours follow the adjacent quads' states when smooth, else one uniform colour per quad
-        var colors = smoothEdges
-            ? SmoothVertexColors(quad, baseColor, fogOfWar, palette)
+        var colors = context.SmoothEdges
+            ? SmoothVertexColors(quad, baseColor, context.FogOfWar, context.Palette)
             : new[] { baseColor, baseColor, baseColor, baseColor };
 
         // Two triangles (CCW winding): corners 0, 1, 2 and corners 0, 2, 3
@@ -88,4 +87,7 @@ internal static class FogMeshPlan
 
         return colors;
     }
+
+    private readonly record struct FogContext(
+        IrregularMeshFogOfWar FogOfWar, FogPalette Palette, float Scale, Vector2 Offset, bool SmoothEdges);
 }
