@@ -220,8 +220,8 @@ internal sealed class WorldMapRuntime : ISessionView
 
         if (_screen.OverlayLayer == null || _components.Terrain == null) return;
 
-        var (path, target) = WorldMapSheet.PathTiles(grid, pathCells, targetCell);
-        _pathOverlay.Show(_screen.OverlayLayer, _components.Terrain, path, target);
+        var path = WorldMapSheet.PathTiles(grid, pathCells, targetCell);
+        _pathOverlay.Show(_screen.OverlayLayer, _components.Terrain, path.Tiles, path.Target);
     }
 
     // The fog numbers its tiles row by row like the grid's cell ids, so it takes the session's cells as they are.

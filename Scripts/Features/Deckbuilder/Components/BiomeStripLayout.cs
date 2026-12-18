@@ -4,12 +4,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
-/// <summary>One biome's strip of the preview: its name, the percentage it shows, and the colors it draws in.</summary>
-internal readonly record struct BiomeStrip(string BiomeId, string PercentText, Color Fill, Color TextColor);
-
-/// <summary>Where the strip, its name label and its percentage label sit inside the strips container.</summary>
-internal readonly record struct BiomeStripBounds(Rect2 Strip, Rect2 Name, Rect2 Percent);
-
 /// <summary>
 /// What the biome distribution preview draws for a split of biome shares: which biomes get a strip, in which order,
 /// with which colors, and where each strip and its labels sit. Each strip is as wide as its share.

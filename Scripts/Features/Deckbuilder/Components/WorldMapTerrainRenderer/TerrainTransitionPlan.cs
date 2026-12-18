@@ -6,15 +6,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
-/// <summary>One cell of the terrain layer, and the atlas tile it shows.</summary>
-internal readonly record struct TerrainCell(Vector2I Cell, int SourceId, Vector2I AtlasCoords);
-
-/// <summary>
-/// What the terrain layer draws for a map, and the lines to log about it. A map without terrain data has none.
-/// </summary>
-internal sealed record TerrainDrawing(
-    bool HasTerrain, IReadOnlyList<TerrainCell> Cells, IReadOnlyList<string> Report);
-
 /// <summary>
 /// Decides what the terrain layer shows for a map: the dual-grid overlay cells, the atlas tile each one resolves to,
 /// and where a variant with an offset moves it.

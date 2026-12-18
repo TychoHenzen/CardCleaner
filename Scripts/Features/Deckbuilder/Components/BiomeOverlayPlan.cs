@@ -4,12 +4,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
-/// <summary>One cell of the map that the biome overlay tints, and the biome whose color tints it.</summary>
-internal readonly record struct TintedCell(Vector2I Cell, string BiomeId);
-
-/// <summary>What the biome overlay draws for a map, and what it reports about the map's biomes.</summary>
-internal sealed record BiomeOverlayDrawing(IReadOnlyList<TintedCell> Cells, IReadOnlyList<string> Report);
-
 /// <summary>
 /// Decides which cells of a map the biome overlay tints. A biome with no color in <see cref="Tints"/> gets no tint,
 /// so its own ground art shows as it is: a magenta stand-in hid the shallow water of the water biome (#712).

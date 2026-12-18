@@ -55,9 +55,8 @@ internal static class WorldMapSheet
         ?? throw new InvalidOperationException("The session's generator returned no grid map");
 
     /// <summary>The cells of the session's path as grid tiles, and the target cell as a tile.</summary>
-    internal static (IReadOnlyList<Vector2I> Path, Vector2I? Target) PathTiles(
-        IGridMapData grid, IReadOnlyList<int> pathCells, int? targetCell) =>
-        (pathCells.Select(grid.CellIdToPosition).ToList(),
+    internal static GridPath PathTiles(IGridMapData grid, IReadOnlyList<int> pathCells, int? targetCell) =>
+        new(pathCells.Select(grid.CellIdToPosition).ToList(),
             targetCell.HasValue ? grid.CellIdToPosition(targetCell.Value) : null);
 
     /// <summary>Where the player token sits for a world position on the session's grid.</summary>

@@ -106,12 +106,12 @@ internal static class CompiledAtlasTileSetBuilder
             return [];
         }
 
-        var (deferred, alreadyTiles) = AtlasTilePlan.Defer(
+        var plan = AtlasTilePlan.Defer(
             read.Coordinates,
             atlasSource.HasTile,
             atlasSource.TextureRegionSize,
             new Vector2I(texture.GetWidth(), texture.GetHeight()));
-        ILog.Print(AtlasTilePlan.TransitionCountsMessage(deferred.Count, alreadyTiles));
-        return deferred;
+        ILog.Print(AtlasTilePlan.TransitionCountsMessage(plan.Deferred.Count, plan.AlreadyTiles));
+        return plan.Deferred;
     }
 }

@@ -6,14 +6,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
-/// <summary>One cell of the decoration, structure or effect layer, and the atlas tile it shows.</summary>
-internal readonly record struct NonTerrainCell(TileLayer Layer, Vector2I Cell, int SourceId, Vector2I AtlasCoords);
-
-/// <summary>
-/// What the non-terrain layers draw for a map, and the line to log about it (null when nothing was drawn).
-/// </summary>
-internal sealed record NonTerrainDrawing(IReadOnlyList<NonTerrainCell> Cells, string? Report);
-
 /// <summary>
 /// Decides what the decoration, structure and effect layers show for a map. A tile that spans several cells covers
 /// them all, cut off at the map's edge. A tile of a layer that does not exist is not drawn.

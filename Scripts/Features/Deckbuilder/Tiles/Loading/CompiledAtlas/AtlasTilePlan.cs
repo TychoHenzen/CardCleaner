@@ -13,7 +13,7 @@ internal static class AtlasTilePlan
     /// <summary>
     /// The in-bounds coordinates that hold no tile yet, and how many in-bounds coordinates already hold one.
     /// </summary>
-    internal static (HashSet<Vector2I> Deferred, int AlreadyTiles) Defer(
+    internal static DeferredPlan Defer(
         IEnumerable<Vector2I> coordinates, Func<Vector2I, bool> hasTile, Vector2I regionSize, Vector2I textureSize)
     {
         var deferred = new HashSet<Vector2I>();
@@ -29,7 +29,7 @@ internal static class AtlasTilePlan
                 deferred.Add(atlasCoords);
         }
 
-        return (deferred, alreadyTiles);
+        return new DeferredPlan(deferred, alreadyTiles);
     }
 
     /// <summary>Whether the tile at these atlas coordinates starts inside the texture.</summary>

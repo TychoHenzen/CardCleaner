@@ -6,9 +6,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
 
-/// <summary>The atlas coordinates a transition map names, or the message that says why it names none.</summary>
-internal sealed record TransitionMapRead(IReadOnlyList<Vector2I>? Coordinates, string? Message);
-
 /// <summary>Reads the atlas coordinates of every tile variant a transition map file names.</summary>
 internal static class TransitionMapReader
 {
