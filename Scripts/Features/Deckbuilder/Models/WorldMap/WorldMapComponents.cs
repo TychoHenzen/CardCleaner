@@ -14,9 +14,6 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Models;
 /// </summary>
 internal sealed class WorldMapComponents
 {
-    // Visual constants - default, overridden by TilesetConfig when available
-    private const int DefaultTileSize = 16;
-
     private readonly SimpleWorldMapScreen _screen;
 
     internal WorldMapComponents(SimpleWorldMapScreen screen)
@@ -24,7 +21,8 @@ internal sealed class WorldMapComponents
         _screen = screen;
     }
 
-    internal int TileSize { get; private set; } = DefaultTileSize;
+    // Defaults, then the tile registry's TilesetConfig when available.
+    internal int TileSize { get; private set; } = WorldMapSheet.DefaultTileSize;
     internal WorldMapFogManager? Fog { get; private set; }
     internal WorldMapTerrainRenderer? Terrain { get; private set; }
     internal WorldMapBiomeOverlay? BiomeOverlay { get; private set; }
@@ -37,10 +35,7 @@ internal sealed class WorldMapComponents
         var usingCompiledAtlas = tileSet != null;
         TileSize = registry.Visuals.TilesetConfig.BaseTileSize.X;
 
-        ILog.Print(
-            "[SimpleWorldMapScreen] TileRegistry: " +
-            $"UsingCompiledAtlas={registry.Visuals.UsingCompiledAtlas}, " +
-            $"TileSize={TileSize}");
+        ILog.Print(WorldMapSheet.RegistryMessage(registry.Visuals.UsingCompiledAtlas, TileSize));
 
         // Initialize components that need tile registry
         CreateComponents(registry, usingCompiledAtlas ? transitions() : null);
@@ -61,7 +56,7 @@ internal sealed class WorldMapComponents
 
         var tileSet = CompiledAtlasLoader.LoadCompiledTileSet();
         if (tileSet == null)
-            ILog.Error("[SimpleWorldMapScreen] Compiled atlas registry but no compiled TileSet");
+            ILog.Error(WorldMapSheet.NoCompiledTileSetMessage);
         return tileSet;
     }
 

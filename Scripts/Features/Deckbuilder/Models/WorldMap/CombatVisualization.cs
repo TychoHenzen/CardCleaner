@@ -6,18 +6,15 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Models;
 
 /// <summary>
-/// Plays a timer-driven mock combat on the combat UI and reports who won once one side runs out of health.
+/// Plays a timer-driven <see cref="IMockCombat"/> on the combat UI and reports who won once one side runs out of
+/// health.
 /// </summary>
 internal sealed class CombatVisualization
 {
-    private const int PlayerMaxHealth = 50;
-    private const int EnemyMaxHealth = 30;
-
     private readonly Node _host;
     private readonly WorldMapCombatUI? _combatUI;
     private readonly Action<bool> _onFinished;
-    private int _playerHealth = PlayerMaxHealth;
-    private int _enemyHealth = EnemyMaxHealth;
+    private readonly IMockCombat _combat = MockCombats.Create();
 
     internal CombatVisualization(Node host, WorldMapCombatUI? combatUI, Action<bool> onFinished)
     {
@@ -37,31 +34,16 @@ internal sealed class CombatVisualization
 
     private void PlayRound(Timer timer)
     {
-        var rng = RandomSources.Create();
-        rng.Randomize();
+        var dice = RandomSources.Create();
+        dice.Randomize();
 
-        if (rng.Randf() > 0.5f)
-        {
-            _enemyHealth -= rng.RandiRange(8, 15);
-            _combatUI?.UpdateAction("Player attacks!");
-        }
-        else
-        {
-            _playerHealth -= rng.RandiRange(5, 10);
-            _combatUI?.UpdateAction("Enemy attacks!");
-        }
+        var round = _combat.PlayRound(dice);
+        _combatUI?.UpdateAction(round.Action);
+        _combatUI?.UpdateHealth(round.PlayerHealth, round.PlayerMaxHealth, round.EnemyHealth, round.EnemyMaxHealth);
 
-        _combatUI?.UpdateHealth(_playerHealth, PlayerMaxHealth, _enemyHealth, EnemyMaxHealth);
+        if (round.PlayerWon is not { } playerWon) return;
 
-        if (_enemyHealth <= 0)
-            Finish(timer, "Victory!", true);
-        else if (_playerHealth <= 0)
-            Finish(timer, "Defeat!", false);
-    }
-
-    private void Finish(Timer timer, string message, bool playerWon)
-    {
-        _combatUI?.UpdateAction(message);
+        _combatUI?.UpdateAction(round.EndMessage!);
         timer.QueueFree();
         _onFinished(playerWon);
     }
