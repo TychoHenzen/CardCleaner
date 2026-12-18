@@ -67,7 +67,7 @@ internal static class BiomeStripLayout
     internal static Color ContrastColor(Color background)
     {
         var luminance = 0.299f * background.R + 0.587f * background.G + 0.114f * background.B;
-        return luminance > 0.5f ? Colors.Black : Colors.White;
+        return luminance > 0.5f ? new Color(0f, 0f, 0f) : new Color(1f, 1f, 1f);
     }
 
     private static BiomeStrip StripOf(string biomeId, float share)

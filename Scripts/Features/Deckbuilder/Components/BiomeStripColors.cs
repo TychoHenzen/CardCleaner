@@ -11,7 +11,7 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 internal static class BiomeStripColors
 {
     /// <summary>The colour of a strip whose biome is not in the table. It looks like an error on purpose.</summary>
-    internal static Color Fallback => Colors.Magenta;
+    internal static Color Fallback => new(1f, 0f, 1f);
 
     private static readonly Dictionary<string, Color> ByBiome = new()
     {
