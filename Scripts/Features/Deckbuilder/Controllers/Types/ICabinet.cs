@@ -2,38 +2,6 @@ using CardCleaner.Scripts.Features.Deckbuilder.Services;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Controllers;
 
-/// <summary>What a press of the cabinet's activate button does.</summary>
-internal enum CabinetPressKind
-{
-    /// <summary>The finished session's screen resets, and the cabinet is idle again.</summary>
-    Reset,
-
-    /// <summary>The press starts a session of a map kind, and the cabinet runs it.</summary>
-    Start,
-
-    /// <summary>The press does nothing, for the reason it carries.</summary>
-    Refused
-}
-
-/// <summary>
-/// The outcome of an activate press. <see cref="MapKind"/> is the kind of the session to start, or of the one that
-/// finished, and <see cref="Refusal"/> says why a refused press does nothing.
-/// </summary>
-internal readonly record struct CabinetPress(CabinetPressKind Kind, MapGenerationType MapKind, string? Refusal = null);
-
-/// <summary>What a change of the game session's state means for the cabinet.</summary>
-internal enum CabinetReaction
-{
-    /// <summary>The cabinet shows nothing new.</summary>
-    None,
-
-    /// <summary>The session completed: its map stays up and the next activate press resets the screen.</summary>
-    AwaitMapReset,
-
-    /// <summary>The session ended without completing, so the cabinet is idle again at once.</summary>
-    ReturnedToIdle
-}
-
 /// <summary>
 /// The decisions of the deck builder cabinet, with no node in it: which presses and session events it acts on, which
 /// map kind is picked, and which buttons are lit. <see cref="DeckBuilderController"/> holds it as its model, passes

@@ -24,7 +24,9 @@ public class SessionDirectorFlowTest
     [TestCase]
     public void ExplorationReportsCellIdsAndWorldPositions()
     {
-        var (events, loot) = RunSessionToEnd(StrongAbility);
+        var run = RunSessionToEnd(StrongAbility);
+        var events = run.Events;
+        var loot = run.Loot;
 
         AssertInt(events.Moves.Count).OverrideFailureMessage("The session never moved the player").IsGreater(0);
         AssertBool(events.Moves.All(position => events.Map!.GetCellAtPosition(position).HasValue))
@@ -55,7 +57,9 @@ public class SessionDirectorFlowTest
     public void ALostFightReportsNoDefeatedCellAndNoLoot()
     {
         // An all-zero ability deals 1 damage a turn, so the map's enemy always wins.
-        var (events, loot) = RunSessionToEnd(new CardSignature());
+        var run = RunSessionToEnd(new CardSignature());
+        var events = run.Events;
+        var loot = run.Loot;
 
         var defeated = string.Join(", ", events.DefeatedCells);
         AssertInt(events.DefeatedCells.Count)
@@ -100,7 +104,7 @@ public class SessionDirectorFlowTest
         AssertThat(waits.Contains(1.0f)).IsTrue();
     }
 
-    private static (SessionEvents Events, List<CardSignature> Loot) RunSessionToEnd(CardSignature ability)
+    private static SessionRun RunSessionToEnd(CardSignature ability)
     {
         var harness = new SessionHarness();
         var events = new SessionEvents(harness.Director);
@@ -113,8 +117,11 @@ public class SessionDirectorFlowTest
 
         AssertBool(events.Completed).OverrideFailureMessage("The session never completed").IsTrue();
         AssertBool(events.Fought).OverrideFailureMessage("The session ended without a fight").IsTrue();
-        return (events, loot);
+        return new SessionRun(events, loot);
     }
+
+    /// <summary>The events of a finished session and the loot it awarded.</summary>
+    private sealed record SessionRun(SessionEvents Events, List<CardSignature> Loot);
 
     /// <summary>What a session reported through its cell-id and world-position events.</summary>
     private sealed class SessionEvents
