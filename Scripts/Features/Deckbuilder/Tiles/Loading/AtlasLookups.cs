@@ -7,9 +7,7 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 /// What <see cref="AtlasLoadOrder"/> asks of the outside: the cache of built tiles, the mapping file and the two ways
 /// to get the atlas texture. The loader fills them with its engine calls.
 /// </summary>
-internal sealed class AtlasLookups<TTexture, TTiles>
-    where TTexture : class
-    where TTiles : class
+internal sealed class AtlasLookups<TTexture, TTiles> where TTexture : class where TTiles : class
 {
     /// <summary>The tiles built earlier for the mapping path, or null.</summary>
     public required Func<string?, TTiles?> FindCached { get; init; }
