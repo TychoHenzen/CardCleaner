@@ -17,23 +17,18 @@ internal static class AtlasLoadOrder
     /// </summary>
     internal static TTiles? Load<TTexture, TTiles>(
         string? mappingPath,
-        Func<string?, TTiles?> findCached,
-        Action<string?, TTiles> store,
-        Func<string?, AtlasMapping.AtlasMappingData?> loadMapping,
-        Func<string, TTexture?> loadResource,
-        Func<string, TTexture?> loadFile,
-        Func<AtlasMapping.AtlasMappingData, TTexture, TTiles> build,
-        Action<TTiles> afterStore)
+        AtlasLookups<TTexture, TTiles> lookups,
+        Func<AtlasMapping.AtlasMappingData, TTexture, TTiles> build)
         where TTexture : class
         where TTiles : class
     {
-        if (findCached(mappingPath) is { } cached)
+        if (lookups.FindCached(mappingPath) is { } cached)
         {
             ILog.Print("[CompiledAtlasLoader] Returning cached TileSet");
             return cached;
         }
 
-        var mapping = loadMapping(mappingPath);
+        var mapping = lookups.LoadMapping(mappingPath);
         if (mapping?.Atlas == null)
         {
             ILog.Print($"[CompiledAtlasLoader] FAILED: mapping={mapping != null}, atlas={mapping?.Atlas != null}");
@@ -47,7 +42,7 @@ internal static class AtlasLoadOrder
 
         try
         {
-            var texture = loadResource(mapping.Atlas.Path) ?? loadFile(mapping.Atlas.Path);
+            var texture = lookups.LoadResource(mapping.Atlas.Path) ?? lookups.LoadFile(mapping.Atlas.Path);
             if (texture == null)
             {
                 ILog.Print($"[CompiledAtlasLoader] FAILED: All load methods failed for: {mapping.Atlas.Path}");
@@ -55,8 +50,7 @@ internal static class AtlasLoadOrder
             }
 
             var tiles = build(mapping, texture);
-            store(mappingPath, tiles);
-            afterStore(tiles);
+            lookups.Store(mappingPath, tiles);
             return tiles;
         }
         catch (Exception ex)

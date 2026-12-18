@@ -69,15 +69,22 @@ public static class CompiledAtlasLoader
     {
         ILog.Print("[CompiledAtlasLoader] LoadCompiledTileSet called");
 
-        return AtlasLoadOrder.Load(
-            mappingPath,
-            CachedTileSets.Find,
-            CachedTileSets.Store,
-            LoadMapping,
-            TryLoadAtlasResource,
-            LoadAtlasTextureFromFile,
-            (mapping, atlasTexture) => CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions()),
-            tiles => LogTileSetDetails(tiles.TileSet))?.TileSet;
+        var lookups = new AtlasLookups<Texture2D, CompiledAtlasTiles>
+        {
+            FindCached = CachedTileSets.Find,
+            Store = CachedTileSets.Store,
+            LoadMapping = LoadMapping,
+            LoadResource = TryLoadAtlasResource,
+            LoadFile = LoadAtlasTextureFromFile
+        };
+        return AtlasLoadOrder.Load(mappingPath, lookups, BuildTiles)?.TileSet;
+    }
+
+    private static CompiledAtlasTiles BuildTiles(AtlasMapping.AtlasMappingData mapping, Texture2D atlasTexture)
+    {
+        var tiles = CompiledAtlasTileSetBuilder.Build(mapping, atlasTexture, CreateJsonOptions());
+        LogTileSetDetails(tiles.TileSet);
+        return tiles;
     }
 
     private static Texture2D? TryLoadAtlasResource(string atlasPath)

@@ -23,21 +23,27 @@ public class AtlasLoadOrderTest
         public string? ResourceTexture;
         public string? FileTexture;
         public bool BuildThrows;
-        public int Mappings, Resources, Files, Builds, AfterStores;
+        public int Mappings, Resources, Files, Builds, Stores;
 
         public string? Load(string? path = null) => AtlasLoadOrder.Load(
             path,
-            Cache.Find,
-            Cache.Store,
-            _ => { Mappings++; return MappingToReturn; },
-            _ => { Resources++; return ResourceTexture; },
-            _ => { Files++; return FileTexture; },
+            new AtlasLookups<string, string>
+            {
+                FindCached = Cache.Find,
+                Store = (mappingPath, tiles) =>
+                {
+                    Stores++;
+                    Cache.Store(mappingPath, tiles);
+                },
+                LoadMapping = _ => { Mappings++; return MappingToReturn; },
+                LoadResource = _ => { Resources++; return ResourceTexture; },
+                LoadFile = _ => { Files++; return FileTexture; }
+            },
             (_, texture) =>
             {
                 Builds++;
                 return BuildThrows ? throw new InvalidOperationException("no") : "tiles from " + texture;
-            },
-            _ => AfterStores++);
+            });
     }
 
     [TestCase]
@@ -100,7 +106,7 @@ public class AtlasLoadOrderTest
         AssertThat(run.Load("user://test.json")).IsEqual("tiles from res");
 
         AssertThat(run.Builds).IsEqual(1);
-        AssertThat(run.AfterStores).IsEqual(1);
+        AssertThat(run.Stores).IsEqual(1);
         AssertThat(run.Cache.Find(null)).IsNull();
     }
 
@@ -111,6 +117,6 @@ public class AtlasLoadOrderTest
 
         AssertThat(run.Load()).IsNull();
         AssertThat(run.Cache.Find(null)).IsNull();
-        AssertThat(run.AfterStores).IsEqual(0);
+        AssertThat(run.Stores).IsEqual(0);
     }
 }
