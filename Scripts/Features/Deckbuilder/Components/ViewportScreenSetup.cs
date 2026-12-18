@@ -21,39 +21,10 @@ public static class ViewportScreenSetup
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
 
-        // Define the quad vertices (matching the desired screen size)
-        var vertices = new Vector3[]
-        {
-            new(-width, -height, 0), // Bottom-left
-            new(width, -height, 0),  // Bottom-right
-            new(width, height, 0),   // Top-right
-            new(-width, height, 0)   // Top-left
-        };
-
-        // Critical: UV coordinates that properly map the texture
-        var uvs = new Vector2[]
-        {
-            new(0, 1), // Bottom-left maps to (0,1) - bottom of texture
-            new(1, 1), // Bottom-right maps to (1,1) - bottom-right of texture
-            new(1, 0), // Top-right maps to (1,0) - top-right of texture
-            new(0, 0)  // Top-left maps to (0,0) - top-left of texture
-        };
-
-        // Triangle indices for two triangles making a quad
-        var indices = new int[]
-        {
-            0, 1, 2, // First triangle
-            0, 2, 3  // Second triangle
-        };
-
-        // Normals pointing toward camera
-        var normals = new[] { Vector3.Forward, Vector3.Forward, Vector3.Forward, Vector3.Forward };
-
-        // Assign arrays
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
+        arrays[(int)Mesh.ArrayType.Vertex] = ScreenQuad.Vertices(width, height);
+        arrays[(int)Mesh.ArrayType.TexUV] = ScreenQuad.Uvs();
+        arrays[(int)Mesh.ArrayType.Normal] = ScreenQuad.Normals();
+        arrays[(int)Mesh.ArrayType.Index] = ScreenQuad.Indices();
 
         // Create the mesh surface
         arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

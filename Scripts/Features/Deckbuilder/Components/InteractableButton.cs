@@ -110,7 +110,7 @@ public partial class InteractableButton : StaticBody3D, IInteractable
         _pressTween = CreateTween();
 
         // Press down
-        var pressedPosition = _originalPosition + Vector3.Down * PressDepth;
+        var pressedPosition = ButtonRules.PressedPosition(_originalPosition, PressDepth);
         _pressTween.TweenProperty(ButtonMesh, "position", pressedPosition, PressAnimationSpeed);
 
         // Return to original position

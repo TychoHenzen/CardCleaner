@@ -27,22 +27,10 @@ public static class IrregularMeshCollisionShapeGenerator
         CollisionObject2D parent,
         uint collisionLayer = RaycastVisibilityChecker.OpaqueTerrainCollisionLayer)
     {
-        foreach (var quad in mesh.Quads)
+        foreach (var polygon in CollisionOutlines.OpaquePolygons(mesh, mapData, worldScale, worldOffset))
         {
-            // Skip transparent cells
-            if (mapData.IsTransparent(quad.Id))
-                continue;
-
-            // Create convex polygon shape from quad corners
-            var corners = quad.GetCornerPositions();
-            var worldCorners = new Vector2[corners.Length];
-            for (int i = 0; i < corners.Length; i++)
-            {
-                worldCorners[i] = corners[i] * worldScale + worldOffset;
-            }
-
             var shape = new ConvexPolygonShape2D();
-            shape.Points = worldCorners;
+            shape.Points = polygon;
 
             // Add shape to collision object
             var ownerId = parent.CreateShapeOwner(parent);

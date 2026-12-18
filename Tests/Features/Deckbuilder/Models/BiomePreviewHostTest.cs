@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using CardCleaner.Scripts.Features.Deckbuilder.Models;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Tests.TestUtilities;
+using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Deckbuilder.Models;
@@ -133,6 +136,39 @@ public class BiomePreviewHostTest
             .ToArray();
         AssertThat(strips.Count).IsEqual(1);
         AssertThat(shownTexts).ContainsExactlyInAnyOrder("Biome Distribution Preview", "desert", "100%");
+    }
+
+    [TestCase]
+    public static async Task ThePreviewAppliesTheStripBoundsFillsAndTextColorsThePlainLayoutGives()
+    {
+        var viewport = AutoFree(new SubViewport())!;
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(viewport);
+        var preview = new BiomeDistributionPreview { Size = new Vector2(400, 300) };
+        viewport.AddChild(preview);
+        await BoundedWait.ProcessFrames(2);
+        var split = new Dictionary<string, float> { ["desert"] = 0.75f, ["tundra"] = 0.25f };
+
+        preview.UpdateDistribution(split);
+        await BoundedWait.ProcessFrames(2);
+
+        var container = preview.GetChild<Control>(2);
+        var strips = BiomeStripLayout.Strips(split);
+        var bounds = BiomeStripLayout.Layout(strips, container.Size);
+        var rects = container.GetChildren().OfType<ColorRect>().ToArray();
+        var labels = container.GetChildren().OfType<Label>().ToArray();
+        AssertThat(container.Size.X).IsGreater(0f);
+        AssertThat(rects.Length).IsEqual(strips.Count);
+        for (var i = 0; i < strips.Count; i++)
+        {
+            AssertThat(rects[i].Color).IsEqual(strips[i].Fill);
+            AssertThat(new Rect2(rects[i].Position, rects[i].Size)).IsEqual(bounds[i].Strip);
+            AssertThat(labels[2 * i].Text).IsEqual(strips[i].BiomeId);
+            AssertThat(new Rect2(labels[2 * i].Position, labels[2 * i].Size)).IsEqual(bounds[i].Name);
+            AssertThat(labels[2 * i + 1].Text).IsEqual(strips[i].PercentText);
+            AssertThat(new Rect2(labels[2 * i + 1].Position, labels[2 * i + 1].Size)).IsEqual(bounds[i].Percent);
+            AssertThat(labels[2 * i].GetThemeColor("font_color")).IsEqual(strips[i].TextColor);
+            AssertThat(labels[2 * i + 1].GetThemeColor("font_color")).IsEqual(strips[i].TextColor);
+        }
     }
 
     private static double OrphanNodeCount() => Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);

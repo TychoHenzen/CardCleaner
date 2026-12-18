@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
@@ -16,6 +15,7 @@ public partial class BiomeDistributionPreview : Control
     private readonly List<ColorRect> _strips = new();
     private readonly List<Label> _nameLabels = new();
     private readonly List<Label> _percentLabels = new();
+    private readonly List<BiomeStrip> _stripData = new();
     private Label? _titleLabel;
     private Label? _emptyLabel;
     private Control? _stripsContainer;
@@ -71,33 +71,21 @@ public partial class BiomeDistributionPreview : Control
     /// <param name="distribution">Dictionary of biome IDs to percentages (0-1)</param>
     public void UpdateDistribution(Dictionary<string, float> distribution)
     {
-        var hasData = distribution.Count > 0 && distribution.Values.Any(v => v > 0.001f);
+        var hasData = BiomeStripLayout.HasData(distribution);
 
         if (_emptyLabel != null)
-        {
             _emptyLabel.Visible = !hasData;
-        }
 
         if (_titleLabel != null)
-        {
             _titleLabel.Visible = hasData;
-        }
 
         ClearStrips();
 
         if (!hasData || _stripsContainer == null) return;
 
-        // Sort biomes by percentage (largest first) for better visual
-        var sortedBiomes = distribution
-            .Where(kv => kv.Value > 0.001f)
-            .OrderByDescending(kv => kv.Value)
-            .ToList();
+        foreach (var strip in BiomeStripLayout.Strips(distribution))
+            AddBiomeStrip(_stripsContainer, strip);
 
-        // Create strips for each biome
-        foreach (var (biomeId, percentage) in sortedBiomes)
-            AddBiomeStrip(_stripsContainer, biomeId, percentage);
-
-        // Layout the strips
         RelayoutStrips();
     }
 
@@ -109,36 +97,34 @@ public partial class BiomeDistributionPreview : Control
         _strips.Clear();
         _nameLabels.Clear();
         _percentLabels.Clear();
+        _stripData.Clear();
     }
 
-    private void AddBiomeStrip(Control container, string biomeId, float percentage)
+    private void AddBiomeStrip(Control container, BiomeStrip data)
     {
-        var color = BiomeStripColors.Of(biomeId);
-
-        var strip = new ColorRect { Color = color };
+        var strip = new ColorRect { Color = data.Fill };
         container.AddChild(strip);
         _strips.Add(strip);
+        _stripData.Add(data);
 
-        // Biome name label (at top of strip)
         var nameLabel = new Label
         {
-            Text = biomeId,
+            Text = data.BiomeId,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top
         };
-        nameLabel.AddThemeColorOverride("font_color", GetContrastColor(color));
+        nameLabel.AddThemeColorOverride("font_color", data.TextColor);
         nameLabel.AddThemeFontSizeOverride("font_size", LabelFontSize);
         container.AddChild(nameLabel);
         _nameLabels.Add(nameLabel);
 
-        // Percentage label (centered in strip)
         var percentLabel = new Label
         {
-            Text = $"{percentage * 100:F0}%",
+            Text = data.PercentText,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        percentLabel.AddThemeColorOverride("font_color", GetContrastColor(color));
+        percentLabel.AddThemeColorOverride("font_color", data.TextColor);
         percentLabel.AddThemeFontSizeOverride("font_size", PercentageFontSize);
         container.AddChild(percentLabel);
         _percentLabels.Add(percentLabel);
@@ -146,55 +132,21 @@ public partial class BiomeDistributionPreview : Control
 
     private void RelayoutStrips()
     {
-        if (_stripsContainer == null || _strips.Count == 0) return;
+        if (_stripsContainer == null) return;
 
-        var containerSize = _stripsContainer.Size;
-        if (containerSize.X <= 0 || containerSize.Y <= 0) return;
-
-        // Calculate total percentage for normalization
-        var totalPercentage = 0f;
-        for (var i = 0; i < _strips.Count; i++)
+        var bounds = BiomeStripLayout.Layout(_stripData, _stripsContainer.Size);
+        for (var i = 0; i < bounds.Count; i++)
         {
-            var percentText = _percentLabels[i].Text.TrimEnd('%');
-            if (float.TryParse(percentText, out var pct))
-            {
-                totalPercentage += pct;
-            }
-        }
-
-        if (totalPercentage <= 0) return;
-
-        // Position each strip
-        var currentX = 0f;
-        for (var i = 0; i < _strips.Count; i++)
-        {
-            var percentText = _percentLabels[i].Text.TrimEnd('%');
-            if (!float.TryParse(percentText, out var pct)) continue;
-
-            var stripWidth = (pct / totalPercentage) * containerSize.X;
-
-            _strips[i].Position = new Vector2(currentX, 0);
-            _strips[i].Size = new Vector2(stripWidth, containerSize.Y);
-
-            _nameLabels[i].Position = new Vector2(currentX + 4, 4);
-            _nameLabels[i].Size = new Vector2(stripWidth - 8, 20);
-
-            // Position percentage label centered in strip
-            _percentLabels[i].Position = new Vector2(currentX, containerSize.Y / 2 - 10);
-            _percentLabels[i].Size = new Vector2(stripWidth, 20);
-
-            currentX += stripWidth;
+            ApplyBounds(_strips[i], bounds[i].Strip);
+            ApplyBounds(_nameLabels[i], bounds[i].Name);
+            ApplyBounds(_percentLabels[i], bounds[i].Percent);
         }
     }
 
-    /// <summary>
-    /// Gets a contrasting text color (black or white) for readability.
-    /// </summary>
-    private static Color GetContrastColor(Color background)
+    private static void ApplyBounds(Control control, Rect2 bounds)
     {
-        // Calculate luminance
-        var luminance = 0.299f * background.R + 0.587f * background.G + 0.114f * background.B;
-        return luminance > 0.5f ? Colors.Black : Colors.White;
+        control.Position = bounds.Position;
+        control.Size = bounds.Size;
     }
 
     /// <summary>

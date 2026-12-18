@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CardCleaner.Scripts.Features.Deckbuilder.Components;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Models;
@@ -29,7 +30,7 @@ internal sealed class EnemySpriteLayer
         {
             var enemySprite = new Sprite2D();
             enemySprite.Texture = CreateColorTexture(Colors.Red, tileSize);
-            enemySprite.Position = new Vector2(pos.X * tileSize + tileSize / 2, pos.Y * tileSize + tileSize / 2);
+            enemySprite.Position = TileGeometry.CellCenter(pos, tileSize);
             enemySprite.ZIndex = 200;
 
             _viewport?.AddChild(enemySprite);
@@ -39,20 +40,11 @@ internal sealed class EnemySpriteLayer
 
     internal void RemoveAt(Vector2I position, int tileSize)
     {
-        var spriteToRemove = _sprites.FirstOrDefault(sprite =>
-        {
-            var spriteGridPos = new Vector2I(
-                Mathf.RoundToInt((sprite.Position.X - tileSize / 2f) / tileSize),
-                Mathf.RoundToInt((sprite.Position.Y - tileSize / 2f) / tileSize)
-            );
-            return spriteGridPos == position;
-        });
+        var index = TileGeometry.IndexOfCell(_sprites.Select(sprite => sprite.Position).ToList(), position, tileSize);
+        if (index < 0) return;
 
-        if (spriteToRemove != null)
-        {
-            _sprites.Remove(spriteToRemove);
-            spriteToRemove.QueueFree();
-        }
+        _sprites[index].QueueFree();
+        _sprites.RemoveAt(index);
     }
 
     private static ImageTexture CreateColorTexture(Color color, int size)

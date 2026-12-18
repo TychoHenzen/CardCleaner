@@ -7,8 +7,9 @@ using IrregularMeshNs = CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh.WorldMap;
 
 /// <summary>
-/// Pins IrregularMeshCollisionShapeGenerator.GenerateForIrregularMesh: one shape per opaque quad, the opaque collision
-/// layer with a zero mask, and the quad corners in world space.
+/// Pins how IrregularMeshCollisionShapeGenerator.GenerateForIrregularMesh applies the plain outlines of
+/// CollisionOutlines to a collision object: one shape per opaque quad, the opaque collision layer with a zero mask,
+/// and the quad corners in world space.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -16,19 +17,6 @@ public class IrregularMeshCollisionShapeGeneratorTest
 {
     private const float WorldScale = 2f;
     private static readonly Vector2 WorldOffset = new(10f, 20f);
-
-    [TestCase]
-    public static void TestNoShapesWhenNoQuadIsOpaque()
-    {
-        var mesh = CreateTwoByTwoMesh();
-        var mapData = new IrregularMeshNs.IrregularMeshMapData(mesh);
-        var staticBody = new StaticBody2D();
-
-        IrregularMeshCollisionShapeGenerator.GenerateForIrregularMesh(mesh, mapData, 1f, Vector2.Zero, staticBody);
-
-        AssertThat(staticBody.GetShapeOwners().Length).IsEqual(0);
-        staticBody.Free();
-    }
 
     [TestCase]
     public static void TestOneShapePerOpaqueQuad()
