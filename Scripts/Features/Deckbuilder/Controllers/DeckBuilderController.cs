@@ -10,7 +10,8 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Controllers;
 
 /// <summary>
-/// Updated DeckBuilder Controller that spawns 3D world screens.
+/// Updated DeckBuilder Controller that spawns 3D world screens. The cabinet's decisions are its model
+/// (<see cref="ICabinet"/>); the controller passes it what the slots and screens hold and applies its answers.
 /// </summary>
 public partial class DeckBuilderController : Node, IDependent
 {
@@ -20,7 +21,7 @@ public partial class DeckBuilderController : Node, IDependent
     private IGameSessionService? _gameSession;
     private IMapPipeline? _pipeline;
     private IServiceResolver? _services;
-    private readonly CabinetCycle _cycle = new();
+    private readonly ICabinet _cabinet = Cabinets.Create();
 
     [Export] public DeckSlot AbilityDeckSlot { get; set; } = null!;
     [Export] public DeckSlot MapCardSlot { get; set; } = null!;
@@ -107,22 +108,20 @@ public partial class DeckBuilderController : Node, IDependent
     /// </summary>
     private void OnMapKindButtonPressed()
     {
-        if (!_cycle.CanToggleMapKind) return;
+        if (_cabinet.PressMapKind(MapType) is not { } kind) return;
 
-        MapType = MapKindToggle.Next(MapType);
-        ILog.Print($"Map kind switched to {MapType}");
-
+        MapType = kind;
         ShowPickedKind();
         UpdateBiomePreview();
     }
 
     /// <summary>
     /// Shows the screen of the picked kind, hides the other, and has the shown screen name the kind in its status.
-    /// This is the only place that decides which map screen is visible.
+    /// This is the only place that applies which map screen is visible.
     /// </summary>
     private void ShowPickedKind()
     {
-        var grid = MapType == MapGenerationType.RegularGrid;
+        var grid = MapKindToggle.IsGrid(MapType);
         if (WorldTileMapScreenScene != null) WorldTileMapScreenScene.Visible = grid;
         if (IrregularMapScreen != null) IrregularMapScreen.Visible = !grid;
 
@@ -132,36 +131,22 @@ public partial class DeckBuilderController : Node, IDependent
     }
 
     /// <summary>
-    /// Called when the game session state changes; it acts only while a session the cabinet started runs.
-    /// A completed session waits for the reset press (map stays visible). A session that falls back to waiting
-    /// without completing (its map generation failed or was cancelled) has nothing to reset, so the cabinet is
-    /// idle again at once.
+    /// Called when the game session state changes; the cabinet decides whether it matters. A completed session
+    /// waits for the reset press (map stays visible); one that falls back to waiting without completing leaves the
+    /// cabinet idle again at once.
     /// </summary>
     private void OnSessionStateChanged(SessionState newState)
     {
-        if (!_cycle.IsRunning) return;
-
-        if (newState == SessionState.SessionComplete)
+        switch (_cabinet.SessionStateChanged(newState))
         {
-            AwaitMapReset();
-            return;
+            case CabinetReaction.AwaitMapReset:
+                ActivateButton.SetEnabled(true);
+                UpdateMapKindButtonState();
+                break;
+            case CabinetReaction.ReturnedToIdle:
+                UpdateButtonState();
+                break;
         }
-
-        if (newState != SessionState.WaitingForCards) return;
-
-        ILog.Print("Session ended without completing - cabinet idle again");
-        _cycle.ReturnToIdle();
-        UpdateButtonState();
-    }
-
-    /// <summary>Enables the button and flags that the next press should just reset the view.</summary>
-    private void AwaitMapReset()
-    {
-        ILog.Print("Session complete - map revealed, awaiting reset");
-
-        _cycle.Complete();
-        ActivateButton.SetEnabled(true);
-        UpdateMapKindButtonState();
     }
 
     /// <summary>Called when slots are updated - updates button state and biome preview</summary>
@@ -177,56 +162,44 @@ public partial class DeckBuilderController : Node, IDependent
     /// </summary>
     private void UpdateBiomePreview()
     {
-        if (MapType != MapGenerationType.RegularGrid) return;
+        if (!MapKindToggle.IsGrid(MapType)) return;
 
         var signatures = MapCardSlot.GetCardSignatures();
         WorldTileMapScreenScene.UpdateBiomePreview(signatures.ToArray());
     }
 
-    /// <summary>Updates the button's enabled state based on whether both slots are populated</summary>
+    /// <summary>Lights the button when the cabinet says both slots are populated</summary>
     private void UpdateButtonState()
     {
-        var canActivate = AbilityDeckSlot.HasCards && MapCardSlot.HasCard;
-        ActivateButton.SetEnabled(canActivate);
+        ActivateButton.SetEnabled(_cabinet.CanActivate(AbilityDeckSlot.HasCards, MapCardSlot.HasCard));
         UpdateMapKindButtonState();
     }
 
-    // The toggle is lit only while the cabinet is idle: from the activate press until the reset press it stays dark.
-    private void UpdateMapKindButtonState() => MapKindButton?.SetEnabled(_cycle.CanToggleMapKind);
+    private void UpdateMapKindButtonState() => MapKindButton?.SetEnabled(_cabinet.CanToggleMapKind);
 
     /// <summary>
-    /// Called when the activation button is pressed.
-    /// If awaiting reset (after session complete): just reset the view.
-    /// Otherwise: start a new session if cards are present.
+    /// Called when the activation button is pressed. The cabinet decides whether the press resets the finished
+    /// session's view, starts a new session, or is refused.
     /// </summary>
     private void OnButtonPressed()
     {
-        ILog.Print("Activation button pressed!");
-
-        if (_cycle.IsAwaitingReset)
-        {
-            ResetFinishedSession();
-            return;
-        }
-
-        var refusal = CabinetCycle.StartRefusal(MapType, AbilityDeckSlot.HasCards && MapCardSlot.HasCard,
+        var press = _cabinet.PressActivate(MapType, AbilityDeckSlot.HasCards && MapCardSlot.HasCard,
             IrregularMapScreen != null, _pipeline != null);
-        if (refusal != null)
-        {
-            ILog.Error(refusal);
-            return;
-        }
 
-        StartSession(MapType);
+        switch (press.Kind)
+        {
+            case CabinetPressKind.Reset:
+                ResetFinishedSession(press.MapKind);
+                break;
+            case CabinetPressKind.Start:
+                StartSession(press.MapKind);
+                break;
+        }
     }
 
     // Consumes the slotted cards and has the kind's screen start the session with the kind's generator.
     private void StartSession(MapGenerationType kind)
     {
-        ILog.Print($"Cards present - starting {kind} map session...");
-
-        // Record the kind before the slots change, so every refresh from here on sees a running session.
-        _cycle.Start(kind);
         ShowPickedKind();
 
         var mapSeeds = MapCardSlot.ConsumeAllCardSignatures();
@@ -251,14 +224,11 @@ public partial class DeckBuilderController : Node, IDependent
     }
 
     /// <summary>
-    /// The reset press after a finished session: the cabinet is idle again, the finished screen is reset, and the
-    /// picked kind's screen shows.
+    /// The reset press after a finished session: the finished screen is reset, and the picked kind's screen shows.
     /// </summary>
-    private void ResetFinishedSession()
+    private void ResetFinishedSession(MapGenerationType finishedKind)
     {
-        ILog.Print("Resetting map view after session complete");
-
-        ResetScreen(_cycle.Reset());
+        ResetScreen(finishedKind);
         ShowPickedKind();
 
         // Update biome preview and button state based on current slot contents
