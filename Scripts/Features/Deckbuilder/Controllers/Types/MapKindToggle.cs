@@ -8,9 +8,12 @@ public static class MapKindToggle
 {
     /// <summary>The kind a toggle press switches to.</summary>
     public static MapGenerationType Next(MapGenerationType kind) =>
-        kind == MapGenerationType.RegularGrid ? MapGenerationType.IrregularMesh : MapGenerationType.RegularGrid;
+        IsGrid(kind) ? MapGenerationType.IrregularMesh : MapGenerationType.RegularGrid;
+
+    /// <summary>Whether the kind is shown on the grid map screen, which also has the biome preview.</summary>
+    public static bool IsGrid(MapGenerationType kind) => kind == MapGenerationType.RegularGrid;
 
     /// <summary>The status text that names the picked kind.</summary>
     public static string Describe(MapGenerationType kind) =>
-        kind == MapGenerationType.RegularGrid ? "Map: grid" : "Map: irregular";
+        IsGrid(kind) ? "Map: grid" : "Map: irregular";
 }

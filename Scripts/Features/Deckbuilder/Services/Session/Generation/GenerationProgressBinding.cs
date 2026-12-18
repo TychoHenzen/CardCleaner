@@ -6,38 +6,30 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 
 /// <summary>
-/// Hosts a GodotProgress reporter under the owner node for one generation
+/// Hosts a GodotProgress reporter under the owner node for each generation
 /// and forwards its main-thread updates.
 /// </summary>
-internal sealed class GenerationProgressBinding : IDisposable
+internal sealed class GenerationProgressBinding(Node owner)
 {
-    private readonly GodotProgress _progress;
-    private readonly GodotProgress.ProgressUpdatedEventHandler _handler;
-
-    internal GenerationProgressBinding(Node owner, Action<float> onProgress, CancellationToken cancellationToken)
+    /// <summary>Hosts the reporter of one generation under the owner node.</summary>
+    internal ProgressHost Host(Action<float> onProgress, CancellationToken cancellationToken)
     {
-        _progress = new GodotProgress(cancellationToken);
-        owner.AddChild(_progress);
-        _handler = value => onProgress(value);
-        _progress.ProgressUpdated += _handler;
+        var progress = new GodotProgress(cancellationToken);
+        owner.AddChild(progress);
+        GodotProgress.ProgressUpdatedEventHandler handler = value => onProgress(value);
+        progress.ProgressUpdated += handler;
+        return new ProgressHost(progress, () => Detach(progress, handler));
     }
 
-    internal IProgress<float> Progress => _progress;
-
-    void IDisposable.Dispose()
+    private static void Detach(GodotProgress progress, GodotProgress.ProgressUpdatedEventHandler handler)
     {
-        Detach();
-    }
-
-    internal void Detach()
-    {
-        _progress.ProgressUpdated -= _handler;
-        if (!GodotObject.IsInstanceValid(_progress))
+        progress.ProgressUpdated -= handler;
+        if (!GodotObject.IsInstanceValid(progress))
             return;
 
         try
         {
-            _progress.QueueFree();
+            progress.QueueFree();
         }
         catch (ObjectDisposedException)
         {

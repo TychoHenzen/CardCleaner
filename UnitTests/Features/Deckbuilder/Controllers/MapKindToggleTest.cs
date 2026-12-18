@@ -17,6 +17,13 @@ public class MapKindToggleTest
     }
 
     [TestCase]
+    public static void OnlyTheRegularGridShowsOnTheGridScreen()
+    {
+        AssertBool(MapKindToggle.IsGrid(MapGenerationType.RegularGrid)).IsTrue();
+        AssertBool(MapKindToggle.IsGrid(MapGenerationType.IrregularMesh)).IsFalse();
+    }
+
+    [TestCase]
     public static void EachKindHasItsOwnStatusText()
     {
         AssertThat(MapKindToggle.Describe(MapGenerationType.RegularGrid)).IsEqual("Map: grid");

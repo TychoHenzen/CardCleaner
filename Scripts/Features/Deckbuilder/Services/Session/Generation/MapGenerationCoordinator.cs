@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Core.Randomness;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 
@@ -13,9 +12,9 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 /// </summary>
 internal sealed class MapGenerationCoordinator
 {
-    private readonly Node _owner;
     private readonly ISessionWorld _world;
     private readonly GenerationTracker _tracker;
+    private readonly ProgressHostFactory _progressHosts;
 
     internal event Action<IGeneratedMap>? GeneratedMapReady;
     internal event Action<float>? ProgressUpdated;
@@ -27,18 +26,18 @@ internal sealed class MapGenerationCoordinator
     internal event Action? Abandoned;
 
     internal MapGenerationCoordinator(
-        Node owner,
         ISessionWorld world,
-        GenerationTracker tracker)
+        GenerationTracker tracker,
+        ProgressHostFactory progressHosts)
     {
-        _owner = owner;
         _world = world;
         _tracker = tracker;
+        _progressHosts = progressHosts;
     }
 
     internal bool IsCurrent(long generationId)
     {
-        return GodotObject.IsInstanceValid(_owner) && _tracker.IsCurrent(generationId);
+        return _tracker.IsCurrent(generationId);
     }
 
     internal async Task GenerateAsync(CardSignature[] mapSeeds, IMapGenerator generator)
@@ -47,8 +46,7 @@ internal sealed class MapGenerationCoordinator
         ILog.Print($"Starting async map generation from {mapSeeds.Length} seed signature(s)...");
 
         // Create progress reporter for loading UI
-        var progress = new GenerationProgressBinding(
-            _owner, value => OnProgress(run.GenerationId, value), run.Cts.Token);
+        var progress = _progressHosts(value => OnProgress(run.GenerationId, value), run.Cts.Token);
 
         try
         {
@@ -101,7 +99,7 @@ internal sealed class MapGenerationCoordinator
 
     private bool IsCurrentRun(GenerationRun run)
     {
-        return GodotObject.IsInstanceValid(_owner) && _tracker.IsCurrent(run.GenerationId, run.Cts);
+        return _tracker.IsCurrent(run.GenerationId, run.Cts);
     }
 
     private void AbandonIfCurrent(GenerationRun run)

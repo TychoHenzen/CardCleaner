@@ -7,33 +7,34 @@ using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Session;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 using Godot;
-using Timer = Godot.Timer;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
+/// <summary>
+/// The node of the game session. The session's decisions live in its director (<see cref="ISessionDirector"/>); the
+/// node builds it, forwards its events, runs the game timer it asks for and makes the deferred calls it asks for.
+/// </summary>
 [Service(typeof(IGameSessionService))]
 public partial class GameSessionService : Node, IGameSessionService, IDependent
 {
-    private readonly GenerationTracker _generationTracker = new();
-    private ISessionWorld _world = null!;
-    private MapGenerationCoordinator _generation = null!;
-    private IExplorationSession _exploration = null!;
-    private SessionFlow _flow = null!;
-    private bool _composed;
+    private readonly SessionClock _clock = new();
+    private ISessionDirector? _director;
     private bool _injected;
 
-    private List<CardSignature> _mapSeeds = new();
-    private List<CardSignature> _abilityCards = new();
-    private IMapGenerator? _mapGenerator;
+    public GameSessionService()
+    {
+        // Internal, so a scene that holds this node never stores the clock the constructor adds.
+        AddChild(_clock, false, InternalMode.Front);
+    }
 
     /// <summary>
-    /// Builds the session's parts from the factories the container registers, once both are registered. A node of
-    /// the main scene is injected before the root composes, so the factories arrive through callbacks. A later
+    /// Builds the session's director from the factories the container registers, once both are registered. A node
+    /// of the main scene is injected before the root composes, so the factories arrive through callbacks. A later
     /// injection (reparent) keeps the live session.
     /// </summary>
     public void Inject(IServiceResolver services)
     {
-        if (_composed || _injected)
+        if (_director != null || _injected)
             return;
 
         _injected = true;
@@ -43,18 +44,21 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
 
     private void Compose(ISessionFactory sessions, ICombatSystemFactory combat)
     {
-        _world = sessions.CreateWorld();
-        _exploration = sessions.CreateExploration(_world);
-        _generation = new MapGenerationCoordinator(this, _world, _generationTracker);
-        _flow = new SessionFlow(this, _world, _exploration, combat);
-        ForwardGenerationEvents();
-        ForwardExplorationEvents();
-        _composed = true;
-        if (IsNodeReady())
-            AttachGameTimer();
+        var director = SessionDirectors.Create(sessions, combat, new GenerationProgressBinding(this).Host);
+        director.StateChanged += state => StateChanged?.Invoke(state);
+        director.GeneratedMapReady += map => GeneratedMapReady?.Invoke(map);
+        director.LootGenerated += loot => LootGenerated?.Invoke(loot);
+        director.PlayerMovedWorld += position => PlayerMovedWorld?.Invoke(position);
+        director.EnemyDefeatedCell += cellId => EnemyDefeatedCell?.Invoke(cellId);
+        director.VisitedCellsUpdated += cells => VisitedCellsUpdated?.Invoke(cells);
+        director.VisibilityCellsUpdated += (seen, visible) => VisibilityCellsUpdated?.Invoke(seen, visible);
+        director.PathCellsUpdated += (path, target) => PathCellsUpdated?.Invoke(path, target);
+        director.ProgressUpdated += value => ProgressUpdated?.Invoke(value);
+        _clock.Follow(director, this);
+        _director = director;
     }
 
-    public SessionState CurrentState => _composed ? _flow.State : SessionState.WaitingForCards;
+    public SessionState CurrentState => _director?.CurrentState ?? SessionState.WaitingForCards;
 
     public event Action<SessionState>? StateChanged;
     public event Action<IGeneratedMap>? GeneratedMapReady;
@@ -70,18 +74,18 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
     /// Exposes the current map generation task for testing purposes.
     /// Tests can await this to wait for actual async completion instead of polling with timeouts.
     /// </summary>
-    public Task? CurrentGenerationTask => _generationTracker.CurrentTask;
+    public Task? CurrentGenerationTask => _director?.CurrentGenerationTask;
 
     /// <summary>
     /// Gets the current generated map (available after map generation completes).
     /// Works with both regular grid and irregular mesh maps.
     /// </summary>
-    public IGeneratedMap? CurrentGeneratedMap => _composed ? _world.GeneratedMap : null;
+    public IGeneratedMap? CurrentGeneratedMap => _director?.CurrentGeneratedMap;
 
     /// <summary>
     /// Gets the current map data adapter for pathfinding and exploration.
     /// </summary>
-    public IMapData? CurrentMapData => _composed ? _world.MapData : null;
+    public IMapData? CurrentMapData => _director?.CurrentMapData;
 
     public void StartSession(
         List<CardSignature>? mapSeeds,
@@ -91,84 +95,20 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
     {
         ArgumentNullException.ThrowIfNull(mapGenerator);
 
-        if (!_composed)
+        if (_director is not { } director)
         {
             ILog.Error($"{Name} was not injected, so it cannot start a session");
             return;
         }
 
-        if (CurrentState != SessionState.WaitingForCards)
-        {
-            ILog.Error("Cannot start session - session already in progress");
-            return;
-        }
-
-        if (mapSeeds is not { Count: > 0 } || abilityCards is not { Count: > 0 })
-        {
-            ILog.Error("Cannot start session with null or empty inputs");
-            return;
-        }
-
-        _mapSeeds = new List<CardSignature>(mapSeeds);
-        _abilityCards = new List<CardSignature>(abilityCards);
-        _mapGenerator = mapGenerator;
-        _exploration.VisibilityChecker = visibilityChecker;
-        var generationId = _generationTracker.BeginPending();
-        _flow.State = SessionState.GeneratingMap;
-
-        ILog.Print(
-            $"Started session with {_mapSeeds.Count} map seed(s) "
-            + $"and {_abilityCards.Count} ability cards");
-
-        // Start the game loop
-        CallDeferred(MethodName.AdvanceSessionForGeneration, generationId);
+        director.StartSession(mapSeeds, abilityCards, mapGenerator, visibilityChecker);
     }
 
-    public void AdvanceSession()
-    {
-        switch (CurrentState)
-        {
-            case SessionState.GeneratingMap:
-                GenerateMap();
-                break;
-            case SessionState.Exploring:
-                _flow.StartExploration();
-                break;
-            case SessionState.InCombat:
-                _flow.StartCombat(_abilityCards, _mapSeeds[0]);
-                break;
-            case SessionState.GeneratingLoot:
-                _flow.GenerateLoot(_mapSeeds[0]);
-                break;
-            case SessionState.SessionComplete:
-                ILog.Print("Session already complete");
-                break;
-            default:
-                ILog.Error($"Cannot advance from state: {CurrentState}");
-                break;
-        }
-    }
+    public void AdvanceSession() => _director?.AdvanceSession();
 
-    public void ResetSession()
-    {
-        if (!_composed)
-            return;
+    public void ResetSession() => _director?.ResetSession();
 
-        _generationTracker.Reset();
-        _mapSeeds.Clear();
-        _abilityCards.Clear();
-        _mapGenerator = null;
-        _exploration.VisibilityChecker = null;
-        _flow.Reset();
-        _flow.State = SessionState.WaitingForCards;
-        ILog.Print("Session reset");
-    }
-
-    public void ReportStepShown()
-    {
-        if (_composed)
-            _flow.ReportStepShown();
-    }
+    public void ReportStepShown() => _director?.ReportStepShown();
 
     public override void _Ready()
     {
@@ -181,86 +121,16 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
             return;
         }
 
-        // Before the root composes, Compose attaches the timer when the factories arrive.
-        if (_composed)
-            AttachGameTimer();
-    }
-
-    private void AttachGameTimer()
-    {
-        // Create timer for game progression
-        var gameTimer = new Timer();
-        AddChild(gameTimer);
-        _flow.AttachTimer(gameTimer);
-
         ILog.Print("GameSessionService ready and initialized");
     }
 
-    private async void GenerateMap(TaskCompletionSource<bool>? generationTaskSource = null)
+    public override void _Notification(int what)
     {
-        if (_mapGenerator is not { } generator)
-        {
-            const string message = "Cannot generate a map before a session has started";
-            ILog.Error(message);
-            generationTaskSource?.TrySetException(new InvalidOperationException(message));
-            return;
-        }
-
-        var generationTask = _generation.GenerateAsync(_mapSeeds.ToArray(), generator);
-        _generationTracker.CurrentTask = generationTask;
-        try
-        {
-            await generationTask;
-            generationTaskSource?.TrySetResult(true);
-        }
-        catch (Exception ex)
-        {
-            generationTaskSource?.TrySetException(ex);
-            ILog.Error($"Map generation task failed: {ex.Message}");
-        }
+        if (what == NotificationPredelete)
+            _director?.Close();
     }
 
-    private void AdvanceSessionForGeneration(long generationId)
-    {
-        if (!_generation.IsCurrent(generationId))
-            return;
+    private void AdvanceSessionForGeneration(long generationId) => _director?.AdvanceForGeneration(generationId);
 
-        var generationTaskSource = _generationTracker.TakePending(generationId);
-        if (generationTaskSource != null)
-        {
-            GenerateMap(generationTaskSource);
-            return;
-        }
-
-        AdvanceSession();
-    }
-
-    private void ResetForNextSession()
-    {
-        _flow.State = SessionState.WaitingForCards;
-        ILog.Print("Ready for next session");
-    }
-
-    private void ForwardGenerationEvents()
-    {
-        _flow.StateChanged += state => StateChanged?.Invoke(state);
-        _flow.LootGenerated += loot => LootGenerated?.Invoke(loot);
-        _generation.GeneratedMapReady += map => GeneratedMapReady?.Invoke(map);
-        _generation.ProgressUpdated += value => ProgressUpdated?.Invoke(value);
-        _generation.Succeeded += generationId =>
-        {
-            _flow.State = SessionState.Exploring;
-            CallDeferred(MethodName.AdvanceSessionForGeneration, generationId);
-        };
-        _generation.Abandoned += () => _flow.State = SessionState.WaitingForCards;
-    }
-
-    private void ForwardExplorationEvents()
-    {
-        _exploration.PlayerMovedWorld += position => PlayerMovedWorld?.Invoke(position);
-        _exploration.EnemyDefeatedCell += cellId => EnemyDefeatedCell?.Invoke(cellId);
-        _exploration.VisitedCellsUpdated += cells => VisitedCellsUpdated?.Invoke(cells);
-        _exploration.VisibilityCellsUpdated += (seen, visible) => VisibilityCellsUpdated?.Invoke(seen, visible);
-        _exploration.PathCellsUpdated += (path, target) => PathCellsUpdated?.Invoke(path, target);
-    }
+    private void ResetForNextSession() => _director?.ResetForNextSession();
 }
