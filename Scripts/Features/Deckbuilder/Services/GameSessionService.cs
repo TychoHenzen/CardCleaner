@@ -7,7 +7,6 @@ using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Session;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 using Godot;
-using Timer = Godot.Timer;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 
@@ -18,13 +17,13 @@ namespace CardCleaner.Scripts.Features.Deckbuilder.Services;
 [Service(typeof(IGameSessionService))]
 public partial class GameSessionService : Node, IGameSessionService, IDependent
 {
-    private readonly Timer _gameTimer = new();
+    private readonly SessionClock _clock = new();
     private ISessionDirector? _director;
     private bool _injected;
 
     public GameSessionService()
     {
-        AddChild(_gameTimer);
+        AddChild(_clock);
     }
 
     /// <summary>
@@ -44,7 +43,7 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
 
     private void Compose(ISessionFactory sessions, ICombatSystemFactory combat)
     {
-        var director = SessionDirectors.Create(sessions, combat, GenerationProgressBinding.HostUnder(this));
+        var director = SessionDirectors.Create(sessions, combat, new GenerationProgressBinding(this).Host);
         director.StateChanged += state => StateChanged?.Invoke(state);
         director.GeneratedMapReady += map => GeneratedMapReady?.Invoke(map);
         director.LootGenerated += loot => LootGenerated?.Invoke(loot);
@@ -54,13 +53,7 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
         director.VisibilityCellsUpdated += (seen, visible) => VisibilityCellsUpdated?.Invoke(seen, visible);
         director.PathCellsUpdated += (path, target) => PathCellsUpdated?.Invoke(path, target);
         director.ProgressUpdated += value => ProgressUpdated?.Invoke(value);
-        director.TimerWaitChanged += seconds => _gameTimer.WaitTime = seconds;
-        director.TimerStartRequested += () => _gameTimer.Start();
-        director.TimerStopRequested += () => _gameTimer.Stop();
-        director.AdvanceRequested += () => CallDeferred(MethodName.AdvanceSession);
-        director.GenerationAdvanceRequested += id => CallDeferred(MethodName.AdvanceSessionForGeneration, id);
-        director.ResetForNextSessionRequested += () => CallDeferred(MethodName.ResetForNextSession);
-        _gameTimer.Timeout += director.OnTimerTimeout;
+        _clock.Follow(director, this);
         _director = director;
     }
 

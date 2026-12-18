@@ -6,16 +6,13 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Deckbuilder.Services.Session.Generation;
 
 /// <summary>
-/// Hosts a GodotProgress reporter under the owner node for one generation
+/// Hosts a GodotProgress reporter under the owner node for each generation
 /// and forwards its main-thread updates.
 /// </summary>
-internal static class GenerationProgressBinding
+internal sealed class GenerationProgressBinding(Node owner)
 {
-    /// <summary>The factory that hosts each generation's reporter under <paramref name="owner"/>.</summary>
-    internal static ProgressHostFactory HostUnder(Node owner) =>
-        (onProgress, cancellationToken) => Attach(owner, onProgress, cancellationToken);
-
-    private static ProgressHost Attach(Node owner, Action<float> onProgress, CancellationToken cancellationToken)
+    /// <summary>Hosts the reporter of one generation under the owner node.</summary>
+    internal ProgressHost Host(Action<float> onProgress, CancellationToken cancellationToken)
     {
         var progress = new GodotProgress(cancellationToken);
         owner.AddChild(progress);
