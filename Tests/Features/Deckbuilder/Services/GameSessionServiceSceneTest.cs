@@ -110,6 +110,7 @@ public class GameSessionServiceSceneTest
 
         service.ResetSession();
         await stale!;
+        await BoundedWait.ProcessFramesUntil(() => CountProgressNodes(service) == 0, 60);
         await BoundedWait.ForQueuedFrees();
         AssertThat(service.CurrentState).IsEqual(SessionState.WaitingForCards);
         AssertThat(CountProgressNodes(service)).IsEqual(0);
@@ -119,6 +120,7 @@ public class GameSessionServiceSceneTest
         await ISceneRunner.SyncProcessFrame;
         await service.CurrentGenerationTask!;
         await BoundedWait.ProcessFramesUntil(() => service.CurrentState == SessionState.Exploring, 300);
+        await BoundedWait.ProcessFramesUntil(() => CountProgressNodes(service) == 0, 60);
         await BoundedWait.ForQueuedFrees();
 
         AssertThat(service.CurrentState).IsEqual(SessionState.Exploring);

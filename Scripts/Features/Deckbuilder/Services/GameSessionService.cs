@@ -23,7 +23,8 @@ public partial class GameSessionService : Node, IGameSessionService, IDependent
 
     public GameSessionService()
     {
-        AddChild(_clock);
+        // Internal, so a scene that holds this node never stores the clock the constructor adds.
+        AddChild(_clock, false, InternalMode.Front);
     }
 
     /// <summary>
