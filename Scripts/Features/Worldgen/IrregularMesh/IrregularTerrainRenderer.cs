@@ -1,9 +1,6 @@
-using System.Linq;
-
 namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 
 using Godot;
-using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Rendering;
 
@@ -15,7 +12,6 @@ using CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Rendering;
 public partial class IrregularTerrainRenderer : Node2D
 {
     private const string DefaultAtlasPath = "res://Data/CompiledAtlas/terrain_atlas.png";
-    private const int TileSize = 16;
 
     private MeshInstance2D? _meshInstance;
     private Texture2D? _atlasTexture;
@@ -105,12 +101,7 @@ public partial class IrregularTerrainRenderer : Node2D
     /// </summary>
     public void RenderTerrainSolid(IIrregularMesh mesh)
     {
-        var arrayMesh = SolidColorMeshBuilder.Build(mesh);
-        if (arrayMesh == null)
-        {
-            GD.PrintErr("[IrregularTerrainRenderer] Failed to build solid color mesh");
-            return;
-        }
+        var arrayMesh = VertexMeshBuilder.Build(SolidColorMeshBuilder.Build(mesh), false, true, true);
 
         _meshInstance!.Mesh = arrayMesh;
         _meshInstance.Texture = null;
@@ -137,46 +128,11 @@ public partial class IrregularTerrainRenderer : Node2D
         if (_transitionResolver == null || _atlasTexture == null)
             return null;
 
-        var quadResolver = TerrainQuads.Create(_transitionResolver);
-        var meshWriter = new TerrainQuadMeshWriter(_atlasSize, TileSize);
-        var surfaceTool = new SurfaceTool();
-        surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
+        var data = TerrainMeshPlan.Build(mesh, _transitionResolver, _atlasSize);
+        if (data.VarietyText is { } variety)
+            GD.Print($"[IrregularTerrainRenderer] {variety}");
+        GD.Print($"[IrregularTerrainRenderer] {data.SummaryText}");
 
-        int quadsRendered = 0;
-        int quadsSkipped = 0;
-        var terrainStats = new Dictionary<string, int>();
-
-        foreach (var quad in mesh.Quads)
-        {
-            var choice = quadResolver.Resolve(quad);
-            if (choice == null)
-            {
-                quadsSkipped++;
-                continue;
-            }
-
-            terrainStats[choice.Value.StatsKey] = terrainStats.GetValueOrDefault(choice.Value.StatsKey) + 1;
-            meshWriter.AddQuad(surfaceTool, quad.GetCornerPositions(), choice.Value.AtlasCoords);
-            quadsRendered++;
-        }
-
-        LogBuildSummary(terrainStats, quadsRendered, quadsSkipped);
-
-        if (quadsRendered == 0)
-            return null;
-
-        surfaceTool.GenerateNormals();
-        return surfaceTool.Commit();
-    }
-
-    private static void LogBuildSummary(Dictionary<string, int> terrainStats, int quadsRendered, int quadsSkipped)
-    {
-        if (terrainStats.Count > 0)
-        {
-            var stats = string.Join(", ", terrainStats.Select(kv => $"{kv.Key}={kv.Value}"));
-            GD.Print($"[IrregularTerrainRenderer] Terrain variety: {stats}");
-        }
-
-        GD.Print($"[IrregularTerrainRenderer] Built mesh: {quadsRendered} quads rendered, {quadsSkipped} skipped");
+        return data.QuadsRendered == 0 ? null : VertexMeshBuilder.Build(data.Vertices, true, false, true);
     }
 }

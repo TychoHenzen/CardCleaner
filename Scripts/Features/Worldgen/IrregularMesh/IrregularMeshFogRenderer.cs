@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Rendering;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
@@ -118,123 +119,18 @@ public partial class IrregularMeshFogRenderer : Node2D
         if (_mesh == null || _fogOfWar == null || _fogMeshInstance == null)
             return;
 
-        var surfaceTool = new SurfaceTool();
-        surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
-
-        foreach (var quad in _mesh.Quads)
-        {
-            var fogState = _fogOfWar.GetFogState(quad.Id);
-
-            // Skip fully visible cells (no fog to render)
-            if (fogState == FogState.Visible && !SmoothEdges)
-                continue;
-
-            var color = GetFogColor(fogState);
-
-            // Skip fully transparent fog
-            if (color.A < 0.01f && !SmoothEdges)
-                continue;
-
-            AddQuadToMesh(surfaceTool, quad, color);
-        }
-
-        var arrayMesh = surfaceTool.Commit();
-        _fogMeshInstance.Mesh = arrayMesh;
+        var vertices = FogMeshPlan.Build(_mesh, _fogOfWar, Palette, WorldScale, WorldOffset, SmoothEdges);
+        _fogMeshInstance.Mesh = VertexMeshBuilder.Build(vertices, false, true, false);
     }
 
-    private void AddQuadToMesh(SurfaceTool surfaceTool, IMeshQuad quad,Color baseColor)
-    {
-        var corners = quad.GetCornerPositions();
-        if (corners.Length != 4)
-            return;
-
-        // Transform corners to world space
-        var worldCorners = new Vector2[4];
-        for (int i = 0; i < 4; i++)
-        {
-            worldCorners[i] = corners[i] * WorldScale + WorldOffset;
-        }
-
-        Color[] vertexColors;
-
-        if (SmoothEdges && _fogOfWar != null)
-        {
-            // Calculate per-vertex colors based on adjacent quad states
-            vertexColors = GetSmoothVertexColors(quad, baseColor);
-        }
-        else
-        {
-            // Use uniform color for the whole quad
-            vertexColors = new[] { baseColor, baseColor, baseColor, baseColor };
-        }
-
-        // Add two triangles for the quad (CCW winding)
-        // Triangle 1: corners[0], corners[1], corners[2]
-        surfaceTool.SetColor(vertexColors[0]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[0].X, worldCorners[0].Y, 0));
-
-        surfaceTool.SetColor(vertexColors[1]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[1].X, worldCorners[1].Y, 0));
-
-        surfaceTool.SetColor(vertexColors[2]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[2].X, worldCorners[2].Y, 0));
-
-        // Triangle 2: corners[0], corners[2], corners[3]
-        surfaceTool.SetColor(vertexColors[0]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[0].X, worldCorners[0].Y, 0));
-
-        surfaceTool.SetColor(vertexColors[2]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[2].X, worldCorners[2].Y, 0));
-
-        surfaceTool.SetColor(vertexColors[3]);
-        surfaceTool.AddVertex(new Vector3(worldCorners[3].X, worldCorners[3].Y, 0));
-    }
-
-    private Color[] GetSmoothVertexColors(IMeshQuad quad,Color baseColor)
-    {
-        var colors = new Color[4];
-        var sortedCorners = quad.GetSortedCorners();
-
-        for (int i = 0; i < 4; i++)
-        {
-            var vertex = sortedCorners[i];
-
-            // Average fog state from all adjacent quads
-            float totalAlpha = 0f;
-            int count = 0;
-
-            foreach (var adjQuadId in vertex.AdjacentQuadIds)
-            {
-                var adjState = _fogOfWar!.GetFogState(adjQuadId);
-                var adjColor = GetFogColor(adjState);
-                totalAlpha += adjColor.A;
-                count++;
-            }
-
-            float avgAlpha = count > 0 ? totalAlpha / count : baseColor.A;
-            colors[i] = new Color(baseColor.R, baseColor.G, baseColor.B, avgAlpha);
-        }
-
-        return colors;
-    }
-
-    private Color GetFogColor(FogState state)
-    {
-        return state switch
-        {
-            FogState.Hidden => HiddenColor,
-            FogState.Revealed => RevealedColor,
-            FogState.Visible => VisibleColor,
-            _ => HiddenColor
-        };
-    }
+    private FogPalette Palette => new(HiddenColor, RevealedColor, VisibleColor);
 
     /// <summary>
     /// Get the alpha value for a fog state.
     /// </summary>
     public float GetFogAlpha(FogState state)
     {
-        return GetFogColor(state).A;
+        return Palette.AlphaOf(state);
     }
 
     /// <summary>

@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Rendering;
 
 /// <summary>
-/// Emits the two textured triangles of a quad into a SurfaceTool.
+/// Plans the two textured triangles of a quad: the vertices a node later writes into an engine mesh.
 /// </summary>
 internal sealed class TerrainQuadMeshWriter
 {
@@ -19,12 +20,12 @@ internal sealed class TerrainQuadMeshWriter
     /// <summary>
     /// Adds the quad as triangles (SW, SE, NE) and (SW, NE, NW) sampling the given atlas tile.
     /// </summary>
-    internal void AddQuad(SurfaceTool surfaceTool, Vector2[] corners, Vector2I atlasCoords)
+    internal void AddQuad(List<MeshVertex2D> vertices, Vector2[] corners, Vector2I atlasCoords)
     {
         var uvCorners = ComputeUvCorners(GetTileUvRect(atlasCoords));
 
-        AddTriangle(surfaceTool, corners, uvCorners, 0, 1, 2);
-        AddTriangle(surfaceTool, corners, uvCorners, 0, 2, 3);
+        AddTriangle(vertices, corners, uvCorners, 0, 1, 2);
+        AddTriangle(vertices, corners, uvCorners, 0, 2, 3);
     }
 
     private Rect2 GetTileUvRect(Vector2I atlasCoords)
@@ -52,16 +53,10 @@ internal sealed class TerrainQuadMeshWriter
     }
 
     private static void AddTriangle(
-        SurfaceTool surfaceTool, Vector2[] corners, Vector2[] uvCorners, int i0, int i1, int i2)
+        List<MeshVertex2D> vertices, Vector2[] corners, Vector2[] uvCorners, int i0, int i1, int i2)
     {
-        AddVertex(surfaceTool, corners[i0], uvCorners[i0]);
-        AddVertex(surfaceTool, corners[i1], uvCorners[i1]);
-        AddVertex(surfaceTool, corners[i2], uvCorners[i2]);
-    }
-
-    private static void AddVertex(SurfaceTool surfaceTool, Vector2 position, Vector2 uv)
-    {
-        surfaceTool.SetUV(uv);
-        surfaceTool.AddVertex(new Vector3(position.X, position.Y, 0));
+        vertices.Add(new MeshVertex2D(corners[i0], uvCorners[i0], default));
+        vertices.Add(new MeshVertex2D(corners[i1], uvCorners[i1], default));
+        vertices.Add(new MeshVertex2D(corners[i2], uvCorners[i2], default));
     }
 }
