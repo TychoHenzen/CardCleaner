@@ -219,6 +219,21 @@ public class IrregularWorldMapScreenTest
         await ISceneRunner.SyncProcessFrame;
     }
 
+    // The debug renderer gets the map's mesh from the screen and draws its overlay from it.
+    [TestCase]
+    public async Task TheDebugRendererDrawsTheShownMapWhenDebugIsOn()
+    {
+        var debugRenderer = _screen.Viewport!.GetNode<CanvasItem>("DebugRenderer");
+        var draws = 0;
+        debugRenderer.Draw += () => draws++;
+        _screen.ToggleDebug();
+        await ShowMap();
+
+        await BoundedWait.ProcessFramesUntil(() => draws > 0, 30);
+
+        AssertThat(draws).IsGreater(0);
+    }
+
     [TestCase]
     public async Task ResetClearsTheMapAndStopsShowingTheSession()
     {

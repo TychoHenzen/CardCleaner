@@ -34,9 +34,10 @@ internal sealed class WorldMapSession
     /// </summary>
     internal int Build()
     {
-        var playerStartCell = MapData.PlayerStartCell ?? 0;
         var viewport = _settings.Viewport;
-        if (viewport != null)
+        var plan = WorldMapBuildPlan.For(MapData.PlayerStartCell, viewport != null, _settings.FogOfWarEnabled);
+        var playerStartCell = plan.StartCell;
+        if (plan.BuildsViewportParts && viewport != null)
         {
             _enemyManager = new IrregularMapEnemyManager(MapData, viewport);
             _enemyManager.CreateEnemySprites();
@@ -46,7 +47,7 @@ internal sealed class WorldMapSession
             Movement.Initialize(MapData, playerStartCell);
         }
 
-        if (_settings.FogOfWarEnabled)
+        if (plan.BuildsFog)
         {
             FogOfWar = new IrregularMeshFogOfWar(MapData);
             _enemyManager?.BindFog(FogOfWar);

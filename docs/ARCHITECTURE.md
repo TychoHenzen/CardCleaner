@@ -96,8 +96,9 @@ The project uses a custom DI container with no static service state: an instance
     pure static classes that return value data: `TerrainMeshPlan`, `SolidColorMeshBuilder` and `FogMeshPlan` return
     `MeshVertex2D` lists that the one engine class `VertexMeshBuilder` writes into an `ArrayMesh`;
     `MeshDebugOverlay` and `PreviewOverlay` return `DrawCommand` lists that `MeshDebugPainter` draws onto a canvas;
-    `IrregularMapScreenSheet`, `CollisionOutlines`, `ViewportFraming` and `EnemyMarkers` hold the screen's text, the
-    opaque quad outlines, the viewport size and the enemy marker lookups. State is a model behind an interface:
+    `IrregularMapScreenSheet`, `CollisionOutlines`, `ViewportFraming`, `EnemyMarkers` and `WorldMapBuildPlan` hold the
+    screen's text, the opaque quad outlines, the viewport size, the enemy marker lookups and what `WorldMapSession`
+    builds (the start cell, the viewport parts and the fog). State is a model behind an interface:
     `IPlayerCursor` (`PlayerCursors.Create`) decides which steps are allowed for `IrregularMeshMovementController`,
     which keeps the tween, and `IMapStepDirector` (`MapStepDirectors.Create`) decides how each move of the session
     shows. The director asks for the engine through events (`MoveRequested`, `TeleportRequested`, `PlayerPlaced`,
