@@ -5,6 +5,7 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Deckbuilder.Components;
 
+/// <summary>Paints the decoration, structure and effect layers as <see cref="NonTerrainTilePlan"/> decides.</summary>
 internal sealed class NonTerrainTileRenderer
 {
     private readonly TileMapLayer? _decorationLayer;
@@ -27,13 +28,13 @@ internal sealed class NonTerrainTileRenderer
     public void Render(IGridMap mapData)
     {
         SetLayerPositions();
-        var counts = new RenderCounts();
 
-        for (var y = 0; y < mapData.Size.Y; y++)
-        for (var x = 0; x < mapData.Size.X; x++)
-            RenderTile(mapData, new Vector2I(x, y), counts);
+        var drawing = NonTerrainTilePlan.Plan(mapData, _tileInfoResolver, layer => GetTargetLayer(layer) != null);
+        foreach (var (layer, cell, sourceId, atlasCoords) in drawing.Cells)
+            AtlasCells.Set(GetTargetLayer(layer)!, cell, sourceId, atlasCoords);
 
-        counts.Log();
+        if (drawing.Report != null)
+            ILog.Print(drawing.Report);
     }
 
     private void SetLayerPositions()
@@ -43,30 +44,6 @@ internal sealed class NonTerrainTileRenderer
         if (_effectLayer != null) _effectLayer.Position = Vector2.Zero;
     }
 
-    private void RenderTile(IGridMap mapData, Vector2I position, RenderCounts counts)
-    {
-        var info = _tileInfoResolver.ResolveFull(mapData.GetTileId(position));
-        if (info.Layer == TileLayer.Terrain)
-            return;
-
-        var targetLayer = GetTargetLayer(info.Layer);
-        if (targetLayer == null)
-            return;
-
-        for (var dy = 0; dy < info.Size.Y; dy++)
-        for (var dx = 0; dx < info.Size.X; dx++)
-        {
-            var cellPosition = new Vector2I(position.X + dx, position.Y + dy);
-            if (cellPosition.X >= mapData.Size.X || cellPosition.Y >= mapData.Size.Y)
-                continue;
-
-            var atlasCoords = new Vector2I(info.AtlasCoords.X + dx, info.AtlasCoords.Y + dy);
-            AtlasCells.Set(targetLayer, cellPosition, info.SourceId, atlasCoords);
-        }
-
-        counts.Record(info.Layer);
-    }
-
     private TileMapLayer? GetTargetLayer(TileLayer layer) => layer switch
     {
         TileLayer.Decoration => _decorationLayer,
@@ -74,31 +51,4 @@ internal sealed class NonTerrainTileRenderer
         TileLayer.Effects => _effectLayer,
         _ => null
     };
-
-    private sealed class RenderCounts
-    {
-        private int _structureCount;
-        private int _decorationCount;
-        private int _effectCount;
-
-        public void Record(TileLayer layer)
-        {
-            switch (layer)
-            {
-                case TileLayer.Structure: _structureCount++; break;
-                case TileLayer.Decoration: _decorationCount++; break;
-                case TileLayer.Effects: _effectCount++; break;
-            }
-        }
-
-        public void Log()
-        {
-            if (_structureCount + _decorationCount + _effectCount == 0)
-                return;
-
-            ILog.Print(
-                $"[NON-TERRAIN] Rendered {_structureCount} structures, " +
-                $"{_decorationCount} decorations, {_effectCount} effects");
-        }
-    }
 }
