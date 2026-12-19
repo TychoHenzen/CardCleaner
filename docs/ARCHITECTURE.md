@@ -138,8 +138,8 @@ The project uses a custom DI container with no static service state: an instance
     Sheets and rules: `PaymentSheet`, `CheckoutPropRules`, `StockLayout` (how a captured item lies flat) and
     `MarkerNames`. `IStockLook` is the plain view of a copy (its size); `StockItemLook` owns the nodes. Their tests are
     in `UnitTests/Features/Shop/Checkout`; `CheckoutCounterTest`, `StockItemLookTest` and `ShopCheckoutSceneTest` pin
-    the wiring. The slice moved the share of lines in classes that need the engine from 46.6% (12,778 of 27,417) on
-    master `b56dc30b` to 45.7% (12,624 of 27,603), counted by the rule of #585's baseline over the gate's UI classes.
+    the wiring. The slice moved the share of lines in classes that need the engine from 45.9% (12,794 of 27,874) on
+    master `8b641b7e` to 45.0% (12,637 of 28,065), counted by the rule of #585's baseline over the gate's UI classes.
     A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
     cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
     `StockItemLook`, and the gate measured 2 and 4 as before.
