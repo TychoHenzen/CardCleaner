@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
@@ -11,9 +10,7 @@ namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 /// </summary>
 public partial class IrregularMeshMovementController : Node2D
 {
-    private IMapData? _mapData;
-    private int _currentCellId;
-    private bool _isMoving;
+    private IPlayerCursor? _cursor;
     private Tween? _movementTween;
 
     /// <summary>
@@ -35,19 +32,24 @@ public partial class IrregularMeshMovementController : Node2D
     public Tween.EaseType EaseType { get; set; } = Tween.EaseType.InOut;
 
     /// <summary>
+    /// The plain cursor that decides which moves are allowed; null before <see cref="Initialize"/>.
+    /// </summary>
+    internal IPlayerCursor? Cursor => _cursor;
+
+    /// <summary>
     /// The current cell (quad) ID.
     /// </summary>
-    public int CurrentCellId => _currentCellId;
+    public int CurrentCellId => _cursor?.CurrentCellId ?? 0;
 
     /// <summary>
     /// The current world position (center of current quad).
     /// </summary>
-    public Vector2 CurrentWorldPosition => _mapData?.GetCellCenter(_currentCellId) ?? Position;
+    public Vector2 CurrentWorldPosition => _cursor?.CellCenter(_cursor.CurrentCellId) ?? Position;
 
     /// <summary>
     /// Whether movement animation is in progress.
     /// </summary>
-    public bool IsMoving => _isMoving;
+    public bool IsMoving => _cursor?.IsMoving ?? false;
 
     /// <summary>
     /// Raised when movement to a new cell begins.
@@ -80,9 +82,8 @@ public partial class IrregularMeshMovementController : Node2D
     /// <param name="startCellId">The starting cell ID.</param>
     public void Initialize(IMapData mapData, int startCellId)
     {
-        _mapData = mapData;
-        _currentCellId = startCellId;
-        Position = _mapData.GetCellCenter(startCellId);
+        _cursor = PlayerCursors.Create(mapData, startCellId);
+        Position = _cursor.CellCenter(startCellId);
     }
 
     /// <summary>
@@ -91,16 +92,13 @@ public partial class IrregularMeshMovementController : Node2D
     /// <param name="cellId">The cell ID to teleport to.</param>
     public void TeleportToCell(int cellId)
     {
-        if (_mapData == null || !_mapData.IsValidCell(cellId))
+        if (_cursor?.Teleport(cellId) is not { } enteredNewCell)
             return;
 
-        CancelMovement();
+        KillTween();
+        Position = _cursor.CellCenter(cellId);
 
-        var oldCellId = _currentCellId;
-        _currentCellId = cellId;
-        Position = _mapData.GetCellCenter(cellId);
-
-        if (oldCellId != cellId)
+        if (enteredNewCell)
             CellEntered?.Invoke(cellId);
 
         PositionUpdated?.Invoke(Position);
@@ -113,16 +111,7 @@ public partial class IrregularMeshMovementController : Node2D
     /// <returns>True if movement started, false if invalid target.</returns>
     public bool MoveToCell(int targetCellId)
     {
-        if (_mapData == null || _isMoving)
-            return false;
-
-        if (!_mapData.IsValidCell(targetCellId))
-            return false;
-
-        if (!_mapData.IsPassable(targetCellId))
-            return false;
-
-        if (!_mapData.GetAdjacentCells(_currentCellId).Contains(targetCellId))
+        if (_cursor == null || !_cursor.TryBeginMove(targetCellId))
             return false;
 
         StartMovement(targetCellId);
@@ -134,12 +123,15 @@ public partial class IrregularMeshMovementController : Node2D
     /// </summary>
     public void CancelMovement()
     {
+        KillTween();
+        _cursor?.CancelMove();
+    }
+
+    private void KillTween()
+    {
         if (_movementTween != null && _movementTween.IsValid())
-        {
             _movementTween.Kill();
-            _movementTween = null;
-        }
-        _isMoving = false;
+        _movementTween = null;
     }
 
     /// <summary>
@@ -147,7 +139,7 @@ public partial class IrregularMeshMovementController : Node2D
     /// </summary>
     public Vector2 GetCellWorldPosition(int cellId)
     {
-        return _mapData?.GetCellCenter(cellId) ?? Vector2.Zero;
+        return _cursor?.CellCenter(cellId) ?? Vector2.Zero;
     }
 
     /// <summary>
@@ -155,27 +147,24 @@ public partial class IrregularMeshMovementController : Node2D
     /// </summary>
     public int? GetCellAtPosition(Vector2 worldPos)
     {
-        return _mapData?.GetCellAtPosition(worldPos);
+        return _cursor?.CellAt(worldPos);
     }
 
     public override void _Process(double delta)
     {
-        if (_isMoving)
-        {
+        if (IsMoving)
             PositionUpdated?.Invoke(Position);
-        }
     }
 
     private void StartMovement(int targetCellId)
     {
-        if (_mapData == null)
+        if (_cursor == null)
             return;
 
         var fromPos = Position;
-        var toPos = _mapData.GetCellCenter(targetCellId);
-        var fromCellId = _currentCellId;
+        var toPos = _cursor.CellCenter(targetCellId);
+        var fromCellId = _cursor.CurrentCellId;
 
-        _isMoving = true;
         MovementStarted?.Invoke(fromCellId, targetCellId, fromPos, toPos);
 
         // Create movement tween
@@ -189,8 +178,7 @@ public partial class IrregularMeshMovementController : Node2D
 
     private void OnMovementComplete(int newCellId, Vector2 newPos)
     {
-        _currentCellId = newCellId;
-        _isMoving = false;
+        _cursor?.CompleteMove(newCellId);
         _movementTween = null;
 
         Position = newPos; // Ensure exact position

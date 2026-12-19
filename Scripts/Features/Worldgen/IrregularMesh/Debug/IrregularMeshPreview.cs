@@ -13,15 +13,6 @@ using CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Debug.Painting;
 [Tool]
 public partial class IrregularMeshPreview : Node2D
 {
-    // Defaults of the inspector properties, also used by the reset-to-default button.
-    private const int DefaultRings = 6;
-    private const float DefaultHexRadius = 1.0f;
-    private const float DefaultMergeProbability = 0.7f;
-    private const int DefaultRelaxationIterations = 15;
-    private const int DefaultSeed = 12345;
-    private const int DefaultNumIslands = 5;
-    private const float DefaultVisualScale = 50f;
-
     private IIrregularMesh? _mesh;
     private IrregularTerrainRenderer? _renderer;
     private bool _needsRebuild = true;
@@ -35,7 +26,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _rings;
         set { _rings = value; _needsRebuild = true; }
     }
-    private int _rings = DefaultRings;
+    private int _rings = IrregularMeshPreviewDefaults.Rings;
 
     /// <summary>
     /// Radius of each hexagon in world units.
@@ -46,7 +37,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _hexRadius;
         set { _hexRadius = value; _needsRebuild = true; }
     }
-    private float _hexRadius = DefaultHexRadius;
+    private float _hexRadius = IrregularMeshPreviewDefaults.HexRadius;
 
     /// <summary>
     /// Probability of merging triangles into quads.
@@ -57,7 +48,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _mergeProbability;
         set { _mergeProbability = value; _needsRebuild = true; }
     }
-    private float _mergeProbability = DefaultMergeProbability;
+    private float _mergeProbability = IrregularMeshPreviewDefaults.MergeProbability;
 
     /// <summary>
     /// Number of Lloyd relaxation iterations.
@@ -68,7 +59,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _relaxationIterations;
         set { _relaxationIterations = value; _needsRebuild = true; }
     }
-    private int _relaxationIterations = DefaultRelaxationIterations;
+    private int _relaxationIterations = IrregularMeshPreviewDefaults.RelaxationIterations;
 
     /// <summary>
     /// Random seed for reproducible generation.
@@ -79,7 +70,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _seed;
         set { _seed = value; _needsRebuild = true; }
     }
-    private int _seed = DefaultSeed;
+    private int _seed = IrregularMeshPreviewDefaults.Seed;
 
     /// <summary>
     /// Transition key for atlas lookup (e.g., "grass3|base_grass1").
@@ -102,7 +93,7 @@ public partial class IrregularMeshPreview : Node2D
         get => _numIslands;
         set { _numIslands = value; _needsRebuild = true; }
     }
-    private int _numIslands = DefaultNumIslands;
+    private int _numIslands = IrregularMeshPreviewDefaults.NumIslands;
 
     /// <summary>
     /// Show wireframe overlay.
@@ -147,7 +138,7 @@ public partial class IrregularMeshPreview : Node2D
             UpdateTransform();
         }
     }
-    private float _visualScale = DefaultVisualScale;
+    private float _visualScale = IrregularMeshPreviewDefaults.VisualScale;
 
     /// <summary>
     /// Button to regenerate mesh.
@@ -194,7 +185,7 @@ public partial class IrregularMeshPreview : Node2D
     {
         if (_renderer != null)
         {
-            _renderer.Scale = new Vector2(_visualScale, -_visualScale); // Flip Y for screen coords
+            _renderer.Scale = PreviewOverlay.ScreenScale(_visualScale);
         }
     }
 
@@ -202,35 +193,15 @@ public partial class IrregularMeshPreview : Node2D
     {
         _needsRebuild = false;
 
-        var config = new MeshGenerator.GenerationConfig
-        {
-            Rings = _rings,
-            HexRadius = _hexRadius,
-            MergeProbability = _mergeProbability,
-            RelaxationIterations = _relaxationIterations,
-            Seed = _seed
-        };
+        var preview = IrregularMeshPreviewGeneration.Generate(
+            _rings, _hexRadius, _mergeProbability, _relaxationIterations, _seed, _numIslands);
+        GD.Print($"[IrregularMeshPreview] {preview.GenerationText}");
+        _mesh = preview.Mesh;
+        GD.Print($"[IrregularMeshPreview] {preview.TerrainText}");
 
-        GD.Print($"[IrregularMeshPreview] Generating mesh: rings={_rings}, hexRadius={_hexRadius}, " +
-                 $"merge={_mergeProbability:F2}, relax={_relaxationIterations}, seed={_seed}");
-
-        _mesh = MeshGenerator.Generate(config);
-
-        // Assign terrain (random islands)
-        AssignTerrainIslands();
-
-        // Render
         RenderMesh();
 
         QueueRedraw();
-    }
-
-    private void AssignTerrainIslands()
-    {
-        if (_mesh == null) return;
-
-        int filledCount = IslandTerrainAssigner.Assign(_mesh, _seed, _numIslands);
-        GD.Print($"[IrregularMeshPreview] Terrain assigned: {filledCount}/{_mesh.Vertices.Count} vertices filled");
     }
 
     private void RenderMesh()
@@ -254,18 +225,7 @@ public partial class IrregularMeshPreview : Node2D
     {
         if (_mesh == null) return;
 
-        var transform = Transform2D.Identity.Scaled(new Vector2(_visualScale, -_visualScale));
-        var painter = new PreviewMeshPainter(this, _mesh, transform);
-
-        if (_showWireframe)
-        {
-            painter.DrawWireframe();
-        }
-
-        if (_showVertices)
-        {
-            painter.DrawVertices();
-        }
+        MeshDebugPainter.Paint(this, PreviewOverlay.Build(_mesh, _visualScale, _showWireframe, _showVertices));
     }
 
     /// <summary>
@@ -284,16 +244,10 @@ public partial class IrregularMeshPreview : Node2D
     // The default of the named property, or null when the property has no revert default.
     private static Variant? FindDefault(string property)
     {
-        return property switch
-        {
-            nameof(Rings) => DefaultRings,
-            nameof(HexRadius) => DefaultHexRadius,
-            nameof(MergeProbability) => DefaultMergeProbability,
-            nameof(RelaxationIterations) => DefaultRelaxationIterations,
-            nameof(Seed) => DefaultSeed,
-            nameof(NumIslands) => DefaultNumIslands,
-            nameof(VisualScale) => DefaultVisualScale,
-            _ => null
-        };
+        if (IrregularMeshPreviewDefaults.IntFor(property) is { } whole)
+            return whole;
+        if (IrregularMeshPreviewDefaults.FloatFor(property) is { } decimalValue)
+            return decimalValue;
+        return null;
     }
 }

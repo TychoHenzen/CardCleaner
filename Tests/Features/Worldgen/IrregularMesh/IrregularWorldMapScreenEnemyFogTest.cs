@@ -98,4 +98,25 @@ public class IrregularWorldMapScreenEnemyFogTest
         AssertThat(_screen.FogOfWar.GetFogState(cell)).IsEqual(FogState.Revealed);
         AssertBool(enemy.Visible).IsFalse();
     }
+
+    private float[] FogAlphas()
+    {
+        var fogMesh = _screen.GetNode<MeshInstance2D>("Viewport/FogRenderer/FogMesh");
+        var colors = (Color[])((ArrayMesh)fogMesh.Mesh).SurfaceGetArrays(0)[(int)Mesh.ArrayType.Color];
+        return colors.Select(c => c.A).ToArray();
+    }
+
+    [TestCase]
+    public async Task TheFogRendererPaintsTheHiddenMapAndClearsItOnceTheMapIsRevealed()
+    {
+        var timeout = await BoundedWait.Until(
+            () => _screen.GetNode<MeshInstance2D>("Viewport/FogRenderer/FogMesh").Mesh != null, "the fog mesh");
+        AssertThat(timeout).OverrideFailureMessage(timeout ?? "waited").IsNull();
+        AssertThat(FogAlphas().Min()).IsGreater(0.5f);
+
+        _screen.RevealAll();
+        timeout = await BoundedWait.Until(() => FogAlphas().Max() < 0.01f, "the revealed fog");
+
+        AssertThat(timeout).OverrideFailureMessage(timeout ?? "waited").IsNull();
+    }
 }

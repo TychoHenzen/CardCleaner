@@ -1,16 +1,16 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Worldgen.IrregularMesh.Rendering;
 
 /// <summary>
-/// Builds a flat-coloured debug mesh where each quad is tinted by how many corners are filled.
+/// Plans a flat-coloured debug mesh where each quad is tinted by how many corners are filled.
 /// </summary>
 internal static class SolidColorMeshBuilder
 {
-    internal static ArrayMesh? Build(IIrregularMesh mesh)
+    internal static List<MeshVertex2D> Build(IIrregularMesh mesh)
     {
-        var surfaceTool = new SurfaceTool();
-        surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
+        var vertices = new List<MeshVertex2D>();
 
         foreach (var quad in mesh.Quads)
         {
@@ -21,25 +21,14 @@ internal static class SolidColorMeshBuilder
             var color = GetBitmaskColor(quad.ComputeCorner16Bitmask());
 
             // Triangle 1: SW, SE, NE. Triangle 2: SW, NE, NW.
-            AddColoredVertex(surfaceTool, corners[0], color);
-            AddColoredVertex(surfaceTool, corners[1], color);
-            AddColoredVertex(surfaceTool, corners[2], color);
-            AddColoredVertex(surfaceTool, corners[0], color);
-            AddColoredVertex(surfaceTool, corners[2], color);
-            AddColoredVertex(surfaceTool, corners[3], color);
+            foreach (var index in new[] { 0, 1, 2, 0, 2, 3 })
+                vertices.Add(new MeshVertex2D(corners[index], default, color));
         }
 
-        surfaceTool.GenerateNormals();
-        return surfaceTool.Commit();
+        return vertices;
     }
 
-    private static void AddColoredVertex(SurfaceTool surfaceTool, Vector2 position, Color color)
-    {
-        surfaceTool.SetColor(color);
-        surfaceTool.AddVertex(new Vector3(position.X, position.Y, 0));
-    }
-
-    private static Color GetBitmaskColor(int bitmask)
+    internal static Color GetBitmaskColor(int bitmask)
     {
         int filledCount = 0;
         for (int i = 0; i < 4; i++)

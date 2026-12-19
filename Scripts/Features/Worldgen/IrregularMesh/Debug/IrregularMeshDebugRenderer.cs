@@ -186,42 +186,23 @@ public partial class IrregularMeshDebugRenderer : Node2D
     {
         if (_mesh == null) return;
 
-        var painter = new MeshDebugPainter(this, _mesh, _worldScale);
-
-        // Draw in order: highlights first, then wireframe, then markers
-        if (_highlightedCells != null)
+        var options = new DebugOverlayOptions
         {
-            painter.DrawHighlightedCells(_highlightedCells, HighlightColor);
-        }
-
-        if (_selectedCell.HasValue)
-        {
-            painter.DrawSelectedCell(_selectedCell.Value, SelectedColor);
-        }
-
-        if (_showAdjacency)
-        {
-            painter.DrawAdjacency(AdjacencyColor);
-        }
-
-        if (_showWireframe)
-        {
-            painter.DrawWireframe(WireframeColor);
-        }
-
-        if (_highlightedPath != null)
-        {
-            painter.DrawPath(_highlightedPath, PathColor);
-        }
-
-        if (_showVertexMarkers || _showTerrainTypes)
-        {
-            painter.DrawVertexMarkers(_showTerrainTypes, VertexColor);
-        }
-
-        if (_showQuadIds)
-        {
-            painter.DrawQuadIds();
-        }
+            ShowWireframe = _showWireframe,
+            ShowVertexMarkers = _showVertexMarkers,
+            ShowQuadIds = _showQuadIds,
+            ShowTerrainTypes = _showTerrainTypes,
+            ShowAdjacency = _showAdjacency,
+            WireframeColor = WireframeColor,
+            VertexColor = VertexColor,
+            PathColor = PathColor,
+            HighlightColor = HighlightColor,
+            SelectedColor = SelectedColor,
+            AdjacencyColor = AdjacencyColor,
+            HighlightedPath = _highlightedPath,
+            HighlightedCells = _highlightedCells,
+            SelectedCell = _selectedCell
+        };
+        MeshDebugPainter.Paint(this, MeshDebugOverlay.Build(_mesh, _worldScale, options));
     }
 }

@@ -92,6 +92,39 @@ The project uses a custom DI container with no static service state: an instance
     `WorldMapOverlayNodesTest` and `BiomePreviewHostTest` check the node wiring of every node class above;
     `UnitTests/Features/Deckbuilder` tests the rest. `CompiledAtlasSource` is a `[Service]`, so `CompositionRoot`
     resolves `ICompiledAtlasSource` and never names it.
+  - The irregular world map (`Scripts/Features/Worldgen/IrregularMesh`, #589) uses the three forms. Stateless plans are
+    pure static classes that return value data: `TerrainMeshPlan`, `SolidColorMeshBuilder` and `FogMeshPlan` return
+    `MeshVertex2D` lists that the one engine class `VertexMeshBuilder` writes into an `ArrayMesh`;
+    `MeshDebugOverlay` and `PreviewOverlay` return `DrawCommand` lists that `MeshDebugPainter` draws onto a canvas;
+    `IrregularMapScreenSheet`, `CollisionOutlines`, `ViewportFraming`, `EnemyMarkers` and `WorldMapBuildPlan` hold the
+    screen's text, the opaque quad outlines, the viewport size, the enemy marker lookups and what `WorldMapSession`
+    builds (the start cell, the viewport parts and the fog). State is a model behind an interface:
+    `IPlayerCursor` (`PlayerCursors.Create`) decides which steps are allowed for `IrregularMeshMovementController`,
+    which keeps the tween, and `IMapStepDirector` (`MapStepDirectors.Create`) decides how each move of the session
+    shows. The director asks for the engine through events (`MoveRequested`, `TeleportRequested`, `PlayerPlaced`,
+    `FogUpdateRequested`, `EnemyRemoveRequested`, `StepShown`, `StepReported`), and `IrregularMapPresenter` answers
+    them on the nodes, as `SessionClock` does for the session director. Their tests are in
+    `UnitTests/Features/Worldgen/IrregularMesh`; the gdUnit suites that stay (`IrregularWorldMapScreenTest`,
+    `IrregularWorldMapScreenEnemyFogTest`, `IrregularTerrainRendererTest`, `IrregularMeshCollisionShapeGeneratorTest`,
+    `IrregularMeshPreviewTest`) pin the wiring. The slice moved the share of lines in classes that need the engine
+    from 49.5% (13,407 of 27,102) on master `6358eb1a` to 48.2% (13,156 of 27,279), counted as #585's baseline
+    describes. It left every gated number of the dependency gate where it was.
+  - Input, pause, player reset and the core services (#590) follow the same forms. Stateful decisions are models behind
+    an interface with a factory: `IInputRouter` (`InputRouters.Create`; `InputService` feeds it the plain values of each
+    event and delegates the `IInputService` members), `IPauseModel` (`PauseModels.Create`; `PauseController` copies its
+    state onto the tree and the controls and calls it from the buttons and Escape) and `IPlayerResetPolicy`
+    (`PlayerResetPolicies.Create`; the cooldown and the choice of position, with the node finding and moving the
+    player). Stateless decisions are static classes: `CursorModes`, `GameSettingsDefaults`, `ServiceDiscovery` (which
+    types a scene node registers under), `LogLines` and `ServiceClassScan`, which finds an engine type by the namespace
+    of its base classes instead of naming `GodotObject`. `LineOfSight` holds the ray rules over an `ISightProbe` that
+    `RaycastVisibilityChecker` answers with the physics space, and `ProgressGate` holds when a progress report still
+    counts. A node's own `[Export]` defaults and its `_PropertyCanRevert` forwarding read the plain classes. The
+    classes with no decision left to move are `GodotNoiseSource`, `GodotAssetPaths`, `CollisionObjectShapes`,
+    `CameraRay`, `NodeExports` (a null check and the log call), `PinnedResource` (the editor-hint check and the
+    deferred pin) and the six interfaces in `Scripts/Core/Interfaces` (declarations, plus `IInteractable.Prompt`'s
+    default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
+    27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
+    wrote nothing, so the dependency baseline file stays as recorded.
   - Shop ordering (#591) uses the sheet and plan forms and one model. Sheet: `OrderingSheet` (every line the terminal
     and the Stock app show), `StockCardRules` (what a card's button reads), `OrderingRules` (which orders are refused
     before anything is built or charged), `WholesalePrices`. Model: `IOrderCart` (`OrderCarts.Create`), which the Stock

@@ -8,7 +8,7 @@ namespace CardCleaner.Scripts.Core.Services;
 /// More robust for irregular meshes than sampling, but requires collision shapes
 /// to be generated for opaque terrain.
 /// </summary>
-public class RaycastVisibilityChecker : IVisibilityChecker
+public class RaycastVisibilityChecker : IVisibilityChecker, ISightProbe
 {
     /// <summary>
     /// Physics collision layer for opaque terrain that blocks visibility.
@@ -17,6 +17,7 @@ public class RaycastVisibilityChecker : IVisibilityChecker
 
     private readonly PhysicsDirectSpaceState2D _spaceState;
     private readonly uint _collisionMask;
+    private readonly LineOfSight _lineOfSight;
 
     /// <summary>
     /// Create a raycast visibility checker.
@@ -29,6 +30,7 @@ public class RaycastVisibilityChecker : IVisibilityChecker
     {
         _spaceState = spaceState;
         _collisionMask = collisionMask;
+        _lineOfSight = new LineOfSight(this);
     }
 
     /// <summary>
@@ -39,51 +41,38 @@ public class RaycastVisibilityChecker : IVisibilityChecker
         return new RaycastVisibilityChecker(world.DirectSpaceState);
     }
 
-    public bool CanSee(int fromCellId, int toCellId, IMapData mapData)
+    public bool CanSee(int fromCellId, int toCellId, IMapData mapData) =>
+        _lineOfSight.CanSee(fromCellId, toCellId, mapData);
+
+    public bool CanSee(Vector2 fromPosition, Vector2 toPosition, IMapData mapData) =>
+        _lineOfSight.CanSee(fromPosition, toPosition, mapData);
+
+    public SightHit? Cast(Vector2 origin, Vector2 target)
     {
-        if (fromCellId == toCellId) return true;
-
-        var from = mapData.GetCellCenter(fromCellId);
-        var to = mapData.GetCellCenter(toCellId);
-        return CanSee(from, to, mapData);
-    }
-
-    public bool CanSee(Vector2 fromPosition, Vector2 toPosition, IMapData mapData)
-    {
-        if (fromPosition.IsEqualApprox(toPosition)) return true;
-
-        // Create raycast query
-        var query = PhysicsRayQueryParameters2D.Create(fromPosition, toPosition, _collisionMask);
+        var query = PhysicsRayQueryParameters2D.Create(origin, target, _collisionMask);
 
         // Exclude the source and destination areas if needed
         // (they might have collision shapes but we want to see from/to them)
         query.HitFromInside = false;
 
-        // Perform the raycast
         var result = _spaceState.IntersectRay(query);
-
-        // If no intersection, we can see
         if (result.Count == 0)
-            return true;
+            return null;
 
-        // A hit on the destination's own collision shape does not block: an opaque target stays visible,
-        // while opaque cells in front of it still block the ray.
-        return HitsShapeContaining(result, toPosition);
+        return new SightHit(((Rid)result["rid"]).Id, (int)result["shape"]);
     }
 
-    private bool HitsShapeContaining(Godot.Collections.Dictionary hit, Vector2 position)
+    public bool ShapeContains(SightHit hit, Vector2 point)
     {
         var pointQuery = new PhysicsPointQueryParameters2D
         {
-            Position = position,
+            Position = point,
             CollisionMask = _collisionMask
         };
 
-        var hitRid = (Rid)hit["rid"];
-        var hitShape = (int)hit["shape"];
         foreach (var overlap in _spaceState.IntersectPoint(pointQuery))
         {
-            if ((Rid)overlap["rid"] == hitRid && (int)overlap["shape"] == hitShape)
+            if (((Rid)overlap["rid"]).Id == hit.Body && (int)overlap["shape"] == hit.Shape)
                 return true;
         }
 
