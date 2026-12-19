@@ -1,4 +1,3 @@
-using System.Linq;
 using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Shop.Staff;
 
@@ -54,6 +53,6 @@ public class StaffHiringSaveTest
         staff.RestoreHired([]);
 
         AssertThat(changes).IsEqual(1);
-        AssertThat(staff.HiredRoles.Count()).IsEqual(0);
+        AssertThat(staff.HiredRoles.Count).IsEqual(0);
     }
 }

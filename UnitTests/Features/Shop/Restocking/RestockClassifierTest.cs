@@ -1,4 +1,5 @@
 using CardCleaner.Scripts.Features.Shop.Restocking;
+using CardCleaner.Scripts.Features.Shop.Shelves;
 
 namespace CardCleaner.Tests.Features.Shop.Restocking;
 
@@ -64,5 +65,21 @@ public class RestockClassifierTest
 
         AssertThat(RestockClassifier.Classify(onRack with { Held = true })).IsNull();
         AssertThat(RestockClassifier.Classify(onRack with { Products = 0 })).IsNull();
+    }
+
+    [TestCase]
+    public void Only_packs_and_boosters_count_as_products_in_a_box()
+    {
+        AssertBool(RestockClassifier.CountsAsProduct(StockKind.Pack)).IsTrue();
+        AssertBool(RestockClassifier.CountsAsProduct(StockKind.Booster)).IsTrue();
+        AssertBool(RestockClassifier.CountsAsProduct(StockKind.Card)).IsFalse();
+        AssertBool(RestockClassifier.CountsAsProduct(StockKind.Box)).IsFalse();
+    }
+
+    [TestCase]
+    public void A_carried_container_is_a_source_only_while_it_holds_products()
+    {
+        AssertBool(RestockClassifier.CarriedIsSource(1)).IsTrue();
+        AssertBool(RestockClassifier.CarriedIsSource(0)).IsFalse();
     }
 }

@@ -41,7 +41,7 @@ internal sealed class RestockerScan
         var storage = Shelves(CardShelf.StorageGroupName);
         if (carried != null)
         {
-            if (ProductsIn(carried) > 0)
+            if (RestockClassifier.CarriedIsSource(ProductsIn(carried)))
                 result.AddSource(carried, false, 0f);
         }
         else
@@ -93,7 +93,7 @@ internal sealed class RestockerScan
     public static int ProductsIn(CardContainer container) =>
         container.Storage is not { } storage
             ? 1
-            : storage.CountOf(item => ShelfPlacementRule.From(item) is StockKind.Pack or StockKind.Booster);
+            : storage.CountOf(item => RestockClassifier.CountsAsProduct(ShelfPlacementRule.From(item)));
 
     // Every sales level with room: an empty one, or a part-filled one, which the restocker tops up.
     private static void AddLevels(RestockerScanResult result, IReadOnlyList<CardShelf> sales)

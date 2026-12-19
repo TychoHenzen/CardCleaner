@@ -1,3 +1,5 @@
+using CardCleaner.Scripts.Features.Shop.Shelves;
+
 namespace CardCleaner.Scripts.Features.Shop.Restocking;
 
 /// <summary>Judges whether a container is stock the restocker may fetch, and from where.</summary>
@@ -18,4 +20,16 @@ public static class RestockClassifier
             return null;
         return facts.NearShelf ? false : null;
     }
+
+    /// <summary>
+    ///     Whether an item inside a box is something a product shelf takes: a booster box or a booster. Cards stay in
+    ///     the box.
+    /// </summary>
+    public static bool CountsAsProduct(StockKind kind) => kind is StockKind.Pack or StockKind.Booster;
+
+    /// <summary>
+    ///     Whether the container in the restocker's hands is a source: it is, while something in it can be shelved.
+    ///     An empty box waits for the player to throw it away.
+    /// </summary>
+    public static bool CarriedIsSource(int products) => products > 0;
 }
