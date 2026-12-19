@@ -16,10 +16,6 @@ namespace CardCleaner.Scripts.Features.Shop.Furniture;
 [Service(typeof(IFurniturePlacement))]
 public partial class FurniturePlacementController : Node, IFurniturePlacement, IDependent
 {
-    /// <summary>The floor point a new box starts at, before the first aim.</summary>
-    public const float StartX = 8f;
-    public const float StartZ = 6f;
-
     private IServiceResolver? _services;
     private IControlHints? _hints;
     private readonly PlacementPreview _preview;
@@ -110,47 +106,41 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     {
         if (_hints == null)
             return;
-        if (IsActive)
-            _hints.Publish(this, PlacementHints.Carrying(CurrentValid));
-        else if (AimedFurniture is { Item: { } item } aimed)
-            _hints.Publish(this, PlacementHints.Aimed(item.DisplayName, aimed.CanPickUp));
-        else
+        var hints = PlacementRules.Hints(
+            IsActive, CurrentValid, AimedFurniture?.Item?.DisplayName, AimedFurniture?.CanPickUp ?? false);
+        if (hints == null)
+        {
             _hints.Clear(this);
+            return;
+        }
+
+        _hints.Publish(this, hints);
     }
 
     public bool Begin(FurnitureBox box)
     {
         var item = box.Item;
-        if (IsActive || item == null)
-            return false;
-        if (FurnitureRoot == null)
+        switch (PlacementRules.ForBox(IsActive, item != null, FurnitureRoot != null))
         {
-            ILog.Error($"{Name} has no FurnitureRoot");
-            return false;
+            case PlacementRefusal.Busy:
+                return false;
+            case PlacementRefusal.Unusable:
+                ILog.Error($"{Name} has no FurnitureRoot");
+                return false;
+            default:
+                Start(PlacementSession.ForBox(item!, box));
+                return true;
         }
-
-        Start(PlacementSession.ForBox(item, box));
-        return true;
     }
 
     public bool BeginMove(PlacedFurniture furniture)
     {
-        if (IsActive)
-            return false;
-        if (!furniture.CanPickUp)
-        {
-            ILog.Warning("Empty the shelf before moving it.");
-            return false;
-        }
-
         var item = furniture.Item;
-        if (FurnitureRoot == null || item == null)
-        {
-            ILog.Error($"{Name} cannot move {furniture.Name}");
+        var refusal = PlacementRules.ForPiece(IsActive, furniture.CanPickUp, FurnitureRoot != null && item != null);
+        if (Refused(refusal, "Empty the shelf before moving it.", $"{Name} cannot move {furniture.Name}"))
             return false;
-        }
 
-        var session = PlacementSession.ForMove(item, furniture);
+        var session = PlacementSession.ForMove(item!, furniture);
         Navigation?.Rebake();
         Start(session);
         return true;
@@ -160,8 +150,7 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     {
         if (!IsActive)
             return;
-        CurrentPose = new FurniturePose(
-            FurniturePlacementModel.Snap(x), FurniturePlacementModel.Snap(z), CurrentPose.QuarterTurns);
+        CurrentPose = PlacementRules.AimAt(CurrentPose, x, z);
         Refresh();
     }
 
@@ -169,7 +158,7 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     {
         if (!IsActive)
             return;
-        CurrentPose = CurrentPose with { QuarterTurns = FurniturePlacementModel.Turn(CurrentPose.QuarterTurns, 1) };
+        CurrentPose = PlacementRules.Rotated(CurrentPose);
         Refresh();
     }
 
@@ -184,14 +173,12 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
         if (!CurrentValid)
             return false;
 
-        var outcome = session.Commit(CurrentPose, FurnitureRoot);
-        if (outcome == CommitOutcome.Kept)
-            return false;
-
-        if (outcome == CommitOutcome.Placed)
+        var effect = PlacementRules.AfterCommit(session.Commit(CurrentPose, FurnitureRoot));
+        if (effect.RebakesNavigation)
             Navigation?.Rebake();
-        EndSession();
-        return outcome == CommitOutcome.Placed;
+        if (effect.EndsSession)
+            EndSession();
+        return effect.Succeeded;
     }
 
     public void Cancel()
@@ -210,23 +197,15 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     /// </summary>
     public bool Pack(PlacedFurniture furniture)
     {
-        if (IsActive)
+        var refusal = PlacementRules.ForPiece(
+            IsActive, furniture.CanPickUp, Boxes != null && BoxRoot != null && furniture.Item != null);
+        if (Refused(refusal, "Empty the shelf before packing it.", $"{Name} cannot pack {furniture.Name}"))
             return false;
-        if (!furniture.CanPickUp)
-        {
-            ILog.Warning("Empty the shelf before packing it.");
-            return false;
-        }
-
-        if (Boxes == null || BoxRoot == null || furniture.Item is not { } item)
-        {
-            ILog.Error($"{Name} cannot pack {furniture.Name}");
-            return false;
-        }
 
         // The box is made first, so a piece whose box cannot be made stays standing.
         var pose = furniture.Pose;
-        if (new FurnitureBoxSpawn(Boxes, BoxRoot, DeliveryPoint).At(item.Id, new Vector2(pose.X, pose.Z)) == null)
+        if (new FurnitureBoxSpawn(Boxes!, BoxRoot!, DeliveryPoint).At(furniture.Item!.Id, new Vector2(pose.X, pose.Z))
+            == null)
             return false;
 
         // Out of the tree at once, so the rebake and the next floor check no longer see it.
@@ -236,6 +215,22 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
             AimedFurniture = null;
         Navigation?.Rebake();
         return true;
+    }
+
+    // Turns a refusal into the log line it earns; only a busy controller says nothing.
+    private static bool Refused(PlacementRefusal refusal, string stockedWarning, string unusableError)
+    {
+        switch (refusal)
+        {
+            case PlacementRefusal.Stocked:
+                ILog.Warning(stockedWarning);
+                break;
+            case PlacementRefusal.Unusable:
+                ILog.Error(unusableError);
+                break;
+        }
+
+        return refusal != PlacementRefusal.None;
     }
 
     private void TryPickUpAimed()
@@ -253,7 +248,7 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
     private void Start(PlacementSession session)
     {
         _session = session;
-        CurrentPose = session.StartPose(new FurniturePose(StartX, StartZ, 0));
+        CurrentPose = session.StartPose(PlacementRules.NewBoxStart);
         _preview.Open(session.Item);
         Refresh();
     }
@@ -276,7 +271,8 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
         if (_session is not { } session)
             return;
 
-        CurrentValid = !_preview.Blocked && FurniturePlacementModel.IsValid(
+        CurrentValid = PlacementRules.IsValid(
+            _preview.Blocked,
             session.Item.Footprint,
             CurrentPose,
             PlacedFurniture.StandingRects(FurnitureRoot),
