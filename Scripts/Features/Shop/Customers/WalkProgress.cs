@@ -19,7 +19,7 @@ internal sealed class WalkProgress
     private int _framesSinceTarget;
     private float _stuckElapsed;
 
-    /// <summary>True from the fourth step of a walk on: the path has settled, so "finished" means no way on.</summary>
+    /// <summary>True from the fourth step of a walk on: the path has settled, so "finished" means no way.</summary>
     public bool IsSettled => _framesSinceTarget > PathSettleFrames;
 
     /// <summary>Starts a walk to <paramref name="target" /> from <paramref name="position" />.</summary>
@@ -34,10 +34,10 @@ internal sealed class WalkProgress
     /// <summary>Counts one physics step of the walk.</summary>
     public void Tick() => _framesSinceTarget++;
 
-    /// <summary>True when <paramref name="position" /> is within arriving range of the target, seen from above.</summary>
+    /// <summary>True when <paramref name="position" /> is within arriving range of the target, from above.</summary>
     public bool HasArrived(Vector3 position) => Flat(_target - position).Length() <= ArriveMeters;
 
-    /// <summary>The velocity that heads from <paramref name="position" /> to <paramref name="next" /> at speed.</summary>
+    /// <summary>The velocity that heads from <paramref name="position" /> to <paramref name="next" />.</summary>
     public static Vector3 VelocityToward(Vector3 position, Vector3 next, float speed)
     {
         var heading = Flat(next - position);

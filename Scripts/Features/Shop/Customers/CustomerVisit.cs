@@ -217,25 +217,25 @@ internal sealed class CustomerVisit
     private VisitEffect ArrivedAtPick()
     {
         _visited++;
-        var (clip, face) = TryPick(_plan[_next]);
+        var shown = TryPick(_plan[_next]);
         _next++;
-        return ActThen(clip, VisitNext.NextPick, face);
+        return ActThen(shown.Clip, VisitNext.NextPick, shown.Face);
     }
 
     // A level whose stock is gone is skipped with no purchase; the customer complains only if it ends up with nothing.
     // Returns what the figure shows at the level: picking the item up, or refusing its price, facing the level.
-    private (FigureClip? Clip, Vector3? Face) TryPick(PlannedPick pick)
+    private PickShown TryPick(PlannedPick pick)
     {
         if (_shelves.StockedLevelAt(pick.Offer.OfferId) is not { } level)
-            return (null, null);
+            return new PickShown(null, null);
 
         if (!pick.Outcome.Buys)
         {
             Complain(pick.Outcome.Reason ?? RefusalReason.PriceTooHigh);
-            return (FigureClip.Refuse, level);
+            return new PickShown(FigureClip.Refuse, level);
         }
 
-        return (_shelves.TryTake(pick.Offer) ? FigureClip.PickUp : null, level);
+        return new PickShown(_shelves.TryTake(pick.Offer) ? FigureClip.PickUp : null, level);
     }
 
     private VisitEffect HandOverBasket()

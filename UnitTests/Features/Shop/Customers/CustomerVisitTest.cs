@@ -1,47 +1,14 @@
-using System.Collections.Generic;
-using CardCleaner.Scripts.Features.Shop.Checkout;
 using CardCleaner.Scripts.Features.Shop.Customers;
 using CardCleaner.Scripts.Features.Shop.People;
 using Godot;
+using static CardCleaner.Tests.Features.Shop.Customers.VisitRig;
 
 namespace CardCleaner.Tests.Features.Shop.Customers;
 
 [TestSuite]
 public class CustomerVisitTest
 {
-    private static readonly Vector3 Counter = new(0f, 0f, 5f);
-    private static readonly Vector3 Exit = new(9f, 0f, 9f);
-    private static readonly Vector3 StandA = new(1f, 0f, 1f);
-    private static readonly Vector3 StandB = new(2f, 0f, 2f);
-    private static readonly Vector3 LevelA = new(1f, 1f, 2f);
-    private static readonly Vector3 LevelB = new(2f, 1f, 3f);
-
-    private sealed class Complaints : IComplaintLog
-    {
-        public List<string> Reasons { get; } = new();
-
-        public void Add(string reason) => Reasons.Add(reason);
-    }
-
-    // The effect types are internal, which GdUnit's dynamic AssertThat cannot read, so compare them as booleans.
-    private static void AssertEffect(VisitEffect actual, VisitEffect expected) =>
-        AssertBool(actual == expected).OverrideFailureMessage($"expected {expected}, but was {actual}").IsTrue();
-
-    private static void AssertEffect(VisitEffectKind actual, VisitEffectKind expected) =>
-        AssertBool(actual == expected).OverrideFailureMessage($"expected {expected}, but was {actual}").IsTrue();
-
-    private static PlannedPick Buy(string id, int price = 4) =>
-        new(new ShelfOffer(id, price, price), new BuyOutcome(true, null));
-
-    private static PlannedPick Refuse(string id) =>
-        new(new ShelfOffer(id, 9, 4), new BuyOutcome(false, RefusalReason.PriceTooHigh));
-
-    private static (CustomerVisit Visit, FakeShelves Shelves, Complaints Log) Visit()
-    {
-        var shelves = new FakeShelves();
-        var log = new Complaints();
-        return (new CustomerVisit(shelves, () => "customer") { HasHandoff = true, Complaints = log }, shelves, log);
-    }
+    private static VisitRig Visit() => new();
 
     [TestCase]
     public static void ACustomerWalksToTheStandPointOfItsFirstPick()
@@ -194,117 +161,5 @@ public class CustomerVisitTest
 
         AssertEffect(effect, VisitEffect.Walk(Exit));
         AssertThat(log.Reasons.Count).IsEqual(1);
-    }
-
-    [TestCase]
-    public static void ACustomerAtTheCounterHandsItsBasketOverAndWaits()
-    {
-        var (visit, shelves, _) = Visit();
-        shelves.Level("a", StandA, LevelA);
-        visit.Begin([Buy("a", 7)], Counter, Exit, null);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-
-        var atCounter = visit.Arrived(2f);
-        var handoff = visit.ActStarted(0f);
-
-        AssertEffect(atCounter, VisitEffect.Act(FigureClip.HandOver, null, true));
-        AssertEffect(handoff.Kind, VisitEffectKind.Handoff);
-        AssertThat(visit.State).IsEqual(CustomerState.Queued);
-        AssertThat(visit.Basket.Total).IsEqual(7);
-        AssertBool(visit.Waiting).IsTrue();
-        AssertThat(shelves.CarriedCount).IsEqual(0);
-    }
-
-    [TestCase]
-    public static void WithNoCheckoutHandoffTheCustomerReturnsWhatItCarriesAndLeaves()
-    {
-        var (visit, shelves, _) = Visit();
-        visit.HasHandoff = false;
-        shelves.Level("a", StandA, LevelA);
-        visit.Begin([Buy("a")], Counter, Exit, null);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-        visit.Arrived(2f);
-
-        var effect = visit.ActStarted(0f);
-
-        AssertEffect(effect, VisitEffect.Walk(Exit));
-        AssertThat(shelves.Returned).IsEqual(1);
-        AssertThat(visit.State).IsEqual(CustomerState.Leaving);
-    }
-
-    [TestCase]
-    public static void AWaitingCustomerWalksToItsSpotAndFacesTheCounter()
-    {
-        var (visit, shelves, _) = Visit();
-        shelves.Level("a", StandA, LevelA);
-        visit.Begin([Buy("a")], Counter, Exit, null);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-
-        var effect = visit.QueueAt(new QueueSpot(1f, 2f, 3f));
-        var arrived = visit.Arrived(2f);
-
-        AssertEffect(effect, VisitEffect.Walk(new Vector3(1f, 2f, 3f)));
-        AssertEffect(arrived.Kind, VisitEffectKind.FaceCounter);
-    }
-
-    [TestCase]
-    public static void ACustomerThatIsNotWaitingIgnoresTheQueueAndLeave()
-    {
-        var (visit, _, _) = Visit();
-
-        AssertEffect(visit.QueueAt(new QueueSpot(1f, 2f, 3f)), VisitEffect.None);
-        AssertEffect(visit.Leave(), VisitEffect.None);
-        AssertBool(visit.Waiting).IsFalse();
-    }
-
-    [TestCase]
-    public static void LeavingSendsAWaitingCustomerToTheExit()
-    {
-        var (visit, shelves, _) = Visit();
-        shelves.Level("a", StandA, LevelA);
-        visit.Begin([Buy("a")], Counter, Exit, null);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-        visit.Arrived(2f);
-        visit.ActStarted(0f);
-
-        AssertEffect(visit.Leave(), VisitEffect.Walk(Exit));
-        AssertBool(visit.Waiting).IsFalse();
-    }
-
-    [TestCase]
-    public static void GivingUpReturnsTheStockAndLeavesAndAFinishedWalkEndsTheVisit()
-    {
-        var (visit, shelves, _) = Visit();
-        shelves.Level("a", StandA, LevelA);
-        visit.Begin([Buy("a")], Counter, Exit, null);
-        visit.Arrived(2f);
-
-        var leaving = visit.GiveUp();
-        var finished = visit.GiveUp();
-
-        AssertEffect(leaving, VisitEffect.Walk(Exit));
-        AssertThat(shelves.Returned).IsEqual(2);
-        AssertEffect(finished.Kind, VisitEffectKind.Finish);
-    }
-
-    [TestCase]
-    public static void ReachingTheExitFinishesTheVisitAndFinishedIsRaisedOnce()
-    {
-        var (visit, _, _) = Visit();
-        visit.Begin([], Counter, Exit, null);
-        visit.ActStarted(0f);
-
-        var effect = visit.Arrived(2f);
-
-        AssertEffect(effect.Kind, VisitEffectKind.Finish);
-        AssertBool(visit.TryRaiseFinished()).IsTrue();
-        AssertBool(visit.TryRaiseFinished()).IsFalse();
-        AssertBool(visit.Waiting).IsFalse();
     }
 }

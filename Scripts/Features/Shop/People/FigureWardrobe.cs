@@ -5,7 +5,7 @@ namespace CardCleaner.Scripts.Features.Shop.People;
 /// <summary>Which of a figure's looks it wears, as numbers: the draw, the range and the start.</summary>
 internal static class FigureWardrobe
 {
-    /// <summary>A look drawn from <paramref name="random" />; null, with nothing drawn, when there are no looks.</summary>
+    /// <summary>A look drawn from <paramref name="random" />; null, drawing nothing, when there are no looks.</summary>
     public static int? Pick(IRandom random, int lookCount) =>
         lookCount > 0 ? random.RandiRange(0, lookCount - 1) : null;
 

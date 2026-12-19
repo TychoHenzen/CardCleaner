@@ -5,7 +5,9 @@ using Godot;
 
 namespace CardCleaner.Tests.Features.Shop.Customers;
 
-/// <summary>The shelves a <see cref="CustomerVisit" /> test stands at: levels by offer id, and what is carried.</summary>
+/// <summary>
+///     The shelves a <see cref="CustomerVisit" /> test stands at: levels by offer id, and what is carried.
+/// </summary>
 internal sealed class FakeShelves : IVisitShelves
 {
     private readonly List<ShelfOffer> _carried = new();
@@ -45,7 +47,7 @@ internal sealed class FakeShelves : IVisitShelves
         return offers;
     }
 
-    /// <summary>A level at <paramref name="at" /> that holds stock and is reached from <paramref name="stand" />.</summary>
+    /// <summary>A level at <paramref name="at" /> with stock, reached from <paramref name="stand" />.</summary>
     public FakeShelves Level(string offerId, Vector3 stand, Vector3 at)
     {
         Approach[offerId] = stand;
