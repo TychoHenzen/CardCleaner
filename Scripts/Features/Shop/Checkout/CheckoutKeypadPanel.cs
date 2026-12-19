@@ -55,12 +55,8 @@ public partial class CheckoutKeypadPanel : VBoxContainer
         grid.AddChild(_confirm);
     }
 
-    /// <summary>Shows the digits typed so far and the total they are paid against.</summary>
-    public void ShowEntry(string typed, int total)
-    {
-        var entered = typed.Length == 0 ? "-" : typed;
-        _readout.Text = $"Due {total}   Entered {entered}";
-    }
+    /// <summary>Shows <paramref name="text" /> (from <see cref="PaymentSheet.Entry" />) as the readout.</summary>
+    public void ShowReadout(string text) => _readout.Text = text;
 
     private Button Digit(int digit)
     {
