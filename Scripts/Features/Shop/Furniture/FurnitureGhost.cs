@@ -38,8 +38,8 @@ public partial class FurnitureGhost : Node3D
         Visible = true;
         if (_material != null)
         {
-            var (r, g, b, a) = PlacementRules.GhostTint(valid);
-            _material.AlbedoColor = new Color(r, g, b, a);
+            var tint = PlacementRules.GhostTintOf(valid);
+            _material.AlbedoColor = new Color(tint.R, tint.G, tint.B, tint.A);
         }
     }
 

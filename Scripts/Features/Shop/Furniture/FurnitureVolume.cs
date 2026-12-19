@@ -4,7 +4,7 @@ namespace CardCleaner.Scripts.Features.Shop.Furniture;
 public readonly record struct FurnitureVolume(
     float Width, float Height, float Depth, float CentreX, float CentreY, float CentreZ)
 {
-    /// <summary>How far the probe box is pulled in on every side, so a piece that touches another is not blocked.</summary>
+    /// <summary>How far the probe box is pulled in on every side, so a touching piece does not block.</summary>
     public const float Shrink = 0.1f;
 
     /// <summary>How far above the floor the probe box starts, so the floor itself never blocks.</summary>

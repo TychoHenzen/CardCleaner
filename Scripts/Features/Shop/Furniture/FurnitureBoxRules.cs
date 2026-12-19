@@ -19,7 +19,7 @@ public static class FurnitureBoxRules
     /// <summary>Where a box stands on the floor at a spot.</summary>
     public static Vector3 OnFloor(float x, float z) => new(x, BoxHeight, z);
 
-    /// <summary>Where a box stands in a delivery cell: the cell's offset from the marker, lifted by its stack.</summary>
+    /// <summary>Where a box stands in a delivery cell: the cell's offset from the marker, lifted by its pile.</summary>
     public static Vector3 InCell(Vector3 marker, Vector3 slotOffset, float lift) =>
         marker + slotOffset + new Vector3(0f, lift, 0f);
 

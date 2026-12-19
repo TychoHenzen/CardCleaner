@@ -203,13 +203,13 @@ public class FurnitureNodesTest
         AddNode(ghost);
 
         ghost.Show(new FurniturePose(8f, 6f, 1), true);
-        var (r, g, b, a) = PlacementRules.GhostTint(true);
-        AssertBool(ghost.Tint == new Color(r, g, b, a)).IsTrue();
+        var valid = PlacementRules.GhostTintOf(true);
+        AssertBool(ghost.Tint == new Color(valid.R, valid.G, valid.B, valid.A)).IsTrue();
         AssertBool(MathF.Abs(ghost.Rotation.Y - Mathf.Pi / 2f) <= Tolerance).IsTrue();
 
         ghost.Show(new FurniturePose(8f, 6f, 0), false);
-        var (ri, gi, bi, ai) = PlacementRules.GhostTint(false);
-        AssertBool(ghost.Tint == new Color(ri, gi, bi, ai)).IsTrue();
+        var invalid = PlacementRules.GhostTintOf(false);
+        AssertBool(ghost.Tint == new Color(invalid.R, invalid.G, invalid.B, invalid.A)).IsTrue();
     }
 
     [TestCase]

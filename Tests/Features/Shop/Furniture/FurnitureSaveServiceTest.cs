@@ -8,8 +8,10 @@ using Saveable;
 
 namespace CardCleaner.Tests.Features.Shop.Furniture;
 
-/// <summary>Save and load of the shop's placed shelves and unopened boxes, without the shop scene. What a record comes to is
-///     tested in the unit tier (FurnitureRestoreRulesTest).</summary>
+/// <summary>
+///     Save and load of the shop's placed shelves and unopened boxes, without the shop scene. What a record comes to
+///     is tested in the unit tier (FurnitureRestoreRulesTest).
+/// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class FurnitureSaveServiceTest

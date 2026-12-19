@@ -3,34 +3,15 @@ using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Scripts.Features.Shop.Furniture;
 
-/// <summary>Why a request to carry or pack a piece was turned down.</summary>
-internal enum PlacementRefusal
-{
-    /// <summary>The request goes ahead.</summary>
-    None,
-
-    /// <summary>A piece is already carried, or there is nothing to carry. Nothing is said.</summary>
-    Busy,
-
-    /// <summary>The piece is a shelf that holds stock.</summary>
-    Stocked,
-
-    /// <summary>The scene lacks something the request needs. An error is logged.</summary>
-    Unusable
-}
-
-/// <summary>What the controller does after a commit.</summary>
-internal readonly record struct CommitEffect(bool EndsSession, bool RebakesNavigation, bool Succeeded);
-
 /// <summary>The decisions of furniture placement that need no node.</summary>
 internal static class PlacementRules
 {
     /// <summary>The floor point a new box starts at, before the first aim.</summary>
     public static readonly FurniturePose NewBoxStart = new(8f, 6f, 0);
 
-    /// <summary>The ghost's colour as red, green, blue and alpha: green while the pose is valid, red otherwise.</summary>
-    public static (float R, float G, float B, float A) GhostTint(bool valid) =>
-        valid ? (0.2f, 0.9f, 0.3f, 0.45f) : (0.9f, 0.2f, 0.2f, 0.45f);
+    /// <summary>The ghost's colour: green while the pose is valid, red otherwise.</summary>
+    public static GhostTint GhostTintOf(bool valid) =>
+        valid ? new GhostTint(0.2f, 0.9f, 0.3f, 0.45f) : new GhostTint(0.9f, 0.2f, 0.2f, 0.45f);
 
     /// <summary>The pose after the aim moves to a floor point: snapped to the grid, the turn kept.</summary>
     public static FurniturePose AimAt(FurniturePose pose, float x, float z) =>
@@ -40,11 +21,11 @@ internal static class PlacementRules
     public static FurniturePose Rotated(FurniturePose pose) =>
         pose with { QuarterTurns = FurniturePlacementModel.Turn(pose.QuarterTurns, 1) };
 
-    /// <summary>The pose a session starts at: where a moved piece stood, or the start point of a new box.</summary>
+    /// <summary>The pose a session starts at: where a moved piece stood, or the start of a new box.</summary>
     public static FurniturePose StartPose(FurniturePose? oldPose, FurniturePose newPiecePose) =>
         oldPose ?? newPiecePose;
 
-    /// <summary>Whether the carried piece may be put down: nothing blocks it and its footprint fits the floor.</summary>
+    /// <summary>Whether the carried piece may be put down: nothing blocks it and it fits the floor.</summary>
     public static bool IsValid(
         bool blocked,
         FurnitureFootprint footprint,

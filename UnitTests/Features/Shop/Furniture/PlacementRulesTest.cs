@@ -128,11 +128,8 @@ public class PlacementRulesTest
     [TestCase]
     public static void TheGhostIsGreenWhenValidAndRedOtherwiseAtTheSameAlpha()
     {
-        var valid = PlacementRules.GhostTint(true);
-        var invalid = PlacementRules.GhostTint(false);
-
-        AssertThat(valid).IsEqual((0.2f, 0.9f, 0.3f, 0.45f));
-        AssertThat(invalid).IsEqual((0.9f, 0.2f, 0.2f, 0.45f));
+        AssertBool(PlacementRules.GhostTintOf(true) == new GhostTint(0.2f, 0.9f, 0.3f, 0.45f)).IsTrue();
+        AssertBool(PlacementRules.GhostTintOf(false) == new GhostTint(0.9f, 0.2f, 0.2f, 0.45f)).IsTrue();
     }
 
     [TestCase]
