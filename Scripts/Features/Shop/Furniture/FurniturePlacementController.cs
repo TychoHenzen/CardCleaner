@@ -109,9 +109,12 @@ public partial class FurniturePlacementController : Node, IFurniturePlacement, I
         var hints = PlacementRules.Hints(
             IsActive, CurrentValid, AimedFurniture?.Item?.DisplayName, AimedFurniture?.CanPickUp ?? false);
         if (hints == null)
+        {
             _hints.Clear(this);
-        else
-            _hints.Publish(this, hints);
+            return;
+        }
+
+        _hints.Publish(this, hints);
     }
 
     public bool Begin(FurnitureBox box)

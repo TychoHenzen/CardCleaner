@@ -42,9 +42,12 @@ public partial class FurnitureBox : RigidBody3D, IInteractable, IDependent
         CollisionLayer |= InteractableLayerBit;
         ClearHighlight();
         if (_services == null)
+        {
             ILog.Error($"{Name} was not injected");
-        else
-            _services.Get<IFurniturePlacement>(placement => _placement = placement);
+            return;
+        }
+
+        _services.Get<IFurniturePlacement>(placement => _placement = placement);
     }
 
     public void Interact()
