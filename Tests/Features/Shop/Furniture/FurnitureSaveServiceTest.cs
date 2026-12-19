@@ -249,8 +249,8 @@ public class FurnitureSaveServiceTest
         var incoming = GD.Load<PackedScene>(BoxScenePath).Instantiate<Node3D>();
 
         var placement = _delivery.FindPlacement(
-            6,
-            DefaultDeliveryGrid.SlotOffset,
+            DefaultDeliveryGrid.Columns,
+            DefaultDeliveryGrid.Rows,
             new Vector2(DefaultDeliveryGrid.CellWidth, DefaultDeliveryGrid.CellDepth),
             incoming);
         incoming.Free();

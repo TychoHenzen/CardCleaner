@@ -10,13 +10,9 @@
   "seam_classes": [],
   "ui_ref_pairs": [],
   "ui_up_edge_pairs": [
-    "CarriedStock -> DeckSlot",
-    "CarriedStock -> ShelfLevel",
     "CartonView -> CardBlockLook",
-    "Customer -> CustomerNavigator",
-    "Customer -> ShelfLevel",
-    "Customer -> ShelfOfferIndex",
-    "CustomerBriefing -> ShelfOfferIndex",
+    "CashierWorker -> HumanFigure",
+    "CheckoutCounter -> IBasketLooks",
     "PileLook -> CardBlockLook"
   ],
   "ui_loop_classes": [
@@ -64,6 +60,7 @@
     "CustomerSpawner",
     "DayReportPanel",
     "DeckSlot",
+    "DeliveryFootprints",
     "DeliveryMarker",
     "DropPreview",
     "ExpansionLotCatalog",
