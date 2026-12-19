@@ -9,7 +9,9 @@ namespace CardCleaner.Tests.Features.Shop.Restocking;
 
 /// <summary>
 ///     What the restocker sees: racked and loose containers are sources, held, opened and carried ones are not, and
-///     the levels of sales shelves with room (a free seat, or a booster stack below its limit) are targets.
+///     the levels of sales shelves with room (a free seat, or a booster stack below its limit) are targets. The
+///     judging itself is in <c>RestockClassifierTest</c> and the ids in <c>RestockerIdsTest</c>; this suite pins the
+///     reading of the real nodes.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -111,34 +113,6 @@ public class RestockerScanTest
         AssertThat(stack.Holds).IsEqual(StockKind.Booster);
         AssertThat(stack.EmptySeats).IsEqual(part.Seats.Count - 1);
         AssertThat(result.SlotNode(stack.Id)).IsSame(part);
-    }
-
-    [TestCase]
-    public void IdsFollowTreeOrder()
-    {
-        var first = Container(BoxScene, new Vector3(1f, 1f, 0f));
-        var second = Container(PackScene, new Vector3(-1f, 1f, 0f));
-
-        var result = _scan.Gather(Vector3.Zero);
-
-        AssertThat(result.SourceNode(0)).IsEqual(first);
-        AssertThat(result.SourceNode(1)).IsEqual(second);
-        AssertThat(result.Sources.Select(s => s.Id).ToArray()).IsEqual(new[] { 0, 1 });
-    }
-
-    [TestCase]
-    public void AContainerKeepsItsIdWhenAnEarlierOneLeaves()
-    {
-        var first = Container(BoxScene, new Vector3(1f, 1f, 0f));
-        var second = Container(PackScene, new Vector3(-1f, 1f, 0f));
-        var before = _scan.Gather(Vector3.Zero);
-        var secondId = before.Sources.Single(s => s.Kind == StockKind.Pack).Id;
-
-        first.Free();
-        var after = _scan.Gather(Vector3.Zero);
-
-        AssertThat(after.Sources.Select(s => s.Id).ToArray()).IsEqual(new[] { secondId });
-        AssertThat(after.SourceNode(secondId)).IsEqual(second);
     }
 
     [TestCase]

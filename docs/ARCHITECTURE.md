@@ -143,6 +143,19 @@ The project uses a custom DI container with no static service state: an instance
     A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
     cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
     `StockItemLook`, and the gate measured 2 and 4 as before.
+  - The shop staff and the restocker (`Scripts/Features/Shop/Staff` and `Restocking`, #595) use the same forms. The
+    staff roster is a model, `IStaffHiring` (`StaffHirings.Create`), that `StaffService` holds as `Model`; the staff
+    app is a presenter, `IStaffAppPresenter` (`StaffScreens.App`), over `StaffSheet`; the cashier's work is
+    `ICashierShift` (`CashierShifts.Create`), which works through the plain `ICheckoutDesk` and asks the node for its
+    figure through `Acted`. The restocker is `IRestockerBrain` (`RestockerBrains.Create`), which asks the engine for
+    everything through `IRestockerWorld` (answered by the internal `RestockerWorld`) and reads a scan as
+    `IRestockView`; `RestockClassifier`, `PutBackRule` and `HandsRule` are the pure judging. Their tests are in
+    `UnitTests/Features/Shop/Staff` and `UnitTests/Features/Shop/Restocking`; `CashierWorkerTest`, `StaffAppTest`,
+    `RestockerTest`, `RestockerCarryTest`, `RestockerScanTest` and the shop staff scene suites pin the wiring. The
+    slice moved the share of lines in classes that need the engine from 44.8% (12,387 of 27,645) on master
+    `023b0400` to 43.6% (12,180 of 27,906), counted by the rule of #585's baseline over the gate's UI classes. It
+    moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
+    `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
