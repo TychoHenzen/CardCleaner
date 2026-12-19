@@ -11,18 +11,18 @@ public sealed class CheckoutQueueSpots(Node3D counter)
 
     private Marker3D[] _spots = Array.Empty<Marker3D>();
 
-    /// <summary>How many spots the counter has.</summary>
+    /// <summary>How many queue spots the counter has.</summary>
     public int Count => _spots.Length;
 
-    /// <summary>Finds the markers under the counter and logs an error when there are none.</summary>
+    /// <summary>Finds the markers and logs when there are none.</summary>
     public void Find()
     {
         _spots = CheckoutCounterLayout.MarkersNamed(counter, SpotPrefix);
-        if (_spots.Length == 0)
-            ILog.Error($"{counter.Name} has no {SpotPrefix} markers; customers cannot queue.");
+        if (MarkerNames.MissingMessage(counter.Name.ToString(), SpotPrefix, _spots.Length) is { } message)
+            ILog.Error(message);
     }
 
-    /// <summary>The world position of spot <paramref name="spot" />.</summary>
+    /// <summary>Where spot <paramref name="spot" /> is in the world now.</summary>
     public QueueSpot PositionOf(int spot)
     {
         var position = _spots[spot].GlobalPosition;

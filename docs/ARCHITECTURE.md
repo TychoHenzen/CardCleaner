@@ -125,6 +125,24 @@ The project uses a custom DI container with no static service state: an instance
     default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
     27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
     wrote nothing, so the dependency baseline file stays as recorded.
+  - The shop checkout (`Scripts/Features/Shop/Checkout`, #592) uses the same forms. The sale is a model:
+    `ICheckoutDesk` (`CheckoutDesks.Create`) holds the queue, the front customer's session, the cashier's claim,
+    payment and the text of the register, and `CheckoutCounter` holds it as `Model`. The desk asks for the engine
+    through events: `Changed` (the node sets its interaction layer and display), `BasketLaid`, `ItemScanned`,
+    `BasketRejected` and `BasketCleared` (the tray adds, bags and frees the props), and it is told where the queue
+    spots are (`SetQueueSpots`) and how to take a customer's item copies (`SetLookSource`, answered by the node with
+    `IBasketLooks`). The screens read a session as `ICheckoutSession`, not the concrete `CheckoutSession`, which keeps
+    the gate's seam rating at 0. `ITrayLayout` (`TrayLayouts.Create`) decides which spot each item takes, its height
+    in the stack and which props settle when one is bagged; `IPaymentEntry` (`PaymentEntries.Create`) holds what the
+    payment screen has typed, picked and said, and `CheckoutPaymentUi` copies it onto its controls on `Changed`.
+    Sheets and rules: `PaymentSheet`, `CheckoutPropRules`, `StockLayout` (how a captured item lies flat) and
+    `MarkerNames`. `IStockLook` is the plain view of a copy (its size); `StockItemLook` owns the nodes. Their tests are
+    in `UnitTests/Features/Shop/Checkout`; `CheckoutCounterTest`, `StockItemLookTest` and `ShopCheckoutSceneTest` pin
+    the wiring. The slice moved the share of lines in classes that need the engine from 45.9% (12,794 of 27,874) on
+    master `8b641b7e` to 45.0% (12,637 of 28,065), counted by the rule of #585's baseline over the gate's UI classes.
+    A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
+    cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
+    `StockItemLook`, and the gate measured 2 and 4 as before.
   - Shop furniture (#593) uses the stateless form, as static classes beside the nodes. `PlacementRules` holds the aim,
     turn and start pose, whether a pose is valid, why a box or a piece is refused (`PlacementRefusal`), what a commit
     does next (`CommitEffect`), which key hints show and the ghost tint; `PlacementKeyTable` lists the five keys that

@@ -12,7 +12,6 @@
   "ui_up_edge_pairs": [
     "CarriedStock -> DeckSlot",
     "CarriedStock -> ShelfLevel",
-    "CartonView -> CardBlockLook",
     "Customer -> CustomerNavigator",
     "Customer -> ShelfLevel",
     "Customer -> ShelfOfferIndex",
@@ -58,6 +57,7 @@
     "CheckoutKeypadPanel",
     "CheckoutPaymentUi",
     "CheckoutQueueSpots",
+    "CompositionRoot",
     "Customer",
     "CustomerBriefing",
     "CustomerNavigator",
@@ -73,6 +73,7 @@
     "FurnitureBoxSpawn",
     "GameSaveService",
     "GemVisual",
+    "GodotAssetPaths",
     "Hand",
     "HandClickPlans",
     "HandContainerUse",
