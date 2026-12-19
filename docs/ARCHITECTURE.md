@@ -109,6 +109,22 @@ The project uses a custom DI container with no static service state: an instance
     `IrregularMeshPreviewTest`) pin the wiring. The slice moved the share of lines in classes that need the engine
     from 49.5% (13,407 of 27,102) on master `6358eb1a` to 48.2% (13,156 of 27,279), counted as #585's baseline
     describes. It left every gated number of the dependency gate where it was.
+  - Input, pause, player reset and the core services (#590) follow the same forms. Stateful decisions are models behind
+    an interface with a factory: `IInputRouter` (`InputRouters.Create`; `InputService` feeds it the plain values of each
+    event and delegates the `IInputService` members), `IPauseModel` (`PauseModels.Create`; `PauseController` copies its
+    state onto the tree and the controls and calls it from the buttons and Escape) and `IPlayerResetPolicy`
+    (`PlayerResetPolicies.Create`; the cooldown and the choice of position, with the node finding and moving the
+    player). Stateless decisions are static classes: `CursorModes`, `GameSettingsDefaults`, `ServiceDiscovery` (which
+    types a scene node registers under), `LogLines` and `ServiceClassScan`, which finds an engine type by the namespace
+    of its base classes instead of naming `GodotObject`. `LineOfSight` holds the ray rules over an `ISightProbe` that
+    `RaycastVisibilityChecker` answers with the physics space, and `ProgressGate` holds when a progress report still
+    counts. A node's own `[Export]` defaults and its `_PropertyCanRevert` forwarding read the plain classes. The
+    classes with no decision left to move are `GodotNoiseSource`, `GodotAssetPaths`, `CollisionObjectShapes`,
+    `CameraRay`, `NodeExports` (a null check and the log call), `PinnedResource` (the editor-hint check and the
+    deferred pin) and the six interfaces in `Scripts/Core/Interfaces` (declarations, plus `IInteractable.Prompt`'s
+    default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
+    27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
+    wrote nothing, so the dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

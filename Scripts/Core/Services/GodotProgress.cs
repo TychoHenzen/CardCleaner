@@ -7,11 +7,11 @@ namespace CardCleaner.Scripts.Core.Services;
 /// <summary>Thread-safe progress reporter that dispatches updates to Godot's main thread.</summary>
 public partial class GodotProgress : Node, IProgress<float>
 {
-    private readonly CancellationToken _cancellationToken;
+    private readonly ProgressGate _gate;
 
     public GodotProgress(CancellationToken cancellationToken = default)
     {
-        _cancellationToken = cancellationToken;
+        _gate = new ProgressGate(cancellationToken);
     }
 
     /// <summary>
@@ -58,6 +58,6 @@ public partial class GodotProgress : Node, IProgress<float>
 
     private bool IsActive()
     {
-        return !_cancellationToken.IsCancellationRequested && GodotObject.IsInstanceValid(this);
+        return _gate.IsActive(GodotObject.IsInstanceValid(this));
     }
 }

@@ -100,6 +100,18 @@ public class PauseControllerTest
     }
 
     [TestCase]
+    public void EscapeWhileAnotherWriterPausedTheTree_Resumes()
+    {
+        // Something other than the menu (the automation SetPaused command) paused the tree, so the model never did
+        _root.GetTree().Paused = true;
+
+        _pause._UnhandledInput(EscapeEvent());
+
+        AssertBool(_root.GetTree().Paused).IsFalse();
+        AssertBool(_panel.Visible).IsFalse();
+    }
+
+    [TestCase]
     public static void WithoutCursorService_StillPausesAndResumes()
     {
         // Setup registered ICursorOwner, so drop it and build a controller that has no cursor to resolve.

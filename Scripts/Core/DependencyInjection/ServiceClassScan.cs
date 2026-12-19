@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Godot;
 
 namespace CardCleaner.Scripts.Core.DependencyInjection;
 
@@ -22,8 +21,20 @@ public static class ServiceClassScan
         return assembly.GetTypes().Where(type =>
             InNamespace(type.Namespace, namespacePrefix) &&
             type.IsClass && !type.IsAbstract &&
-            !typeof(GodotObject).IsAssignableFrom(type) &&
+            !IsEngineObject(type) &&
             type.IsDefined(typeof(ServiceAttribute), false));
+    }
+
+    // A Godot object derives, however far up, from a class of the engine's own namespace.
+    private static bool IsEngineObject(Type type)
+    {
+        for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
+        {
+            if (baseType.Namespace == "Godot")
+                return true;
+        }
+
+        return false;
     }
 
     private static bool InNamespace(string? name, string prefix) =>

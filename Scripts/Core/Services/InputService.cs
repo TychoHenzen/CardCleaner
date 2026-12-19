@@ -1,185 +1,67 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using CardCleaner.Scripts.Core.Data;
-using CardCleaner.Scripts.Core.Interfaces;
+using System;
 using Godot;
+using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Scripts.Core.Services;
 
 /// <summary>
 ///     Flexible input service supporting action registration and key remapping.
-///     Components can register their own input actions without modifying this service.
+///     Components can register their own input actions without modifying this service. The node turns engine events
+///     into plain values and hands them to its <see cref="IInputRouter" />, which holds every decision.
 /// </summary>
 public partial class InputService : Node, IInputService
 {
-    private readonly Dictionary<string, bool> _actionJustPressed = new();
-    private readonly Dictionary<string, bool> _actionJustReleased = new();
-    private readonly Dictionary<string, bool> _actionStates = new();
+    private readonly IInputRouter _router = InputRouters.Create();
 
-    // Registered actions
-    private readonly List<InputAction> _registeredActions = new();
-    private readonly Dictionary<Key, List<InputAction>> _keyActions = new();
-    private readonly Dictionary<MouseButton, List<InputAction>> _mouseActions = new();
-
-    // Raw input events
-    public event Action<Vector2>? MouseMoved;
-    public event Action<MouseButton, bool>? MouseButtonChanged;
-    public event Action<Key, bool>? KeyChanged;
-
-    // Movement input (polled)
-    public Vector2 MovementInput { get; private set; }
-
-    public bool ActionsSuspended { get; set; }
-
-    public void RegisterAction(object owner, string actionName, Key key, Action callback)
+    public event Action<Vector2> MouseMoved
     {
-        var action = new InputAction
-        {
-            Name = actionName,
-            Key = key,
-            Owner = owner,
-            Callback = callback
-        };
-
-        _registeredActions.Add(action);
-        _actionStates[actionName] = false;
-
-        if (!_keyActions.TryGetValue(key, out var actions))
-            _keyActions[key] = actions = new List<InputAction>();
-        actions.Add(action);
-
-        ILog.Print($"Registered action '{actionName}' -> {key}");
+        add => _router.MouseMoved += value;
+        remove => _router.MouseMoved -= value;
     }
 
-    public void RegisterAction(object owner, string actionName, MouseButton button, Action<MouseActionArgs> callback)
+    public event Action<MouseButton, bool> MouseButtonChanged
     {
-        var action = new InputAction
-        {
-            Name = actionName,
-            MouseButton = button,
-            Owner = owner,
-            MouseCallback = callback
-        };
-
-        _registeredActions.Add(action);
-        _actionStates[actionName] = false;
-
-        if (!_mouseActions.TryGetValue(button, out var actions))
-            _mouseActions[button] = actions = new List<InputAction>();
-        actions.Add(action);
-
-        ILog.Print($"Registered action '{actionName}' -> {button}");
+        add => _router.MouseButtonChanged += value;
+        remove => _router.MouseButtonChanged -= value;
     }
 
-    public void UnregisterAction(object owner, string actionName)
+    public event Action<Key, bool> KeyChanged
     {
-        var removed = _registeredActions.Where(a => a.Name == actionName && a.Owner.Equals(owner)).ToList();
-        foreach (var action in removed)
-        {
-            _registeredActions.Remove(action);
-
-            if (action.Key.HasValue && _keyActions.TryGetValue(action.Key.Value, out var keyList))
-                keyList.Remove(action);
-
-            if (action.MouseButton.HasValue && _mouseActions.TryGetValue(action.MouseButton.Value, out var mouseList))
-                mouseList.Remove(action);
-        }
-
-        _actionStates.Remove(actionName);
+        add => _router.KeyChanged += value;
+        remove => _router.KeyChanged -= value;
     }
 
-    public void UnregisterAllActions(object owner)
+    public Vector2 MovementInput => _router.MovementInput;
+
+    public bool ActionsSuspended
     {
-        var actionsToRemove = _registeredActions.Where(a => a.Owner.Equals(owner)).ToList();
-        foreach (var action in actionsToRemove)
-        {
-            _registeredActions.Remove(action);
-
-            if (action.Key.HasValue && _keyActions.TryGetValue(action.Key.Value, out var keyList))
-                keyList.Remove(action);
-
-            if (action.MouseButton.HasValue && _mouseActions.TryGetValue(action.MouseButton.Value, out var mouseList))
-                mouseList.Remove(action);
-
-            _actionStates.Remove(action.Name);
-        }
+        get => _router.ActionsSuspended;
+        set => _router.ActionsSuspended = value;
     }
 
-    public void RemapAction(string actionName, Key newKey)
-    {
-        var action = _registeredActions.FirstOrDefault(a => a.Name == actionName);
-        if (action == null)
-            return;
+    public void RegisterAction(object owner, string actionName, Key key, Action callback) =>
+        _router.RegisterAction(owner, actionName, key, callback);
 
-        // Remove from old dictionary
-        if (action.Key.HasValue && _keyActions.TryGetValue(action.Key.Value, out var oldKeyList))
-            oldKeyList.Remove(action);
+    public void RegisterAction(object owner, string actionName, MouseButton button, Action<MouseActionArgs> callback) =>
+        _router.RegisterAction(owner, actionName, button, callback);
 
-        if (action.MouseButton.HasValue && _mouseActions.TryGetValue(action.MouseButton.Value, out var oldMouseList))
-            oldMouseList.Remove(action);
+    public void UnregisterAction(object owner, string actionName) => _router.UnregisterAction(owner, actionName);
 
-        // Update action
-        action.Key = newKey;
-        action.MouseButton = null;
+    public void UnregisterAllActions(object owner) => _router.UnregisterAllActions(owner);
 
-        // Add to new dictionary
-        if (!_keyActions.TryGetValue(newKey, out var newKeyList))
-            _keyActions[newKey] = newKeyList = new List<InputAction>();
-        newKeyList.Add(action);
+    public void RemapAction(string actionName, Key newKey) => _router.RemapAction(actionName, newKey);
 
-        ILog.Print($"Remapped '{actionName}' to {newKey}");
-    }
+    public void RemapAction(string actionName, MouseButton newButton) => _router.RemapAction(actionName, newButton);
 
-    public void RemapAction(string actionName, MouseButton newButton)
-    {
-        var action = _registeredActions.FirstOrDefault(a => a.Name == actionName);
-        if (action == null)
-            return;
+    public Key GetKeyForAction(string actionName) => _router.GetKeyForAction(actionName);
 
-        // Remove from old dictionary
-        if (action.Key.HasValue && _keyActions.TryGetValue(action.Key.Value, out var oldKeyList))
-            oldKeyList.Remove(action);
+    public MouseButton? GetMouseButtonForAction(string actionName) => _router.GetMouseButtonForAction(actionName);
 
-        if (action.MouseButton.HasValue && _mouseActions.TryGetValue(action.MouseButton.Value, out var oldMouseList))
-            oldMouseList.Remove(action);
+    public bool IsActionPressed(string actionName) => _router.IsActionPressed(actionName);
 
-        // Update action
-        action.MouseButton = newButton;
-        action.Key = null;
+    public bool IsActionJustPressed(string actionName) => _router.IsActionJustPressed(actionName);
 
-        // Add to new dictionary
-        if (!_mouseActions.TryGetValue(newButton, out var newMouseList))
-            _mouseActions[newButton] = newMouseList = new List<InputAction>();
-        newMouseList.Add(action);
-
-        ILog.Print($"Remapped '{actionName}' to {newButton}");
-    }
-
-    public Key GetKeyForAction(string actionName)
-    {
-        return _registeredActions.FirstOrDefault(a => a.Name == actionName)?.Key ?? Key.Unknown;
-    }
-
-    public MouseButton? GetMouseButtonForAction(string actionName)
-    {
-        return _registeredActions.FirstOrDefault(a => a.Name == actionName)?.MouseButton;
-    }
-
-    public bool IsActionPressed(string actionName)
-    {
-        return _actionStates.GetValueOrDefault(actionName, false);
-    }
-
-    public bool IsActionJustPressed(string actionName)
-    {
-        return _actionJustPressed.GetValueOrDefault(actionName, false);
-    }
-
-    public bool IsActionJustReleased(string actionName)
-    {
-        return _actionJustReleased.GetValueOrDefault(actionName, false);
-    }
+    public bool IsActionJustReleased(string actionName) => _router.IsActionJustReleased(actionName);
 
     public override void _Ready()
     {
@@ -191,82 +73,23 @@ public partial class InputService : Node, IInputService
         switch (@event)
         {
             case InputEventMouseMotion motion:
-                MouseMoved?.Invoke(motion.Relative);
+                _router.MouseMotion(motion.Relative);
                 break;
 
             case InputEventMouseButton mouse:
-                HandleMouseButton(mouse);
+                _router.MouseButtonEvent(mouse.ButtonIndex, mouse.Pressed, mouse.ShiftPressed);
                 break;
 
             case InputEventKey { Echo: false } key:
-                HandleKeyboard(key);
+                _router.KeyEvent(key.Keycode, key.Pressed);
                 break;
         }
     }
 
     public override void _Process(double delta)
     {
-        // Update continuous input
-        MovementInput = new Vector2(
+        _router.Tick(new Vector2(
             Input.GetActionStrength("ui_right") - Input.GetActionStrength("ui_left"),
-            Input.GetActionStrength("ui_down") - Input.GetActionStrength("ui_up")
-        );
-
-        // Clear just-pressed/released flags
-        _actionJustPressed.Clear();
-        _actionJustReleased.Clear();
-    }
-
-    private void HandleMouseButton(InputEventMouseButton mouse)
-    {
-        MouseButtonChanged?.Invoke(mouse.ButtonIndex, mouse.Pressed);
-        if (mouse.Pressed && ActionsSuspended)
-            return;
-
-        // Check registered actions - O(1) dictionary lookup instead of LINQ
-        if (_mouseActions.TryGetValue(mouse.ButtonIndex, out var actions))
-        {
-            var args = new MouseActionArgs(mouse.Pressed, mouse.ShiftPressed);
-            foreach (var action in actions)
-            {
-                UpdateActionState(action.Name, mouse.Pressed);
-                action.MouseCallback?.Invoke(args);
-            }
-        }
-    }
-
-    private void HandleKeyboard(InputEventKey key)
-    {
-        KeyChanged?.Invoke(key.Keycode, key.Pressed);
-        if (key.Pressed && ActionsSuspended)
-            return;
-
-        // Check registered actions - O(1) dictionary lookup instead of LINQ
-        if (_keyActions.TryGetValue(key.Keycode, out var actions))
-        {
-            foreach (var action in actions)
-            {
-                if (key.Pressed)
-                {
-                    UpdateActionState(action.Name, true);
-                    action.Callback?.Invoke();
-                }
-                else
-                {
-                    UpdateActionState(action.Name, false);
-                }
-            }
-        }
-    }
-
-    private void UpdateActionState(string actionName, bool pressed)
-    {
-        var wasPressed = _actionStates.GetValueOrDefault(actionName, false);
-        _actionStates[actionName] = pressed;
-
-        if (pressed && !wasPressed)
-            _actionJustPressed[actionName] = true;
-        else if (!pressed && wasPressed)
-            _actionJustReleased[actionName] = true;
+            Input.GetActionStrength("ui_down") - Input.GetActionStrength("ui_up")));
     }
 }
