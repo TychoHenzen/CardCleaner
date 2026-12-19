@@ -7,11 +7,16 @@ using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 
-namespace CardCleaner.Tests.Features.Shop.Customers;
+namespace CardCleaner.Tests.Scenes;
 
+/// <summary>
+///     What <see cref="ShelfOfferIndex" /> reads off real shelves in the tree: the stocked levels become offers (the
+///     rules for which are in <c>ShelfOfferRulesTest</c>), an offer id finds its level, and the stand points follow
+///     the shelf.
+/// </summary>
 [TestSuite]
 [RequireGodotRuntime]
-public class ShelfOfferIndexTest
+public class ShelfOfferIndexSceneTest
 {
     private const string ProductShelfScene = "res://Scenes/Shop/Items/ProductShelf.tscn";
     private const string StorageRackScene = "res://Scenes/Shop/Items/StorageRack.tscn";

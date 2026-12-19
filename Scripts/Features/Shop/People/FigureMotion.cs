@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CardCleaner.Scripts.Features.Shop.People;
 
@@ -10,6 +11,9 @@ public static class FigureMotion
 {
     /// <summary>Below this speed (metres a second) a person stands; at or above it, it walks.</summary>
     public const float WalkingSpeed = 0.2f;
+
+    /// <summary>The clips an imported model must loop, since glTF clips do not loop on their own.</summary>
+    public static IReadOnlyList<FigureClip> LoopClips { get; } = [FigureClip.Idle, FigureClip.Walk];
 
     /// <summary>The loop for a person moving at <paramref name="speed" /> metres a second.</summary>
     public static FigureClip LoopFor(float speed) => speed >= WalkingSpeed ? FigureClip.Walk : FigureClip.Idle;

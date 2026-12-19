@@ -12,11 +12,11 @@
   "ui_up_edge_pairs": [
     "CarriedStock -> DeckSlot",
     "CarriedStock -> ShelfLevel",
-    "CartonView -> CardBlockLook",
     "Customer -> CustomerNavigator",
-    "Customer -> ShelfLevel",
     "Customer -> ShelfOfferIndex",
     "CustomerBriefing -> ShelfOfferIndex",
+    "CustomerShelves -> ShelfLevel",
+    "CustomerShelves -> ShelfOfferIndex",
     "PileLook -> CardBlockLook"
   ],
   "ui_loop_classes": [
@@ -61,6 +61,7 @@
     "Customer",
     "CustomerBriefing",
     "CustomerNavigator",
+    "CustomerShelves",
     "CustomerSpawner",
     "DayReportPanel",
     "DeckSlot",

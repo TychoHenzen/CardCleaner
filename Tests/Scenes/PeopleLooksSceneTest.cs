@@ -1,13 +1,18 @@
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.People;
 using CardCleaner.Tests.TestUtilities;
+using CardCleaner.Tests.TestUtilities.Helpers;
 
 namespace CardCleaner.Tests.Scenes;
 
 /// <summary>
 ///     The people of the shop: every look in <c>Data/Shop/PeopleLooks.tres</c> is a rigged model with every clip the
-///     looks name, it stands as tall as a person, and the customer, the restocker and the cashier all wear one.
+///     looks name, it stands as tall as a person, and the customer, the restocker and the cashier all wear one. A
+///     figure wearing a hand-built model also shows the wiring of its <c>FigureActor</c>, <c>FigureStance</c> and
+///     <c>FigureWardrobe</c> (the rules are in the unit tier): it stands on its origin, hides the placeholder, turns
+///     its body, plays and loops its clips.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -18,6 +23,9 @@ public class PeopleLooksSceneTest
     private const string RestockerScene = "res://Scenes/Shop/Restocker.tscn";
     private const string CashierFigurePath = "World/Storefront/CheckoutCounter/CashierFigure";
     private const float HeightTolerance = 0.05f;
+    private const float Tolerance = 0.001f;
+    private const float ActionSeconds = 0.2f;
+    private const string MissingModel = "res://Tests/Scenes/no-such-person.glb";
 
     [AfterTest]
     public static void Teardown() => TestServices.Reset();
@@ -99,6 +107,143 @@ public class PeopleLooksSceneTest
         var toQueue = (queue.Position - figure.Position).Normalized();
         AssertFloat(facing.Dot(toQueue)).IsGreater(0.99f);
         shop.Free();
+    }
+
+    [TestCase]
+    public static void AWornModelStandsAtTheFigureHeightOnItsOriginAndHidesThePlaceholder()
+    {
+        var figure = AddNode(HandBuiltFigure());
+        var placeholder = figure.GetNode<Node3D>("Placeholder");
+        AssertBool(placeholder.Visible).IsTrue();
+
+        figure.Put(HandBuiltModel());
+
+        var bounds = Bounds(figure.Model!, figure.Model!.Transform)!.Value;
+        AssertFloat(bounds.Size.Y).IsEqualApprox(figure.Height, Tolerance);
+        AssertFloat(bounds.Position.Y).IsEqualApprox(0f, Tolerance);
+        AssertBool(placeholder.Visible).IsFalse();
+    }
+
+    [TestCase]
+    public static void AMissingModelKeepsThePlaceholderAndActsForNoTime()
+    {
+        var figure = AddNode(HandBuiltFigure());
+        figure.Looks!.Models = [MissingModel];
+
+        AssertBool(figure.Wear(0)).IsFalse();
+
+        AssertThat(figure.Worn).IsEqual(-1);
+        AssertBool(figure.GetNode<Node3D>("Placeholder").Visible).IsTrue();
+        AssertFloat(figure.Act(FigureClip.PickUp)).IsEqual(0f);
+    }
+
+    [TestCase]
+    public static void IdleAndWalkLoopAndActionsDoNot()
+    {
+        var figure = AddNode(HandBuiltFigure());
+
+        figure.Put(HandBuiltModel());
+
+        var player = figure.Animations!;
+        AssertThat(player.GetAnimation("idle").LoopMode).IsEqual(Animation.LoopModeEnum.Linear);
+        AssertThat(player.GetAnimation("walk").LoopMode).IsEqual(Animation.LoopModeEnum.Linear);
+        AssertThat(player.GetAnimation("pick-up").LoopMode).IsEqual(Animation.LoopModeEnum.None);
+        AssertThat(player.CurrentAnimation.ToString()).IsEqual("idle");
+    }
+
+    [TestCase]
+    public static void AWalkingBodyTurnsTowardItsWalkAndPlaysTheWalkClipAtTheFeetSpeed()
+    {
+        var body = AddNode(new Node3D());
+        var figure = HandBuiltFigure();
+        body.AddChild(figure);
+        figure.Put(HandBuiltModel());
+
+        // A full second turns up to 540 degrees, so the body ends facing +X.
+        figure.Follow(body, new Vector3(1.6f, 0f, 0f), 1.0);
+
+        var forward = body.GlobalBasis * Vector3.Forward;
+        AssertThat(new Vector3(forward.X, 0f, forward.Z).Normalized().IsEqualApprox(Vector3.Right)).IsTrue();
+        AssertThat(figure.Playing).IsEqual(FigureClip.Walk);
+        AssertThat(figure.Animations!.CurrentAnimation.ToString()).IsEqual("walk");
+        AssertFloat(figure.Animations.SpeedScale).IsEqualApprox(1.6f / figure.Looks!.WalkClipSpeed, Tolerance);
+    }
+
+    [TestCase]
+    public static void AStandingBodyTurnsTowardThePointItFaces()
+    {
+        var body = AddNode(new Node3D());
+        var figure = HandBuiltFigure();
+        body.AddChild(figure);
+        figure.Put(HandBuiltModel());
+
+        figure.FaceToward(new Vector3(0f, 0f, 3f));
+        figure.Follow(body, Vector3.Zero, 1.0);
+
+        var forward = body.GlobalBasis * Vector3.Forward;
+        AssertThat(new Vector3(forward.X, 0f, forward.Z).Normalized().IsEqualApprox(Vector3.Back)).IsTrue();
+        AssertThat(figure.Playing).IsEqual(FigureClip.Idle);
+    }
+
+    [TestCase]
+    public static async Task AnActionPlaysOnceAndTheLoopComesBack()
+    {
+        var figure = AddNode(HandBuiltFigure());
+        figure.Put(HandBuiltModel());
+
+        var seconds = figure.Act(FigureClip.PickUp);
+
+        AssertFloat(seconds).IsEqualApprox(ActionSeconds, Tolerance);
+        AssertThat(figure.Playing).IsEqual(FigureClip.PickUp);
+        AssertThat(figure.Animations!.CurrentAnimation.ToString()).IsEqual("pick-up");
+        var timeout = await BoundedWait.Until(() => figure.Playing == FigureClip.Idle, "the pick-up to end");
+        AssertThat(timeout).OverrideFailureMessage(timeout ?? "the pick-up to end").IsNull();
+        AssertThat(figure.Animations.CurrentAnimation.ToString()).IsEqual("idle");
+    }
+
+    [TestCase]
+    public static void TheWalkLoopWaitsForAnActionToEndAndALoopClipIsNoAction()
+    {
+        var body = AddNode(new Node3D());
+        var figure = HandBuiltFigure();
+        body.AddChild(figure);
+        figure.Put(HandBuiltModel());
+        AssertFloat(figure.Act(FigureClip.Walk)).IsEqual(0f);
+
+        figure.Act(FigureClip.Refuse);
+        figure.Follow(body, new Vector3(1.6f, 0f, 0f), 0.016);
+
+        AssertThat(figure.Playing).IsEqual(FigureClip.Refuse);
+        AssertThat(figure.Animations!.CurrentAnimation.ToString()).IsEqual("emote-no");
+    }
+
+    // The yaw-0 figure, its capsule placeholder and default looks with no model files.
+    private static HumanFigure HandBuiltFigure()
+    {
+        var figure = new HumanFigure { Looks = new FigureLooks() };
+        figure.AddChild(new MeshInstance3D { Name = "Placeholder", Mesh = new CapsuleMesh() });
+        return figure;
+    }
+
+    // A person 1 m tall, feet on its origin, with every clip the default looks name.
+    private static Node3D HandBuiltModel()
+    {
+        var model = new Node3D();
+        model.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.4f, 1f, 0.3f) },
+            Position = new Vector3(0f, 0.5f, 0f),
+        });
+        var library = new AnimationLibrary();
+        library.AddAnimation("idle", new Animation { Length = 1f });
+        library.AddAnimation("walk", new Animation { Length = 1f });
+        library.AddAnimation("pick-up", new Animation { Length = ActionSeconds });
+        library.AddAnimation("interact-right", new Animation { Length = ActionSeconds });
+        library.AddAnimation("emote-no", new Animation { Length = ActionSeconds });
+        var player = new AnimationPlayer { Name = "AnimationPlayer" };
+        player.AddAnimationLibrary("", library);
+        model.AddChild(player);
+        return model;
     }
 
     private static FigureLooks Looks() => GD.Load<FigureLooks>(LooksPath);
