@@ -125,6 +125,19 @@ The project uses a custom DI container with no static service state: an instance
     default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
     27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
     wrote nothing, so the dependency baseline file stays as recorded.
+  - Shop furniture (#593) uses the stateless form, as static classes beside the nodes. `PlacementRules` holds the aim,
+    turn and start pose, whether a pose is valid, why a box or a piece is refused (`PlacementRefusal`), what a commit
+    does next (`CommitEffect`), which key hints show and the ghost tint; `PlacementKeyTable` lists the five keys that
+    `PlacementKeys` binds. `FurnitureRestoreRules` judges a saved record (`RestoreVerdict`) and decides which standing
+    piece a record keeps; `FurnitureNames` picks a piece name; `FurnitureBoxRules` holds when a box opens, its prompt
+    and where a box stands; `FurnitureVolume` holds the collider and probe boxes and the reach; `FurnitureLookup` is the
+    catalog search both catalogs share. The nodes keep the tree, physics and rendering calls. `FurnitureNodesTest`,
+    `FurniturePlacementKeysTest`, `FurnitureCameraAimTest` and the two save suites pin the wiring; the rules run in
+    `UnitTests/Features/Shop/Furniture`. `FurnitureSaveServiceTest` and `FurnitureSaveDeliveryTest` share
+    `FurnitureSaveRig`, which keeps each under 300 lines. The area moved from 73.6% (483 of 656 lines) engine-bound to
+    60.2% (467 of 776), by a file-level count of `Scripts/Features/Shop/Furniture` (a type that derives from a node or
+    resource, or names several engine types), on base `8b641b7e`. It moved no gated number: the re-record switch wrote
+    nothing, so the dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
