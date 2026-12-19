@@ -58,26 +58,31 @@ internal sealed class RestockerScan
     {
         foreach (var container in _tree.GetNodesInGroup(ContainerGroup).OfType<CardContainer>())
         {
-            if (Classify(container, shelves) is { } onRack)
+            if (RestockClassifier.Classify(FactsOf(container, shelves)) is { } onRack)
                 result.AddSource(container, onRack, from.DistanceTo(container.GlobalPosition));
         }
     }
 
-    // True: locked on a rack. False: loose near a shelf. Null: not restockable.
-    private bool? Classify(CardContainer container, IReadOnlyList<CardShelf> shelves)
+    private ContainerFacts FactsOf(CardContainer container, IReadOnlyList<CardShelf> shelves)
     {
         var parent = container.GetParent();
-        if (container.IsOpened || container.IsHeld || parent?.Name.ToString() == HandName || ProductsIn(container) == 0)
-            return null;
-        if (parent is DeckSlot seat)
-            return seat.GetParent() is ShelfLevel { } level && level.GetParent() is CardShelf { IsStorage: true }
-                ? true
-                : null;
-        if (container.Freeze)
-            return null;
-        return shelves.Any(shelf => shelf.GlobalPosition.DistanceTo(container.GlobalPosition) <= _pickupRadius)
-            ? false
-            : null;
+        return new ContainerFacts(
+            container.IsOpened,
+            container.IsHeld,
+            parent?.Name.ToString() == HandName,
+            ProductsIn(container),
+            SeatOf(parent),
+            container.Freeze,
+            shelves.Any(shelf => shelf.GlobalPosition.DistanceTo(container.GlobalPosition) <= _pickupRadius));
+    }
+
+    private static ContainerSeat SeatOf(Node? parent)
+    {
+        if (parent is not DeckSlot seat)
+            return ContainerSeat.None;
+        return seat.GetParent() is ShelfLevel { } level && level.GetParent() is CardShelf { IsStorage: true }
+            ? ContainerSeat.StorageRack
+            : ContainerSeat.Elsewhere;
     }
 
     /// <summary>
