@@ -1,4 +1,3 @@
-using System;
 using CardCleaner.Scripts.Core.Resources;
 using Godot;
 
@@ -39,14 +38,9 @@ public partial class FigureLooks : PinnedResource
     [Export]
     public float ModelYawDegrees { get; set; }
 
+    /// <summary>The names of the clips, as one value.</summary>
+    public FigureClipNames ClipNames => new(IdleClip, WalkClip, PickUpClip, HandOverClip, RefuseClip);
+
     /// <summary>The clip name that plays <paramref name="clip" />.</summary>
-    public string ClipName(FigureClip clip) => clip switch
-    {
-        FigureClip.Idle => IdleClip,
-        FigureClip.Walk => WalkClip,
-        FigureClip.PickUp => PickUpClip,
-        FigureClip.HandOver => HandOverClip,
-        FigureClip.Refuse => RefuseClip,
-        _ => throw new ArgumentOutOfRangeException(nameof(clip), clip, null),
-    };
+    public string ClipName(FigureClip clip) => ClipNames.For(clip);
 }
