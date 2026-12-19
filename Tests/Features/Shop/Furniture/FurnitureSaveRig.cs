@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Expansion;
 using CardCleaner.Scripts.Features.Shop.Furniture;
 using CardCleaner.Scripts.Features.Shop.Ordering;
@@ -95,6 +96,23 @@ public sealed class FurnitureSaveRig
         AssertBool(floor.Overlaps(piece.Rect))
             .OverrideFailureMessage($"the box at {at} overlaps the piece at {piece.GlobalPosition}")
             .IsFalse();
+    }
+
+    /// <summary>Loads the save with the log recorded, and returns how many errors the load logged.</summary>
+    public int LoadLogged(NodeSave save)
+    {
+        var sink = new RecordingLog();
+        var previous = ILog.Sink;
+        try
+        {
+            ILog.Sink = sink;
+            Service.Load(save);
+            return sink.Errors.Count;
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
     }
 
     public static NodeSave SaveWith(params FurnitureRecord[] records)

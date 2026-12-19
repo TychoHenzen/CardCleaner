@@ -38,6 +38,34 @@ public class FurnitureSaveDeliveryTest
 
 
     [TestCase]
+    public void OverlappingRecordsKeepTheFirstAndBoxTheSecond()
+    {
+        _rig.Service.Load(FurnitureSaveRig.SaveWith(
+            new FurnitureRecord("shelf_unit", 8f, 6f, 0, false),
+            new FurnitureRecord("shelf_unit", 8f, 6f, 0, false)));
+
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
+        _rig.AssertBoxOnDeliveryArea("shelf_unit");
+    }
+
+    // The expansion's own save entry loads before the furniture's; with the order reversed the lot is not owned yet,
+    // so the record on it does not fit: an error names it, and the piece comes back as its box.
+
+    [TestCase]
+    public void ARecordOnAnUnownedLotComesBackAsItsBox()
+    {
+        _rig.UseExpansion(new FurnitureSaveRig.FakeExpansion(owned: false));
+
+        var errors = _rig.LoadLogged(
+            FurnitureSaveRig.SaveWith(new FurnitureRecord("shelf_unit", FurnitureSaveRig.LotX, 6f, 0, false)));
+
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(0);
+        AssertInt(errors).IsEqual(1);
+        _rig.AssertBoxOnDeliveryArea("shelf_unit");
+    }
+
+
+    [TestCase]
     public void ARestoredBoxCountsAsAnOccupantOfTheDeliveryArea()
     {
         // Slot 0 of the delivery grid is centred on this offset from the marker, which stands at the origin.

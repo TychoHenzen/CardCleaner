@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Furniture;
-using CardCleaner.Tests.TestUtilities;
 using Godot;
 using Saveable;
 
@@ -43,24 +41,52 @@ public class FurnitureSaveServiceTest
 
 
     [TestCase]
+    public void AnUnknownIdIsSkippedAndTheRestLoad()
+    {
+        var errors = _rig.LoadLogged(FurnitureSaveRig.SaveWith(
+            new FurnitureRecord("nope", 8f, 6f, 0, false),
+            new FurnitureRecord("shelf_unit", 4f, 3f, 0, false)));
+
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
+        AssertInt(errors).IsEqual(1);
+    }
+
+
+    [TestCase]
+    public void NonFiniteCoordinatesAreSkipped()
+    {
+        var errors = _rig.LoadLogged(FurnitureSaveRig.SaveWith(
+            new FurnitureRecord("shelf_unit", float.NaN, 6f, 0, false),
+            new FurnitureRecord("shelf_unit", 8f, 6f, 0, false)));
+
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
+        AssertInt(errors).IsEqual(1);
+    }
+
+
+    [TestCase]
+    public void ARecordOnAnOwnedLotLoads()
+    {
+        _rig.UseExpansion(new FurnitureSaveRig.FakeExpansion(owned: true));
+
+        var errors = _rig.LoadLogged(
+            FurnitureSaveRig.SaveWith(new FurnitureRecord("shelf_unit", FurnitureSaveRig.LotX, 6f, 0, false)));
+
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
+        AssertInt(errors).IsEqual(0);
+    }
+
+
+    [TestCase]
     public void AMissingExpansionServiceIsLoggedAndTheBaseFloorUsed()
     {
-        var sink = new RecordingLog();
-        var previous = ILog.Sink;
-        try
-        {
-            _rig.UseExpansion(null);
-            ILog.Sink = sink;
+        _rig.UseExpansion(null);
 
-            _rig.Service.Load(FurnitureSaveRig.SaveWith(new FurnitureRecord("shelf_unit", 8f, 6f, 0, false)));
+        var errors = _rig.LoadLogged(
+            FurnitureSaveRig.SaveWith(new FurnitureRecord("shelf_unit", 8f, 6f, 0, false)));
 
-            AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
-            AssertInt(sink.Errors.Count).IsEqual(1);
-        }
-        finally
-        {
-            ILog.Sink = previous;
-        }
+        AssertInt(_rig.PlacedPoses().Count).IsEqual(1);
+        AssertInt(errors).IsEqual(1);
     }
 
 

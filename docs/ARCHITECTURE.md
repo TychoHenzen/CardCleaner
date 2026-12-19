@@ -152,10 +152,11 @@ The project uses a custom DI container with no static service state: an instance
     catalog search both catalogs share. The nodes keep the tree, physics and rendering calls. `FurnitureNodesTest`,
     `FurniturePlacementKeysTest`, `FurnitureCameraAimTest` and the two save suites pin the wiring; the rules run in
     `UnitTests/Features/Shop/Furniture`. `FurnitureSaveServiceTest` and `FurnitureSaveDeliveryTest` share
-    `FurnitureSaveRig`, which keeps each under 300 lines. The area moved from 73.6% (483 of 656 lines) engine-bound to
-    60.2% (467 of 776), by a file-level count of `Scripts/Features/Shop/Furniture` (a type that derives from a node or
-    resource, or names several engine types), on base `8b641b7e`. It moved no gated number: the re-record switch wrote
-    nothing, so the dependency baseline file stays as recorded.
+    `FurnitureSaveRig`, which keeps each under 300 lines. The slice moved the share of lines in classes that need the
+    engine in `Scripts/Features/Shop/Furniture` from 84.4% (577 of 684) on master `023b0400` to 69.9% (565 of 808), and
+    in all of `Scripts/` from 45.0% (12,637 of 28,065) to 44.8% (12,625 of 28,189), counted by the rule of #585's
+    baseline: the gate's UI classes, and the code lines of each whole class with its partial files merged. It moved no
+    gated number: the re-record switch wrote nothing, so the dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
