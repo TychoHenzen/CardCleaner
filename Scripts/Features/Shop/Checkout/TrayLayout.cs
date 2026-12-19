@@ -19,7 +19,7 @@ internal sealed class TrayLayout : ITrayLayout
             var spot = spotCount == 0 ? 0 : item.Id % spotCount;
             var look = index < looks.Count ? looks[index] : null;
             var height = CheckoutPropRules.SizeOf(look?.Size).Y;
-            placements.Add(new TrayPlacement(item.Id, spot, stacked[spot], look));
+            placements.Add(new TrayPlacement(item.Id, spot, stacked[spot], look, spotCount > 0));
             _entries.Add(new Entry(item.Id, spot, height) { Rest = stacked[spot] });
             stacked[spot] += height + TrayLayouts.StackGap;
         }

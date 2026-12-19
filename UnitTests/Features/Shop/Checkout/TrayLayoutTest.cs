@@ -19,6 +19,7 @@ public class TrayLayoutTest
         var placed = tray.Lay(Items(3), new IStockLook?[3], 2).Placements;
 
         AssertThat(placed.Select(p => p.Spot).ToArray()).ContainsExactly(0, 1, 0);
+        AssertThat(placed.All(p => p.OnSpot)).IsTrue();
         AssertThat(placed[0].Lift).IsEqual(0f);
         AssertThat(placed[1].Lift).IsEqual(0f);
         AssertThat(placed[2].Lift).IsEqualApprox(DefaultHeight + TrayLayouts.StackGap, Tolerance);
@@ -32,6 +33,7 @@ public class TrayLayoutTest
         var placed = tray.Lay(Items(2), new IStockLook?[2], 0).Placements;
 
         AssertThat(placed.Select(p => p.Spot).ToArray()).ContainsExactly(0, 0);
+        AssertThat(placed.Select(p => p.OnSpot).ToArray()).ContainsExactly(false, false);
         AssertThat(placed[1].Lift).IsEqualApprox(DefaultHeight + TrayLayouts.StackGap, Tolerance);
     }
 

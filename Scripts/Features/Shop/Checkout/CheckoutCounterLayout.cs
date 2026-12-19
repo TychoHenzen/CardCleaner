@@ -23,7 +23,7 @@ public static class CheckoutCounterLayout
                 ItemId = placement.ItemId, OnScan = onScan, Look = placement.Look as StockItemLook
             };
             counter.AddChild(prop);
-            var origin = itemSpots.Length == 0 ? counter.GlobalPosition : itemSpots[placement.Spot].GlobalPosition;
+            var origin = placement.OnSpot ? itemSpots[placement.Spot].GlobalPosition : counter.GlobalPosition;
             prop.GlobalPosition = origin + Vector3.Up * placement.Lift;
             props[placement.ItemId] = prop;
         }
@@ -32,11 +32,10 @@ public static class CheckoutCounterLayout
     }
 
     /// <summary>The <see cref="Marker3D" /> children named <paramref name="prefix" /> and a number, in order.</summary>
-    public static Marker3D[] MarkersNamed(Node parent, string prefix) => parent.GetChildren()
-        .OfType<Marker3D>()
-        .Select(marker => (Marker: marker, Index: MarkerNames.IndexAfter(marker.Name.ToString(), prefix)))
-        .Where(pair => pair.Index >= 0)
-        .OrderBy(pair => pair.Index)
-        .Select(pair => pair.Marker)
-        .ToArray();
+    public static Marker3D[] MarkersNamed(Node parent, string prefix)
+    {
+        var markers = parent.GetChildren().OfType<Marker3D>().ToArray();
+        var names = markers.Select(marker => marker.Name.ToString()).ToArray();
+        return MarkerNames.OrderedPositions(names, prefix).Select(position => markers[position]).ToArray();
+    }
 }
