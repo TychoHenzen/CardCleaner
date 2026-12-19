@@ -1,7 +1,7 @@
 
 namespace CardCleaner.Tests.Features.Shop.Restocking;
 
-/// <summary>What the restocker does with a container it carries and cannot shelve: put it back or set it down.</summary>
+/// <summary>What the restocker does with a carried container it cannot shelve: put it back or set it down.</summary>
 [TestSuite]
 public class RestockerBrainPutBackTest : RestockerBrainTestBase
 {
