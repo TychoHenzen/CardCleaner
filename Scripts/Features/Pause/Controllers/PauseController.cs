@@ -15,7 +15,6 @@ public partial class PauseController : Node, IDependent
     private Control? _optionsMenu;
     private IServiceResolver? _services;
     private readonly IPauseModel _model = PauseModels.Create();
-    private bool _wasPaused;
 
     private const string MainMenuScenePath = "res://Scenes/UI/MainMenu.tscn";
 
@@ -62,6 +61,10 @@ public partial class PauseController : Node, IDependent
         if (PauseMenuLayer.GetNodeOrNull<Button>("Panel/QuitToMenuButton") is { } quitButton)
             quitButton.Pressed += OnQuitToMenuPressed;
 
+        // The engine's pause flag is written on every Pause and Unpause, never diffed, so Escape resumes a tree that
+        // another writer paused. Other changes leave it alone.
+        _model.PausedChanged += paused => GetTree().Paused = paused;
+
         // The model starts with the menu hidden and the in-game UI visible
         _model.Changed += Apply;
         Apply();
@@ -92,13 +95,9 @@ public partial class PauseController : Node, IDependent
             ChangeScene!(MainMenuScenePath);
     }
 
-    /// <summary>Copies what the model says onto the tree and the controls.</summary>
+    /// <summary>Copies what the model says onto the controls.</summary>
     private void Apply()
     {
-        // The tree is touched only when the pause state moves, so a pause set from elsewhere survives other changes
-        if (_model.Paused != _wasPaused)
-            GetTree().Paused = _model.Paused;
-        _wasPaused = _model.Paused;
         _pauseMenuRoot.Visible = _model.MenuVisible;
         if (_optionsMenu != null)
             _optionsMenu.Visible = _model.OptionsVisible;

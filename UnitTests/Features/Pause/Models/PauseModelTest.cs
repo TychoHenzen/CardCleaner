@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Pause.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
 using NSubstitute;
@@ -172,6 +173,22 @@ public class PauseModelTest
         _model.Unpause();
 
         Assertions.AssertThat(raised).IsEqual(4);
+    }
+
+    [TestCase]
+    public void PausedChanged_CarriesTheNewValue_EvenWhenTheModelAlreadyHadIt()
+    {
+        var seen = new List<bool>();
+        _model.PausedChanged += seen.Add;
+
+        // The tree was paused by another writer, so the model's own Paused is still false
+        _model.EscapePressed(true);
+        _model.Pause();
+        _model.Pause();
+        _model.OpenOptions();
+        _model.Unpause();
+
+        Assertions.AssertThat(seen).IsEqual(new List<bool> { false, true, true, false });
     }
 
     private sealed class ClaimsCursor(CursorClaims claims) : ICursorOwner

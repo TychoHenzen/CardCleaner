@@ -13,6 +13,12 @@ public interface IPauseModel
     /// <summary>Raised after any change to the state below.</summary>
     event Action? Changed;
 
+    /// <summary>
+    ///     Raised by every Pause and Unpause, even when <see cref="Paused" /> keeps its value, with the value the
+    ///     engine's pause flag must take. Escape resumes a tree that another writer paused, so this is not a diff.
+    /// </summary>
+    event Action<bool>? PausedChanged;
+
     /// <summary>Whether the game is paused by this menu.</summary>
     bool Paused { get; }
 

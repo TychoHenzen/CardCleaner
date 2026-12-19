@@ -123,8 +123,8 @@ The project uses a custom DI container with no static service state: an instance
     `CameraRay`, `NodeExports` (a null check and the log call), `PinnedResource` (the editor-hint check and the
     deferred pin) and the six interfaces in `Scripts/Core/Interfaces` (declarations, plus `IInteractable.Prompt`'s
     default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
-    27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number, so the dependency
-    baseline file stays as recorded.
+    27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
+    wrote nothing, so the dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

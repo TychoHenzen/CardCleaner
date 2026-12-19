@@ -10,6 +10,8 @@ internal sealed class PauseModel : IPauseModel
 
     public event Action? Changed;
 
+    public event Action<bool>? PausedChanged;
+
     public bool Paused { get; private set; }
 
     public bool MenuVisible { get; private set; }
@@ -49,6 +51,7 @@ internal sealed class PauseModel : IPauseModel
 
         // The pause menu holds a cursor claim while it is open
         _cursor?.Claim(this);
+        PausedChanged?.Invoke(true);
         Changed?.Invoke();
     }
 
@@ -60,6 +63,7 @@ internal sealed class PauseModel : IPauseModel
         HudVisible = true;
 
         _cursor?.Release(this);
+        PausedChanged?.Invoke(false);
         Changed?.Invoke();
     }
 
