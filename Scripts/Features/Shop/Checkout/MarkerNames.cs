@@ -17,8 +17,8 @@ public static class MarkerNames
     }
 
     /// <summary>
-    ///     The positions in <paramref name="names" /> of the names that carry a number after <paramref name="prefix" />,
-    ///     ordered by that number.
+    ///     The positions in <paramref name="names" /> of the names that carry a number after
+    ///     <paramref name="prefix" />, ordered by that number.
     /// </summary>
     public static int[] OrderedPositions(IReadOnlyList<string> names, string prefix) => Enumerable
         .Range(0, names.Count)
