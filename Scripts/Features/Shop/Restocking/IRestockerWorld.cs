@@ -50,7 +50,7 @@ public interface IRestockerWorld
     /// <summary>Takes the source of the kept scan into the hands. False when it is gone or cannot be taken.</summary>
     bool Take(int sourceId);
 
-    /// <summary>Locks the carried container onto a level of the kept scan. False, still carried, when refused.</summary>
+    /// <summary>Locks the carried container onto a level of the kept scan. False, still carried, if refused.</summary>
     bool Shelve(int slotId);
 
     /// <summary>True while the hands hold a container and the shelf of the kept scan is still there.</summary>

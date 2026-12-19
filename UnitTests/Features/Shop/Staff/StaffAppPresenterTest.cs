@@ -8,7 +8,7 @@ using CardCleaner.Scripts.Features.Shop.Staff;
 
 namespace CardCleaner.Tests.Features.Shop.Staff;
 
-/// <summary>The staff app's cards and message line, over the plain staff model so the hire rules are the real ones.</summary>
+/// <summary>The staff app's cards and message line, over the plain staff model with the real hire rules.</summary>
 [TestSuite]
 public class StaffAppPresenterTest
 {

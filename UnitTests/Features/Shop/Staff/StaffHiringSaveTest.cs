@@ -3,7 +3,7 @@ using CardCleaner.Scripts.Features.Shop.Staff;
 
 namespace CardCleaner.Tests.Features.Shop.Staff;
 
-/// <summary>The hired roster through the staff model's save text and restore, and the warning of a bad id list.</summary>
+/// <summary>The hired roster through the staff model's save text and restore, and the warning on a bad list.</summary>
 [TestSuite]
 public class StaffHiringSaveTest
 {

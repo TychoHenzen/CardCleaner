@@ -34,7 +34,7 @@ public interface IStaffHiring
     /// </summary>
     StaffResult Hire(string roleId);
 
-    /// <summary>Dismisses a hired role. Nothing is refunded, and <see cref="Changed" /> is raised only on success.</summary>
+    /// <summary>Dismisses a hired role. Nothing is refunded, and <see cref="Changed" /> is raised on success.</summary>
     StaffResult Dismiss(string roleId);
 
     /// <summary>The hired role ids, in hire order, as one JSON list.</summary>

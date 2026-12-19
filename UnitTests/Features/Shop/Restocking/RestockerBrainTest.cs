@@ -1,6 +1,4 @@
 using CardCleaner.Scripts.Features.Shop.Restocking;
-using CardCleaner.Scripts.Features.Shop.Shelves;
-using CardCleaner.Scripts.Features.Shop.Staff;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Shop.Restocking;
@@ -10,28 +8,8 @@ namespace CardCleaner.Tests.Features.Shop.Restocking;
 ///     does when the shop closes, the tree pauses, the restocker is dismissed or a target goes missing.
 /// </summary>
 [TestSuite]
-public class RestockerBrainTest
+public class RestockerBrainTest : RestockerBrainTestBase
 {
-    private const double Tick = 0.6;
-
-    private FakeRestockerWorld _world = null!;
-    private IRestockerBrain _brain = null!;
-    private FakeStaffService _staff = null!;
-    private FakeShopDayService _day = null!;
-
-    [BeforeTest]
-    public void Setup()
-    {
-        _world = new FakeRestockerWorld();
-        _staff = new FakeStaffService(StaffDefaults.Restocker());
-        _staff.HiredIds.Add(StaffRoleIds.Restocker);
-        _day = new FakeShopDayService { IsOpen = true };
-        _brain = RestockerBrains.Create();
-        _brain.Staff = _staff;
-        _brain.Day = _day;
-        _brain.World = _world;
-    }
-
     [TestCase]
     public void Idle_restocker_scans_after_the_scan_interval_and_walks_to_the_source()
     {
@@ -151,68 +129,6 @@ public class RestockerBrainTest
     }
 
     [TestCase]
-    public void A_carried_pack_with_no_free_slot_walks_to_a_rack_level_and_is_shelved_there()
-    {
-        _world.Carrying = true;
-
-        _brain.Advance(Tick);
-        AssertThat(_world.Calls).Contains("beginputback");
-        AssertThat(_world.Calls).Contains($"walkto:{FakeRestockerWorld.RackPoint.X}");
-
-        _world.Arrive();
-
-        AssertThat(_world.Count("finishputback")).IsEqual(1);
-        AssertThat(_world.Count("setdown")).IsEqual(0);
-    }
-
-    [TestCase]
-    public void The_put_back_walk_blocks_further_scans_until_it_ends()
-    {
-        _world.Carrying = true;
-        _brain.Advance(Tick);
-
-        _brain.Advance(Tick);
-
-        AssertThat(_world.Count("gather")).IsEqual(1);
-        AssertThat(_world.Count("walk")).IsEqual(2);
-    }
-
-    [TestCase]
-    public void A_carried_pack_with_no_rack_level_is_set_down()
-    {
-        _world.Carrying = true;
-        _world.RackStandPoint = null;
-
-        _brain.Advance(Tick);
-
-        AssertThat(_world.Count("setdown")).IsEqual(1);
-        AssertThat(_world.Count("walkto")).IsEqual(0);
-    }
-
-    [TestCase]
-    public void A_rack_level_that_refuses_the_pack_sets_it_down()
-    {
-        _world.Carrying = true;
-        _world.FinishWorks = false;
-        _brain.Advance(Tick);
-
-        _world.Arrive();
-
-        AssertThat(_world.Count("setdown")).IsEqual(1);
-    }
-
-    [TestCase]
-    public void A_blocked_put_back_walk_still_tries_to_shelve()
-    {
-        _world.Carrying = true;
-        _brain.Advance(Tick);
-
-        _world.Block();
-
-        AssertThat(_world.Count("finishputback")).IsEqual(1);
-    }
-
-    [TestCase]
     public void A_source_that_cannot_be_taken_abandons_the_job_and_blocks_the_pair_for_a_while()
     {
         _world.OfferOnePack();
@@ -275,67 +191,5 @@ public class RestockerBrainTest
         AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
         _brain.Advance(Tick);
         AssertThat(_brain.Phase).IsEqual(RestockerPhase.ToSource);
-    }
-
-    [TestCase]
-    public void A_box_is_unpacked_at_the_shelf_when_enough_seats_are_free()
-    {
-        OfferBox(products: 8, seats: 8);
-        _brain.Advance(Tick);
-        _world.Arrive();
-        _world.CarriedProducts = 8;
-
-        _world.Arrive();
-
-        AssertThat(_world.Count("unpack")).IsEqual(1);
-        AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
-    }
-
-    [TestCase]
-    public void A_box_is_not_unpacked_when_the_levels_were_stocked_on_the_walk()
-    {
-        OfferBox(products: 8, seats: 8);
-        _brain.Advance(Tick);
-        _world.Arrive();
-        _world.CarriedProducts = 8;
-        _world.SlotList.Clear();
-        _world.SlotList.Add(new FreeSlot(0, 0, ShelfKind.ProductShelf, null, 7));
-
-        _world.Arrive();
-
-        AssertThat(_world.Count("unpack")).IsEqual(0);
-        AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
-    }
-
-    [TestCase]
-    public void A_box_is_not_unpacked_when_its_shelf_is_gone()
-    {
-        OfferBox(products: 8, seats: 8);
-        _brain.Advance(Tick);
-        _world.Arrive();
-        _world.ShelfIsThere = false;
-
-        _world.Arrive();
-
-        AssertThat(_world.Count("unpack")).IsEqual(0);
-    }
-
-    [TestCase]
-    public void The_unpack_threshold_follows_the_setting_and_a_box_below_it_is_left_alone()
-    {
-        OfferBox(products: 8, seats: 7);
-        _brain.Advance(Tick);
-        AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
-
-        _brain.BoxUnpackThreshold = 7;
-        _brain.Advance(Tick);
-
-        AssertThat(_brain.Phase).IsEqual(RestockerPhase.ToSource);
-    }
-
-    private void OfferBox(int products, int seats)
-    {
-        _world.SourceList.Add(new StockSource(0, StockKind.Box, true, 1f, products));
-        _world.SlotList.Add(new FreeSlot(0, 0, ShelfKind.ProductShelf, null, seats));
     }
 }

@@ -6,7 +6,7 @@ public static class StaffSheet
     /// <summary>The message line when there is no staff service to ask.</summary>
     public const string Unavailable = "Staff are unavailable right now.";
 
-    /// <summary>The card of one role: its name, fee, wage, lock note while locked, and which button it offers.</summary>
+    /// <summary>The card of one role: name, fee, wage, lock note while locked, and the button it offers.</summary>
     public static StaffCard Card(StaffRoleView view) => new(
         view,
         view.Role.DisplayName,

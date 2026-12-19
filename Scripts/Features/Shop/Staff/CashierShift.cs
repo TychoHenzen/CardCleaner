@@ -7,7 +7,7 @@ using CardCleaner.Scripts.Features.Shop.People;
 
 namespace CardCleaner.Scripts.Features.Shop.Staff;
 
-/// <summary>The rules of <see cref="ICashierShift" />. The plan's timings are those of the hired cashier role.</summary>
+/// <summary>The rules of <see cref="ICashierShift" />. The plan's timings are the hired cashier role's.</summary>
 internal sealed class CashierShift : ICashierShift
 {
     private CashierPlan? _plan;

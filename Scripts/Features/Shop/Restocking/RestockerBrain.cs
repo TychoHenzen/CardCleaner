@@ -5,7 +5,7 @@ using CardCleaner.Scripts.Features.Shop.Staff;
 
 namespace CardCleaner.Scripts.Features.Shop.Restocking;
 
-/// <summary>The rules of <see cref="IRestockerBrain" />: when to scan, what to fetch, and what to do on a failure.</summary>
+/// <summary>The rules of <see cref="IRestockerBrain" />: when to scan, what to fetch, what to do on a failure.</summary>
 internal sealed class RestockerBrain : IRestockerBrain
 {
     private const float HomeMeters = 0.6f;

@@ -54,7 +54,8 @@ internal sealed class FakeRestockerWorld : IRestockerWorld, IRestockView
 
     public IReadOnlyList<FreeSlot> Slots => SlotList;
 
-    public int Count(string call) => Calls.FindAll(c => c == call || c.StartsWith(call + ":", StringComparison.Ordinal)).Count;
+    public int Count(string call) =>
+        Calls.FindAll(c => c == call || c.StartsWith(call + ":", StringComparison.Ordinal)).Count;
 
     public void Arrive() => Arrived?.Invoke();
 

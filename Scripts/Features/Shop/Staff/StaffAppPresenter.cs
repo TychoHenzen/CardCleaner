@@ -67,7 +67,9 @@ public sealed class StaffAppPresenter : IStaffAppPresenter
     }
 
     public void Hire(StaffCard card) =>
-        Say(_staff == null ? StaffSheet.Unavailable : StaffSheet.HireMessage(_staff.Hire(card.View.Role.Id), card.View));
+        Say(_staff == null
+            ? StaffSheet.Unavailable
+            : StaffSheet.HireMessage(_staff.Hire(card.View.Role.Id), card.View));
 
     public void Dismiss(StaffCard card) =>
         Say(_staff == null
