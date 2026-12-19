@@ -34,7 +34,7 @@ public partial class FurnitureSaveService
         var floor = CurrentFloor();
         foreach (var record in records)
         {
-            if (!float.IsFinite(record.X) || !float.IsFinite(record.Z))
+            if (!FurnitureRestoreRules.HasFinitePosition(record))
             {
                 ILog.Error($"Furniture record '{record.Id}' has a non-finite position; skipped");
                 continue;
@@ -71,9 +71,9 @@ public partial class FurnitureSaveService
     /// </summary>
     private static PlacedFurniture? TakeStanding(Dictionary<string, PlacedFurniture> standing, FurnitureRecord record)
     {
-        if (record.Name is not { Length: > 0 } name || !standing.Remove(name, out var piece))
+        if (!FurnitureRestoreRules.NamesAPiece(record) || !standing.Remove(record.Name!, out var piece))
             return null;
-        if (piece.Item?.Id == record.Id)
+        if (FurnitureRestoreRules.IsSavedPiece(record, piece.Item?.Id))
             return piece;
 
         // A piece of another kind under the saved name is not the saved piece; the record makes its own.
@@ -92,7 +92,7 @@ public partial class FurnitureSaveService
     ///     restored by its own save entry first: both services load first, and the expansion node sits before this
     ///     one in the Services provider. With the order reversed the lots are not owned yet and a record standing on
     ///     one comes back as its box with an error
-    ///     (<c>FurnitureSaveServiceTest.ARecordOnAnUnownedLotComesBackAsItsBox</c>).
+    ///     (<c>FurnitureRestoreRulesTest.ARecordOnAnUnownedLotDoesNotFit</c>).
     /// </summary>
     private FurnitureFloorArea CurrentFloor()
     {
@@ -113,15 +113,15 @@ public partial class FurnitureSaveService
         FurnitureRecord record, PlacedFurniture? kept, List<FurnitureRect> placedRects, FurnitureFloorArea floor)
     {
         var item = Furniture!.Find(record.Id);
-        if (item == null)
+        var verdict = FurnitureRestoreRules.Judge(record, item?.Footprint, placedRects, floor);
+        if (verdict == RestoreVerdict.UnknownItem)
         {
             ILog.Error($"Furniture record '{record.Id}' is not in the furniture catalog; skipped");
             DiscardIfAny(kept);
             return true;
         }
 
-        var pose = new FurniturePose(record.X, record.Z, record.QuarterTurns);
-        if (!FurniturePlacementModel.IsValid(item.Footprint, pose, placedRects, floor))
+        if (verdict == RestoreVerdict.NoFit)
         {
             // The player keeps the piece: it was valid when saved, so an item that grew since, or a lot that is not
             // owned (yet), must not delete it. It comes back packed on the delivery area, to be placed again.
@@ -130,6 +130,7 @@ public partial class FurnitureSaveService
             return false;
         }
 
+        var pose = new FurniturePose(record.X, record.Z, record.QuarterTurns);
         if (kept != null)
         {
             kept.SetCarried(false);
@@ -138,7 +139,7 @@ public partial class FurnitureSaveService
             return true;
         }
 
-        var placed = PlacedFurniture.Create(item, pose);
+        var placed = PlacedFurniture.Create(item!, pose);
         if (placed == null)
         {
             ILog.Error($"Furniture record '{record.Id}' could not be instanced; skipped");

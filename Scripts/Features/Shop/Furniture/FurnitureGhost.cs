@@ -8,9 +8,6 @@ namespace CardCleaner.Scripts.Features.Shop.Furniture;
 /// </summary>
 public partial class FurnitureGhost : Node3D
 {
-    private static readonly Color Valid = new(0.2f, 0.9f, 0.3f, 0.45f);
-    private static readonly Color Invalid = new(0.9f, 0.2f, 0.2f, 0.45f);
-
     private MeshInstance3D? _body;
     private StandardMaterial3D? _material;
 
@@ -28,19 +25,21 @@ public partial class FurnitureGhost : Node3D
             AddChild(_body);
         }
 
-        _body!.Mesh = new BoxMesh { Size = new Vector3(footprint.Width, height, footprint.Depth) };
-        _body.Position = new Vector3(0f, height / 2f, 0f);
+        var volume = FurnitureVolume.Standing(footprint.Width, height, footprint.Depth);
+        _body!.Mesh = new BoxMesh { Size = new Vector3(volume.Width, volume.Height, volume.Depth) };
+        _body.Position = new Vector3(volume.CentreX, volume.CentreY, volume.CentreZ);
     }
 
     /// <summary>Moves the ghost to the pose and tints it by validity.</summary>
     public void Show(FurniturePose pose, bool valid)
     {
         Position = new Vector3(pose.X, 0f, pose.Z);
-        Rotation = new Vector3(0f, pose.QuarterTurns * Mathf.Pi / 2f, 0f);
+        Rotation = new Vector3(0f, FurniturePlacementModel.Yaw(pose.QuarterTurns), 0f);
         Visible = true;
         if (_material != null)
         {
-            _material.AlbedoColor = valid ? Valid : Invalid;
+            var (r, g, b, a) = PlacementRules.GhostTint(valid);
+            _material.AlbedoColor = new Color(r, g, b, a);
         }
     }
 

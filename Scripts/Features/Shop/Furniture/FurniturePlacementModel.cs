@@ -16,6 +16,12 @@ public static class FurniturePlacementModel
     public static float Snap(float value) =>
         (float)Math.Round(value / GridSize, MidpointRounding.AwayFromZero) * GridSize;
 
+    /// <summary>The yaw in radians of a piece turned by quarter turns.</summary>
+    public static float Yaw(int quarterTurns) => quarterTurns * MathF.PI / 2f;
+
+    /// <summary>The quarter turns, 0 to 3, of a yaw in radians; a yaw between two quarters rounds to the nearer.</summary>
+    public static int TurnsOfYaw(float yaw) => Turn((int)MathF.Round(yaw / (MathF.PI / 2f)), 0);
+
     /// <summary>Adds a number of quarter turns and wraps the result into 0 to 3.</summary>
     public static int Turn(int quarterTurns, int delta) => (((quarterTurns + delta) % 4) + 4) % 4;
 

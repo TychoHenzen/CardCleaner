@@ -46,7 +46,7 @@ public partial class FurnitureSaveService : Node, ILoadsFirst, IDependent
                 if (placed.Item is not { } item)
                     continue;
                 var pose = placed.Pose;
-                records.Add(new FurnitureRecord(item.Id, pose.X, pose.Z, pose.QuarterTurns, false, placed.Name));
+                records.Add(FurnitureRecord.ForPiece(item.Id, pose, placed.Name));
             }
         }
 
@@ -55,7 +55,7 @@ public partial class FurnitureSaveService : Node, ILoadsFirst, IDependent
             if (box.Item is not { } boxItem)
                 continue;
             var at = box.GlobalPosition;
-            records.Add(new FurnitureRecord(boxItem.Id, at.X, at.Z, 0, true));
+            records.Add(FurnitureRecord.ForBox(boxItem.Id, at.X, at.Z));
         }
 
         save.SetOrAddProperty(RecordsKey, FurnitureSaveCodec.Encode(records));

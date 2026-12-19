@@ -1,4 +1,3 @@
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Ordering;
@@ -26,9 +25,6 @@ internal readonly struct FurnitureBoxSpawn
     public DeliveryMarker? Marker { get; }
 
     /// <summary>Height of a box's origin above the shop floor.</summary>
-    // ASSUMPTION: boxes sit on the shop floor at a fixed height; no export records a delivery height (Risk Low).
-    public const float BoxHeight = 0.5f;
-
     /// <summary>
     ///     Adds the box of <paramref name="id" /> at floor point <paramref name="spot" /> (x, z). Logs an error and
     ///     returns null when the catalog has no 3D box scene for the id.
@@ -39,7 +35,7 @@ internal readonly struct FurnitureBoxSpawn
             return null;
 
         Root.AddChild(box);
-        box.GlobalPosition = new Vector3(spot.X, BoxHeight, spot.Y);
+        box.GlobalPosition = FurnitureBoxRules.OnFloor(spot.X, spot.Y);
         // The marker sees a body only once the physics space reports it, so tracking counts this box at once.
         Marker?.Track(box);
         return box;
@@ -59,8 +55,8 @@ internal readonly struct FurnitureBoxSpawn
         var cell = marker.FindPlacement(box);
         Root.AddChild(box);
         box.GlobalPosition = cell is { } place
-            ? marker.GlobalPosition + marker.SlotOffset(place.Slot) + Vector3.Up * place.Lift
-            : new Vector3(fallback.X, BoxHeight, fallback.Y);
+            ? FurnitureBoxRules.InCell(marker.GlobalPosition, marker.SlotOffset(place.Slot), place.Lift)
+            : FurnitureBoxRules.OnFloor(fallback.X, fallback.Y);
         marker.Track(box);
         return box;
     }
@@ -68,7 +64,7 @@ internal readonly struct FurnitureBoxSpawn
     // The box scene of the id, built but not in the tree, or null with the reason logged.
     private Node3D? Build(string id)
     {
-        var orderItem = Boxes.Items.FirstOrDefault(entry => entry.Id == id);
+        var orderItem = FurnitureLookup.Find(Boxes.Items, entry => entry.Id, id);
         if (orderItem?.Scene == null)
         {
             ILog.Error($"Furniture box '{id}' is not in the box order catalog");

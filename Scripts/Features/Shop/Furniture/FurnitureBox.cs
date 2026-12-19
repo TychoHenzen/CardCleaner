@@ -27,11 +27,11 @@ public partial class FurnitureBox : RigidBody3D, IInteractable, IDependent
     [Export]
     public float InteractionRange { get; set; } = DefaultInteractionRange;
 
-    public bool CanInteract => Item?.Scene != null && _placement is { IsActive: false };
+    public bool CanInteract => FurnitureBoxRules.CanInteract(Item?.Scene != null, _placement?.IsActive);
 
     public Node3D InteractionBody => this;
 
-    public string Prompt => $"Unbox and place {Item?.DisplayName ?? "furniture"}";
+    public string Prompt => FurnitureBoxRules.Prompt(Item?.DisplayName);
 
     public void Inject(IServiceResolver services) => _services = services;
 
