@@ -11,8 +11,7 @@ namespace CardCleaner.Scripts.Features.Player.Services;
 /// </summary>
 public partial class PlayerResetService : Node, IPlayerResetService, IDependent
 {
-    private const float ResetCooldownDuration = 2.0f;
-    private float _cooldownRemaining;
+    private readonly IPlayerResetPolicy _policy = PlayerResetPolicies.Create();
     private PlayerController? _playerController;
 
     private ISafePositionTracker? _positionTracker;
@@ -20,46 +19,16 @@ public partial class PlayerResetService : Node, IPlayerResetService, IDependent
 
     public event Action? PlayerReset;
 
-    public bool IsOnCooldown => _cooldownRemaining > 0;
+    public bool IsOnCooldown => _policy.IsOnCooldown;
 
     public bool ResetPlayerToSafety()
     {
-        if (IsOnCooldown)
-        {
-            ILog.Warning("PlayerResetService: Reset on cooldown, ignoring request");
+        var target = _policy.Plan(EnsurePlayerController, _positionTracker);
+        if (target == null)
             return false;
-        }
 
-        // Lazy-find the player controller, and find it again once a scene change has freed the one found before
-        if (!IsInstanceValid(_playerController))
-            _playerController = FindPlayerController();
-
-        if (_playerController == null)
-        {
-            ILog.Error("PlayerResetService: Cannot find player controller");
-            return false;
-        }
-
-        if (_positionTracker == null)
-        {
-            ILog.Error("PlayerResetService: Position tracker not available");
-            return false;
-        }
-
-        // Try last safe position first, then fall back to spawn
-        var targetPosition = _positionTracker.GetLastSafePosition()
-                             ?? _positionTracker.GetSpawnPosition();
-
-        if (targetPosition == null)
-        {
-            ILog.Error("PlayerResetService: No safe position or spawn position available");
-            return false;
-        }
-
-        _playerController.ResetToPosition(targetPosition.Value);
-        _cooldownRemaining = ResetCooldownDuration;
-
-        ILog.Print($"PlayerResetService: Player reset to {targetPosition.Value}");
+        _playerController!.ResetToPosition(target.Value);
+        _policy.Started(target.Value);
         PlayerReset?.Invoke();
 
         return true;
@@ -78,10 +47,14 @@ public partial class PlayerResetService : Node, IPlayerResetService, IDependent
         _services.Get<ISafePositionTracker>(tracker => _positionTracker = tracker);
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) => _policy.Tick((float)delta);
+
+    /// <summary>Finds the player controller lazily, and again once a scene change has freed the old one.</summary>
+    private bool EnsurePlayerController()
     {
-        if (_cooldownRemaining > 0)
-            _cooldownRemaining -= (float)delta;
+        if (!IsInstanceValid(_playerController))
+            _playerController = FindPlayerController();
+        return _playerController != null;
     }
 
     private PlayerController? FindPlayerController()

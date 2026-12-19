@@ -5,7 +5,6 @@ using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Tests.Mocking;
-using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Core.DependencyInjection;
 
@@ -16,7 +15,6 @@ namespace CardCleaner.Tests.Core.DependencyInjection;
 ///     CardCleaner.Scripts).
 /// </summary>
 [TestSuite]
-[RequireGodotRuntime]
 public class ConstructorInjectionTest
 {
     private ServiceContainer _container = null!;
@@ -25,12 +23,6 @@ public class ConstructorInjectionTest
     public void Setup()
     {
         _container = new ServiceContainer();
-    }
-
-    [AfterTest]
-    public static void TearDown()
-    {
-        TestServices.Reset();
     }
 
     [TestCase]
@@ -135,11 +127,15 @@ public class ConstructorInjectionTest
     public static void ScanReadsOnlyTheGivenNamespace()
     {
         var game = ServiceClassScan.PlainServiceClassesIn(typeof(ILog).Assembly, "CardCleaner.Scripts").ToList();
+        // The suite's own classes live in the unit test assembly, so that is the one it scans for them
         var suite = ServiceClassScan.PlainServiceClassesIn(
-            typeof(ILog).Assembly, typeof(ConstructorInjectionTest).Namespace!).ToList();
+            typeof(ConstructorInjectionTest).Assembly, typeof(ConstructorInjectionTest).Namespace!).ToList();
+        var gameScanOfSuite = ServiceClassScan.PlainServiceClassesIn(
+            typeof(ConstructorInjectionTest).Assembly, "CardCleaner.Scripts").ToList();
 
         Assertions.AssertBool(game.Contains(typeof(ScannedConsumer))).IsFalse();
-        Assertions.AssertBool(game.Contains(typeof(InterfaceOnlyService))).IsFalse();
+        Assertions.AssertBool(gameScanOfSuite.Contains(typeof(ScannedConsumer))).IsFalse();
+        Assertions.AssertBool(gameScanOfSuite.Contains(typeof(InterfaceOnlyService))).IsFalse();
         Assertions.AssertThat(suite).Contains(typeof(ScannedConsumer), typeof(InterfaceOnlyService));
         Assertions.AssertBool(suite.Contains(typeof(LoggingService))).IsFalse();
     }
@@ -148,14 +144,15 @@ public class ConstructorInjectionTest
     public static void PendingCallbackRunsWhenAScannedServiceBecomesRegistered()
     {
         var runs = 0;
-        TestServices.Container.RegisterServiceClasses(new[] { typeof(ScannedConsumer) });
-        TestServices.Resolver.Get<IScannedA>(_ => runs++);
+        var host = new ServiceHost();
+        host.Container.RegisterServiceClasses(new[] { typeof(ScannedConsumer) });
+        host.Get<IScannedA>(_ => runs++);
 
-        TestServices.ExecutePendingCallbacks();
+        host.ExecutePendingCallbacks();
         Assertions.AssertInt(runs).IsEqual(0);
 
-        TestServices.Container.RegisterSingleton<ITestService>(new TestServiceImpl());
-        TestServices.ExecutePendingCallbacks();
+        host.Container.RegisterSingleton<ITestService>(new TestServiceImpl());
+        host.ExecutePendingCallbacks();
         Assertions.AssertInt(runs).IsEqual(1);
     }
 

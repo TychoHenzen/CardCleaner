@@ -1,4 +1,4 @@
-﻿using CardCleaner.Scripts.Core.DependencyInjection;
+using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
@@ -12,64 +12,34 @@ namespace CardCleaner.Scripts.Core.Data;
 [Service(typeof(IGameSettings))]
 public partial class GameSettings : Node, IGameSettings
 {
-    // Default values as constants
-    private const float DefaultMovementSpeed = 5.0f;
-    private const float DefaultJumpVelocity = 10.0f;
-    private const float DefaultMouseSensitivity = 0.1f;
-    private const float DefaultMinPitch = -80f;
-    private const float DefaultMaxPitch = 80f;
-    private const bool DefaultInvertY = false;
-    private const LightMode DefaultLightMode = LightMode.Off;
-    private const float DefaultLightIntensity = 1.5f;
-
     [ExportGroup("Player Movement")]
     [Export]
-    public float MovementSpeed { get; set; } = DefaultMovementSpeed;
+    public float MovementSpeed { get; set; } = GameSettingsDefaults.MovementSpeed;
 
-    [Export] public float JumpVelocity { get; set; } = DefaultJumpVelocity;
+    [Export] public float JumpVelocity { get; set; } = GameSettingsDefaults.JumpVelocity;
 
     [ExportGroup("Camera Controls")]
     [Export]
-    public float MouseSensitivity { get; set; } = DefaultMouseSensitivity;
+    public float MouseSensitivity { get; set; } = GameSettingsDefaults.MouseSensitivity;
 
-    [Export] public float MinPitch { get; set; } = DefaultMinPitch;
-    [Export] public float MaxPitch { get; set; } = DefaultMaxPitch;
-    [Export] public bool InvertY { get; set; } = DefaultInvertY;
+    [Export] public float MinPitch { get; set; } = GameSettingsDefaults.MinPitch;
+    [Export] public float MaxPitch { get; set; } = GameSettingsDefaults.MaxPitch;
+    [Export] public bool InvertY { get; set; } = GameSettingsDefaults.InvertY;
 
     [ExportGroup("Blacklight")]
-    public LightMode CurrentLightMode { get; set; } = DefaultLightMode;
+    public LightMode CurrentLightMode { get; set; } = GameSettingsDefaults.CurrentLightMode;
 
-    public float LightIntensity { get; set; } = DefaultLightIntensity;
+    public float LightIntensity { get; set; } = GameSettingsDefaults.LightIntensity;
 
-    public override bool _PropertyCanRevert(StringName property)
-    {
-        return property.ToString() switch
+    public override bool _PropertyCanRevert(StringName property) =>
+        GameSettingsDefaults.For(property.ToString()) != null || base._PropertyCanRevert(property);
+
+    public override Variant _PropertyGetRevert(StringName property) =>
+        GameSettingsDefaults.For(property.ToString()) switch
         {
-            nameof(MovementSpeed) => true,
-            nameof(JumpVelocity) => true,
-            nameof(MouseSensitivity) => true,
-            nameof(MinPitch) => true,
-            nameof(MaxPitch) => true,
-            nameof(InvertY) => true,
-            nameof(CurrentLightMode) => true,
-            nameof(LightIntensity) => true,
-            _ => base._PropertyCanRevert(property)
-        };
-    }
-
-    public override Variant _PropertyGetRevert(StringName property)
-    {
-        return property.ToString() switch
-        {
-            nameof(MovementSpeed) => DefaultMovementSpeed,
-            nameof(JumpVelocity) => DefaultJumpVelocity,
-            nameof(MouseSensitivity) => DefaultMouseSensitivity,
-            nameof(MinPitch) => DefaultMinPitch,
-            nameof(MaxPitch) => DefaultMaxPitch,
-            nameof(InvertY) => DefaultInvertY,
-            nameof(CurrentLightMode) => (int)DefaultLightMode,
-            nameof(LightIntensity) => DefaultLightIntensity,
+            float value => value,
+            bool value => value,
+            int value => value,
             _ => base._PropertyGetRevert(property)
         };
-    }
 }
