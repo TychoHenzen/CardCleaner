@@ -22,6 +22,17 @@ public class DeliveryPlacerTest
     }
 
     [TestCase]
+    public static void AnAreaHoldsTheGridValuesAndReadsItsSlotsFromThem()
+    {
+        var cell = new Vector2(2f, 1f);
+        var area = new DeliveryArea(Vector3.Zero, 3, 2, cell, 2f, default);
+
+        AssertThat(area.SlotCount).IsEqual(6);
+        for (var slot = 0; slot < area.SlotCount; slot++)
+            AssertThat(area.SlotOffset(slot)).IsEqual(DeliveryPlacer.GridOffset(slot, 3, 2, cell));
+    }
+
+    [TestCase]
     public static void AnItemGoesOnTheFirstSlotOfAnEmptyArea()
     {
         var area = Row(2);

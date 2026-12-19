@@ -13,9 +13,7 @@ internal static class DeliveryAreas
         int columns, float maxStackHeight = 2f, Rect2 clearance = default, Vector3 origin = default)
     {
         var cell = new Vector2(1f, 1f);
-        return new DeliveryArea(
-            origin, columns, slot => DeliveryPlacer.GridOffset(slot, columns, 1, cell), cell, maxStackHeight,
-            clearance);
+        return new DeliveryArea(origin, columns, 1, cell, maxStackHeight, clearance);
     }
 
     /// <summary>A box in the world, given by its minimum corner and its size.</summary>

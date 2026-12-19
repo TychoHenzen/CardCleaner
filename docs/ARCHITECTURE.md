@@ -131,11 +131,13 @@ The project uses a custom DI container with no static service state: an instance
     app and its cart panel hold instead of the class. `StockCheckoutRules.Run` runs a checkout and takes the ordering
     call as a function. Where a delivery goes is `DeliveryPlacer` (the search), `DeliveryFit` (the overlap, support
     and clearance rules), `DeliveryOccupants` (what a standing item holds up), over a `DeliveryArea` of value inputs
-    and `DeliveryTuning`. `DeliveryMarker` gathers the bodies and `DeliveryFootprints` reads the shapes off the nodes.
+    (the grid's columns, rows and cell size, so no placer calls back into the marker) and `DeliveryTuning`.
+    `DeliveryMarker` gathers the bodies and `DeliveryFootprints` reads the shapes off the nodes.
     The groups `DeliveryMarker.FootprintGroup` and `NoFootprintGroup` are aliases of `DeliveryTuning`'s, so
     `DeliveryFootprints` never names the marker (a mutual reference moved the UI clustering of the gate).
     `StockAppTest`, `OrderingServiceTest`, `OrderTerminalTest` and `BackofficeCatalogTest` check the node wiring;
-    `UnitTests/Features/Shop/Ordering` tests the rest.
+    `UnitTests/Features/Shop/Ordering` tests the rest. The slice moved the engine-bound share from 45.8% (12,656 of
+    27,628 lines) on base `8b641b7e` to 45.2% (12,530 of 27,710), counted as #585's baseline describes.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

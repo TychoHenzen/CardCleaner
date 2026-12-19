@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -95,24 +94,24 @@ public partial class DeliveryMarker : Marker3D
         DeliveryPlacer.GridOffset(index, columns, rows, cellSize);
 
     /// <summary>Where the next item should go in this marker's own grid; see the overload below.</summary>
-    public Placement? FindPlacement(Node3D item) => FindPlacement(SlotCount, SlotOffset, CellSize, item);
+    public Placement? FindPlacement(Node3D item) => FindPlacement(Columns, Rows, CellSize, item);
 
     /// <summary>
     ///     Where the next item should go: the first free ground slot <paramref name="item" /> fits on, otherwise the
     ///     lowest stack it fits on under <see cref="MaxStackHeight" />. Null when no slot is left. The occupants are
     ///     what this area delivered and every body standing on its cells.
     /// </summary>
-    /// <param name="slotCount">How many slots the area has.</param>
-    /// <param name="slotOffset">Offset of a slot's centre from this marker.</param>
+    /// <param name="columns">How many cells the grid has along X.</param>
+    /// <param name="rows">How many cells the grid has along Z.</param>
     /// <param name="cellSize">Width (X) and depth (Z) of one slot's cell.</param>
     /// <param name="item">
     ///     The item to put on the area, its origin taken to be at its feet. It is not in the world yet, or lies below
     ///     the cells (a fallen item), where the area's search for standing bodies does not reach it.
     /// </param>
-    public Placement? FindPlacement(int slotCount, Func<int, Vector3> slotOffset, Vector2 cellSize, Node3D item)
+    public Placement? FindPlacement(int columns, int rows, Vector2 cellSize, Node3D item)
     {
-        var area = AreaOf(slotCount, slotOffset, cellSize);
-        var stackTop = new float[slotCount];
+        var area = AreaOf(columns, rows, cellSize);
+        var stackTop = new float[area.SlotCount];
         var occupants = Occupants(area, stackTop);
         return DeliveryPlacer.FindPlacement(area, stackTop, DeliveryFootprints.LocalShapeBounds(item), occupants);
     }
@@ -123,8 +122,8 @@ public partial class DeliveryMarker : Marker3D
     /// </summary>
     public void Track(Node3D item) => _delivered.Add(item);
 
-    private DeliveryArea AreaOf(int slotCount, Func<int, Vector3> slotOffset, Vector2 cellSize) =>
-        new(GlobalPosition, slotCount, slotOffset, cellSize, MaxStackHeight, FloorClearance);
+    private DeliveryArea AreaOf(int columns, int rows, Vector2 cellSize) =>
+        new(GlobalPosition, columns, rows, cellSize, MaxStackHeight, FloorClearance);
 
     /// <summary>
     ///     Every occupant of the cells, each raising <paramref name="stackTop" /> under it: the items this area
