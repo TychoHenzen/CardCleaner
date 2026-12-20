@@ -8,8 +8,6 @@ namespace CardCleaner.Scripts.Features.Card.Services;
 
 public static class SignatureCardHelper
 {
-    public static ulong ComputeSeed(CardSignature signature) => CardSignatureHash.Of(signature);
-
     /// <summary>An element whose magnitude reaches this is pure.</summary>
     public const float PureThreshold = 0.9f;
 

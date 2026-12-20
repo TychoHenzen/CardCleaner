@@ -16,7 +16,7 @@ public class SignatureCardHelperTest
     public static void TestComputeSeed_AllZeros()
     {
         var signature = new CardSignature();
-        var seed = SignatureCardHelper.ComputeSeed(signature);
+        var seed = CardSignatureHash.Of(signature);
         Assertions.AssertThat(seed).IsEqual(1331286749777);
     }
 

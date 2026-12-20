@@ -8,8 +8,8 @@ namespace CardCleaner.Scripts.Features.Card.Services;
 
 /// <summary>
 ///     Decides what a card looks like from its signature and look seed: its rarity, which option each layer shows,
-///     the base type, the gems, the art effects and the two printed lines. It answers in numbers, so the generator
-///     only has to put the chosen textures on the layers. The random draws come in the order the layers are listed.
+///     the base type, the gems and the effects on the art. It answers in numbers, so the generator only has to put the chosen textures on
+///     the layers. The random draws come in the order the layers are listed.
 /// </summary>
 public static class CardLookPlanner
 {
@@ -21,7 +21,7 @@ public static class CardLookPlanner
         // The look seed drives the seed and the art choice of a mundane card; rarity and gems stay with the signature.
         var rng = catalog.RandomFor(look.HasValue
             ? unchecked((uint)look.Value)
-            : (uint)SignatureCardHelper.ComputeSeed(signature));
+            : (uint)catalog.SignatureSeed(signature));
         var rarity = SignatureCardHelper.DetermineRarity([signature]);
 
         var rarityPicks = PickAll(rng, catalog.RarityOptionCounts(rarity));
@@ -35,9 +35,8 @@ public static class CardLookPlanner
             baseType,
             basePicks,
             GemsOf(signature),
-            ArtEffectsOf(signature, look, rarity),
-            // The flavor sentence is seeded like the look, so it needs no saved data of its own.
-            FlavorText.For(signature, look));
+            ArtEffectsOf(signature, rarity),
+            look);
     }
 
     /// <summary>The strength a gem glows with: how far its element is from zero, times the glow of its sign.</summary>
@@ -71,6 +70,15 @@ public static class CardLookPlanner
                 .Index;
     }
 
+    // Intensity is the mean element magnitude (CardEffectMapping.IntensityOf), so the all-zero signature of an
+    // ordinary pack card is Dormant and nearly every common card shows the worn scratches. That is the decided mapping.
+    private static ArtEffectPlan ArtEffectsOf(CardSignature signature, CardRarity rarity)
+    {
+        return new ArtEffectPlan(
+            CardEffectMapping.RarityEffectFor(rarity),
+            CardEffectMapping.ConditionEffectFor(CardEffectMapping.IntensityOf(signature.Elements)));
+    }
+
     // Every element gets a gem, so the shader layer arrays stay aligned; only cards with magical potential then show
     // the signature along their edges.
     private static GemLook[] GemsOf(CardSignature signature)
@@ -78,21 +86,15 @@ public static class CardLookPlanner
         return signature.Elements.Select(raw => new GemLook(raw >= 0, System.MathF.Abs(raw))).ToArray();
     }
 
-    // Intensity is the mean element magnitude (CardEffectMapping.IntensityOf), so the all-zero signature of an
-    // ordinary pack card is Dormant and nearly every common card shows the worn scratches. That is the decided mapping.
-    private static ArtEffectPlan ArtEffectsOf(CardSignature signature, int? look, CardRarity rarity)
-    {
-        return new ArtEffectPlan(
-            CardEffectMapping.RarityEffectFor(rarity),
-            CardEffectMapping.ConditionEffectFor(CardEffectMapping.IntensityOf(signature.Elements)),
-            look.HasValue ? CardEffectSeed.ForLook(look.Value) : CardEffectSeed.For(signature));
-    }
 }
 
 /// <summary>What the look planner needs to know about the visuals a game has, as counts and weights.</summary>
 public interface ICardLookCatalog
 {
     int BaseTypeCount { get; }
+
+    /// <summary>The seed a card with no look seed draws its picks from: a hash of its signature.</summary>
+    ulong SignatureSeed(CardSignature signature);
 
     /// <summary>The random source the planner draws a card's picks from, seeded with <paramref name="seed" />.</summary>
     IRandom RandomFor(ulong seed);
@@ -111,7 +113,8 @@ public interface ICardLookCatalog
 }
 
 /// <summary>
-///     The look of one card. A picks array holds one chosen option index per layer, or null for a layer with no
+///     The look of one card. <see cref="Look" /> is the look seed it was drawn with: none for a card with magical
+///     potential, whose look comes from its signature. A picks array holds one chosen option index per layer, or null for a layer with no
 ///     option, in the order the catalog counts them: base, border, corners, banner, image background, description box
 ///     and energy container for the rarity, art, symbol and the two energy fills for the base type.
 /// </summary>
@@ -123,7 +126,7 @@ public sealed record CardLookPlan(
     int?[]? BasePicks,
     GemLook[] Gems,
     ArtEffectPlan ArtEffects,
-    string Flavor)
+    int? Look)
 {
     /// <summary>The line printed on the banner.</summary>
     public string RarityName => Rarity.ToString();
@@ -133,7 +136,7 @@ public sealed record CardLookPlan(
 public readonly record struct GemLook(bool Positive, float Intensity);
 
 /// <summary>The effects of a card's art. The rarity effects read the art's bevel map, which has to be baked first.</summary>
-public sealed record ArtEffectPlan(RarityEffect Rarity, ConditionEffect Condition, float Seed)
+public sealed record ArtEffectPlan(RarityEffect Rarity, ConditionEffect Condition)
 {
     public bool NeedsBevelMap => Rarity != RarityEffect.None;
 }

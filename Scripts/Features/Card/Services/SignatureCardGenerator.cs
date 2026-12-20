@@ -30,6 +30,8 @@ internal sealed class SignatureCardGenerator : ICardGenerator, ICardLookCatalog
 
     public int BaseTypeCount => _baseTypes.Length;
 
+    public ulong SignatureSeed(CardSignature signature) => CardSignatureHash.Of(signature);
+
     public IRandom RandomFor(ulong seed) => RandomSources.Create(seed);
 
     public int[]? RarityOptionCounts(CardRarity rarity)
@@ -69,10 +71,11 @@ internal sealed class SignatureCardGenerator : ICardGenerator, ICardLookCatalog
         cardTemplate.SetSignatureEdgesVisible(plan.Magical);
         cardTemplate.SetEnergyOrbVisible(plan.Magical);
 
-        ShowArtEffects(renderer, plan.ArtEffects, cardTemplate.Art.Texture);
+        ShowArtEffects(renderer, plan.ArtEffects, CardEffectSeed.Of(signature, plan.Look), cardTemplate.Art.Texture);
 
         Print(renderer.NameLabel, plan.RarityName, cardTemplate.Banner.Texture);
-        Print(renderer.FlavorLabel, plan.Flavor, cardTemplate.DescriptionBox.Texture);
+        // The flavor sentence is seeded like the look, so it needs no saved data of its own.
+        Print(renderer.FlavorLabel, FlavorText.For(signature, plan.Look), cardTemplate.DescriptionBox.Texture);
     }
 
     // Each line is printed in the ink that stands out from the panel behind it, whichever panel the card drew.
@@ -126,16 +129,16 @@ internal sealed class SignatureCardGenerator : ICardGenerator, ICardLookCatalog
     ///     The rarity effect waits for the art's bevel map, which is baked off the main thread the first time
     ///     that art is shown; until then the card shows its condition effect only.
     /// </remarks>
-    private static void ShowArtEffects(CardShaderRenderer renderer, ArtEffectPlan effects, Texture2D? art)
+    private static void ShowArtEffects(CardShaderRenderer renderer, ArtEffectPlan effects, float seed, Texture2D? art)
     {
         if (!effects.NeedsBevelMap || art == null)
         {
-            renderer.SetArtEffects(effects.Rarity, effects.Condition, effects.Seed, null);
+            renderer.SetArtEffects(effects.Rarity, effects.Condition, seed, null);
             return;
         }
 
         // The request number lets a map that arrives after a newer generation of this card be ignored.
-        var request = renderer.SetArtEffects(RarityEffect.None, effects.Condition, effects.Seed, null);
+        var request = renderer.SetArtEffects(RarityEffect.None, effects.Condition, seed, null);
         var rendererId = renderer.GetInstanceId();
         CardEffectNormalMapCache.Request(art, map =>
         {

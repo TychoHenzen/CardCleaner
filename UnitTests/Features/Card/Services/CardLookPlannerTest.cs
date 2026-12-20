@@ -19,6 +19,7 @@ public class CardLookPlannerTest
         public float?[] Weights { get; init; } = [];
         public int[] BaseCounts { get; init; } = [2, 3, 1, 1];
         public int BaseTypeCount => Weights.Length;
+        public ulong SignatureSeed(CardSignature signature) => CardSignatureHash.Of(signature);
         public IRandom RandomFor(ulong seed) => RandomSources.Create(seed);
         public int[]? RarityOptionCounts(CardRarity rarity) => RarityCounts;
         public int[] BaseOptionCounts(int index) => BaseCounts;
@@ -31,26 +32,17 @@ public class CardLookPlannerTest
     private static Catalog Unmatched => new() { Weights = [null, null, null] };
 
     [TestCase]
-    public static void AZeroSignatureCardIsACommonMundaneCardWithWornArt()
+    public static void AZeroSignatureCardIsACommonMundaneCard()
     {
         var plan = CardLookPlanner.Plan(new CardSignature(), 11, Unmatched);
 
         Assertions.AssertThat(plan.Rarity).IsEqual(CardRarity.Common);
         Assertions.AssertString(plan.RarityName).IsEqual("Common");
         Assertions.AssertBool(plan.Magical).IsFalse();
+        Assertions.AssertThat(plan.Look).IsEqual(11);
         Assertions.AssertThat(plan.ArtEffects.Rarity).IsEqual(RarityEffect.None);
         Assertions.AssertThat(plan.ArtEffects.Condition).IsEqual(ConditionEffect.Worn);
         Assertions.AssertBool(plan.ArtEffects.NeedsBevelMap).IsFalse();
-    }
-
-    [TestCase]
-    public static void TheLookSeedDrivesTheEffectSeedOfAMundaneCard()
-    {
-        var eleven = CardLookPlanner.Plan(new CardSignature(), 11, Unmatched);
-        var twelve = CardLookPlanner.Plan(new CardSignature(), 12, Unmatched);
-
-        Assertions.AssertFloat(eleven.ArtEffects.Seed).IsEqual(CardEffectSeed.ForLook(11));
-        Assertions.AssertFloat(twelve.ArtEffects.Seed).IsNotEqual(eleven.ArtEffects.Seed);
     }
 
     [TestCase]
@@ -61,7 +53,7 @@ public class CardLookPlannerTest
         var first = CardLookPlanner.Plan(zero, null, Unmatched);
         var second = CardLookPlanner.Plan(zero, null, Unmatched);
 
-        Assertions.AssertFloat(first.ArtEffects.Seed).IsEqual(CardEffectSeed.For(zero));
+        Assertions.AssertThat(first.Look).IsNull();
         Assertions.AssertThat(second.RarityPicks).IsEqual(first.RarityPicks);
         Assertions.AssertThat(second.BaseType).IsEqual(first.BaseType);
     }
@@ -78,8 +70,8 @@ public class CardLookPlannerTest
         Assertions.AssertThat(nine.RarityPicks).IsEqual(five.RarityPicks);
         Assertions.AssertThat(nine.BaseType).IsEqual(five.BaseType);
         Assertions.AssertThat(nine.BasePicks).IsEqual(five.BasePicks);
-        Assertions.AssertFloat(five.ArtEffects.Seed).IsEqual(CardEffectSeed.For(Special));
-        Assertions.AssertFloat(nine.ArtEffects.Seed).IsEqual(CardEffectSeed.For(Special));
+        Assertions.AssertThat(five.Look).IsNull();
+        Assertions.AssertThat(nine.Look).IsNull();
     }
 
     [TestCase]
@@ -203,15 +195,6 @@ public class CardLookPlannerTest
     }
 
     [TestCase]
-    public static void AMundaneCardShowsAFillerFlavorSentence()
-    {
-        var plan = CardLookPlanner.Plan(new CardSignature(), 3, Unmatched);
-
-        Assertions.AssertString(plan.Flavor).IsEqual(FlavorText.For(new CardSignature(), 3));
-        Assertions.AssertBool(FlavorText.Filler.Contains(plan.Flavor)).IsTrue();
-    }
-
-    [TestCase]
     public static void ARareCardNeedsItsBevelMapForTheRarityEffect()
     {
         var rare = new CardSignature(new[] { 0.95f, -0.92f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f });
@@ -223,5 +206,23 @@ public class CardLookPlannerTest
         Assertions.AssertBool(plan.ArtEffects.NeedsBevelMap).IsTrue();
         Assertions.AssertThat(plan.ArtEffects.Condition)
             .IsEqual(CardEffectMapping.ConditionEffectFor(CardEffectMapping.IntensityOf(rare.Elements)));
+    }
+
+    [TestCase]
+    public static void TheLookSeedDrivesTheEffectSeedOfAMundaneCardAndTheSignatureOtherwise()
+    {
+        var zero = new CardSignature();
+
+        Assertions.AssertFloat(CardEffectSeed.Of(zero, 11)).IsEqual(CardEffectSeed.ForLook(11));
+        Assertions.AssertFloat(CardEffectSeed.Of(zero, 12)).IsNotEqual(CardEffectSeed.Of(zero, 11));
+        Assertions.AssertFloat(CardEffectSeed.Of(zero, null)).IsEqual(CardEffectSeed.For(zero));
+    }
+
+    [TestCase]
+    public static void AMundaneCardShowsAFillerFlavorSentence()
+    {
+        var flavor = FlavorText.For(new CardSignature(), CardLookPlanner.Plan(new CardSignature(), 3, Unmatched).Look);
+
+        Assertions.AssertBool(FlavorText.Filler.Contains(flavor)).IsTrue();
     }
 }
