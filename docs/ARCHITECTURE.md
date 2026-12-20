@@ -147,7 +147,7 @@ The project uses a custom DI container with no static service state: an instance
     them. `CustomerVisit` is the whole visit of one customer (walk the picks, take or refuse, hand over, queue, leave)
     as a state machine: each call answers with the `VisitEffect` the node does next (`Walk`, `Act`, `FaceCounter`,
     `Handoff`, `Finish`), and the node reports back only what it alone knows (`ActStarted(seconds)`). It reads the
-    shelves and the carried stock through `IVisitShelves`, which `CustomerShelves` answers over a `ShelfOfferIndex`
+    shelves and the carried stock through `IVisitShelves`, which `Customer.Shelves` answers over a `ShelfOfferIndex`
     and a `CarriedStock` (a `CarryLedger` keeps the order and the offers). `WalkProgress` holds the arrive, settle,
     heading and stuck rules that `CustomerNavigator` applies to the agent and the body. `VisitBriefing` plans a visit
     from a list of offers and a list of browse points (the draws keep their order: wish, plan, payment, look) and
@@ -155,9 +155,11 @@ The project uses a custom DI container with no static service state: an instance
     customer count, the spawn count and the random source rule, and builds the `ArrivalDriver`. `ShelfOfferRules`
     says which levels are offers. A figure is split the same way: `FigureActor` (loop, turn, action and restart
     rules), `FigureStance` (where a model stands, from its mesh box), `FigureWardrobe` (which look) and
-    `FigureClipNames` (which clip plays which action). `CustomerShelves` is an engine class that the gate counts in
-    the customer cluster, so the baseline lists `CustomerShelves -> ShelfLevel` and `-> ShelfOfferIndex` in place of
-    the `Customer -> ShelfLevel` edge; the numbers stay 2 and 4. `ShelfOfferIndexSceneTest`, `PeopleLooksSceneTest`
+    `FigureClipNames` (which clip plays which action). `Customer.Shelves` is an engine class nested in the node
+    (`Customer.Shelves.cs`), so the gate folds its references into `Customer` and the baseline stays as it was. As a
+    top-level `CustomerShelves` it split the customer and figure classes off the checkout cluster once this slice sat
+    on master with #592's, and `ui_biggest_loop` read 5 against 4; nested, the gate measures 2 and 4.
+    `ShelfOfferIndexSceneTest`, `PeopleLooksSceneTest`
     and the `ShopCustomer*SceneTest` suites pin the wiring; the rules are in `UnitTests/Features/Shop/Customers` and
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.7% (12,601 of 27,548 lines) to
     44.9% (12,470 of 27,743), counted as #585's baseline describes, on base `8b641b7e`.

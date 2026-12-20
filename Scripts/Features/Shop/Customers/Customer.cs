@@ -22,7 +22,7 @@ public partial class Customer : CharacterBody3D, ICheckoutCustomer
     private const float DefaultStuckSeconds = 8f;
     private const float DefaultBrowseSeconds = 2f;
 
-    private readonly CustomerShelves _shelves = new();
+    private readonly Shelves _shelves = new();
     private readonly CustomerVisit _visit;
     private ICheckoutHandoff? _handoff;
     private IComplaintLog? _complaints;

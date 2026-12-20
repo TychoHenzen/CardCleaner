@@ -13,10 +13,9 @@
     "CarriedStock -> DeckSlot",
     "CarriedStock -> ShelfLevel",
     "Customer -> CustomerNavigator",
+    "Customer -> ShelfLevel",
     "Customer -> ShelfOfferIndex",
     "CustomerBriefing -> ShelfOfferIndex",
-    "CustomerShelves -> ShelfLevel",
-    "CustomerShelves -> ShelfOfferIndex",
     "PileLook -> CardBlockLook"
   ],
   "ui_loop_classes": [
@@ -62,7 +61,6 @@
     "Customer",
     "CustomerBriefing",
     "CustomerNavigator",
-    "CustomerShelves",
     "CustomerSpawner",
     "DayReportPanel",
     "DeckSlot",
