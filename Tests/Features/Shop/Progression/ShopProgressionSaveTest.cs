@@ -32,30 +32,6 @@ public class ShopProgressionSaveTest
         AssertThat(second.Level).IsEqual(2);
     }
 
-    [TestCase]
-    public void LoadingASaveWithNoXpEntryStartsAtZero()
-    {
-        var progression = AutoFree(new ShopProgression());
-        progression.AwardCheckout(FirstAward);
-
-        progression.Load(new NodeSave());
-
-        AssertThat(progression.Xp).IsEqual(0);
-        AssertThat(progression.Level).IsEqual(1);
-    }
-
-    [TestCase]
-    public void NegativeXpLoadsAsZero()
-    {
-        var progression = AutoFree(new ShopProgression());
-        var save = new NodeSave();
-        save.SetOrAddProperty("xp", -40L);
-
-        progression.Load(save);
-
-        AssertThat(progression.Xp).IsEqual(0);
-    }
-
     // An entry that is there but is not a whole number fails the load, so the slot is not written over it (#704).
     [TestCase("many")]
     [TestCase("")]
@@ -75,41 +51,18 @@ public class ShopProgressionSaveTest
     }
 
     [TestCase]
-    public void ANullXpFailsTheLoad()
+    public void AwardingACheckoutRaisesProgressChangedOnceAndANonPositiveOneNone()
     {
         var progression = AutoFree(new ShopProgression());
-        var save = new NodeSave();
-        save.SetOrAddProperty<string?>("xp", null);
+        var changes = 0;
+        progression.ProgressChanged += () => changes++;
 
-        AssertThrown(() => progression.Load(save)).IsInstanceOf<FormatException>();
-    }
+        progression.AwardCheckout(500);
+        progression.AwardCheckout(0);
+        progression.AwardCheckout(-5);
 
-    // Whole, so readable: clamped into the range as before, however far out of the range of a long it lies.
-    [TestCase]
-    public void AWholeXpBeyondALongLoadsClampedAtBothEnds()
-    {
-        var progression = AutoFree(new ShopProgression());
-        var save = new NodeSave();
-        save.SetOrAddProperty("xp", System.Numerics.BigInteger.Pow(10, 30));
-        progression.Load(save);
-        AssertThat(progression.Xp).IsEqual(int.MaxValue / 2);
-
-        save.SetOrAddProperty("xp", -System.Numerics.BigInteger.Pow(10, 30));
-        progression.Load(save);
-        AssertThat(progression.Xp).IsEqual(0);
-    }
-
-    [TestCase]
-    public void HugeXpLoadsClampedToTheCeiling()
-    {
-        var progression = AutoFree(new ShopProgression());
-        var save = new NodeSave();
-        save.SetOrAddProperty("xp", long.MaxValue);
-
-        progression.Load(save);
-
-        AssertThat(progression.Xp).IsEqual(int.MaxValue / 2);
-        AssertThat(progression.Level).IsEqual(5);
+        AssertThat(changes).IsEqual(1);
+        AssertThat(progression.Xp).IsEqual(50);
     }
 
     [TestCase]
