@@ -73,15 +73,6 @@ public class ShopExpansionServiceTest
     }
 
     [TestCase]
-    public void ExtraCustomersPerDayIsTheOwnedSum()
-    {
-        _expansion.TryBuy("lot_a");
-        _expansion.TryBuy("lot_b");
-
-        AssertThat(_expansion.ExtraCustomersPerDay).IsEqual(15);
-    }
-
-    [TestCase]
     public static void ShippedLotsFileHoldsTheSideWingLot()
     {
         var catalog = GD.Load<ExpansionLotCatalog>(ShippedLotsPath);

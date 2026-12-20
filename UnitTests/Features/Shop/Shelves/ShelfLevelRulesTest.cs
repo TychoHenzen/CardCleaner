@@ -48,6 +48,20 @@ public class ShelfLevelRulesTest
     }
 
     [TestCase]
+    public void ALevelThatHoldsStockHasRoomOnlyWhereASeatTakesOneMore()
+    {
+        AssertThat(ShelfLevelRules.HasRoom(true, true, false)).IsTrue();
+        AssertThat(ShelfLevelRules.HasRoom(true, false, true)).IsFalse();
+    }
+
+    [TestCase]
+    public void AnEmptyLevelHasRoomWhereAnySeatHasCapacity()
+    {
+        AssertThat(ShelfLevelRules.HasRoom(false, false, true)).IsTrue();
+        AssertThat(ShelfLevelRules.HasRoom(false, true, false)).IsFalse();
+    }
+
+    [TestCase]
     public void NoSeatWithRoomMayComeBeforeASeatThatHoldsStock()
     {
         AssertThat(ShelfLevelRules.IsFilledInOrder([(true, false), (true, true), (false, true)])).IsTrue();

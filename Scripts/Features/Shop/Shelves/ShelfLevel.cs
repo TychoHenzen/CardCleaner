@@ -53,9 +53,8 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     /// <summary>
     ///     True while the level takes one more of what it holds, or anything its shelf takes while empty.
     /// </summary>
-    public bool HasRoom => Holds is { } held
-        ? NextSeatFor(held) != null
-        : Seats.Any(seat => seat.Capacity > 0);
+    public bool HasRoom => ShelfLevelRules.HasRoom(
+        Holds != null, Holds is { } held && NextSeatFor(held) != null, Seats.Any(seat => seat.Capacity > 0));
 
     /// <summary>How many seats hold nothing.</summary>
     public int EmptySeats => Seats.Count(seat => !seat.HasCards);

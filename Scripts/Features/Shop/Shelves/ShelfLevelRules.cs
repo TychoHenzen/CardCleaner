@@ -41,6 +41,13 @@ public static class ShelfLevelRules
         return levelTakes ? BoardEntry.Lock : BoardEntry.Eject;
     }
 
+    /// <summary>
+    ///     Whether a level takes one more of what it holds, or anything its shelf takes while empty. A level that
+    ///     holds stock has room when a seat takes one more of it; an empty level when any seat has capacity.
+    /// </summary>
+    public static bool HasRoom(bool holdsStock, bool aSeatTakesOneMore, bool aSeatHasCapacity) =>
+        holdsStock ? aSeatTakesOneMore : aSeatHasCapacity;
+
     /// <summary>No seat with room comes before a seat that holds anything.</summary>
     public static bool IsFilledInOrder(IEnumerable<(bool HasCards, bool HasRoom)> seats)
     {
