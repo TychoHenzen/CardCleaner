@@ -164,6 +164,17 @@ The project uses a custom DI container with no static service state: an instance
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
     master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
     #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
+- **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
+  for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
+  (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
+  `ContainerRules`, `CartonRules`, `StoredItemRules`, `CartonViewPlan`, `OpeningPartPose`, `ContainerSeeds` and
+  `PackGenerators`. A first try had `PackGenerators.For` build the random source from a seed itself; that linked it to
+  `RandomSources` and the gate then rated `ExplorationSession` a leaky seam, so the node builds the source and the
+  factory only picks the generator. With `CardContainer` holding `CardPackGenerator` itself the gate rated the UI
+  edge leaky, so the node names `ICardPackGenerator`. The slice moved the engine-bound share from 44.2% (12,506 of
+  28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
+  UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
+  dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
