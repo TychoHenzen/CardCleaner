@@ -42,7 +42,9 @@ public partial class Customer
             return offers;
         }
 
-        /// <summary>The copies of the handed-over items; the caller owns them, and a second call returns none.</summary>
+        /// <summary>
+        ///     The copies of the handed-over items; the caller owns them, and a second call returns none.
+        /// </summary>
         public IReadOnlyList<StockItemLook?> TakeLooks()
         {
             var looks = _looks;
