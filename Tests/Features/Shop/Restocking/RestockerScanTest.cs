@@ -132,6 +132,31 @@ public class RestockerScanTest
         AssertThat(result.PutBackLevel(pack, origin, Vector3.Zero)).IsEqual(origin);
     }
 
+    // The job's blocked pairs and unreachable shelves are keyed by id, so one scan object must hand a node the
+    // same id on every Gather, even after another container left the tree.
+    [TestCase]
+    public void OneScanKeepsEachNodesIdAcrossGathersAndNumbersFirstSightingsInTreeOrder()
+    {
+        var first = Container(PackScene, new Vector3(1f, 1f, 0f));
+        var second = Container(PackScene, new Vector3(2f, 1f, 0f));
+        var third = Container(PackScene, new Vector3(3f, 1f, 0f));
+
+        var before = _scan.Gather(Vector3.Zero);
+
+        AssertThat(before.Sources.Select(source => source.Id).ToList()).IsEqual(new[] { 0, 1, 2 }.ToList());
+        first.Free();
+        var fourth = Container(PackScene, new Vector3(-1f, 1f, 0f));
+        var after = _scan.Gather(Vector3.Zero);
+
+        var secondId = before.Sources[1].Id;
+        var thirdId = before.Sources[2].Id;
+        AssertThat(after.Sources.Select(source => source.Id).ToList()).IsEqual(new[] { secondId, thirdId, 3 }.ToList());
+        AssertThat(after.SourceNode(secondId)).IsSame(second);
+        AssertThat(after.SourceNode(thirdId)).IsSame(third);
+        AssertThat(after.SourceNode(3)).IsSame(fourth);
+        AssertThat(after.SourceNode(before.Sources[0].Id)).IsNull();
+    }
+
     private static CardShelf Shelf(string path, Vector3 at)
     {
         var shelf = AddNode(GD.Load<PackedScene>(path).Instantiate<CardShelf>());

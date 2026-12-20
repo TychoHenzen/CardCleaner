@@ -173,8 +173,9 @@ The project uses a custom DI container with no static service state: an instance
     `IRestockView`; `RestockClassifier`, `PutBackRule` and `HandsRule` are the pure judging. Their tests are in
     `UnitTests/Features/Shop/Staff` and `UnitTests/Features/Shop/Restocking`; `CashierWorkerTest`, `StaffAppTest`,
     `RestockerTest`, `RestockerCarryTest`, `RestockerScanTest` and the shop staff scene suites pin the wiring. The
-    slice moved the share of lines in classes that need the engine from 44.8% (12,387 of 27,645) on master
-    `023b0400` to 43.6% (12,180 of 27,906), counted by the rule of #585's baseline over the gate's UI classes. It
+    slice moved the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master
+    `eb24b669`, its base, to 43.1% (12,294 of 28,528), counted with the dependency gate's own extractor and UI rule,
+    the same count as #594's bullet above, which gives the first figure for the same commit. It
     moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
     `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends

@@ -68,6 +68,13 @@ internal sealed class FakeRestockerWorld : IRestockerWorld, IRestockView
         SlotList.Add(new FreeSlot(0, 0, CardCleaner.Scripts.Features.Shop.Shelves.ShelfKind.ProductShelf));
     }
 
+    /// <summary>One rack pack and two free product-shelf levels of the same shelf, which stand in one place.</summary>
+    public void OfferOnePackAndTwoLevelsOfOneShelf()
+    {
+        OfferOnePack();
+        SlotList.Add(new FreeSlot(1, 0, CardCleaner.Scripts.Features.Shop.Shelves.ShelfKind.ProductShelf));
+    }
+
     public IRestockView Gather()
     {
         Calls.Add("gather");

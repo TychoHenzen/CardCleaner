@@ -179,6 +179,36 @@ public class RestockerBrainTest : RestockerBrainTestBase
         AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
     }
 
+    // Every level of a shelf stands in one place, so a walk with no path blocks the shelf, not just the level.
+    [TestCase]
+    public void A_blocked_walk_keeps_the_unreachable_shelf_out_of_the_next_plan()
+    {
+        _world.OfferOnePackAndTwoLevelsOfOneShelf();
+        _brain.Advance(Tick);
+        AssertThat(_brain.Phase).IsEqual(RestockerPhase.ToSource);
+
+        _world.Block();
+        _brain.Advance(Tick);
+
+        AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
+        AssertThat(_world.Count("walkto")).IsEqual(1);
+    }
+
+    [TestCase]
+    public void A_carried_pack_whose_shelf_is_unreachable_goes_back_to_the_rack_instead_of_another_level()
+    {
+        _world.OfferOnePackAndTwoLevelsOfOneShelf();
+        _world.Carrying = true;
+        _brain.Advance(Tick);
+        _world.Block();
+
+        _brain.Advance(Tick);
+
+        AssertThat(_brain.Phase).IsEqual(RestockerPhase.Idle);
+        AssertThat(_world.Count("beginputback")).IsEqual(1);
+        AssertThat(_world.Calls).Contains($"walkto:{FakeRestockerWorld.RackPoint.X}");
+    }
+
     [TestCase]
     public void StandDown_sets_the_load_down_and_drops_the_walk_without_blocking_the_pair()
     {
