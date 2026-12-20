@@ -1,7 +1,6 @@
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
-using CardCleaner.Scripts.Features.Card.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
@@ -25,18 +24,17 @@ internal sealed class SavedCardRespawner
 
     internal void Respawn(SavedCardRecord saved)
     {
-        var spawnTransform = new Transform3D(Basis.FromEuler(saved.Rotation), saved.Position);
         var spawnParent = ResolveSpawnParent(saved.ParentPath);
         var cardInstance = _spawningService.SpawnCard(
-            saved.Signature ?? new CardSignature(),
+            RespawnRules.SpawnSignature(saved),
             saved.LookSeed,
-            spawnTransform,
+            RespawnRules.SpawnTransform(saved),
             spawnParent);
 
         if (cardInstance is not CardController controller)
             return;
 
-        if (!saved.Signature.HasValue)
+        if (RespawnRules.ClearsSignature(saved))
             controller.ClearSignature();
 
         // Before the slot lock below, so the slot's price tag shows this price when it repaints.
@@ -54,14 +52,13 @@ internal sealed class SavedCardRespawner
 
     private Node3D ResolveSpawnParent(string parentPath)
     {
-        if (string.IsNullOrEmpty(parentPath))
-            return _worldNode;
-
-        // A card under the camera was held. The hand's record brings held cards back now, so a card list entry under
-        // the camera comes from a save made before that record and loads loose in the world, never as a card hanging
-        // in view that the hand does not hold.
-        return _tree.CurrentScene.GetNodeOrNull(parentPath) is Node3D parent3D and not Camera3D
-            ? parent3D
-            : _worldNode;
+        var found = RespawnRules.NamesParent(parentPath) ? _tree.CurrentScene.GetNodeOrNull(parentPath) : null;
+        var lookup = found switch
+        {
+            Camera3D => ParentLookup.Camera,
+            Node3D => ParentLookup.Node3D,
+            _ => ParentLookup.Missing
+        };
+        return RespawnRules.ParentFor(parentPath, lookup) == SpawnParent.Found ? (Node3D)found! : _worldNode;
     }
 }
