@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Hand.Models;
@@ -26,45 +25,38 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     private static readonly Transform3D CatchOffset =
         new(Basis.Identity, new Vector3(0f, CartonSpace.OutsideHeight + CatchSize.Y / 2f, 0f));
 
-    // How far below the rim an aim still counts as aimed at the open top.
-    private const float OpenTopMargin = 0.05f;
-
     // Containers lie on layer 1 and cards on layer 2.
     private const uint CatchMask = 0b11;
     private const int MostCaughtPerFrame = 16;
 
-    // A spilled item is set down beside the box, one a little higher than the last.
-    private const float SpillSide = 0.65f;
-    private const float SpillStep = 0.08f;
-
-    private BoxContents? _contents;
-    private BoxContents? _preview;
+    private readonly ICartonStock _stock;
     private CartonView? _view;
     private IServiceResolver? _services;
     private PhysicsShapeQueryParameters3D? _catchQuery;
 
-    // Bodies that found no room, so a body resting on a full box is not packed again every frame. Any change to what
-    // the box holds clears it, since room may have opened up.
-    private readonly HashSet<ulong> _noRoom = new();
+    public CartonStorage()
+    {
+        _stock = CartonStocks.Create(() => Box?.ChildScene?.ResourcePath, () => Box?.SeedForSave());
+        _stock.Changed += contents => _view?.Show(contents);
+    }
 
     /// <summary>True until anything goes in or out: the box still holds the eight booster boxes it came with.</summary>
-    public bool IsFresh => _contents == null;
+    public bool IsFresh => _stock.IsFresh;
 
     /// <summary>How many items the box holds.</summary>
-    public int Count => Shown.Count;
+    public int Count => _stock.Count;
 
     /// <summary>
     ///     What the box holds, in the order the items went in. A fresh box lists its booster boxes unseeded.
     /// </summary>
-    public IReadOnlyList<StoredItem> Items => Shown.Items;
+    public IReadOnlyList<StoredItem> Items => _stock.Items;
 
     /// <summary>What a save stores: the items once any went in or out, or null for a fresh box.</summary>
-    public IReadOnlyList<StoredItem>? SavedItems => _contents?.Items;
+    public IReadOnlyList<StoredItem>? SavedItems => _stock.SavedItems;
 
     private CardContainer? Box => GetParentOrNull<CardContainer>();
 
-    // A fresh box is shown and counted from an unseeded copy of what it came with, so looking draws no seed.
-    private BoxContents Shown => _contents ?? (_preview ??= Packed(FreshItems(null)));
+    private bool LidOpen => Box is { IsLidOpen: true };
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -72,20 +64,7 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     ///     Sets what the box holds, as a save stored it: <paramref name="items" /> in order, or a fresh box when null.
     ///     Called before the box enters the tree.
     /// </summary>
-    public void Restore(IReadOnlyList<StoredItem>? items)
-    {
-        _contents = null;
-        _noRoom.Clear();
-        if (items != null)
-        {
-            var (contents, unfit) = BoxContents.Packed(CartonSpace.Packer(), items);
-            _contents = contents;
-            if (unfit.Count > 0)
-                ILog.Error($"{unfit.Count} saved items no longer fit their cardboard box and were left out");
-        }
-
-        _view?.Show(Shown);
-    }
+    public void Restore(IReadOnlyList<StoredItem>? items) => _stock.Restore(items);
 
     /// <summary>Shows the box's contents; the box calls it when its flaps open.</summary>
     public void ShowContents()
@@ -96,40 +75,25 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
             AddChild(_view);
         }
 
-        _view.Show(Shown);
+        _view.Show(_stock.Shown);
     }
 
     /// <summary>The item put in last, read from what the box shows, so a fresh box draws no seed.</summary>
     public StoredItem? Peek() => PeekLast(static _ => true);
 
     /// <summary>The last item <paramref name="accepts" /> allows; looking draws no seed.</summary>
-    public StoredItem? PeekLast(System.Func<StoredItem, bool> accepts)
-    {
-        var index = Shown.LastIndexOf(accepts);
-        return index < 0 ? null : Shown.Items[index];
-    }
+    public StoredItem? PeekLast(System.Func<StoredItem, bool> accepts) => _stock.PeekLast(accepts);
 
     /// <summary>
     ///     True when the box's flaps are open and the packer finds room for <paramref name="item" />: a card, booster
     ///     pack or booster box, never another cardboard box.
     /// </summary>
-    // ASSUMPTION: a shut box takes nothing through a click either, as it catches nothing that lands on it (Risk Low).
-    public bool CanPut(StoredItem item) =>
-        Box is { IsLidOpen: true }
-        && item is StoredCard or StoredContainer { Kind: CardContainerKind.Booster or CardContainerKind.Pack }
-        && Shown.HasRoomFor(item.Shape);
+    public bool CanPut(StoredItem item) => _stock.CanPut(item, LidOpen);
 
     /// <summary>
     ///     Puts <paramref name="item" /> in where the packer finds room; false, with nothing changed, otherwise.
     /// </summary>
-    public bool Put(StoredItem item)
-    {
-        if (!CanPut(item) || Contents().With(item) is not { } contents)
-            return false;
-
-        Change(contents);
-        return true;
-    }
+    public bool Put(StoredItem item) => _stock.Put(item, LidOpen);
 
     /// <summary>Takes out the item put in last.</summary>
     public StoredItem? TakeLast() => TakeLast(static _ => true);
@@ -139,36 +103,24 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     ///     packed again, and one that no longer fits is set down beside the box. Null, with no seed drawn, when there
     ///     is none.
     /// </summary>
-    public StoredItem? TakeLast(System.Func<StoredItem, bool> accepts)
-    {
-        if (Box is not { } box || Shown.LastIndexOf(accepts) < 0)
-            return null;
-
-        var contents = Contents();
-        var index = contents.LastIndexOf(accepts);
-        if (index < 0)
-            return null;
-
-        var item = contents.Items[index];
-        TakeAt(index, box);
-        return item;
-    }
+    public StoredItem? TakeLast(System.Func<StoredItem, bool> accepts) =>
+        Box is { } box ? TakeOut(box, accepts, static _ => true)?.Item : null;
 
     /// <summary>How many items the box holds that <paramref name="accepts" /> takes.</summary>
-    public int CountOf(System.Func<StoredItem, bool> accepts) => Items.Count(accepts);
+    public int CountOf(System.Func<StoredItem, bool> accepts) => _stock.CountOf(accepts);
 
     /// <summary>
     ///     The part of the box a point on it (world space) lies on: its open top, where a click puts the hand's item,
     ///     while the box is open, else its stock.
     /// </summary>
     public AimPart PartAt(Vector3 point) =>
-        Box is { IsLidOpen: true } box && box.ToLocal(point).Y >= CartonSpace.OutsideHeight - OpenTopMargin
+        Box is { } box && CartonRules.AimsAtOpenTop(box.IsLidOpen, box.ToLocal(point).Y)
             ? AimPart.Space
             : AimPart.Stock;
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Box is not { } box || !IsCatching(box))
+        if (Box is not { } box || !CartonRules.Catches(box.IsLidOpen, box.IsOpened, box.IsHeld, box.CollisionLayer))
             return;
 
         // One query, built once: a body keeps its RID when it moves, so only the transform changes each frame.
@@ -194,21 +146,10 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     public bool TryPut(RigidBody3D body)
     {
         if (body == Box || !DeckSlot.IsFreeStock(body) || body.GetParent() is Camera3D
-            || StoredItemBodies.ShapeOf(body) is not { } shape || _noRoom.Contains(body.GetInstanceId()))
+            || StoredItemBodies.ShapeOf(body) is not { } shape
+            || !_stock.TryAdmit(body.GetInstanceId(), shape, () => StoredItemBodies.RecordOf(body)))
             return false;
 
-        // Room is checked on what the box shows, which packs the same shapes in the same places, so an item that does
-        // not fit draws no seed: a fresh box stays fresh and the landing container stays unseeded.
-        if (!Shown.HasRoomFor(shape))
-        {
-            _noRoom.Add(body.GetInstanceId());
-            return false;
-        }
-
-        if (Contents().With(StoredItemBodies.RecordOf(body)) is not { } contents)
-            return false;
-
-        Change(contents);
         body.GetParent()?.RemoveChild(body);
         body.QueueFree();
         return true;
@@ -220,36 +161,15 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     ///     cref="TakeLast(System.Func{StoredItem, bool})" /> followed by a put, this works on a shut box too: the
     ///     restocker unpacks a box without opening it.
     /// </summary>
-    public bool TakeInto(IItemStore store)
-    {
-        // The store is asked about what the box shows first, so a store that takes none of it draws no seed.
-        if (Box is not { } box || Shown.LastIndexOf(store.CanPut) < 0)
-            return false;
-
-        var contents = Contents();
-        var index = contents.LastIndexOf(store.CanPut);
-        if (index < 0 || !store.Put(contents.Items[index]))
-            return false;
-
-        TakeAt(index, box);
-        return true;
-    }
+    public bool TakeInto(IItemStore store) => Box is { } box && TakeOut(box, store.CanPut, store.Put) != null;
 
     /// <summary>
     ///     Takes out the last item and sets it down loose at <paramref name="at" />. False when the box is empty.
     /// </summary>
-    public bool TakeOnto(Transform3D at)
-    {
-        if (Box is not { } box || Count == 0)
-            return false;
-
-        var contents = Contents();
-        if (StoredItemBodies.Build(contents.Items[^1], LooseParent(box), at, box) == null)
-            return false;
-
-        TakeAt(contents.Count - 1, box);
-        return true;
-    }
+    public bool TakeOnto(Transform3D at) =>
+        Box is { } box
+        && TakeOut(box, static _ => true, item => StoredItemBodies.Build(item, LooseParent(box), at, box) != null)
+        != null;
 
     /// <summary>
     ///     Moves items into <paramref name="stores" /> while any store takes one, the last item in first, and returns
@@ -258,82 +178,30 @@ public partial class CartonStorage : Node3D, IDependent, IPickingStore
     public int MoveInto(IReadOnlyList<IItemStore> stores)
     {
         var moved = 0;
-        while (NextMove(stores) is { } store && TakeInto(store))
+        while (_stock.NextStore(stores, static (store, item) => store.CanPut(item)) is var next and >= 0
+               && TakeInto(stores[next]))
             moved++;
 
         return moved;
     }
 
-    private IItemStore? NextMove(IReadOnlyList<IItemStore> stores)
+    // Takes the item out of the data, then sets down any later item that no longer fits once the rest is packed again.
+    private CartonTake? TakeOut(CardContainer box, System.Func<StoredItem, bool> accepts,
+        System.Func<StoredItem, bool> give)
     {
-        var items = Shown.Items;
-        for (var index = items.Count - 1; index >= 0; index--)
+        if (_stock.TakeLast(accepts, give) is not { } take)
+            return null;
+
+        for (var i = 0; i < take.Spilled.Count; i++)
         {
-            var item = items[index];
-            if (stores.FirstOrDefault(store => store.CanPut(item)) is { } store)
-                return store;
+            var beside = CartonRules.SpillPoint(box.GlobalTransform.Origin, box.GlobalBasis.X, i);
+            var spilled = take.Spilled[i];
+            if (StoredItemBodies.Build(spilled, LooseParent(box), new Transform3D(Basis.Identity, beside), box) == null)
+                ILog.Error($"A {spilled.Shape} spilled from a cardboard box could not be set down and was lost");
         }
 
-        return null;
+        return take;
     }
-
-    // Takes the item out of the data, sets down any later item that no longer fits once the rest is packed again, and
-    // shows the change.
-    private void TakeAt(int index, CardContainer box)
-    {
-        var (contents, spilled) = Contents().Without(index);
-        Change(contents);
-        for (var i = 0; i < spilled.Count; i++)
-        {
-            var beside = box.GlobalTransform.Origin + box.GlobalBasis.X * SpillSide
-                         + Vector3.Up * (SpillStep * (i + 1));
-            if (StoredItemBodies.Build(spilled[i], LooseParent(box), new Transform3D(Basis.Identity, beside), box)
-                == null)
-                ILog.Error($"A {spilled[i].Shape} spilled from a cardboard box could not be set down and was lost");
-        }
-    }
-
-    private void Change(BoxContents contents)
-    {
-        _contents = contents;
-        _noRoom.Clear();
-        _view?.Show(contents);
-    }
-
-    // A box catches what lands on it only while it stands in the world (not carried, not on a cleared layer) with its
-    // flaps open.
-    // ASSUMPTION: a shut box catches nothing (Risk Low), so a delivery stacked on a sealed carton stays on top of it.
-    private static bool IsCatching(CardContainer box) =>
-        box.IsLidOpen && !box.IsOpened && !box.IsHeld && box.CollisionLayer != 0;
-
-    // The first time anything goes in or out, the box's own booster boxes become real items, the n-th seeded with
-    // ContainerSeeds.ChildSeed of the box's seed and n. The last one in comes out first, so the first taken gets child
-    // seed 0.
-    private BoxContents Contents()
-    {
-        if (_contents != null)
-            return _contents;
-
-        _contents = Packed(FreshItems(Box?.SeedForSave()).Reverse());
-        _preview = null;
-        return _contents;
-    }
-
-    private IEnumerable<StoredItem> FreshItems(ulong? seed)
-    {
-        var scene = Box?.ChildScene?.ResourcePath;
-        if (string.IsNullOrEmpty(scene))
-            yield break;
-
-        for (var index = 0; index < CardContainerLayout.ItemsPerContainer; index++)
-        {
-            yield return new StoredContainer(scene, CardContainerKind.Pack,
-                seed is { } parent ? ContainerSeeds.ChildSeed(parent, index) : null, null);
-        }
-    }
-
-    private static BoxContents Packed(IEnumerable<StoredItem> items) =>
-        BoxContents.Packed(CartonSpace.Packer(), items).Contents;
 
     // Where loose items go: the card spawner's node, as for a container set down, else the box's own parent.
     private Node3D LooseParent(CardContainer box)
