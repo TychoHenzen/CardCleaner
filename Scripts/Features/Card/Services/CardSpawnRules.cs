@@ -31,7 +31,7 @@ public static class CardSpawnRules
 
     public static string QueuedMessage(int count, int pending) => $"Queued {count} card(s). {pending} remaining.";
 
-    /// <summary>One card is spawned per frame while any are pending; true takes one off <paramref name="rest" />.</summary>
+    /// <summary>One card is spawned per frame while any are pending; true when one is taken off the queue.</summary>
     public static bool TakeOne(int pending, out int rest)
     {
         rest = pending > 0 ? pending - 1 : pending;

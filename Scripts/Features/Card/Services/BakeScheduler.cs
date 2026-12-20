@@ -6,48 +6,6 @@ using CardCleaner.Scripts.Features.Card.Models.EffectBaking;
 
 namespace CardCleaner.Scripts.Features.Card.Services;
 
-/// <summary>
-///     Decides when each art's bevel map is read back, baked and handed out. One art is baked once however many
-///     callers ask, and a burst of new art is spread over frames. It never touches the engine: a frame loop calls
-///     <see cref="Pump" /> once a frame and supplies the readback and the texture as functions.
-/// </summary>
-public interface IBakeScheduler<TArt, TMap>
-    where TArt : class
-    where TMap : class
-{
-    /// <summary>
-    ///     Hands the map of <paramref name="art" /> to <paramref name="onReady" />: at once when it is baked,
-    ///     otherwise from <see cref="Pump" /> once it is. True when the request queued a new bake, so the frame loop
-    ///     has to run.
-    /// </summary>
-    bool Request(TArt art, Action<TMap> onReady);
-
-    /// <summary>Hands out finished maps and starts the next readbacks. False once nothing is left to do.</summary>
-    bool Pump();
-
-    /// <summary>Stops handing out maps; the bakes in flight finish on their own and are dropped.</summary>
-    void Cancel();
-}
-
-/// <summary>Builds the <see cref="IBakeScheduler{TArt,TMap}" /> of the card art bevel maps.</summary>
-public static class BakeSchedulers
-{
-    /// <param name="startBake">
-    ///     Reads the art back on the main thread and starts its bake, or returns null when the art cannot be baked.
-    /// </param>
-    /// <param name="makeMap">Turns a finished bake into what callers get, on the main thread.</param>
-    /// <param name="onFailed">Called with the art and the error of a bake that threw.</param>
-    public static IBakeScheduler<TArt, TMap> Create<TArt, TMap>(
-        Func<TArt, Task<CardEffectNormalMap>?> startBake,
-        Func<CardEffectNormalMap, TMap> makeMap,
-        Action<TArt, Exception?> onFailed)
-        where TArt : class
-        where TMap : class
-    {
-        return new BakeScheduler<TArt, TMap>(startBake, makeMap, onFailed);
-    }
-}
-
 internal sealed class BakeScheduler<TArt, TMap>(
     Func<TArt, Task<CardEffectNormalMap>?> startBake,
     Func<CardEffectNormalMap, TMap> makeMap,

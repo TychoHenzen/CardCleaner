@@ -159,7 +159,8 @@ internal sealed class SignatureCardGenerator : ICardGenerator, ICardLookCatalog
         cardTemplate.Gems[i].Texture = gem.Positive ? gemVis.PositiveGemTexture : gemVis.NegativeGemTexture;
 
         var tint = gem.Positive ? gemVis.PositiveEmissionColor : gemVis.NegativeEmissionColor;
-        var strength = CardLookPlanner.GemStrength(gem, gemVis.PositiveEmissionStrength, gemVis.NegativeEmissionStrength);
+        var strength = CardLookPlanner.GemStrength(
+            gem, gemVis.PositiveEmissionStrength, gemVis.NegativeEmissionStrength);
         renderer.SetGemEmission(i, tint, strength);
     }
 }

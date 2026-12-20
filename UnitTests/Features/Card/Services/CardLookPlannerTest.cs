@@ -117,7 +117,8 @@ public class CardLookPlannerTest
         var plan = CardLookPlanner.Plan(new CardSignature(), 7, Unmatched);
 
         var rng = RandomSources.Create(7UL);
-        var expectedRarity = Unmatched.RarityCounts!.Select(count => SignatureCardHelper.PickOption(rng, count)).ToArray();
+        var expectedRarity = Unmatched.RarityCounts!
+            .Select(count => SignatureCardHelper.PickOption(rng, count)).ToArray();
         var expectedBase = SignatureCardHelper.PickUniform(rng, new[] { 0, 1, 2 });
         var expectedPicks = Unmatched.BaseCounts.Select(count => SignatureCardHelper.PickOption(rng, count)).ToArray();
 

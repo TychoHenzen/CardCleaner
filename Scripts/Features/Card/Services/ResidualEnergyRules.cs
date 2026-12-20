@@ -56,13 +56,3 @@ public static class ResidualEnergyRules
             CostBaseValue, "Cost {VALUE}");
     }
 }
-
-/// <summary>The settings of one stock <see cref="ResidualEnergyModifier" />.</summary>
-public sealed record ModifierRecipe(
-    string Name,
-    ModifierType Type,
-    Element SourceElement,
-    bool UsePositiveAspect,
-    float Intensity,
-    float BaseValue,
-    string EffectTemplate);
