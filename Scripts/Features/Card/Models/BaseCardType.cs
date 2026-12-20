@@ -1,5 +1,4 @@
-﻿using System;
-using CardCleaner.Scripts.Core.Enumeration;
+﻿using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Resources;
 using Godot;
 using Godot.Collections;
@@ -86,53 +85,19 @@ public partial class BaseCardType : PinnedResource
         };
     }
 
-    public bool CanMatch(CardSignature signature, float maxDistance = -1f)
-    {
-        var distance = signature.DistanceTo(BaseSignature.ToSignature());
-        var threshold = maxDistance > 0 ? maxDistance : MatchRadius;
-        return distance <= threshold;
-    }
+    public bool CanMatch(CardSignature signature, float maxDistance = -1f) =>
+        CardTypeMath.CanMatch(signature.DistanceTo(BaseSignature.ToSignature()), maxDistance, MatchRadius);
 
-    public float CalculateMatchWeight(CardSignature signature)
-    {
-        var distance = signature.DistanceTo(BaseSignature.ToSignature());
-        if (distance > MatchRadius) return 0f;
+    public float CalculateMatchWeight(CardSignature signature) =>
+        CardTypeMath.MatchWeight(signature.DistanceTo(BaseSignature.ToSignature()), MatchRadius);
 
-        // Closer signatures get higher weight (inverse distance)
-        return 1f / (1f + distance);
-    }
-
-    public CardRarity CalculateActualRarity(CardSignature signature)
-    {
-        // Base rarity can be modified by how unusual the signature is
-        var residual = signature.Subtract(BaseSignature.ToSignature());
-        var unusualness = CalculateUnusualness(residual);
-
-        var rarityBoost = Mathf.FloorToInt(unusualness * 2f); // 0-2 rarity levels boost
-        var newRarity = Math.Min((int)BaseRarity + rarityBoost, (int)CardRarity.Legendary);
-
-        return (CardRarity)newRarity;
-    }
+    public CardRarity CalculateActualRarity(CardSignature signature) =>
+        CardTypeMath.ActualRarity(BaseRarity, signature.Subtract(BaseSignature.ToSignature()));
 
     public float CalculateActualValue(CardSignature signature)
     {
-        var actualRarity = CalculateActualRarity(signature);
-        var rarityMultiplier = (int)actualRarity + 1f; // Common=1x, Legendary=5x
-
         var residual = signature.Subtract(BaseSignature.ToSignature());
-        var powerModifier = CalculatePowerModifier(residual);
-
-        return BaseValue * rarityMultiplier * (1f + powerModifier * 0.5f);
-    }
-
-    private static float CalculateUnusualness(CardSignature residual)
-    {
-        // How far the residual energy deviates from the base
-        var totalDeviation = 0f;
-        for (var i = 0; i < 8; i++)
-            totalDeviation += Mathf.Abs(residual[i]);
-
-        return Mathf.Clamp(totalDeviation / 4f, 0f, 1f); // Normalize to 0-1
+        return CardTypeMath.ActualValue(BaseValue, CalculateActualRarity(signature), CalculatePowerModifier(residual));
     }
 
     private float CalculatePowerModifier(CardSignature residual)
