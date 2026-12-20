@@ -170,6 +170,35 @@ public class PeopleLooksSceneTest
     }
 
     [TestCase]
+    public static void ALooksModelYawTurnsTheWornModelAboutTheUpAxis()
+    {
+        var figure = AddNode(new HumanFigure { Looks = new FigureLooks { ModelYawDegrees = 180f } });
+        var model = HandBuiltModel();
+        var face = new Node3D { Name = "Face", Position = new Vector3(0f, 0.9f, -0.2f) };
+        model.AddChild(face);
+
+        figure.Put(model);
+
+        // The model's face is authored down -Z, so a yaw of 180 degrees leaves it on +Z.
+        AssertThat(face.GlobalPosition.Z > 0f).OverrideFailureMessage("the face did not turn to +Z").IsTrue();
+        AssertFloat(face.GlobalPosition.X).IsEqualApprox(0f, Tolerance);
+    }
+
+    [TestCase]
+    public static void ABodyTurnsAtTheFigureTurnRate()
+    {
+        var body = AddNode(new Node3D());
+        var figure = HandBuiltFigure();
+        body.AddChild(figure);
+        figure.Put(HandBuiltModel());
+
+        // The default 540 degrees a second turns 54 degrees in 0.1 s, short of the 90 degrees to face +X.
+        figure.Follow(body, new Vector3(1.6f, 0f, 0f), 0.1);
+
+        AssertFloat(Mathf.Abs(Mathf.RadToDeg(body.GlobalRotation.Y))).IsEqualApprox(54f, 0.01f);
+    }
+
+    [TestCase]
     public static void AStandingBodyTurnsTowardThePointItFaces()
     {
         var body = AddNode(new Node3D());
