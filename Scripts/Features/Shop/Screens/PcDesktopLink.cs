@@ -14,7 +14,7 @@ namespace CardCleaner.Scripts.Features.Shop.Screens;
 public partial class PcDesktopLink : Node
 {
     /// <summary>Seconds the view takes to move to the screen when the PC opens.</summary>
-    public const float FocusSeconds = 0.35f;
+    public const float FocusSeconds = ScreenFocus.Seconds;
 
     private ScreenTerminal? _terminal;
     private PcDesktop? _desktop;
@@ -45,9 +45,7 @@ public partial class PcDesktopLink : Node
         _desktop = Desktop;
         if (_terminal == null || _desktop == null)
         {
-            ILog.Error(
-                $"{Name} must be a child of a ScreenTerminal "
-                + "and needs a Desktop");
+            ILog.Error(ScreenFocus.MisplacedMessage(Name));
             return;
         }
 
@@ -96,8 +94,8 @@ public partial class PcDesktopLink : Node
         _focus?.Kill();
         ScreenCamera.Transform = _screenCameraHome;
         Transform3D target = ScreenCamera.GlobalTransform;
-        bool canMove = _previousCamera != null && GodotObject.IsInstanceValid(_previousCamera)
-                                               && ScreenCamera.IsInsideTree();
+        bool canMove = ScreenFocus.CanMove(
+            _previousCamera != null, GodotObject.IsInstanceValid(_previousCamera), ScreenCamera.IsInsideTree());
         if (canMove)
             ScreenCamera.GlobalTransform = _previousCamera!.GlobalTransform;
         ScreenCamera.Current = true;
@@ -123,8 +121,7 @@ public partial class PcDesktopLink : Node
 
     private void RestorePreviousCamera()
     {
-        if (_previousCamera != null
-            && GodotObject.IsInstanceValid(_previousCamera))
+        if (_previousCamera != null && GodotObject.IsInstanceValid(_previousCamera))
             _previousCamera.Current = true;
         _previousCamera = null;
     }

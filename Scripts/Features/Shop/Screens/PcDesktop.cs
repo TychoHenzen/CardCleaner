@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Screens;
@@ -12,8 +13,7 @@ namespace CardCleaner.Scripts.Features.Shop.Screens;
 /// </summary>
 public partial class PcDesktop : Control
 {
-    private const string NotInstalledTooltip = "Not installed";
-
+    private IDesktopScreen? _screen;
     private Button _closeButton = null!;
     private Control? _window;
 
@@ -50,18 +50,21 @@ public partial class PcDesktop : Control
     /// <summary>Raised when the player presses Close on the taskbar.</summary>
     public event Action? CloseRequested;
 
+    private IDesktopScreen Screen =>
+        _screen ??= DesktopScreens.Create(DesktopScreens.Icons.Where(row => AppOf(row.App) != null).Select(row => row.App));
+
     public override void _Ready()
     {
         _closeButton = GetNode<Button>("Taskbar/CloseButton");
         _window = GetNodeOrNull<Control>("AppWindow");
 
-        foreach (var (path, app) in IconRows())
+        foreach (var (app, path) in DesktopScreens.Icons)
         {
             var icon = GetNode<Button>(path);
-            if (app == null)
+            if (!Screen.IsInstalled(app))
             {
                 icon.Disabled = true;
-                icon.TooltipText = NotInstalledTooltip;
+                icon.TooltipText = DesktopScreens.NotInstalledTooltip;
                 continue;
             }
 
@@ -77,30 +80,34 @@ public partial class PcDesktop : Control
     /// </summary>
     public void ResetToDesktop()
     {
-        if (_window != null)
-            _window.Visible = false;
-        foreach (var (_, app) in IconRows())
-        {
-            if (app != null)
-                app.Visible = false;
-        }
+        Screen.Reset();
+        ShowOpenApp();
     }
 
-    // ResetToDesktop reads these rows too, so a new app needs one export and one row here.
-    private (string Path, Control? App)[] IconRows() =>
-    [
-        ("Icons/StockIcon", StockApp),
-        ("Icons/BillsIcon", BillsApp),
-        ("Icons/FurnitureIcon", FurnitureApp),
-        ("Icons/ExpansionsIcon", ExpansionsApp),
-        ("Icons/StaffIcon", StaffApp)
-    ];
-
-    private void ShowApp(Control app)
+    private Control? AppOf(DesktopApp app) => app switch
     {
-        ResetToDesktop();
+        DesktopApp.Stock => StockApp,
+        DesktopApp.Bills => BillsApp,
+        DesktopApp.Furniture => FurnitureApp,
+        DesktopApp.Expansions => ExpansionsApp,
+        _ => StaffApp
+    };
+
+    private void ShowApp(DesktopApp app)
+    {
+        Screen.Open(app);
+        ShowOpenApp();
+    }
+
+    private void ShowOpenApp()
+    {
         if (_window != null)
-            _window.Visible = true;
-        app.Visible = true;
+            _window.Visible = Screen.WindowVisible;
+        foreach (var (app, _) in DesktopScreens.Icons)
+        {
+            var control = AppOf(app);
+            if (control != null)
+                control.Visible = Screen.IsShown(app);
+        }
     }
 }

@@ -11,9 +11,7 @@ namespace CardCleaner.Scripts.Features.Shop.Screens;
 /// </summary>
 public partial class PcScreenOverlay : CanvasLayer
 {
-    // Above the HUD and below the pause menu (layer 10).
-    private const int OverlayLayer = 8;
-    private const string CloseAction = "ui_cancel";
+    private const string CloseAction = TerminalRules.CloseAction;
 
     private ColorRect? _backdrop;
     private TextureRect? _screen;
@@ -29,28 +27,9 @@ public partial class PcScreenOverlay : CanvasLayer
     /// <summary>The SubViewport pixel of the last forwarded mouse event, for tests.</summary>
     internal Vector2? LastForwardedPixel { get; private set; }
 
-    /// <summary>
-    ///     Maps a window position to the SubViewport pixel drawn there when the SubViewport is scaled to fit the
-    ///     window and centred. Returns false for a position on the bars beside or above the drawn screen.
-    /// </summary>
-    public static bool TryMapToPixel(Vector2 position, Vector2 windowSize, Vector2 viewportSize, out Vector2 pixel)
-    {
-        pixel = Vector2.Zero;
-        if (viewportSize.X <= 0f || viewportSize.Y <= 0f || windowSize.X <= 0f || windowSize.Y <= 0f)
-            return false;
-
-        float scale = FitScale(windowSize, viewportSize);
-        Vector2 offset = (windowSize - viewportSize * scale) / 2f;
-        pixel = (position - offset) / scale;
-        return pixel.X >= 0f && pixel.Y >= 0f && pixel.X <= viewportSize.X && pixel.Y <= viewportSize.Y;
-    }
-
-    private static float FitScale(Vector2 windowSize, Vector2 viewportSize) =>
-        Mathf.Min(windowSize.X / viewportSize.X, windowSize.Y / viewportSize.Y);
-
     public override void _Ready()
     {
-        Layer = OverlayLayer;
+        Layer = ScreenFit.OverlayLayer;
         _backdrop = new ColorRect
         {
             Name = "Backdrop", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore
@@ -81,10 +60,10 @@ public partial class PcScreenOverlay : CanvasLayer
         Active = true;
         SetShown(true);
         _fade?.Kill();
-        if (_backdrop == null || fadeSeconds <= 0f || !IsInsideTree())
+        if (!ScreenFit.FadesIn(fadeSeconds, _backdrop != null, IsInsideTree()))
             return;
 
-        _backdrop.Modulate = new Color(1f, 1f, 1f, 0f);
+        _backdrop!.Modulate = new Color(1f, 1f, 1f, 0f);
         _fade = CreateTween();
         _fade.TweenProperty(_backdrop, "modulate:a", 1f, fadeSeconds)
             .SetTrans(Tween.TransitionType.Sine)
@@ -111,7 +90,7 @@ public partial class PcScreenOverlay : CanvasLayer
                 ForwardMouse(mouse);
                 GetViewport().SetInputAsHandled();
                 break;
-            case InputEventKey key when !key.IsAction(CloseAction):
+            case InputEventKey key when ScreenFit.ForwardsKey(key.IsAction(CloseAction)):
                 Viewport.PushInput(key.Duplicate() as InputEvent, true);
                 GetViewport().SetInputAsHandled();
                 break;
@@ -123,7 +102,7 @@ public partial class PcScreenOverlay : CanvasLayer
     {
         Vector2 windowSize = GetViewport().GetVisibleRect().Size;
         Vector2 viewportSize = new(Viewport!.Size.X, Viewport.Size.Y);
-        if (!TryMapToPixel(mouse.Position, windowSize, viewportSize, out Vector2 pixel))
+        if (!ScreenFit.TryMapToPixel(mouse.Position, windowSize, viewportSize, out Vector2 pixel))
             return;
 
         var forwarded = (InputEventMouse)mouse.Duplicate();
@@ -131,7 +110,7 @@ public partial class PcScreenOverlay : CanvasLayer
         forwarded.GlobalPosition = pixel;
         if (forwarded is InputEventMouseMotion motion)
         {
-            float toPixels = 1f / FitScale(windowSize, viewportSize);
+            float toPixels = 1f / ScreenFit.FitScale(windowSize, viewportSize);
             motion.Relative *= toPixels;
             motion.ScreenRelative *= toPixels;
         }
