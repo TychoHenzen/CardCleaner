@@ -137,4 +137,15 @@ public class CardSpawnerSpecialCardTest
 
         _input.DidNotReceive().RegisterAction(quiet, Arg.Any<string>(), Arg.Any<Key>(), Arg.Any<Action>());
     }
+
+    [TestCase]
+    public void ASpawnerWithoutServicesSpawnsNothing()
+    {
+        TestServices.Reset();
+        var bare = new CardSpawner { SpawnKeys = false };
+        AddNode(bare);
+
+        Assertions.AssertThat(bare.SpawnSpecificCard(new CardSignature())).IsNull();
+        Assertions.AssertThat(bare.SpawnSpecialCard()).IsNull();
+    }
 }
