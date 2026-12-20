@@ -30,10 +30,10 @@ public sealed class ShelfOfferIndex
             foreach (var level in shelf.Levels)
             {
                 var pricing = shelf.PricingFor(level);
-                if (pricing is null || level.Count == 0 || pricing.MarketValue <= 0)
-                    continue;
-
-                offers.Add(new ShelfOffer(level.GetPath().ToString(), pricing.AskingValue, pricing.MarketValue));
+                var offer = ShelfOfferRules.For(
+                    level.GetPath().ToString(), level.Count, pricing?.AskingValue, pricing?.MarketValue);
+                if (offer is { } found)
+                    offers.Add(found);
             }
         }
 
