@@ -2,7 +2,9 @@ using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 
-/// <summary>The defaults of <see cref="GameSaveService" />'s exports and what an interval that cannot run becomes.</summary>
+/// <summary>
+///     The defaults of <see cref="GameSaveService" />'s exports and what an interval that cannot run becomes.
+/// </summary>
 internal static class SaveServiceDefaults
 {
     internal const float AutoSaveInterval = 10.0f;

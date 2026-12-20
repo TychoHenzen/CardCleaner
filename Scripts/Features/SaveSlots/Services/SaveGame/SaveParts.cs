@@ -17,7 +17,9 @@ internal static class SaveParts
     private const string BundlesKey = "bundles";
     private const string HandKey = "hand";
 
-    /// <summary>What a slot's save holds besides the cards, every record already checked; null for a part it lacks.</summary>
+    /// <summary>
+    ///     What a slot's save holds besides the cards, every record already checked; null for a part it lacks.
+    /// </summary>
     internal sealed record Read(
         List<ContainerRecords.Saved>? Containers,
         List<BundleRecords.Saved>? Bundles,

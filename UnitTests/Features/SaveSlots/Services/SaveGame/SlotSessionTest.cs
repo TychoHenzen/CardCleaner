@@ -127,16 +127,29 @@ public class SlotSessionTest
         AssertBool(other.Exists(SaveSlotLayout.FileFor(Name("a")))).IsFalse();
     }
 
-    private static (SlotSession Session, InMemorySlotFileSystem Files) Start()
+    // A session on slot "a" over in-memory files.
+    private sealed class Rig
     {
-        var files = new InMemorySlotFileSystem();
-        var slots = new ActiveSaveSlot();
-        slots.Activate(Name("a"));
-        var session = new SlotSession();
-        session.ProvideSlot(slots);
-        session.ProvideStore(new SlotStore(files));
-        return (session, files);
+        public Rig()
+        {
+            var slots = new ActiveSaveSlot();
+            slots.Activate(Name("a"));
+            Session.ProvideSlot(slots);
+            Session.ProvideStore(new SlotStore(Files));
+        }
+
+        public SlotSession Session { get; } = new();
+
+        public InMemorySlotFileSystem Files { get; } = new();
+
+        public void Deconstruct(out SlotSession session, out InMemorySlotFileSystem files)
+        {
+            session = Session;
+            files = Files;
+        }
     }
+
+    private static Rig Start() => new();
 
     private static SaveSlotName Name(string raw)
     {

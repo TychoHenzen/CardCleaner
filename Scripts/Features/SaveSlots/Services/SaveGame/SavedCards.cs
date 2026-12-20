@@ -3,7 +3,9 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 
-/// <summary>The record a slot keeps of one card lying in the scene; <see cref="SavedCardReader" /> reads it back.</summary>
+/// <summary>
+///     The record a slot keeps of one card lying in the scene; <see cref="SavedCardReader" /> reads it back.
+/// </summary>
 internal static class SavedCards
 {
     /// <summary>The record for a card with the given facts; its signature is null when the card has none.</summary>

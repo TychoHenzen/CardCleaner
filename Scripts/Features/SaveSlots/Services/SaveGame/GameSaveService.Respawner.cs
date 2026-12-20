@@ -44,12 +44,13 @@ public partial class GameSaveService
             // Before the slot lock below, so the slot's price tag shows this price when it repaints.
             controller.ShopPrice = saved.Price;
 
-            // ASSUMPTION: a card is a slot's child only while the slot holds it. ReleaseCard leaves a card under its slot,
-            // but its only card caller (CarriedStock) takes the card out of the tree at once, and a pickup moves it to the
-            // camera. So a card saved under a slot goes back into that slot, at the seat the scene has now: a shelf whose
-            // seats moved since the save still gets its cards back.
-            // Locked now, not by the slot's trigger: a seat can lie inside its shelf's solid collider, which pushes a free
-            // card off the seat, and out of the trigger, on the first physics step (see SavedContainers.Restore).
+            // ASSUMPTION: a card is a slot's child only while the slot holds it. ReleaseCard leaves a card under its
+            // slot, but its only card caller (CarriedStock) takes the card out of the tree at once, and a pickup moves
+            // it to the camera. So a card saved under a slot goes back into that slot, at the seat the scene has now:
+            // a shelf whose seats moved since the save still gets its cards back.
+            // Locked now, not by the slot's trigger: a seat can lie inside its shelf's solid collider, which pushes a
+            // free card off the seat, and out of the trigger, on the first physics step (see
+            // SavedContainers.Restore).
             if (spawnParent is DeckSlot slot)
                 slot.TryLock(controller);
         }
@@ -59,11 +60,12 @@ public partial class GameSaveService
             var found = RespawnRules.NamesParent(parentPath) ? _tree.CurrentScene.GetNodeOrNull(parentPath) : null;
             var lookup = found switch
             {
-                Camera3D => ParentLookup.Camera,
-                Node3D => ParentLookup.Node3D,
-                _ => ParentLookup.Missing
+                Camera3D => RespawnRules.ParentLookup.Camera,
+                Node3D => RespawnRules.ParentLookup.Node3D,
+                _ => RespawnRules.ParentLookup.Missing
             };
-            return RespawnRules.ParentFor(parentPath, lookup) == SpawnParent.Found ? (Node3D)found! : _worldNode;
+            var parent = RespawnRules.ParentFor(parentPath, lookup);
+            return parent == RespawnRules.SpawnParent.Found ? (Node3D)found! : _worldNode;
         }
     }
 }

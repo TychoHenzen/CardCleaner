@@ -36,7 +36,7 @@ internal static class SavedContainers
     /// <summary>The record to write for one sealed container.</summary>
     internal static object RecordOf(CardContainer container) => ContainerRecords.RecordOf(Facts(container));
 
-    /// <summary>What a slot keeps of one container node: its scene, kind, seed, pose, lid, price and contents.</summary>
+    /// <summary>What a slot keeps of one container node: scene, kind, seed, pose, lid, price and contents.</summary>
     internal static ContainerRecords.Saved Facts(CardContainer container) => new(container.SceneFilePath,
         container.Kind, container.SeedForSave(), container.GlobalPosition, container.GlobalRotation,
         container.IsLidOpen, container.ShopPrice, container.Storage?.SavedItems);

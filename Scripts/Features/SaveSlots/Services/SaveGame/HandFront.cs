@@ -16,7 +16,9 @@ internal sealed class HandFront
     /// <summary>Whether the hand has a front item to set.</summary>
     internal bool HasFront => Index >= 0;
 
-    /// <summary>Notes that saved item <paramref name="savedIndex" /> is now the hand's last of <paramref name="count" />.</summary>
+    /// <summary>
+    ///     Notes that saved item <paramref name="savedIndex" /> is now the hand's last of <paramref name="count" />.
+    /// </summary>
     internal void Taken(int savedIndex, int count)
     {
         if (savedIndex == _savedFront)

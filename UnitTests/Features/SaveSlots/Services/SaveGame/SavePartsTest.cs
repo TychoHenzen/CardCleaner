@@ -63,7 +63,8 @@ public class SavePartsTest
     public static void AMalformedBundleOrHandStopsTheRead()
     {
         var bundle = new NodeSave();
-        bundle.SetOrAddProperty("bundles", new List<object> { new Dictionary<string, object> { ["Kind"] = "NotAKind" } });
+        bundle.SetOrAddProperty("bundles",
+            new List<object> { new Dictionary<string, object> { ["Kind"] = "NotAKind" } });
         var hand = new NodeSave();
         hand.SetOrAddProperty("hand", new Dictionary<string, object> { ["Front"] = 5, ["Items"] = new List<object>() });
 

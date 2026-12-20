@@ -17,9 +17,9 @@ public class RespawnRulesTest
     public static void ACardGoesUnderItsSavedParentOnlyWhenThatIsA3DNodeThatIsNotTheCamera(string path,
         string found, bool underParent)
     {
-        var expected = underParent ? SpawnParent.Found : SpawnParent.World;
+        var expected = underParent ? RespawnRules.SpawnParent.Found : RespawnRules.SpawnParent.World;
 
-        AssertBool(RespawnRules.ParentFor(path, Enum.Parse<ParentLookup>(found)) == expected).IsTrue();
+        AssertBool(RespawnRules.ParentFor(path, Enum.Parse<RespawnRules.ParentLookup>(found)) == expected).IsTrue();
     }
 
     [TestCase]

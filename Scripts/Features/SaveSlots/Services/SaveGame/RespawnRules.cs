@@ -3,35 +3,35 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 
-/// <summary>What a saved parent path found in the scene.</summary>
-internal enum ParentLookup
-{
-    /// <summary>No node, or a node that is not a 3D node.</summary>
-    Missing,
-
-    /// <summary>The player's camera.</summary>
-    Camera,
-
-    /// <summary>Any other 3D node.</summary>
-    Node3D
-}
-
-/// <summary>Where a respawned card goes.</summary>
-internal enum SpawnParent
-{
-    /// <summary>The scene's world node, loose.</summary>
-    World,
-
-    /// <summary>The node the saved parent path found.</summary>
-    Found
-}
-
 /// <summary>
 ///     The decisions of respawning one saved card, from plain facts: where it goes, with what signature and pose, and
 ///     whether it keeps no signature at all. <see cref="GameSaveService.Respawner" /> applies them to the nodes.
 /// </summary>
 internal static class RespawnRules
 {
+    /// <summary>What a saved parent path found in the scene.</summary>
+    internal enum ParentLookup
+    {
+        /// <summary>No node, or a node that is not a 3D node.</summary>
+        Missing,
+
+        /// <summary>The player's camera.</summary>
+        Camera,
+
+        /// <summary>Any other 3D node.</summary>
+        Node3D
+    }
+
+    /// <summary>Where a respawned card goes.</summary>
+    internal enum SpawnParent
+    {
+        /// <summary>The scene's world node, loose.</summary>
+        World,
+
+        /// <summary>The node the saved parent path found.</summary>
+        Found
+    }
+
     /// <summary>Whether a saved card names a parent at all; without one the card lies loose in the world.</summary>
     internal static bool NamesParent(string parentPath) => !string.IsNullOrEmpty(parentPath);
 
@@ -43,7 +43,7 @@ internal static class RespawnRules
     internal static SpawnParent ParentFor(string parentPath, ParentLookup found) =>
         NamesParent(parentPath) && found == ParentLookup.Node3D ? SpawnParent.Found : SpawnParent.World;
 
-    /// <summary>The signature the spawner is given: a card saved with none gets a blank one, cleared again after.</summary>
+    /// <summary>The signature the spawner is given: a card saved with none gets a blank one, cleared after.</summary>
     internal static CardSignature SpawnSignature(SavedCardRecord saved) => saved.Signature ?? new CardSignature();
 
     /// <summary>Whether the spawned card must forget the blank signature the spawner gave it.</summary>

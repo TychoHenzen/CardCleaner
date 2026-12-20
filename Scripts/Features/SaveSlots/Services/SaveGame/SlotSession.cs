@@ -53,7 +53,7 @@ internal sealed class SlotSession
         }
     }
 
-    /// <summary>A save the player asked for; the same as <see cref="Save" />, and it says when it went through.</summary>
+    /// <summary>A save the player asked for: <see cref="Save" />, and it says when it went through.</summary>
     internal bool SaveManually(Func<string> capture)
     {
         var saved = Save(capture);
