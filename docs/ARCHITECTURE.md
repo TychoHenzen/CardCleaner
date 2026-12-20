@@ -143,6 +143,31 @@ The project uses a custom DI container with no static service state: an instance
     A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
     cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
     `StockItemLook`, and the gate measured 2 and 4 as before.
+  - The shop screens, pricing, shelves, expansions, progression and building pieces (`Scripts/Features/Shop/Screens`,
+    `Pricing`, `Shelves`, `Expansion`, `Progression`, `Building`, #596) use the same forms. Models behind an interface
+    with a factory: `ITerminalSession` (`TerminalSessions.Create`; whether a PC terminal is open, so a second open or
+    close does nothing), `IDesktopScreen` (`DesktopScreens.Create`; which app of the PC desktop is open, over the
+    `DesktopApp` rows that `PcDesktop` maps to its controls), `IPriceDialog` (`PriceDialogs.Create`; the stock the
+    pricing screen prices, its figures, the market button and Set price), `IXpLedger` (`XpLedgers.Create`; the XP total,
+    the level and the unlocks, behind `ShopProgression`), `IExpansionBook` (`ExpansionBooks.Create`; the lots, which
+    are owned, every purchase and the owned list of a save, behind `ShopExpansionService`), `IOpenLatch`
+    (`LotOpening.CreateLatch`; a lot's wall opens once) and `ICloseUpTracker` (`CloseUpTrackers.Create`; when a shelf
+    level closes the gap a body left). Static rules and sheets: `TerminalRules`, `ScreenFit` (where the desktop sits in
+    the window), `ScreenFocus`, `ScreenPanelSpec`, `LevelBarSheet`, `XpSaveFormat`, `PriceTagSheet`, `CardMarketValue`,
+    `StoredItemPrices`, `ExpansionsSheet` (the lot cards and the purchase messages), `LotOpening`, `ArtSlotRules`,
+    `NavigationBake`, `TrashCanRules`, `ShelfKindRules`, `ShelfLevelRules` (where a person stands, what an aim hits and
+    what a body that lands on a board does, as `BoardEntry`) and `ShelfTargetRules`. The rarity lookup stays in the
+    nodes (`StockMarketValue`, `SlotPricing`), because `SignatureCardHelper` needs the engine and a plain class that
+    named it would raise `refs_from_non_ui_to_ui`. The nodes keep the exact edge weights between UI classes they had:
+    a try that moved the `StoredItem` price calls of `ShelfLevel` and the lot conversion of `ShopExpansionService`
+    out of the UI classes split the shelf and the player off the checkout cluster and raised `ui_up_edges` to 5 and
+    `ui_biggest_loop` to 5, so `StockPrices` keeps forwarding `Of` and `With` for a stored item, `ShopExpansionService`
+    keeps `ToLot`, and `ShelfLevelTarget` keeps the seat loop. The gate measures 2 and 4 as before and the re-record
+    switch wrote nothing. Their tests are in `UnitTests/Features/Shop`; `ShopProgressionSaveTest`, `LevelBarTest`,
+    `PricingScreenTest`, `SlotPricingTest`, `ShopExpansionServiceTest`, `PcDesktopTest`, `PcDesktopLinkTest`,
+    `PcScreenOverlayTest`, `ShopArtSlotTest`, the shelf suites and the shop scene suites pin the wiring. The slice moved
+    the share of lines in classes that need the engine from 44.9% (12,484 of 27,798) on master `023b0400` to 44.0%
+    (12,338 of 28,054), counted with the gate's own extractor and UI rule over the lines of #585's baseline.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
