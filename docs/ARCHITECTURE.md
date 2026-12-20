@@ -164,6 +164,26 @@ The project uses a custom DI container with no static service state: an instance
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
     master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
     #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
+  - The card services (`Scripts/Features/Card/Services`, #599) are pure static classes and one interface, none with
+    state: `CardLookPlanner` decides a card's look from its signature and look seed (rarity, which option each layer
+    shows, the base type, the gems, the art effects) and answers in numbers, `CardSpawnRules` holds the spawn queue,
+    the key counts, the offset, the placement and the look seed, `ResidualEnergyRules` the modifier effect, its text,
+    its aspect and the two stock recipes, and `SignatureCardHelper` keeps the rarity count and the pick helpers with
+    no engine type left. `CardLookPlanner` asks `ICardLookCatalog` for what only the node knows: option counts, base
+    type match weights, the hash of a signature and the random source. `SignatureCardGenerator` implements it and
+    puts the picked textures on the layers. Bevel map baking is `IBakeScheduler` (`BakeSchedulers.Create`): the
+    queue, the two readbacks a frame, the sharing of one bake between callers; `CardEffectBakePipeline` gives it the
+    readback and the texture and calls `Pump` each frame. The seed and the random source come through the catalog, and
+    the planner names no hub class: a planner that called `SignatureCardHelper.ComputeSeed` and
+    `RandomSources.Create` itself pulled `CardSignatureHash`, `FlavorText`, `RandomSources` and `Pcg32Random` out of the
+    gradient module and into the session one, and the gate read `seams_leaky_or_missing` 1 (`ExplorationSession`) or
+    `up_edges` 1, with no class of the change in the list. `SignatureCardHelper` is no longer a UI class, so it left
+    `ui_loop_classes` in the baseline. `CardLookPlannerTest`, `CardSpawnRulesTest`, `ResidualEnergyRulesTest`,
+    `BakeSchedulerTest` and `SignatureCardHelperTest` are in `UnitTests/Features/Card/Services`;
+    `SignatureCardGeneratorTest`, `CardSpawningServiceTest`, `CardSpawnerSpecialCardTest`,
+    `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
+    share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
+    gate's own extractor and UI rule, as #585's baseline describes.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
