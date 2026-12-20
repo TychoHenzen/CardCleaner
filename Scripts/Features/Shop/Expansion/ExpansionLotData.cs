@@ -41,8 +41,4 @@ public partial class ExpansionLotData : PinnedResource
     /// <summary>The lot's storefront-part minimum x, in metres.</summary>
     [Export]
     public float StorefrontMinX { get; set; }
-
-    /// <summary>The lot as the plain record the plan works on.</summary>
-    public ExpansionLot ToLot() => new(Id, Order, Price, UnlockId, DailyRent, ExtraCustomers, DisplayName,
-        StorefrontMinX);
 }

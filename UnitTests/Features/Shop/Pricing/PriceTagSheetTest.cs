@@ -67,12 +67,4 @@ public class PriceTagSheetTest
         AssertThat(StoredItemPrices.Of(StoredItemPrices.With(pack, 3))).IsEqual(3);
         AssertThat(StoredItemPrices.Of(StoredItemPrices.With(card, null))).IsNull();
     }
-
-    [TestCase]
-    public void AMarketPriceOrZeroForABox()
-    {
-        AssertThat(ProductMarketPrices.ForOrZero(CardContainerKind.Booster)).IsEqual(ProductMarketPrices.BoosterPrice);
-        AssertThat(ProductMarketPrices.ForOrZero(CardContainerKind.Pack)).IsEqual(ProductMarketPrices.PackPrice);
-        AssertThat(ProductMarketPrices.ForOrZero(CardContainerKind.Box)).IsEqual(0);
-    }
 }

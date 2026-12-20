@@ -171,9 +171,9 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     /// <summary>Builds <paramref name="item" /> as a body in <paramref name="seat" /> at the level's price.</summary>
     public bool PutInto(DeckSlot seat, StoredItem item)
     {
-        var price = ShelfPlacementRule.PriceOnPut(Kind, Count == 0, LevelPrice(), StoredItemPrices.Of(item));
+        var price = ShelfPlacementRule.PriceOnPut(Kind, Count == 0, LevelPrice(), StockPrices.Of(item));
         var at = new Transform3D(seat.GlobalBasis, seat.SeatPosition(seat.Cards.Count));
-        if (StoredItemBodies.Build(StoredItemPrices.With(item, price), seat, at, Spawning()) is not { } body)
+        if (StoredItemBodies.Build(StockPrices.With(item, price), seat, at, Spawning()) is not { } body)
             return false;
         if (seat.TryLock(body))
             return true;

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
@@ -88,16 +87,16 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     // Every given seat's trigger box, each grown down to a little below its seat's origin, merged in the level's frame.
     private static Aabb? BoundsInLevel(ShelfLevel level, IReadOnlyList<DeckSlot> seats)
     {
+        var boxes = new List<Aabb>();
         var toLevel = level.GlobalTransform.AffineInverse();
-        return ShelfTargetRules.Merged(seats.Select(seat => BoxOf(seat, toLevel)).OfType<Aabb>());
-    }
+        foreach (var seat in seats)
+        {
+            var shapeNode = seat.Area?.GetChildOrNull<CollisionShape3D>(0);
+            if (shapeNode?.Shape is BoxShape3D box)
+                boxes.Add(ShelfTargetRules.SeatBox(toLevel, shapeNode.GlobalTransform, box.Size, seat.GlobalPosition));
+        }
 
-    private static Aabb? BoxOf(DeckSlot seat, Transform3D toLevel)
-    {
-        var shapeNode = seat.Area?.GetChildOrNull<CollisionShape3D>(0);
-        return shapeNode?.Shape is BoxShape3D box
-            ? ShelfTargetRules.SeatBox(toLevel, shapeNode.GlobalTransform, box.Size, seat.GlobalPosition)
-            : null;
+        return ShelfTargetRules.Merged(boxes);
     }
 
     public override void _Ready()

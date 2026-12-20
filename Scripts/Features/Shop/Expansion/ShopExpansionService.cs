@@ -43,7 +43,7 @@ public partial class ShopExpansionService : Node, IShopExpansion, IDependent, IL
 
     public int ExtraCustomersPerDay => Book.ExtraCustomersPerDay;
 
-    private IExpansionBook Book => _book ??= ExpansionBooks.Create(Catalog?.ToLots() ?? []);
+    private IExpansionBook Book => _book ??= ExpansionBooks.Create((Catalog?.Lots ?? []).Select(ToLot).ToList());
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -84,4 +84,8 @@ public partial class ShopExpansionService : Node, IShopExpansion, IDependent, IL
         foreach (var id in Book.Restore(saved))
             Opened?.Invoke(id);
     }
+
+    private static ExpansionLot ToLot(ExpansionLotData data) =>
+        new(data.Id, data.Order, data.Price, data.UnlockId, data.DailyRent, data.ExtraCustomers, data.DisplayName,
+            data.StorefrontMinX);
 }

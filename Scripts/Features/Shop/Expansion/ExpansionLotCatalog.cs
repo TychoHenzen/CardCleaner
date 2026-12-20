@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Resources;
 using Godot;
 
@@ -16,6 +14,4 @@ public partial class ExpansionLotCatalog : PinnedResource
     [Export]
     public ExpansionLotData[] Lots { get; set; } = [];
 
-    /// <summary>The lots as the plain records the plan works on.</summary>
-    public IReadOnlyList<ExpansionLot> ToLots() => Lots.Select(lot => lot.ToLot()).ToList();
 }

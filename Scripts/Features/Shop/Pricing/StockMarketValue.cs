@@ -16,7 +16,8 @@ public static class StockMarketValue
         if (card is not { HasSignature: true })
             return 0;
 
-        return CardMarketValue.For(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
+        var signature = card.Signature;
+        return CardMarketValue.For(SignatureCardHelper.DetermineRarity([signature]), signature);
     }
 
     public static int For(RigidBody3D? body)
@@ -24,7 +25,8 @@ public static class StockMarketValue
         return body switch
         {
             CardController card => ForCard(card),
-            CardContainer container => ProductMarketPrices.ForOrZero(container.Kind),
+            CardContainer container when ProductMarketPrices.HasMarketPrice(container.Kind) =>
+                ProductMarketPrices.For(container.Kind),
             _ => 0
         };
     }

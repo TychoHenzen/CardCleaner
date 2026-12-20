@@ -1,5 +1,6 @@
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Packs.Components;
+using CardCleaner.Scripts.Features.Packs.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Pricing;
@@ -30,4 +31,10 @@ internal static class StockPrices
                 break;
         }
     }
+
+    /// <summary>The price a stored item carries, or null for an item with none.</summary>
+    public static int? Of(StoredItem item) => StoredItemPrices.Of(item);
+
+    /// <summary>The stored item with its price replaced.</summary>
+    public static StoredItem With(StoredItem item, int? price) => StoredItemPrices.With(item, price);
 }
