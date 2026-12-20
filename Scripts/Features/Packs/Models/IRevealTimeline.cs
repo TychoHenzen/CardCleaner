@@ -1,16 +1,6 @@
 namespace CardCleaner.Scripts.Features.Packs.Models;
 
 /// <summary>
-///     What a booster opening does in one frame, for the node to carry out. <paramref name="ReleaseCount" /> cards,
-///     from the one at <paramref name="FirstRelease" />, leave the booster; the cards then either spread
-///     (<paramref name="Sliding" /> false) or slide into the hand by <paramref name="SlideEase" />; when
-///     <paramref name="Give" /> is set the cards join the hand, and when <paramref name="StartSlide" /> is set the
-///     slide begins with the next frame.
-/// </summary>
-public readonly record struct RevealStep(
-    int FirstRelease, int ReleaseCount, bool Sliding, float SlideEase, bool Give, bool StartSlide);
-
-/// <summary>
 ///     The clock of a booster opening in the hand, timed by <see cref="BoosterRevealPlan" />: the booster comes to the
 ///     middle of the view, its strip tears off, its cards leave it one by one and spread into a fan, and the fan then
 ///     slides into the hand. It holds the time, how many cards left and which phase it is in, and says what each frame

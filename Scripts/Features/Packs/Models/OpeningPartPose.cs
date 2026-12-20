@@ -3,10 +3,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Packs.Models;
 
-/// <summary>What an opening part (a box's flap, a booster's tear strip) is set to, as one value.</summary>
-public readonly record struct OpeningPartMotion(
-    Vector3 RotationDegrees, Vector3 Offset, float StartAt, float EndAt, bool VanishWhenOpen);
-
 /// <summary>
 ///     Where a moving part of a container's wrapper lies while the container opens. The part turns about its own
 ///     origin (its hinge) and moves in its own frame, over the share of the opening from

@@ -5,13 +5,6 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Packs.Models;
 
 /// <summary>
-///     One thing a cardboard box shows: a still copy of a booster pack or booster box (<paramref name="ScenePath" />
-///     names its scene), or, when the path is null, a block of cards of the given <paramref name="Size" />. The
-///     <paramref name="Pose" /> is in the box's frame.
-/// </summary>
-public readonly record struct CartonViewEntry(string? ScenePath, Transform3D Pose, Vector3 Size);
-
-/// <summary>
 ///     What a cardboard box shows for what it holds, where the packer put each item: each booster pack and booster box
 ///     as a copy turned to its pose, and each run of cards as one block as tall as the cards in it. A run of cards is
 ///     one block for as long as each card lies straight on the one before it.
