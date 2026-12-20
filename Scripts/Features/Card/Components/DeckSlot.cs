@@ -26,10 +26,6 @@ public partial class DeckSlot : Node3D
     private const ShelfKind DefaultKind = ShelfKind.CardShelf;
     private static readonly Vector3 DefaultStackOffset = new(0, 0.02f, 0);
 
-    // ASSUMPTION (Low): a locked body is saved on its seat to float precision, and the seats of different slots lie
-    // far more than this apart, so 5 cm tells a body on a seat from one lying beside the shelf.
-    private const float SeatTolerance = 0.05f;
-
     private readonly List<RigidBody3D> _cards = new();
     private readonly Dictionary<RigidBody3D, Action> _exitHandlers = new();
     private bool _processingEntry;
@@ -90,20 +86,20 @@ public partial class DeckSlot : Node3D
 
     private void OnBodyEntered(Node3D body)
     {
-        if (_processingEntry || !LocksOnEntry) return;
-
         // Only free stock this slot takes locks (see IsFreeStock). Anything else (a box on a card shelf, a card on a
         // storage rack, a card the player just took into the hand) is ignored: it is not frozen and reparented into
         // the slot.
-        if (body is not RigidBody3D rigid || StockOf(rigid) is not { } stock || !Accepts(stock)
-            || _cards.Contains(rigid) || !IsFreeStock(rigid))
-            return;
+        if (body is not RigidBody3D rigid) return;
 
-        if (!HasRoomFor(stock))
+        var entry = DeckSlotRules.Entry(LocksOnEntry, _processingEntry, StockOf(rigid), IsFreeStock(rigid),
+            _cards.Contains(rigid), Kind, Capacity, _cards.Count, Holds);
+        if (entry == SlotEntry.Eject)
         {
             Eject(rigid);
             return;
         }
+
+        if (entry != SlotEntry.Lock) return;
 
         _processingEntry = true;
         CallDeferred(MethodName.LockCardDeferred, rigid);
@@ -144,7 +140,7 @@ public partial class DeckSlot : Node3D
     ///     True while the slot can take one more body: it is empty, or holds fewer of its stock than that stock's
     ///     limit (<see cref="SeatsFor" />).
     /// </summary>
-    public bool HasRoom => _cards.Count == 0 ? Capacity > 0 : Holds is { } held && HasRoomFor(held);
+    public bool HasRoom => DeckSlotRules.HasRoom(Kind, Capacity, _cards.Count, Holds);
 
     /// <summary>The stock this slot holds, or null while it is empty. A slot holds one kind at a time.</summary>
     public StockKind? Holds => _cards.Count == 0 ? null : StockOf(_cards[0]);
@@ -162,30 +158,24 @@ public partial class DeckSlot : Node3D
     ///     once, so this rule is what keeps the slot from taking it back.
     /// </summary>
     public static bool IsFreeStock(RigidBody3D body) =>
-        IsInstanceValid(body) && body.CollisionLayer != 0 && !IsHeld(body);
+        IsInstanceValid(body) && DeckSlotRules.IsFree((int)body.CollisionLayer, IsHeld(body));
 
     /// <summary>
     ///     Whether this slot takes one more body of <paramref name="stock" /> now: its shelf takes that stock, the
     ///     slot holds nothing else, and the stack is below <see cref="SeatsFor" />.
     /// </summary>
-    public bool CanTake(StockKind stock) => Accepts(stock) && HasRoomFor(stock);
+    public bool CanTake(StockKind stock) => DeckSlotRules.CanTake(Kind, Capacity, _cards.Count, Holds, stock);
 
     /// <summary>
     ///     How many bodies of <paramref name="stock" /> this slot stacks: the shelf's stack limit for that stock
     ///     (<see cref="ShelfPlacementRule.StackLimit" />) within the slot's <see cref="Capacity" />.
     /// </summary>
-    public int SeatsFor(StockKind stock) => Math.Min(Capacity, ShelfPlacementRule.StackLimit(Kind, stock) ?? Capacity);
-
-    // A slot holds one kind of stock at a time, up to that stock's seats.
-    private bool HasRoomFor(StockKind stock) =>
-        (_cards.Count == 0 || StockOf(_cards[0]) == stock) && _cards.Count < SeatsFor(stock);
+    public int SeatsFor(StockKind stock) => DeckSlotRules.SeatsFor(Kind, Capacity, stock);
 
     // A slot holds a body it has locked: the body is its child and in its list. A released body stays the slot's
     // child (see ReleaseCard) but is free again.
     private static bool IsHeld(RigidBody3D body) =>
         body.GetParent() is DeckSlot holder && holder._cards.Contains(body);
-
-    private bool Accepts(StockKind stock) => ShelfPlacementRule.Accepts(Kind, stock);
 
     /// <summary>What a body is as stock: a card, or a container of its kind. Null for anything else.</summary>
     public static StockKind? StockOf(Node3D body)
@@ -242,28 +232,15 @@ public partial class DeckSlot : Node3D
     /// The world position of the body at <paramref name="index" /> in this slot's stack: <see cref="PositionOffset" />
     /// plus <paramref name="index" /> times <see cref="StackOffset" />, both turned with the slot.
     /// </summary>
-    public Vector3 SeatPosition(int index) => GlobalTransform * (PositionOffset + StackOffset * index);
+    public Vector3 SeatPosition(int index) =>
+        DeckSlotRules.SeatPosition(GlobalTransform, PositionOffset, StackOffset, index);
 
     /// <summary>
     /// The index of the seat <paramref name="position" /> lies on: the nearest of this slot's seats within 5 cm of it,
     /// or null when it lies on none.
     /// </summary>
-    public int? SeatAt(Vector3 position)
-    {
-        int? nearest = null;
-        var nearestDistance = SeatTolerance;
-        for (var index = 0; index < Capacity; index++)
-        {
-            var distance = SeatPosition(index).DistanceTo(position);
-            if (distance > nearestDistance)
-                continue;
-
-            nearest = index;
-            nearestDistance = distance;
-        }
-
-        return nearest;
-    }
+    public int? SeatAt(Vector3 position) =>
+        DeckSlotRules.SeatAt(GlobalTransform, PositionOffset, StackOffset, Capacity, position);
 
     /// <summary>Pushes a body that may not stay here up and off, unfrozen.</summary>
     public void Eject(RigidBody3D card)
