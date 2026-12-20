@@ -21,7 +21,7 @@ internal static class SlotFileRules
     internal static IOException OpenForWriteFailed(string path, string error) =>
         new($"Could not open {path} for writing: {error}.");
 
-    /// <summary>The failure of one step on <paramref name="path" /> (write, delete, create); null when it went.</summary>
+    /// <summary>The failure of a step on <paramref name="path" /> (write, delete, create); null when it went.</summary>
     internal static IOException? StepFailed(string step, string path, bool ok, string error) =>
         ok ? null : new IOException($"Could not {step} {path}: {error}.");
 
