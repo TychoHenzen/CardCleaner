@@ -56,8 +56,10 @@ public interface ICartonStock
 
     /// <summary>
     ///     Takes out the last item <paramref name="accepts" /> allows once <paramref name="give" /> has taken it; the
-    ///     items after it are packed again, and those that no longer fit come back as spilled. Null, with no seed drawn
-    ///     when nothing is accepted, when nothing is taken or when <paramref name="give" /> refuses.
+    ///     items after it are packed again, and those that no longer fit come back as spilled. Null, with no seed drawn,
+    ///     when nothing is accepted. <paramref name="give" /> is asked about the item as the box would hand it over, with
+    ///     its seed, so a fresh box settles its seed first: when <paramref name="give" /> refuses, the result is null
+    ///     and nothing leaves the box, but the box is no longer fresh and its seed stays drawn.
     /// </summary>
     CartonTake? TakeLast(Func<StoredItem, bool> accepts, Func<StoredItem, bool> give);
 

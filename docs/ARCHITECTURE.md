@@ -171,7 +171,7 @@ The project uses a custom DI container with no static service state: an instance
   `PackGenerators`. A first try had `PackGenerators.For` build the random source from a seed itself; that linked it to
   `RandomSources` and the gate then rated `ExplorationSession` a leaky seam, so the node builds the source and the
   factory only picks the generator. With `CardContainer` holding `CardPackGenerator` itself the gate rated the UI
-  edge leaky, so the node names `ICardPackGenerator`. The slice moved the engine-bound share from 44.2% (12,506 of
+  edge leaky, so the node names `ICardPackGenerator`. The slice moved the engine-bound share from 44.3% (12,506 of
   28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
   UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
   dependency baseline file stays as recorded.

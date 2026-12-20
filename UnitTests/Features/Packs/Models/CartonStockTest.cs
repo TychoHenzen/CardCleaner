@@ -124,6 +124,22 @@ public class CartonStockTest
     }
 
     [TestCase]
+    public static void ATargetThatRefusesAnItemOfAFreshBoxLeavesItsPacksInPlaceWithTheSeedDrawn()
+    {
+        var draws = new List<string>();
+        var stock = Stock(null, draws: draws);
+
+        AssertThat(stock.TakeLast(static _ => true, static _ => false)).IsNull();
+
+        // give is asked about the seeded item, so the seed is drawn once and stays drawn, and no pack leaves.
+        AssertThat(draws.Count).IsEqual(1);
+        AssertThat(stock.IsFresh).IsFalse();
+        AssertThat(stock.Count).IsEqual(CardContainerLayout.ItemsPerContainer);
+        AssertThat(stock.PeekLast(static _ => true)).IsEqual(new StoredContainer(PackScene, CardContainerKind.Pack,
+            ContainerSeeds.ChildSeed(BoxSeed, 0), null));
+    }
+
+    [TestCase]
     public static void ATargetThatRefusesTheItemTakesNothingOutOfTheBox()
     {
         var stock = Stock([Card(1), Card(2)]);
