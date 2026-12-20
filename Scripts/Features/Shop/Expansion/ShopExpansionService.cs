@@ -65,9 +65,7 @@ public partial class ShopExpansionService : Node, IShopExpansion, IDependent, IL
     /// </summary>
     public PurchaseOutcome TryBuy(string lotId)
     {
-        var lot = Plan.Lots.FirstOrDefault(candidate => candidate.Id == lotId);
-        var unlocked = lot is not null && Progression is { } progression && progression.IsUnlocked(lot.UnlockId);
-        var outcome = Book.TryBuy(lotId, unlocked, Money);
+        var outcome = Book.TryBuy(lotId, Progression, Money);
         if (outcome == PurchaseOutcome.Bought)
             Opened?.Invoke(lotId);
         return outcome;

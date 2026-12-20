@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Progression;
 
 namespace CardCleaner.Scripts.Features.Shop.Expansion;
 
@@ -14,10 +15,11 @@ public interface IExpansionBook
     int ExtraCustomersPerDay { get; }
 
     /// <summary>
-    ///     Buys the lot when the plan allows it and the money can be spent, and owns it. Returns the outcome, and
+    ///     Buys the lot when the plan allows it, the progression has its unlock and the money can be spent, and
+    ///     owns it. Without a progression the lot is locked. Returns the outcome, and
     ///     <see cref="PurchaseOutcome.Bought" /> only when the money was taken.
     /// </summary>
-    PurchaseOutcome TryBuy(string lotId, bool unlocked, IMoneyService? money);
+    PurchaseOutcome TryBuy(string lotId, IShopProgression? progression, IMoneyService? money);
 
     /// <summary>The owned lot ids in a stable order, as the save writes them.</summary>
     string OwnedJson();

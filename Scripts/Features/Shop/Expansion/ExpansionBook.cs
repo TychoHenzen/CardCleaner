@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Shop.Day;
+using CardCleaner.Scripts.Features.Shop.Progression;
 
 namespace CardCleaner.Scripts.Features.Shop.Expansion;
 
@@ -13,12 +14,13 @@ internal sealed class ExpansionBook(ExpansionPlan plan) : IExpansionBook
 
     public int ExtraCustomersPerDay => ExpansionEffects.ExtraCustomers(Plan);
 
-    public PurchaseOutcome TryBuy(string lotId, bool unlocked, IMoneyService? money)
+    public PurchaseOutcome TryBuy(string lotId, IShopProgression? progression, IMoneyService? money)
     {
         var lot = Plan.Lots.FirstOrDefault(candidate => candidate.Id == lotId);
         if (lot is null)
             return PurchaseOutcome.Unknown;
 
+        var unlocked = progression?.IsUnlocked(lot.UnlockId) ?? false;
         var outcome = Plan.Decide(lotId, unlocked, money?.Balance ?? 0);
         if (outcome != PurchaseOutcome.Bought)
             return outcome;

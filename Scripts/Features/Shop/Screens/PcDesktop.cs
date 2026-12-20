@@ -85,14 +85,18 @@ public partial class PcDesktop : Control
         ShowOpenApp();
     }
 
+    // CS8524 flags only enum values that have no name, and DesktopApp never holds one. With no discard arm, a named
+    // app without an arm here still fails the build as CS8509.
+#pragma warning disable CS8524
     private Control? AppOf(DesktopApp app) => app switch
     {
         DesktopApp.Stock => StockApp,
         DesktopApp.Bills => BillsApp,
         DesktopApp.Furniture => FurnitureApp,
         DesktopApp.Expansions => ExpansionsApp,
-        _ => StaffApp
+        DesktopApp.Staff => StaffApp
     };
+#pragma warning restore CS8524
 
     private void ShowApp(DesktopApp app)
     {

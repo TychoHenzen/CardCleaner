@@ -191,8 +191,9 @@ The project uses a custom DI container with no static service state: an instance
     switch wrote nothing. Their tests are in `UnitTests/Features/Shop`; `ShopProgressionSaveTest`, `LevelBarTest`,
     `PricingScreenTest`, `SlotPricingTest`, `ShopExpansionServiceTest`, `PcDesktopTest`, `PcDesktopLinkTest`,
     `PcScreenOverlayTest`, `ShopArtSlotTest`, the shelf suites and the shop scene suites pin the wiring. The slice moved
-    the share of lines in classes that need the engine from 44.9% (12,484 of 27,798) on master `023b0400` to 44.0%
-    (12,338 of 28,054), counted with the gate's own extractor and UI rule over the lines of #585's baseline.
+    the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master `eb24b669`, the base of
+    its pull request, to 43.3% (12,363 of 28,530) at its head, counted with the gate's own extractor and UI rule as
+    #585's baseline describes; the same count gives 12,637 of 28,065 on `023b0400` and 12,506 of 28,263 on `c3f0aa49`.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
