@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Features.Packs.Components;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Ordering;
@@ -160,7 +161,7 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     ///     pricing screen and the aim prompt on a card place both use it, so the card a player aims at is the card the
     ///     screen then prices.
     /// </summary>
-    public static string CardName(CardController card) => PriceTagSheet.CardName(card.Signature);
+    public static string CardName(CardController card) => PriceTagSheet.CardName(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
 
     public void Highlight()
     {

@@ -1,5 +1,5 @@
 using CardCleaner.Scripts.Features.Card.Models;
-using CardCleaner.Scripts.Features.Card.Services;
+using CardCleaner.Scripts.Core.Enumeration;
 
 namespace CardCleaner.Scripts.Features.Shop.Pricing;
 
@@ -27,9 +27,6 @@ public static class PriceTagSheet
     /// <summary>
     ///     What the shop calls a card: "Rare card", or "Rare special card" for a card that shows its signature.
     /// </summary>
-    public static string CardName(CardSignature signature)
-    {
-        var rarity = SignatureCardHelper.DetermineRarity([signature]);
-        return signature.HasMagicalPotential() ? $"{rarity} special card" : $"{rarity} card";
-    }
+    public static string CardName(CardRarity rarity, CardSignature signature) =>
+        signature.HasMagicalPotential() ? $"{rarity} special card" : $"{rarity} card";
 }

@@ -1,4 +1,5 @@
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Shop.Pricing;
 using Godot;
@@ -12,6 +13,14 @@ public class StockMarketValueTest
     private const string BoosterScene = "res://Scenes/Shop/Items/Booster.tscn";
     private const string PackScene = "res://Scenes/Shop/Items/Pack.tscn";
     private const string BoxScene = "res://Scenes/Shop/Items/CardboardBox.tscn";
+
+    [TestCase]
+    public void AZeroSignatureCardIsWorthTheMinimum()
+    {
+        var card = AddNode(ShopTestCards.Create(new CardSignature()));
+
+        AssertThat(StockMarketValue.ForCard(card)).IsEqual(CardValue.MinimumCardPrice);
+    }
 
     [TestCase]
     public void ACardWithoutASignatureIsWorthZero()

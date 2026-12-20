@@ -1,7 +1,8 @@
+using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Card.Models;
+using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Features.Packs.Models;
 using CardCleaner.Scripts.Features.Shop.Pricing;
-using CardCleaner.Scripts.Core.Enumeration;
 
 namespace CardCleaner.Tests.Features.Shop.Pricing;
 
@@ -34,28 +35,24 @@ public class PriceTagSheetTest
     [TestCase]
     public void AZeroSignatureCardIsAPlainCardAndAMagicalOneIsSpecial()
     {
-        AssertThat(PriceTagSheet.CardName(new CardSignature())).EndsWith(" card").NotContains("special");
-        AssertThat(PriceTagSheet.CardName(new CardSignature().With(Element.Lumines, 0.4f))).Contains("special card");
+        AssertThat(PriceTagSheet.CardName(CardRarity.Common, new CardSignature())).IsEqual("Common card");
+        AssertThat(PriceTagSheet.CardName(CardRarity.Rare, new CardSignature().With(Element.Lumines, 0.4f)))
+            .IsEqual("Rare special card");
     }
 
     [TestCase]
     public void AZeroSignatureCardIsWorthTheMinimum()
     {
-        AssertThat(CardMarketValue.For(new CardSignature())).IsEqual(CardValue.MinimumCardPrice);
+        AssertThat(CardMarketValue.For(CardRarity.Common, new CardSignature())).IsEqual(CardValue.MinimumCardPrice);
     }
 
     [TestCase]
     public void ASpecialCardIsWorthAtLeastTheMultiplier()
     {
-        var value = CardMarketValue.For(new CardSignature().With(Element.Lumines, 0.4f));
+        var signature = new CardSignature().With(Element.Lumines, 0.4f);
+        var value = CardMarketValue.For(SignatureCardHelper.DetermineRarity([signature]), signature);
 
         AssertBool(value >= CardValue.SpecialMultiplier * CardValue.MinimumCardPrice).IsTrue();
-    }
-
-    [TestCase]
-    public void NoSignatureIsWorthZero()
-    {
-        AssertThat(CardMarketValue.For(null)).IsEqual(0);
     }
 
     [TestCase]

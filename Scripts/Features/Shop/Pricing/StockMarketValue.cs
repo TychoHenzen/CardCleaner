@@ -1,4 +1,5 @@
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Features.Packs.Components;
 using Godot;
 
@@ -12,7 +13,10 @@ public static class StockMarketValue
 {
     public static int ForCard(CardController? card)
     {
-        return CardMarketValue.For(card is { HasSignature: true } ? card.Signature : null);
+        if (card is not { HasSignature: true })
+            return 0;
+
+        return CardMarketValue.For(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
     }
 
     public static int For(RigidBody3D? body)
