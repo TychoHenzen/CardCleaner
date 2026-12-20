@@ -10,7 +10,7 @@ public static class CheckoutCounterText
 {
     public const string CashierServing = "Cashier serving";
 
-    public static string For(CheckoutSession? session, bool claimed, string message)
+    public static string For(ICheckoutSession? session, bool claimed, string message)
     {
         var step = StepOf(session, claimed);
         if (message.Length == 0)
@@ -19,7 +19,7 @@ public static class CheckoutCounterText
         return step.Length == 0 ? message : $"{step}\n{message}";
     }
 
-    private static string StepOf(CheckoutSession? session, bool claimed) => session switch
+    private static string StepOf(ICheckoutSession? session, bool claimed) => session switch
     {
         null => string.Empty,
         _ when claimed => CashierServing,

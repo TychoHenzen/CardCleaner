@@ -42,8 +42,7 @@ internal sealed class VisibleParts
     ///     The box around the copied meshes, of which there must be one (<see cref="HasMesh" />). A label adds nothing
     ///     to it.
     /// </summary>
-    public Aabb Bounds() =>
-        _meshes.Skip(1).Aggregate(BoxOf(_meshes[0]), (bounds, mesh) => bounds.Merge(BoxOf(mesh)));
+    public Aabb Bounds() => StockLayout.Merge(_meshes.Select(BoxOf).ToList());
 
     private static Aabb BoxOf(MeshInstance3D mesh) => mesh.Transform * mesh.Mesh.GetAabb();
 

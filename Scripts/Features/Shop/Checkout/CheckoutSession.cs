@@ -8,7 +8,7 @@ namespace CardCleaner.Scripts.Features.Shop.Checkout;
 /// One customer's checkout: scan each basket item once, then pay once by the chosen method.
 /// Holds no Godot types. A payment that is refused changes nothing.
 /// </summary>
-public sealed class CheckoutSession
+public sealed class CheckoutSession : ICheckoutSession
 {
     private readonly IReadOnlyList<CheckoutItem> _basket;
     private readonly PaymentMethod _method;

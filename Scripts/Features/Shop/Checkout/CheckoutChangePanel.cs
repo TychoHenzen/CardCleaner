@@ -63,13 +63,6 @@ public partial class CheckoutChangePanel : VBoxContainer
         actions.AddChild(_confirm);
     }
 
-    /// <summary>
-    ///     Shows the <paramref name="total" /> due, the cash <paramref name="tendered" />, the change that is owed
-    ///     back and the change <paramref name="picked" /> so far.
-    /// </summary>
-    public void ShowChange(int picked, int total, int tendered)
-    {
-        var owed = PaymentRules.Change(tendered, total);
-        _readout.Text = $"Due {total}   Handed {tendered}\nGive back {owed}   Picked {picked}";
-    }
+    /// <summary>Shows <paramref name="text" /> (from <see cref="PaymentSheet.Change" />) as the readout.</summary>
+    public void ShowReadout(string text) => _readout.Text = text;
 }
