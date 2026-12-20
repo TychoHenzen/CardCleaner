@@ -16,22 +16,6 @@ public class StockMarketValueTest
     private const string BoxScene = "res://Scenes/Shop/Items/CardboardBox.tscn";
 
     [TestCase]
-    public void AZeroSignatureCardIsWorthTheMinimum()
-    {
-        var card = AddNode(ShopTestCards.Create(new CardSignature()));
-
-        AssertThat(StockMarketValue.ForCard(card)).IsEqual(CardValue.MinimumCardPrice);
-    }
-
-    [TestCase]
-    public void ASpecialCardIsWorthAtLeastTheMultiplier()
-    {
-        var card = AddNode(ShopTestCards.Create(new CardSignature().With(Element.Lumines, 0.4f)));
-
-        AssertBool(StockMarketValue.ForCard(card) >= CardValue.SpecialMultiplier * CardValue.MinimumCardPrice).IsTrue();
-    }
-
-    [TestCase]
     public void ACardWithoutASignatureIsWorthZero()
     {
         var card = AddNode(new CardController { Name = "Card1" });

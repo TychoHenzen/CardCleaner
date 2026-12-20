@@ -1,6 +1,5 @@
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Packs.Components;
-using CardCleaner.Scripts.Features.Packs.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Pricing;
@@ -19,13 +18,6 @@ internal static class StockPrices
         _ => null
     };
 
-    public static int? Of(StoredItem item) => item switch
-    {
-        StoredCard card => card.Price,
-        StoredContainer container => container.Price,
-        _ => null
-    };
-
     public static void Set(RigidBody3D body, int? price)
     {
         switch (body)
@@ -38,11 +30,4 @@ internal static class StockPrices
                 break;
         }
     }
-
-    public static StoredItem With(StoredItem item, int? price) => item switch
-    {
-        StoredCard card => card with { Price = price },
-        StoredContainer container => container with { Price = price },
-        _ => item
-    };
 }

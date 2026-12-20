@@ -27,4 +27,8 @@ public static class ProductMarketPrices
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown container kind")
         };
     }
+
+    /// <summary>The market price of the kind, or 0 for a kind with none, such as a box.</summary>
+    public static int ForOrZero(CardContainerKind kind) => HasMarketPrice(kind) ? For(kind) : 0;
+
 }
