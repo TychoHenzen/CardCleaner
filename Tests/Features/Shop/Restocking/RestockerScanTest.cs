@@ -9,7 +9,9 @@ namespace CardCleaner.Tests.Features.Shop.Restocking;
 
 /// <summary>
 ///     What the restocker sees: racked and loose containers are sources, held, opened and carried ones are not, and
-///     the levels of sales shelves with room (a free seat, or a booster stack below its limit) are targets.
+///     the levels of sales shelves with room (a free seat, or a booster stack below its limit) are targets. The
+///     judging itself is in <c>RestockClassifierTest</c> and the ids in <c>RestockerIdsTest</c>; this suite pins the
+///     reading of the real nodes.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -114,34 +116,6 @@ public class RestockerScanTest
     }
 
     [TestCase]
-    public void IdsFollowTreeOrder()
-    {
-        var first = Container(BoxScene, new Vector3(1f, 1f, 0f));
-        var second = Container(PackScene, new Vector3(-1f, 1f, 0f));
-
-        var result = _scan.Gather(Vector3.Zero);
-
-        AssertThat(result.SourceNode(0)).IsEqual(first);
-        AssertThat(result.SourceNode(1)).IsEqual(second);
-        AssertThat(result.Sources.Select(s => s.Id).ToArray()).IsEqual(new[] { 0, 1 });
-    }
-
-    [TestCase]
-    public void AContainerKeepsItsIdWhenAnEarlierOneLeaves()
-    {
-        var first = Container(BoxScene, new Vector3(1f, 1f, 0f));
-        var second = Container(PackScene, new Vector3(-1f, 1f, 0f));
-        var before = _scan.Gather(Vector3.Zero);
-        var secondId = before.Sources.Single(s => s.Kind == StockKind.Pack).Id;
-
-        first.Free();
-        var after = _scan.Gather(Vector3.Zero);
-
-        AssertThat(after.Sources.Select(s => s.Id).ToArray()).IsEqual(new[] { secondId });
-        AssertThat(after.SourceNode(secondId)).IsEqual(second);
-    }
-
-    [TestCase]
     public void CarriedContainerIsTheOnlySourceAndRackLevelsListTheOnesWithRoom()
     {
         var pack = Container(PackScene, new Vector3(1f, 1f, 0f));
@@ -156,6 +130,31 @@ public class RestockerScanTest
         AssertThat(result.SourceNode(result.Sources[0].Id)).IsEqual(pack);
         AssertInt(result.RackLevels.Count).IsEqual(_rack.Levels.Count());
         AssertThat(result.PutBackLevel(pack, origin, Vector3.Zero)).IsEqual(origin);
+    }
+
+    // The job's blocked pairs and unreachable shelves are keyed by id, so one scan object must hand a node the
+    // same id on every Gather, even after another container left the tree.
+    [TestCase]
+    public void OneScanKeepsEachNodesIdAcrossGathersAndNumbersFirstSightingsInTreeOrder()
+    {
+        var first = Container(PackScene, new Vector3(1f, 1f, 0f));
+        var second = Container(PackScene, new Vector3(2f, 1f, 0f));
+        var third = Container(PackScene, new Vector3(3f, 1f, 0f));
+
+        var before = _scan.Gather(Vector3.Zero);
+
+        AssertThat(before.Sources.Select(source => source.Id).ToList()).IsEqual(new[] { 0, 1, 2 }.ToList());
+        first.Free();
+        var fourth = Container(PackScene, new Vector3(-1f, 1f, 0f));
+        var after = _scan.Gather(Vector3.Zero);
+
+        var secondId = before.Sources[1].Id;
+        var thirdId = before.Sources[2].Id;
+        AssertThat(after.Sources.Select(source => source.Id).ToList()).IsEqual(new[] { secondId, thirdId, 3 }.ToList());
+        AssertThat(after.SourceNode(secondId)).IsSame(second);
+        AssertThat(after.SourceNode(thirdId)).IsSame(third);
+        AssertThat(after.SourceNode(3)).IsSame(fourth);
+        AssertThat(after.SourceNode(before.Sources[0].Id)).IsNull();
     }
 
     private static CardShelf Shelf(string path, Vector3 at)

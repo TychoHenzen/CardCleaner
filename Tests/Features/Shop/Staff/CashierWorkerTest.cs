@@ -1,17 +1,21 @@
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Shop.Checkout;
+using CardCleaner.Scripts.Features.Shop.Staff;
+using CardCleaner.Tests.TestUtilities.Helpers;
+using Godot;
 
 namespace CardCleaner.Tests.Features.Shop.Staff;
 
 /// <summary>
-///     The hired cashier stepped through a whole sale; the basket is two items priced 3 and 4 (see the rig).
+///     The wiring between the cashier worker node and its plain model (<c>CashierShiftTest</c> holds the rules): the
+///     node steps the model at its counter, shows the figure only while the cashier is hired, and does nothing while
+///     the tree is paused. The basket is two items priced 3 and 4 (see the rig).
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
 public class CashierWorkerTest
 {
-    private const int StartingBalance = CashierWorkerRig.StartingBalance;
-    private const int BasketTotal = CashierWorkerRig.BasketTotal;
+    private const int PausedFrames = 5;
 
     private CashierWorkerRig _rig = null!;
 
@@ -22,75 +26,54 @@ public class CashierWorkerTest
     public void Teardown() => _rig.Free();
 
     [TestCase]
-    public void Cashier_completes_card_checkout_without_input()
+    public void Worker_steps_the_model_through_a_whole_sale_at_its_counter()
     {
         var customer = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
         _rig.Counter.Checkout(customer);
 
         AssertThat(_rig.StepUntil(() => customer.LeaveCount == 1)).IsTrue();
 
-        AssertThat(_rig.Money.Balance).IsEqual(StartingBalance + BasketTotal);
-        AssertThat(_rig.Progression.Awards.Count).IsEqual(1);
-        AssertThat(_rig.Progression.Awards[0]).IsEqual(BasketTotal);
-        AssertThat(_rig.Counter.Session).IsNull();
+        AssertThat(_rig.Money.Balance).IsEqual(CashierWorkerRig.StartingBalance + CashierWorkerRig.BasketTotal);
         AssertThat(_rig.Counter.IsClaimed).IsFalse();
     }
 
     [TestCase]
-    public void Cashier_timings_come_from_the_staff_catalog_role()
+    public void Figure_visible_only_while_hired()
     {
-        const float Fast = 0.1f; // the StaffDefaults timings need about 80 steps; these need about 6
-        _rig.Staff.Replace(StaffDefaults.Cashier() with
+        var figure = new Node3D();
+        _rig.Worker.Figure = figure;
+
+        _rig.Staff.Dismiss(StaffDefaults.CashierId);
+        AssertThat(figure.Visible).IsFalse();
+
+        AssertThat(_rig.Staff.Hire(StaffDefaults.CashierId)).IsEqual(StaffResult.Hired);
+        AssertThat(figure.Visible).IsTrue();
+
+        figure.Free();
+    }
+
+    [TestCase]
+    public async Task Cashier_does_nothing_when_paused()
+    {
+        var customer = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
+        _rig.Counter.Checkout(customer);
+        var tree = _rig.Worker.GetTree();
+        _rig.Worker.ProcessMode = Node.ProcessModeEnum.Inherit;
+        tree.Paused = true;
+        try
         {
-            SecondsPerScan = Fast, SecondsPerPayment = Fast, TakeOverDelay = Fast,
-        });
-        var customer = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
-        _rig.Counter.Checkout(customer);
+            await BoundedWait.ProcessFrames(PausedFrames);
 
-        for (var i = 0; i < 20 && customer.LeaveCount == 0; i++)
-            _rig.Worker.Step(CashierWorkerRig.StepSeconds);
+            AssertThat(_rig.Counter.IsClaimed).IsFalse();
+            AssertThat(customer.LeaveCount).IsEqual(0);
 
-        AssertThat(customer.LeaveCount).IsEqual(1);
-    }
-
-    [TestCase]
-    public void Cashier_completes_cash_checkout()
-    {
-        var customer = new FakeCheckoutCustomer(PaymentMethod.Cash, 3, 4);
-        _rig.Counter.Checkout(customer);
-
-        AssertThat(_rig.StepUntil(() => customer.LeaveCount == 1)).IsTrue();
-
-        AssertThat(_rig.Money.Balance).IsEqual(StartingBalance + BasketTotal);
-        AssertThat(_rig.Progression.Awards.Count).IsEqual(1);
-        AssertThat(_rig.Counter.IsClaimed).IsFalse();
-    }
-
-    [TestCase]
-    public void Balance_and_XP_increase_once()
-    {
-        var customer = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
-        _rig.Counter.Checkout(customer);
-        AssertThat(_rig.StepUntil(() => customer.LeaveCount == 1)).IsTrue();
-
-        _rig.Step(50);
-
-        AssertThat(_rig.Money.Balance).IsEqual(StartingBalance + BasketTotal);
-        AssertThat(_rig.Progression.Awards.Count).IsEqual(1);
-    }
-
-    [TestCase]
-    public void Pay_called_once_per_session()
-    {
-        var first = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
-        var second = new FakeCheckoutCustomer(PaymentMethod.Card, 3, 4);
-        _rig.Counter.Checkout(first);
-        _rig.Counter.Checkout(second);
-
-        AssertThat(_rig.StepUntil(() => first.LeaveCount == 1 && second.LeaveCount == 1)).IsTrue();
-        _rig.Step(50);
-
-        AssertThat(_rig.Money.Balance).IsEqual(StartingBalance + BasketTotal + BasketTotal);
-        AssertThat(_rig.Progression.Awards.Count).IsEqual(2);
+            // Unpaused, the worker's own frame loop takes over the sale: its first frame claims it.
+            tree.Paused = false;
+            await BoundedWait.Expect(() => _rig.Counter.IsClaimed, "the cashier to claim the sale after the unpause");
+        }
+        finally
+        {
+            tree.Paused = false;
+        }
     }
 }

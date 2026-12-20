@@ -164,6 +164,20 @@ The project uses a custom DI container with no static service state: an instance
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
     master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
     #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
+  - The shop staff and the restocker (`Scripts/Features/Shop/Staff` and `Restocking`, #595) use the same forms. The
+    staff roster is a model, `IStaffHiring` (`StaffHirings.Create`), that `StaffService` holds as `Model`; the staff
+    app is a presenter, `IStaffAppPresenter` (`StaffScreens.App`), over `StaffSheet`; the cashier's work is
+    `ICashierShift` (`CashierShifts.Create`), which works through the plain `ICheckoutDesk` and asks the node for its
+    figure through `Acted`. The restocker is `IRestockerBrain` (`RestockerBrains.Create`), which asks the engine for
+    everything through `IRestockerWorld` (answered by the internal `RestockerWorld`) and reads a scan as
+    `IRestockView`; `RestockClassifier`, `PutBackRule` and `HandsRule` are the pure judging. Their tests are in
+    `UnitTests/Features/Shop/Staff` and `UnitTests/Features/Shop/Restocking`; `CashierWorkerTest`, `StaffAppTest`,
+    `RestockerTest`, `RestockerCarryTest`, `RestockerScanTest` and the shop staff scene suites pin the wiring. The
+    slice moved the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master
+    `eb24b669`, its base, to 43.1% (12,294 of 28,528), counted with the dependency gate's own extractor and UI rule,
+    the same count as #594's bullet above, which gives the first figure for the same commit. It
+    moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
+    `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:

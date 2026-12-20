@@ -12,6 +12,7 @@
   "ui_up_edge_pairs": [
     "CarriedStock -> DeckSlot",
     "CarriedStock -> ShelfLevel",
+    "CartonView -> CardBlockLook",
     "Customer -> CustomerNavigator",
     "Customer -> ShelfLevel",
     "Customer -> ShelfOfferIndex",
@@ -114,9 +115,9 @@
     "ResidualEnergyModifier",
     "Restocker",
     "RestockerHands",
-    "RestockerIds",
     "RestockerScan",
     "RestockerScanResult",
+    "RestockerWorld",
     "SavedBundles",
     "SavedCardRespawner",
     "SavedContainers",

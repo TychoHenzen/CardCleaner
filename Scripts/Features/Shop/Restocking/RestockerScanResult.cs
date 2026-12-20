@@ -12,7 +12,7 @@ namespace CardCleaner.Scripts.Features.Shop.Restocking;
 ///     <see cref="RestockerIds" />, so a node keeps its id across scans; level ids and shelf ids are separate id
 ///     spaces.
 /// </summary>
-internal sealed class RestockerScanResult
+internal sealed class RestockerScanResult : IRestockView
 {
     private readonly RestockerIds _sourceIds;
     private readonly RestockerIds _slotIds;
@@ -45,7 +45,7 @@ internal sealed class RestockerScanResult
 
     public void AddSource(CardContainer container, bool onRack, float distance)
     {
-        var id = _sourceIds.For(container);
+        var id = _sourceIds.For(container.GetInstanceId());
         _sources.Add(new StockSource(id, ShelfPlacementRule.From(container.Kind), onRack, distance,
             RestockerScan.ProductsIn(container)));
         _sourceNodes[id] = container;
@@ -53,8 +53,8 @@ internal sealed class RestockerScanResult
 
     public void AddLevel(ShelfLevel level, CardShelf shelf)
     {
-        var id = _slotIds.For(level);
-        var shelfId = _shelfIds.For(shelf);
+        var id = _slotIds.For(level.GetInstanceId());
+        var shelfId = _shelfIds.For(shelf.GetInstanceId());
         _slots.Add(new FreeSlot(id, shelfId, shelf.Kind, level.Holds, level.EmptySeats));
         _slotNodes[id] = level;
         _shelfNodes[shelfId] = shelf;
@@ -69,17 +69,16 @@ internal sealed class RestockerScanResult
     public Node3D? ShelfNode(int id) => Live(_shelfNodes.GetValueOrDefault(id));
 
     /// <summary>
-    ///     The rack level that takes the container: the level it came from when that one still takes it, else the
-    ///     nearest to <paramref name="from" /> that does. Null when no rack level takes it.
+    ///     The rack level that takes the container, by <see cref="PutBackRule" />: the level it came from when that
+    ///     one still takes it, else the nearest to <paramref name="from" /> that does. Null when none takes it.
     /// </summary>
     public ShelfLevel? PutBackLevel(CardContainer container, ShelfLevel? origin, Vector3 from)
     {
         var stock = ShelfPlacementRule.From(container.Kind);
         var fitting = _rackLevels.Where(level => level.CanTake(stock)).ToList();
-        if (origin != null && fitting.Contains(origin))
-            return origin;
-
-        return fitting.OrderBy(level => level.GlobalPosition.DistanceTo(from)).FirstOrDefault();
+        var positions = fitting.Select(level => level.GlobalPosition).ToList();
+        var at = PutBackRule.Choose(positions, origin is null ? -1 : fitting.IndexOf(origin), from);
+        return at < 0 ? null : fitting[at];
     }
 
     /// <summary>Straight-line distance from a source to a slot; huge when either node is gone.</summary>
@@ -88,21 +87,14 @@ internal sealed class RestockerScanResult
             ? source.GlobalPosition.DistanceTo(slot.GlobalPosition)
             : float.MaxValue;
 
-    /// <summary>
-    ///     Where the restocker walks to pick a source up: in front of its level, or to it when it is loose.
-    /// </summary>
-    public Vector3? SourcePosition(RestockStep step) =>
-        SourceNode(step.SourceId) is not { } source ? null
+    public Vector3? SourceStandPoint(int sourceId) =>
+        SourceNode(sourceId) is not { } source ? null
         : source.GetParent()?.GetParent() is ShelfLevel level ? level.StandPoint
         : source.GlobalPosition;
 
-    /// <summary>
-    ///     Where the restocker takes the stock: in front of the level for a move, the shelf for an unpack.
-    /// </summary>
-    public Vector3? TargetPosition(RestockStep step) =>
-        step.Kind == RestockStepKind.UnpackBox
-            ? ShelfNode(step.TargetId)?.GlobalPosition
-            : (SlotNode(step.TargetId) as ShelfLevel)?.StandPoint;
+    public Vector3? SlotStandPoint(int slotId) => (SlotNode(slotId) as ShelfLevel)?.StandPoint;
+
+    public Vector3? ShelfPosition(int shelfId) => ShelfNode(shelfId)?.GlobalPosition;
 
     private static Node3D? Live(Node3D? node) => node != null && GodotObject.IsInstanceValid(node) ? node : null;
 }
