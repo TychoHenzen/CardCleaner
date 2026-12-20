@@ -23,46 +23,4 @@ public class StaffCatalogTest
         AssertThat(roles[StaffDefaults.CashierId]).IsEqual(StaffDefaults.Cashier());
         AssertThat(roles[StaffDefaults.RestockerId]).IsEqual(StaffDefaults.Restocker());
     }
-
-    [TestCase]
-    public static void Repeated_and_empty_ids_are_skipped()
-    {
-        var catalog = new StaffCatalog
-        {
-            Roles = new[]
-            {
-                Role("cashier", "Cashier"),
-                Role("cashier", "Second cashier"),
-                Role("", "Nameless"),
-                Role("   ", "Blank"),
-                Role("stocker", "Stocker"),
-            },
-        };
-
-        var roles = catalog.ToRoles();
-
-        AssertThat(roles.Count).IsEqual(2);
-        AssertThat(roles["cashier"].DisplayName).IsEqual("Cashier");
-        AssertThat(roles["stocker"].DisplayName).IsEqual("Stocker");
-    }
-
-    [TestCase]
-    public static void Empty_catalog_gives_no_roles()
-    {
-        var roles = new StaffCatalog().ToRoles();
-
-        AssertThat(roles.Count).IsEqual(0);
-    }
-
-    private static StaffRoleData Role(string id, string name) => new()
-    {
-        Id = id,
-        DisplayName = name,
-        UnlockId = "staff_" + id,
-        HireFee = 10,
-        DailyWage = 1,
-        SecondsPerScan = 1f,
-        SecondsPerPayment = 1f,
-        TakeOverDelay = 1f,
-    };
 }

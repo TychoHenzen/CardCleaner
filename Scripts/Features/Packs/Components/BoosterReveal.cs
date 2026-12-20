@@ -16,8 +16,6 @@ namespace CardCleaner.Scripts.Features.Packs.Components;
 /// </summary>
 internal sealed class BoosterReveal
 {
-    private const float SmallestScale = 0.01f;
-
     // Half a booster's 0.045 m thickness: its origin is on its back face, and a card starts in its middle.
     private const float HalfThickness = 0.0225f;
 
@@ -35,15 +33,12 @@ internal sealed class BoosterReveal
     private readonly IHand _hand;
     private readonly IReadOnlyList<CardSignature> _signatures;
     private readonly ICardSpawningService _spawning;
-    private readonly BoosterRevealPlan _plan;
+    private readonly IRevealTimeline _timeline;
     private readonly List<OpeningPart> _parts;
     private readonly Node3D? _visual;
     private readonly Transform3D _from;
     private readonly List<RigidBody3D> _cards = new();
     private readonly List<Slide> _slides = new();
-    private float _time;
-    private float _intoHandAt = -1f;
-    private bool _given;
 
     public BoosterReveal(CardContainer wrapper, Node3D anchor, IHand hand,
         IReadOnlyList<CardSignature> signatures, ICardSpawningService spawning)
@@ -53,63 +48,42 @@ internal sealed class BoosterReveal
         _hand = hand;
         _signatures = signatures;
         _spawning = spawning;
-        _plan = new BoosterRevealPlan(signatures.Count);
+        _timeline = RevealTimelines.Create(signatures.Count);
         _from = wrapper.Transform;
         _visual = wrapper.GetNodeOrNull<Node3D>("Visual");
         _parts = _visual != null ? OpeningPart.Under(_visual) : new List<OpeningPart>();
     }
 
-    // Cards that have left the booster so far.
-    private int Released { get; set; }
-
-    public bool IsOver => _given;
+    public bool IsOver => _timeline.IsOver;
 
     /// <summary>
     ///     Moves the reveal on by <paramref name="delta" /> seconds. True once the cards are in the hand.
     /// </summary>
     public bool Advance(float delta)
     {
-        if (_given)
+        if (IsOver)
             return true;
 
-        _time += delta;
-        PoseWrapper();
-        if (Released < _signatures.Count && _time >= BoosterRevealPlan.ReleaseAt(Released))
-            Release();
-
-        if (_intoHandAt < 0f)
-            Spread();
-        else
-            SlideIntoHand();
-
-        if (Released == _signatures.Count && _intoHandAt < 0f && _time >= _plan.IntoHandStart)
-            StartSlide();
-
-        return _given;
+        Apply(_timeline.Advance(delta));
+        return IsOver;
     }
 
     /// <summary>Every card still inside comes out and the whole booster's cards join the hand at once.</summary>
     public void Finish()
     {
-        if (_given)
+        if (IsOver)
             return;
 
-        while (Released < _signatures.Count)
-            Release();
-
-        _time = _plan.Duration;
-        PoseWrapper();
-        GiveToHand();
+        Apply(_timeline.Finish());
     }
 
     // The booster left the tree (a load cleared it, or the scene closed) with cards out of it. They hang under the
     // anchor, not the booster, so they are handed to the hand once the tree has settled, if they are still there.
     public void Abandon()
     {
-        if (_given)
+        if (!_timeline.Abandon())
             return;
 
-        _given = true;
         var cards = _cards.ToArray();
         Callable.From(() =>
         {
@@ -119,28 +93,44 @@ internal sealed class BoosterReveal
         }).CallDeferred();
     }
 
+    // Does what one frame of the timeline asks: poses the booster, lets cards out, moves the cards that are out, and
+    // hands them to the hand when the time is up.
+    private void Apply(RevealStep step)
+    {
+        PoseWrapper();
+        for (var i = 0; i < step.ReleaseCount; i++)
+            Release(step.FirstRelease + i);
+
+        if (step.Sliding)
+            SlideIntoHand(step.SlideEase);
+        else if (!step.Give)
+            Spread();
+
+        if (step.Give)
+            GiveToHand();
+        else if (step.StartSlide)
+            StartSlide();
+    }
+
     private void PoseWrapper()
     {
         if (!GodotObject.IsInstanceValid(_wrapper))
             return;
 
-        _wrapper.Transform = _from.InterpolateWith(
-            Presented, OpeningTime.Ease(BoosterRevealPlan.PresentProgress(_time)));
-        var tear = BoosterRevealPlan.TearProgress(_time);
+        _wrapper.Transform = _from.InterpolateWith(Presented, _timeline.PresentEase);
         foreach (var part in _parts)
-            part.Pose(tear);
+            part.Pose(_timeline.TearProgress);
 
         if (_visual != null)
-            _visual.Scale = Vector3.One *
-                            Mathf.Max(SmallestScale, 1f - OpeningTime.Ease(_plan.VanishProgress(_time)));
+            _visual.Scale = Vector3.One * _timeline.VanishScale;
     }
 
     // Spawns the next card inside the booster, frozen, with its collision off and on no layer, so it never meets the
     // world while it hangs in front of the camera and no slot takes it (DeckSlot.IsFreeStock). At most one card a
     // frame, so a slow frame never spawns the whole booster at once.
-    private void Release()
+    private void Release(int index)
     {
-        var signature = _signatures[Released++];
+        var signature = _signatures[index];
         if (!GodotObject.IsInstanceValid(_anchor)
             || _spawning.SpawnCard(signature, _anchor.GlobalTransform * CardStart, _anchor) is not RigidBody3D card)
             return;
@@ -157,11 +147,9 @@ internal sealed class BoosterReveal
     {
         for (var i = 0; i < _cards.Count; i++)
         {
-            if (!StillOurs(_cards[i]))
-                continue;
-
-            var rise = OpeningTime.Ease(BoosterRevealPlan.RiseProgress(i, _time));
-            _cards[i].Transform = CardStart.InterpolateWith(RevealFan.Pose(i, _signatures.Count), rise);
+            if (StillOurs(_cards[i]))
+                _cards[i].Transform = CardStart.InterpolateWith(RevealFan.Pose(i, _signatures.Count),
+                    _timeline.RiseEase(i));
         }
     }
 
@@ -172,28 +160,22 @@ internal sealed class BoosterReveal
     // anchor, the camera (CardHighlighter._Ready sets it), and a booster opens only as a child of that anchor.
     private void StartSlide()
     {
-        _intoHandAt = _time;
         List<Node3D> hand = [.. _hand.Items, .. _cards];
         var poses = _hand.FanPoses(hand);
         for (var i = 0; i < hand.Count; i++)
             _slides.Add(new Slide(hand[i], hand[i].Transform, poses[i]));
     }
 
-    private void SlideIntoHand()
+    private void SlideIntoHand(float ease)
     {
-        var progress = BoosterRevealPlan.IntoHandProgress(_time - _intoHandAt);
         foreach (var slide in _slides)
             if (StillOurs(slide.Card))
-                slide.Card.Transform = slide.From.InterpolateWith(slide.To, OpeningTime.Ease(progress));
-
-        if (progress >= 1f)
-            GiveToHand();
+                slide.Card.Transform = slide.From.InterpolateWith(slide.To, ease);
     }
 
     // The hand takes the cards in the order they left the booster, each on top, so the last card out is the front.
     private void GiveToHand()
     {
-        _given = true;
         foreach (var card in _cards)
             if (StillOurs(card))
                 _hand.TryTake(card);
