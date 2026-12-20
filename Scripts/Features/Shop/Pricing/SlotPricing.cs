@@ -161,7 +161,8 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     ///     pricing screen and the aim prompt on a card place both use it, so the card a player aims at is the card the
     ///     screen then prices.
     /// </summary>
-    public static string CardName(CardController card) => PriceTagSheet.CardName(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
+    public static string CardName(CardController card) =>
+        PriceTagSheet.CardName(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
 
     public void Highlight()
     {
