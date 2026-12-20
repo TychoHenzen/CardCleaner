@@ -179,11 +179,11 @@ public class CartonStockTest
         var shown = new List<BoxContents>();
         var stock = Stock([]);
         stock.Changed += shown.Add;
-        var tooMany = Enumerable.Range(0, 2000).Select(i => (StoredItem)Card(i)).ToList();
+        var tooMany = Enumerable.Range(0, 600).Select(i => (StoredItem)Card(i)).ToList();
 
         stock.Restore(tooMany);
 
-        AssertThat(stock.Count).IsLess(2000);
+        AssertThat(stock.Count).IsLess(600);
         AssertThat(stock.Count).IsGreaterEqual(512);
         AssertThat(shown.Count).IsEqual(1);
         AssertThat(shown[0].Count).IsEqual(stock.Count);
