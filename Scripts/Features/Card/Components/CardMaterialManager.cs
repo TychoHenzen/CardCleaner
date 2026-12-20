@@ -12,22 +12,14 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
     // Stands in for a layer that has no texture, so every other layer keeps its index in the shader's arrays.
     private static readonly Lazy<ImageTexture> EmptyLayer = new(CreateEmptyLayer);
 
-    private static readonly string[] ArtEffectParameters =
-        { "rarity_effect", "condition_effect", "art_seed", "art_normal_map" };
-
     private readonly Dictionary<string, Variant> _shaderParameters = new();
 
     private ShaderMaterial? _activeMaterial;
 
-    // The latest art-effect request as its caller gave it. The shader gets the effective values (WriteArtEffects).
-    private bool _hasArtEffects;
-    private RarityEffect _rarity;
-    private ConditionEffect _condition;
-    private float _seed;
+    // The latest art-effect request as its caller gave it, and its number (a bevel map is applied only while its
+    // request is the latest one). The shader gets the effective values (WriteArtEffects).
+    private ArtEffectState _art;
     private Texture2D? _normalMap;
-
-    // Numbers the art-effect requests. A bevel map is applied only while its request is the latest one.
-    private int _artRequest;
 
     private bool _artEffectsEnabled = true;
 
@@ -55,8 +47,7 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
             // The shader finds the art layer by its index in GatherAllLayers, so a layer without a texture must
             // still take its slot.
             texturesArr.Add(layer.Texture ?? EmptyLayer.Value);
-            regionsArr.Add(new Vector4(layer.Region.Position.X, layer.Region.Position.Y, layer.Region.Size.X,
-                layer.Region.Size.Y));
+            regionsArr.Add(CardMaterialRules.RegionOf(layer.Region));
             frontFlagsArr.Add(layer.RenderOnFront);
             backFlagsArr.Add(layer.RenderOnBack);
         }
@@ -76,7 +67,7 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
             var strengths = new Array<float>();
 
             // Initialize with 8 empty slots
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < CardMaterialRules.GemSlots; i++)
             {
                 colors.Add(Vector3.Zero);
                 strengths.Add(0.0f);
@@ -90,35 +81,29 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
         var existingColors = existingColorsVar.As<Array<Vector3>>();
         var existingStrengths = _shaderParameters["gem_emission_strengths"].As<Array<float>>();
 
-        if (index is < 0 or >= 8)
+        if (!CardMaterialRules.IsGemIndex(index))
         {
             ILog.Error($"Invalid gem index: {index}");
             return;
         }
 
-        existingColors[index] = new Vector3(color.R, color.G, color.B);
+        existingColors[index] = CardMaterialRules.EmissionOf(color);
         existingStrengths[index] = strength;
     }
 
     public int SetArtEffects(RarityEffect rarity, ConditionEffect condition, float seed, Texture2D? normalMap)
     {
-        _artRequest++;
-        _hasArtEffects = true;
-        _rarity = rarity;
-        _condition = condition;
-        _seed = seed;
+        _art = _art.Begin(rarity, condition, seed, normalMap != null);
         _normalMap = normalMap;
         WriteArtEffects();
-        return _artRequest;
+        return _art.Request;
     }
 
     public void SetArtNormalMap(int request, RarityEffect rarity, Texture2D normalMap)
     {
-        // Before the first request there is no pending map. A map for a superseded request must not overwrite the
-        // effects of the newer request, so it is dropped.
-        if (_artRequest == 0 || request != _artRequest) return;
+        if (_art.Deliver(request, rarity) is not { } delivered) return;
 
-        _rarity = rarity;
+        _art = delivered;
         _normalMap = normalMap;
         WriteArtEffects();
     }
@@ -127,13 +112,14 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
     // ApplyMaterial copies _shaderParameters, so these entries must hold the effective values.
     private void WriteArtEffects()
     {
-        if (!_hasArtEffects) return;
+        if (_art.Effective(ArtEffectsEnabled) is not { } effective) return;
 
-        _shaderParameters["rarity_effect"] = (int)(ArtEffectsEnabled ? _rarity : RarityEffect.None);
-        _shaderParameters["condition_effect"] = (int)(ArtEffectsEnabled ? _condition : ConditionEffect.None);
-        _shaderParameters["art_seed"] = _seed;
+        _shaderParameters[CardMaterialRules.RarityEffectParameter] = effective.Rarity;
+        _shaderParameters[CardMaterialRules.ConditionEffectParameter] = effective.Condition;
+        _shaderParameters[CardMaterialRules.ArtSeedParameter] = effective.Seed;
         // Setting a nil map clears it, so the shader keeps its default, which shows no rarity effect.
-        _shaderParameters["art_normal_map"] = _normalMap != null ? _normalMap : default(Variant);
+        _shaderParameters[CardMaterialRules.ArtNormalMapParameter] =
+            effective.HasMap && _normalMap != null ? _normalMap : default(Variant);
 
         WriteArtEffectsToActiveMaterial();
     }
@@ -143,7 +129,7 @@ public partial class CardMaterialManager : Node, ICardMaterialComponent
     {
         if (_activeMaterial == null) return;
 
-        foreach (var name in ArtEffectParameters)
+        foreach (var name in CardMaterialRules.ArtEffectParameters)
             _activeMaterial.SetShaderParameter(name, _shaderParameters[name]);
     }
 
