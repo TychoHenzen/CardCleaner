@@ -14,7 +14,7 @@ namespace CardCleaner.Scripts.Features.Packs.Components;
 ///     (<see cref="SetLidOpen" />) open in the hand to take its items out one at a time onto a shelf
 ///     (<see cref="TakeOneInto" />). A held booster box empties into the hand as its eight booster packs
 ///     (<see cref="EmptyIntoHand" />), and a held booster opens straight into the hand of cards
-///     (<see cref="OpenInHand" />, signatures from <see cref="CardPackGenerator" />). Nothing opens on the floor: a
+///     (<see cref="OpenInHand" />, signatures from <see cref="ICardPackGenerator" />). Nothing opens on the floor: a
 ///     container is opened only while the player holds it.
 /// </summary>
 public partial class CardContainer : RigidBody3D, IInteractable, IDependent
@@ -31,8 +31,8 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     private List<OpeningPart>? _lidParts;
     private CartonStorage? _storage;
 
-    // How far the lid is open, from 0 (shut) to 1 (open); it moves toward the target IsLidOpen sets.
-    private float _lidProgress;
+    // How far the lid is open, from 0 (shut) to 1 (open); it moves toward the target SetLidOpen sets.
+    private readonly IContainerLid _lid = ContainerLids.Create(LidSeconds);
 
     /// <summary>What this container is. Decides what opening it produces.</summary>
     [Export]
@@ -52,7 +52,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     ///     Decides the cards in a booster. Only set when a test assigns it; otherwise a booster rolls its cards
     ///     from <see cref="ContentSeed" /> when it has one, else from the shared random source.
     /// </summary>
-    internal CardPackGenerator? Generator { get; set; }
+    internal ICardPackGenerator? Generator { get; set; }
 
     /// <summary>
     ///     Seed of everything this container opens into, or null while it has none (it then opens from the shared
@@ -78,10 +78,10 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     public bool IsOpeningInHand => _opening is { IsOver: false };
 
     /// <summary>True for a cardboard box, whose flaps open in the hand; a booster box empties whole instead.</summary>
-    public bool HasLid => Kind == CardContainerKind.Box;
+    public bool HasLid => ContainerRules.HasLid(Kind);
 
     /// <summary>True while the lid or flaps are open (<see cref="SetLidOpen" />).</summary>
-    public bool IsLidOpen { get; private set; }
+    public bool IsLidOpen => _lid.IsOpen;
 
     /// <summary>What a cardboard box holds; null for a pack or booster.</summary>
     public CartonStorage? Storage =>
@@ -91,21 +91,18 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     ///     Items inside: what a cardboard box holds, or the 8 a booster box or booster pack is packed with until it is
     ///     opened.
     /// </summary>
-    public int Remaining => Storage?.Count ?? CardContainerLayout.ItemsPerContainer;
+    public int Remaining => ContainerRules.Remaining(Storage?.Count);
 
-    // A cardboard box can always be carried, even empty, so the player can take it to the trash can. The hand router
-    // reads this before it plans a pick-up; the click itself is the router's.
-    public bool CanInteract => !IsOpened && !IsHeld && (Kind == CardContainerKind.Box || HasContents);
+    // The hand router reads this before it plans a pick-up; the click itself is the router's.
+    public bool CanInteract => ContainerRules.CanInteract(Kind, IsOpened, IsHeld, HasContents);
 
     public Node3D InteractionBody => this;
 
     public string Prompt => $"Pick up {CardContainerKindText.NameOf(Kind)}";
 
-    // A booster with no test Generator, no seed and no injected IRandom stays closed, as it did before seeds existed.
     private bool HasContents =>
-        Kind == CardContainerKind.Booster
-            ? Spawning != null && (Generator != null || ContentSeed != null || _random != null)
-            : ChildScene != null;
+        ContainerRules.HasContents(Kind, Spawning != null, Generator != null, ContentSeed != null, _random != null,
+            ChildScene != null);
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -144,13 +141,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     ///     source (the only time a container draws a seed, so opening unseeded containers keeps its draw order).
     ///     Null when no random source was injected.
     /// </summary>
-    internal ulong? SeedForSave()
-    {
-        if (ContentSeed == null && _random != null)
-            ContentSeed = ((ulong)_random.Randi() << 32) | _random.Randi();
-
-        return ContentSeed;
-    }
+    internal ulong? SeedForSave() => ContentSeed = ContainerSeeds.ForSave(ContentSeed, _random);
 
     public override void _Process(double delta)
     {
@@ -161,7 +152,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
             return;
         }
 
-        _lidProgress = Mathf.MoveToward(_lidProgress, LidTarget, (float)delta / LidSeconds);
+        _lid.Advance((float)delta);
         PoseLid();
         if (!LidMoving)
             SetProcess(false);
@@ -174,15 +165,12 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     /// </summary>
     public bool SetLidOpen(bool open, bool instantly = false)
     {
-        if (!HasLid || IsOpened)
+        if (!ContainerRules.CanSetLid(Kind, IsOpened))
             return false;
 
-        IsLidOpen = open;
+        _lid.SetOpen(open, instantly);
         if (instantly)
-        {
-            _lidProgress = LidTarget;
             PoseLid();
-        }
 
         if (open)
             Storage?.ShowContents();
@@ -191,9 +179,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
         return true;
     }
 
-    private float LidTarget => IsLidOpen ? 1f : 0f;
-
-    private bool LidMoving => _opening == null && !Mathf.IsEqualApprox(_lidProgress, LidTarget);
+    private bool LidMoving => _opening == null && _lid.Moving;
 
     // The parts keep their rest pose from their own _Ready, so they are posed only once this container is ready. A
     // booster's tear strip is left to its opening in the hand.
@@ -206,7 +192,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
             ? OpeningPart.Under(visual)
             : new List<OpeningPart>();
         foreach (var part in _lidParts)
-            part.Pose(_lidProgress);
+            part.Pose(_lid.Progress);
     }
 
     /// <summary>
@@ -214,7 +200,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     ///     level); false, with nothing taken, when the flaps are shut or nothing fits. An emptied box stays a box.
     /// </summary>
     public bool TakeOneInto(IItemStore store) =>
-        IsLidOpen && !IsOpened && Storage is { } storage && storage.TakeInto(store);
+        ContainerRules.CanTakeOne(IsLidOpen, IsOpened) && Storage is { } storage && storage.TakeInto(store);
 
     // A booster taken out of the tree while it opens in the hand (a load clears the scene's containers) hands the
     // cards already out of it to the hand.
@@ -263,7 +249,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     /// </summary>
     public IReadOnlyList<CardContainer> EmptyIntoHand()
     {
-        if (Kind != CardContainerKind.Pack || IsOpened || !IsHeld || !HasContents || GetParent() is not Node3D anchor)
+        if (!ContainerRules.CanEmptyIntoHand(Kind, IsOpened, IsHeld, HasContents) || GetParent() is not Node3D anchor)
             return [];
 
         IsOpened = true;
@@ -285,26 +271,25 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
     /// <summary>
     ///     Opens this held booster in front of the player (<see cref="BoosterReveal" />): its strip tears off, its
     ///     cards spread into a fan, and the fan slides into <paramref name="hand" />. The cards come from this
-    ///     booster's seed (<see cref="CardPackGenerator.OpenBooster" />). The booster stays under the hand anchor the
+    ///     booster's seed (<see cref="ICardPackGenerator.OpenBooster" />). The booster stays under the hand anchor the
     ///     whole time and is freed when the cards are in the hand. False unless this is a held, unopened booster that
     ///     has its contents.
     /// </summary>
     public bool OpenInHand(IHand hand)
     {
-        if (Kind != CardContainerKind.Booster || IsOpened || !IsHeld || !HasContents
-            || GetParent() is not Node3D anchor)
+        if (!ContainerRules.CanOpenInHand(Kind, IsOpened, IsHeld, HasContents) || GetParent() is not Node3D anchor)
             return false;
 
         IsOpened = true;
         ClearHighlight();
-        _opening = new BoosterReveal(this, anchor, hand, CardGenerator().OpenBooster(), Spawning!);
+        _opening = new BoosterReveal(this, anchor, hand,
+            PackGenerators.For(Generator, ShuffleSource).OpenBooster(), Spawning!);
         SetProcess(true);
         return true;
     }
 
-    // A test-set Generator, else one drawing from the saved content seed, else from the shared random source.
-    private CardPackGenerator CardGenerator() =>
-        Generator ?? new CardPackGenerator(ContentSeed is { } seed ? RandomSources.Create(seed) : _random!);
+    // The saved content seed when there is one, else the shared random source.
+    private IRandom ShuffleSource() => ContentSeed is { } seed ? RandomSources.Create(seed) : _random!;
 
     // Returns the spawned child, or null when nothing was spawned.
     private Node3D? SpawnContainer(Node3D parent, Vector3 position, int index)
@@ -318,8 +303,7 @@ public partial class CardContainer : RigidBody3D, IInteractable, IDependent
             // tree; a test-set Generator still passes down unchanged.
             container.Generator = Generator;
             container.Spawning = Spawning;
-            if (ContentSeed is { } seed)
-                container.ContentSeed = ContainerSeeds.ChildSeed(seed, index);
+            container.ContentSeed = ContainerSeeds.ChildOf(ContentSeed, index);
         }
 
         parent.AddChild(child);
