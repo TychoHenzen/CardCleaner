@@ -23,22 +23,21 @@ public static class DeckSlotRules
         Math.Min(capacity, ShelfPlacementRule.StackLimit(kind, stock) ?? capacity);
 
     /// <summary>
-    ///     Whether a slot that holds <paramref name="count" /> bodies of <paramref name="held" /> (null while empty)
-    ///     has room for one more of <paramref name="stock" />: it holds one kind of stock at a time, up to that
-    ///     stock's seats.
+    ///     Whether a slot has room for one more of <paramref name="stock" />: it holds one kind of stock at a time, up
+    ///     to that stock's seats.
     /// </summary>
-    public static bool HasRoomFor(ShelfKind kind, int capacity, int count, StockKind? held, StockKind stock) =>
-        (count == 0 || held == stock) && count < SeatsFor(kind, capacity, stock);
+    public static bool HasRoomFor(SlotFill fill, StockKind stock) =>
+        (fill.Count == 0 || fill.Held == stock) && fill.Count < SeatsFor(fill.Kind, fill.Capacity, stock);
 
     /// <summary>
     ///     Whether a slot can take one more body at all: it is empty with seats, or its own stock has room.
     /// </summary>
-    public static bool HasRoom(ShelfKind kind, int capacity, int count, StockKind? held) =>
-        count == 0 ? capacity > 0 : held is { } stock && HasRoomFor(kind, capacity, count, held, stock);
+    public static bool HasRoom(SlotFill fill) =>
+        fill.Count == 0 ? fill.Capacity > 0 : fill.Held is { } stock && HasRoomFor(fill, stock);
 
     /// <summary>Whether the shelf takes <paramref name="stock" /> and the stack has room for one more of it.</summary>
-    public static bool CanTake(ShelfKind kind, int capacity, int count, StockKind? held, StockKind stock) =>
-        ShelfPlacementRule.Accepts(kind, stock) && HasRoomFor(kind, capacity, count, held, stock);
+    public static bool CanTake(SlotFill fill, StockKind stock) =>
+        ShelfPlacementRule.Accepts(fill.Kind, stock) && HasRoomFor(fill, stock);
 
     /// <summary>
     ///     Whether a body is free stock a slot may take: in play (anything carrying a body clears its collision layer)
@@ -48,17 +47,18 @@ public static class DeckSlotRules
     public static bool IsFree(int collisionLayer, bool heldBySlot) => collisionLayer != 0 && !heldBySlot;
 
     /// <summary>
-    ///     What a body that entered the trigger leads to. <paramref name="stock" /> is what the body is as stock (null
-    ///     for anything a slot never holds); <paramref name="free" /> is <see cref="IsFree" /> for it.
+    ///     What a body that entered the trigger of a slot in the state <paramref name="fill" /> leads to. A slot that
+    ///     does not lock on entry (a shelf level handles landings itself) or is already locking another body ignores
+    ///     it, and so does a body the shelf refuses, one that is not free stock and one the slot already holds.
     /// </summary>
-    public static SlotEntry Entry(bool locksOnEntry, bool processingEntry, StockKind? stock, bool free,
-        bool alreadyHere, ShelfKind kind, int capacity, int count, StockKind? held)
+    public static SlotEntry Entry(bool locksOnEntry, bool processingEntry, SlotFill fill, SlotArrival arrival)
     {
         if (processingEntry || !locksOnEntry) return SlotEntry.Ignore;
-        if (stock is not { } kindOfStock || !ShelfPlacementRule.Accepts(kind, kindOfStock) || alreadyHere || !free)
+        if (arrival.Stock is not { } stock || !ShelfPlacementRule.Accepts(fill.Kind, stock) || arrival.AlreadyHere
+            || !arrival.Free)
             return SlotEntry.Ignore;
 
-        return HasRoomFor(kind, capacity, count, held, kindOfStock) ? SlotEntry.Lock : SlotEntry.Eject;
+        return HasRoomFor(fill, stock) ? SlotEntry.Lock : SlotEntry.Eject;
     }
 
     /// <summary>

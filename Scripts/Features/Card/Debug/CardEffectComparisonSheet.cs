@@ -5,25 +5,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Card.Debug;
 
-/// <summary>What a key of the comparison view asks for.</summary>
-public enum ComparisonKeyAction
-{
-    /// <summary>The key means nothing here.</summary>
-    None,
-
-    /// <summary>Add 10 cards.</summary>
-    AddTen,
-
-    /// <summary>Add 100 cards.</summary>
-    AddHundred,
-
-    /// <summary>Remove the added cards.</summary>
-    ClearBatch,
-
-    /// <summary>Switch every card's effects off or on.</summary>
-    ToggleEffects
-}
-
 /// <summary>
 ///     The text and key rules of the comparison view that need no node: the names of its cells and labels, the readout
 ///     under the grid and what each key does.

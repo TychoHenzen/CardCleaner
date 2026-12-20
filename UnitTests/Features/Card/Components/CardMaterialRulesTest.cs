@@ -26,7 +26,9 @@ public class CardMaterialRulesTest
     [TestCase]
     public static void AnEmissionColorLosesItsAlpha()
     {
-        AssertThat(CardMaterialRules.EmissionOf(new Color(0.1f, 0.2f, 0.3f, 0.4f))).IsEqual(new Vector3(0.1f, 0.2f, 0.3f));
+        var emission = CardMaterialRules.EmissionOf(new Color(0.1f, 0.2f, 0.3f, 0.4f));
+
+        AssertThat(emission).IsEqual(new Vector3(0.1f, 0.2f, 0.3f));
     }
 
     [TestCase]

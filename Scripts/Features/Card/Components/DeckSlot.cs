@@ -91,8 +91,8 @@ public partial class DeckSlot : Node3D
         // the slot.
         if (body is not RigidBody3D rigid) return;
 
-        var entry = DeckSlotRules.Entry(LocksOnEntry, _processingEntry, StockOf(rigid), IsFreeStock(rigid),
-            _cards.Contains(rigid), Kind, Capacity, _cards.Count, Holds);
+        var entry = DeckSlotRules.Entry(LocksOnEntry, _processingEntry, Fill,
+            new SlotArrival(StockOf(rigid), IsFreeStock(rigid), _cards.Contains(rigid)));
         if (entry == SlotEntry.Eject)
         {
             Eject(rigid);
@@ -140,7 +140,10 @@ public partial class DeckSlot : Node3D
     ///     True while the slot can take one more body: it is empty, or holds fewer of its stock than that stock's
     ///     limit (<see cref="SeatsFor" />).
     /// </summary>
-    public bool HasRoom => DeckSlotRules.HasRoom(Kind, Capacity, _cards.Count, Holds);
+    public bool HasRoom => DeckSlotRules.HasRoom(Fill);
+
+    // What the slot holds right now, as the rules read it.
+    private SlotFill Fill => new(Kind, Capacity, _cards.Count, Holds);
 
     /// <summary>The stock this slot holds, or null while it is empty. A slot holds one kind at a time.</summary>
     public StockKind? Holds => _cards.Count == 0 ? null : StockOf(_cards[0]);
@@ -164,7 +167,7 @@ public partial class DeckSlot : Node3D
     ///     Whether this slot takes one more body of <paramref name="stock" /> now: its shelf takes that stock, the
     ///     slot holds nothing else, and the stack is below <see cref="SeatsFor" />.
     /// </summary>
-    public bool CanTake(StockKind stock) => DeckSlotRules.CanTake(Kind, Capacity, _cards.Count, Holds, stock);
+    public bool CanTake(StockKind stock) => DeckSlotRules.CanTake(Fill, stock);
 
     /// <summary>
     ///     How many bodies of <paramref name="stock" /> this slot stacks: the shelf's stack limit for that stock

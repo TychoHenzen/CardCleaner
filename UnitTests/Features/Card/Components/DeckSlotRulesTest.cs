@@ -10,6 +10,13 @@ public class DeckSlotRulesTest
 {
     private static readonly Vector3 Stack = new(0f, 0.02f, 0f);
 
+    // A card shelf slot of the given capacity holding count bodies of the held stock.
+    private static SlotFill Fill(int capacity, int count, StockKind? held) =>
+        new(ShelfKind.CardShelf, capacity, count, held);
+
+    private static SlotArrival Arrival(StockKind? stock, bool free = true, bool alreadyHere = false) =>
+        new(stock, free, alreadyHere);
+
     [TestCase]
     public static void ACardShelfStacksCardsUpToItsCapacity()
     {
@@ -20,30 +27,30 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void AnEmptySlotHasRoomOnlyWhenItHasSeats()
     {
-        AssertThat(DeckSlotRules.HasRoom(ShelfKind.CardShelf, 5, 0, null)).IsTrue();
-        AssertThat(DeckSlotRules.HasRoom(ShelfKind.CardShelf, 0, 0, null)).IsFalse();
+        AssertThat(DeckSlotRules.HasRoom(Fill(5, 0, null))).IsTrue();
+        AssertThat(DeckSlotRules.HasRoom(Fill(0, 0, null))).IsFalse();
     }
 
     [TestCase]
     public static void AFullSlotHasNoRoom()
     {
-        AssertThat(DeckSlotRules.HasRoom(ShelfKind.CardShelf, 2, 2, StockKind.Card)).IsFalse();
-        AssertThat(DeckSlotRules.HasRoom(ShelfKind.CardShelf, 2, 1, StockKind.Card)).IsTrue();
+        AssertThat(DeckSlotRules.HasRoom(Fill(2, 2, StockKind.Card))).IsFalse();
+        AssertThat(DeckSlotRules.HasRoom(Fill(2, 1, StockKind.Card))).IsTrue();
     }
 
     [TestCase]
     public static void ASlotHoldsOneKindOfStockAtATime()
     {
-        AssertThat(DeckSlotRules.HasRoomFor(ShelfKind.CardShelf, 5, 1, StockKind.Card, StockKind.Box)).IsFalse();
-        AssertThat(DeckSlotRules.HasRoomFor(ShelfKind.CardShelf, 5, 1, StockKind.Card, StockKind.Card)).IsTrue();
-        AssertThat(DeckSlotRules.HasRoomFor(ShelfKind.CardShelf, 5, 0, null, StockKind.Card)).IsTrue();
+        AssertThat(DeckSlotRules.HasRoomFor(Fill(5, 1, StockKind.Card), StockKind.Box)).IsFalse();
+        AssertThat(DeckSlotRules.HasRoomFor(Fill(5, 1, StockKind.Card), StockKind.Card)).IsTrue();
+        AssertThat(DeckSlotRules.HasRoomFor(Fill(5, 0, null), StockKind.Card)).IsTrue();
     }
 
     [TestCase]
     public static void ACardShelfTakesCardsAndNothingElse()
     {
-        AssertThat(DeckSlotRules.CanTake(ShelfKind.CardShelf, 5, 0, null, StockKind.Card)).IsTrue();
-        AssertThat(DeckSlotRules.CanTake(ShelfKind.CardShelf, 5, 0, null, StockKind.Box)).IsFalse();
+        AssertThat(DeckSlotRules.CanTake(Fill(5, 0, null), StockKind.Card)).IsTrue();
+        AssertThat(DeckSlotRules.CanTake(Fill(5, 0, null), StockKind.Box)).IsFalse();
     }
 
     [TestCase]
@@ -57,8 +64,7 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void FreeStockWithRoomLocks()
     {
-        var entry = DeckSlotRules.Entry(true, false, StockKind.Card, true, false, ShelfKind.CardShelf, 5, 1,
-            StockKind.Card);
+        var entry = DeckSlotRules.Entry(true, false, Fill(5, 1, StockKind.Card), Arrival(StockKind.Card));
 
         AssertThat(entry).IsEqual(SlotEntry.Lock);
     }
@@ -66,8 +72,7 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void FreeStockWithoutRoomIsEjected()
     {
-        var entry = DeckSlotRules.Entry(true, false, StockKind.Card, true, false, ShelfKind.CardShelf, 2, 2,
-            StockKind.Card);
+        var entry = DeckSlotRules.Entry(true, false, Fill(2, 2, StockKind.Card), Arrival(StockKind.Card));
 
         AssertThat(entry).IsEqual(SlotEntry.Eject);
     }
@@ -75,7 +80,7 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void AShelfLevelThatHandlesEntriesItselfIgnoresThem()
     {
-        var entry = DeckSlotRules.Entry(false, false, StockKind.Card, true, false, ShelfKind.CardShelf, 5, 0, null);
+        var entry = DeckSlotRules.Entry(false, false, Fill(5, 0, null), Arrival(StockKind.Card));
 
         AssertThat(entry).IsEqual(SlotEntry.Ignore);
     }
@@ -83,7 +88,7 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void AnEntryWhileAnotherIsBeingLockedIsIgnored()
     {
-        var entry = DeckSlotRules.Entry(true, true, StockKind.Card, true, false, ShelfKind.CardShelf, 5, 0, null);
+        var entry = DeckSlotRules.Entry(true, true, Fill(5, 0, null), Arrival(StockKind.Card));
 
         AssertThat(entry).IsEqual(SlotEntry.Ignore);
     }
@@ -91,7 +96,7 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void StockTheShelfRefusesIsIgnoredEvenWithRoom()
     {
-        var entry = DeckSlotRules.Entry(true, false, StockKind.Box, true, false, ShelfKind.CardShelf, 5, 0, null);
+        var entry = DeckSlotRules.Entry(true, false, Fill(5, 0, null), Arrival(StockKind.Box));
 
         AssertThat(entry).IsEqual(SlotEntry.Ignore);
     }
@@ -99,13 +104,13 @@ public class DeckSlotRulesTest
     [TestCase]
     public static void ABodyAlreadyHereOrNotFreeOrNotStockIsIgnored()
     {
-        var kind = ShelfKind.CardShelf;
+        var fill = Fill(5, 1, StockKind.Card);
 
-        AssertThat(DeckSlotRules.Entry(true, false, StockKind.Card, true, true, kind, 5, 1, StockKind.Card))
+        AssertThat(DeckSlotRules.Entry(true, false, fill, Arrival(StockKind.Card, alreadyHere: true)))
             .IsEqual(SlotEntry.Ignore);
-        AssertThat(DeckSlotRules.Entry(true, false, StockKind.Card, false, false, kind, 5, 0, null))
+        AssertThat(DeckSlotRules.Entry(true, false, fill, Arrival(StockKind.Card, free: false)))
             .IsEqual(SlotEntry.Ignore);
-        AssertThat(DeckSlotRules.Entry(true, false, null, true, false, kind, 5, 0, null)).IsEqual(SlotEntry.Ignore);
+        AssertThat(DeckSlotRules.Entry(true, false, fill, Arrival(null))).IsEqual(SlotEntry.Ignore);
     }
 
     [TestCase]

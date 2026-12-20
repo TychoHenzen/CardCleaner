@@ -12,11 +12,13 @@ public class SleepRuleTest
 
     // One physics step at the given velocities: the new rested time and whether the card freezes, the way the
     // enforcer applies them (a freeze starts the count again).
-    private static (float Rested, bool Freeze) Run(float rested, Vector3 linear, Vector3 angular)
+    private static RestStep Run(float rested, Vector3 linear, Vector3 angular)
     {
         var next = SleepRule.Rested(rested, linear, angular, Step, Threshold, Threshold);
-        return SleepRule.ShouldFreeze(next, RestSeconds) ? (0f, true) : (next, false);
+        return SleepRule.ShouldFreeze(next, RestSeconds) ? new RestStep(0f, true) : new RestStep(next, false);
     }
+
+    private sealed record RestStep(float Rested, bool Freeze);
 
     // Whole physics steps until the rest time is reached, counted the way the rule adds them up.
     private static int StepsToRest()
@@ -40,8 +42,9 @@ public class SleepRuleTest
         var rested = 0f;
         for (var i = 1; i < StepsToRest(); i++)
         {
-            (rested, var early) = Run(rested, Vector3.Zero, Vector3.Zero);
-            AssertThat(early).IsFalse();
+            var step = Run(rested, Vector3.Zero, Vector3.Zero);
+            rested = step.Rested;
+            AssertThat(step.Freeze).IsFalse();
         }
 
         AssertThat(Run(rested, Vector3.Zero, Vector3.Zero).Freeze).IsTrue();
@@ -67,7 +70,7 @@ public class SleepRuleTest
     {
         var rested = 0f;
         for (var i = 0; i < StepsToRest(); i++)
-            (rested, _) = Run(rested, Vector3.Zero, Vector3.Zero);
+            rested = Run(rested, Vector3.Zero, Vector3.Zero).Rested;
 
         AssertThat(Run(rested, Vector3.Zero, Vector3.Zero).Freeze).IsFalse();
     }
