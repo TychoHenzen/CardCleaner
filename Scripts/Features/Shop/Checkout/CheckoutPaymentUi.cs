@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Pause.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
@@ -16,21 +14,19 @@ namespace CardCleaner.Scripts.Features.Shop.Checkout;
 /// </summary>
 public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
 {
-    private const int MaxDigits = 6;
     private const int PanelWidth = 420;
     private const int Margin = 16;
     private const string CloseAction = "ui_cancel";
-    private const string RefusedMessage = "Not accepted. Check the amount and try again.";
 
-    private readonly List<int> _picks = new();
     private IServiceResolver? _services;
     private ICursorOwner? _cursor;
     private PlayerController? _player;
-    private CheckoutSession? _session;
-    private string _typed = string.Empty;
     private CheckoutKeypadPanel _keypad = null!;
     private CheckoutChangePanel _change = null!;
     private Label _message = null!;
+
+    /// <summary>What is typed, picked and shown; the screen copies it onto its controls.</summary>
+    public IPaymentEntry Model { get; } = PaymentEntries.Create();
 
     [Export]
     public CheckoutCounter? Counter { get; set; }
@@ -41,7 +37,7 @@ public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
 
     public Label MessageText => _message;
 
-    public string TypedText => _typed;
+    public string TypedText => Model.Typed;
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -56,11 +52,12 @@ public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
             Counter.SessionEnded += Close;
         }
 
-        _keypad.DigitPressed += AppendDigit;
-        _keypad.ClearPressed += ClearTyped;
+        Model.Changed += Apply;
+        _keypad.DigitPressed += Model.AppendDigit;
+        _keypad.ClearPressed += Model.ClearTyped;
         _keypad.ConfirmPressed += PayByCard;
-        _change.DenominationPressed += AddPick;
-        _change.ClearPressed += ClearPicks;
+        _change.DenominationPressed += Model.AddPick;
+        _change.ClearPressed += Model.ClearPicks;
         _change.ConfirmPressed += PayByCash;
     }
 
@@ -87,30 +84,21 @@ public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
     }
 
     // Shows the screen for the front customer's method. A second request while open only refreshes the entry.
-    private void Open(CheckoutSession session)
+    private void Open(ICheckoutSession session)
     {
-        if (Counter?.Front is not { } customer)
+        if (Counter?.Front == null)
             return;
 
         var wasOpen = Visible;
-        _session = session;
-        _typed = string.Empty;
-        _picks.Clear();
-        _message.Text = string.Empty;
-        var card = customer.Method == PaymentMethod.Card;
-        _keypad.Visible = card;
-        _change.Visible = !card;
+        Model.Open(session);
+        if (wasOpen)
+            return;
 
-        if (!wasOpen)
-        {
-            Visible = true;
-            _cursor?.Claim(this);
-            _player = GetTree().GetFirstNodeInGroup("player") as PlayerController;
-            if (_player != null)
-                _player.ControlEnabled = false;
-        }
-
-        Refresh();
+        Visible = true;
+        _cursor?.Claim(this);
+        _player = GetTree().GetFirstNodeInGroup("player") as PlayerController;
+        if (_player != null)
+            _player.ControlEnabled = false;
     }
 
     // Idempotent: paying, cancelling, the counter ending the session and the day report may each call it.
@@ -120,10 +108,7 @@ public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
             return;
 
         Visible = false;
-        _session = null;
-        _typed = string.Empty;
-        _picks.Clear();
-        _message.Text = string.Empty;
+        Model.Reset();
         _cursor?.Release(this);
         if (_player != null)
         {
@@ -132,67 +117,31 @@ public partial class CheckoutPaymentUi : CanvasLayer, IDependent, IModalScreen
         }
     }
 
-    private void AppendDigit(int digit)
-    {
-        if (_typed.Length >= MaxDigits)
-            return;
-
-        _typed += digit.ToString();
-        _message.Text = string.Empty;
-        Refresh();
-    }
-
-    private void ClearTyped()
-    {
-        _typed = string.Empty;
-        Refresh();
-    }
-
     private void PayByCard()
     {
-        var amount = int.TryParse(_typed, out var typed) ? typed : 0;
-        if (Counter != null && Counter.PayCard(amount))
-            return;
-
-        _typed = string.Empty;
-        _message.Text = RefusedMessage;
-        Refresh();
+        if (Counter == null || !Counter.PayCard(Model.TypedAmount))
+            Model.RefuseCard();
     }
 
-    private void AddPick(int denomination)
-    {
-        _picks.Add(denomination);
-        _message.Text = string.Empty;
-        Refresh();
-    }
-
-    private void ClearPicks()
-    {
-        _picks.Clear();
-        Refresh();
-    }
-
-    // The counter receives a copy of the picks, so the screen never hands out its own list.
     private void PayByCash()
     {
-        if (Counter != null && Counter.PayCash(_picks.ToArray()))
-            return;
-
-        _picks.Clear();
-        _message.Text = RefusedMessage;
-        Refresh();
+        if (Counter == null || !Counter.PayCash(Model.Picked))
+            Model.RefuseCash();
     }
 
-    private void Refresh()
+    // Copies the entry onto the controls: the panel in use, its readout and the message.
+    private void Apply()
     {
-        if (_session == null)
+        _keypad.Visible = Model.ShowsKeypad;
+        _change.Visible = !Model.ShowsKeypad;
+        _message.Text = Model.Message;
+        if (Model.Readout is not { } readout)
             return;
 
-        // Only the visible panel is refreshed: a card session hands over no cash, so it has no change to show.
-        if (_session.Method == PaymentMethod.Card)
-            _keypad.ShowEntry(_typed, _session.Total);
+        if (Model.ShowsKeypad)
+            _keypad.ShowReadout(readout);
         else
-            _change.ShowChange(_picks.Sum(), _session.Total, _session.Tendered);
+            _change.ShowReadout(readout);
     }
 
     private void BuildLayout()

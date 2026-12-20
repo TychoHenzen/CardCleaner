@@ -10,9 +10,12 @@
   "seam_classes": [],
   "ui_ref_pairs": [],
   "ui_up_edge_pairs": [
-    "CartonView -> CardBlockLook",
-    "CashierWorker -> HumanFigure",
-    "CheckoutCounter -> IBasketLooks",
+    "CarriedStock -> DeckSlot",
+    "CarriedStock -> ShelfLevel",
+    "Customer -> CustomerNavigator",
+    "Customer -> ShelfLevel",
+    "Customer -> ShelfOfferIndex",
+    "CustomerBriefing -> ShelfOfferIndex",
     "PileLook -> CardBlockLook"
   ],
   "ui_loop_classes": [
@@ -54,6 +57,7 @@
     "CheckoutKeypadPanel",
     "CheckoutPaymentUi",
     "CheckoutQueueSpots",
+    "CompositionRoot",
     "Customer",
     "CustomerBriefing",
     "CustomerNavigator",
@@ -70,6 +74,7 @@
     "FurnitureBoxSpawn",
     "GameSaveService",
     "GemVisual",
+    "GodotAssetPaths",
     "Hand",
     "HandClickPlans",
     "HandContainerUse",
