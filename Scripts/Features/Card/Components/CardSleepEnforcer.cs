@@ -56,10 +56,9 @@ public partial class CardSleepEnforcer : Node, IPhysicsComponent
     /// </summary>
     internal bool Rest(Vector3 linearVelocity, Vector3 angularVelocity, float step)
     {
-        var slow = linearVelocity.LengthSquared() < LinearSleepThreshold * LinearSleepThreshold
-                   && angularVelocity.LengthSquared() < AngularSleepThreshold * AngularSleepThreshold;
-        _restedSeconds = slow ? _restedSeconds + step : 0f;
-        if (_restedSeconds < RestSeconds)
+        _restedSeconds = SleepRule.Rested(_restedSeconds, linearVelocity, angularVelocity, step, LinearSleepThreshold,
+            AngularSleepThreshold);
+        if (!SleepRule.ShouldFreeze(_restedSeconds, RestSeconds))
             return false;
 
         _restedSeconds = 0f;
