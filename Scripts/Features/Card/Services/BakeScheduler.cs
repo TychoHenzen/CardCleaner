@@ -6,19 +6,27 @@ using CardCleaner.Scripts.Features.Card.Models.EffectBaking;
 
 namespace CardCleaner.Scripts.Features.Card.Services;
 
-internal sealed class BakeScheduler<TArt, TMap>(
-    Func<TArt, Task<CardEffectNormalMap>?> startBake,
-    Func<CardEffectNormalMap, TMap> makeMap,
-    Action<TArt, Exception?> onFailed) : IBakeScheduler<TArt, TMap>
-    where TArt : class
-    where TMap : class
+internal sealed class BakeScheduler<TArt, TMap> : IBakeScheduler<TArt, TMap> where TArt : class where TMap : class
 {
     // A readback costs about 1.5 ms (up to 10 ms) on Forward+, so a burst of new art is spread over frames.
     private const int MaxReadbacksPerFrame = 2;
 
+    private readonly Func<TArt, Task<CardEffectNormalMap>?> _startBake;
+    private readonly Func<CardEffectNormalMap, TMap> _makeMap;
+    private readonly Action<TArt, Exception?> _onFailed;
     private readonly ConditionalWeakTable<TArt, Entry> _entries = new();
     private readonly Queue<Entry> _toRead = new();
     private readonly List<Entry> _baking = [];
+
+    public BakeScheduler(
+        Func<TArt, Task<CardEffectNormalMap>?> startBake,
+        Func<CardEffectNormalMap, TMap> makeMap,
+        Action<TArt, Exception?> onFailed)
+    {
+        _startBake = startBake;
+        _makeMap = makeMap;
+        _onFailed = onFailed;
+    }
 
     public bool Request(TArt art, Action<TMap> onReady)
     {
@@ -62,7 +70,7 @@ internal sealed class BakeScheduler<TArt, TMap>(
 
     private void StartBake(Entry entry)
     {
-        entry.Bake = startBake(entry.Art);
+        entry.Bake = _startBake(entry.Art);
         if (entry.Bake == null)
             _entries.Remove(entry.Art);
         else
@@ -73,12 +81,12 @@ internal sealed class BakeScheduler<TArt, TMap>(
     {
         if (!entry.Bake!.IsCompletedSuccessfully)
         {
-            onFailed(entry.Art, entry.Bake.Exception);
+            _onFailed(entry.Art, entry.Bake.Exception);
             _entries.Remove(entry.Art);
             return;
         }
 
-        entry.Map = makeMap(entry.Bake.Result);
+        entry.Map = _makeMap(entry.Bake.Result);
         entry.Bake = null;
         foreach (var onReady in entry.Waiting)
             onReady(entry.Map);

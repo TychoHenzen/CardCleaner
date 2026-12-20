@@ -12,7 +12,7 @@ public interface ICardLookCatalog
     /// <summary>The seed a card with no look seed draws its picks from: a hash of its signature.</summary>
     ulong SignatureSeed(CardSignature signature);
 
-    /// <summary>The random source the planner draws a card's picks from, seeded with <paramref name="seed" />.</summary>
+    /// <summary>The random source the picks are drawn from, seeded with <paramref name="seed" />.</summary>
     IRandom RandomFor(ulong seed);
 
     /// <summary>
@@ -24,6 +24,6 @@ public interface ICardLookCatalog
     /// <summary>The option count of each layer of base type <paramref name="index" />, in plan order.</summary>
     int[] BaseOptionCounts(int index);
 
-    /// <summary>The chance weight of base type <paramref name="index" /> for the signature, or null if no match.</summary>
+    /// <summary>The chance weight of base type <paramref name="index" /> for the signature, or null for none.</summary>
     float? BaseTypeMatchWeight(int index, CardSignature signature);
 }
