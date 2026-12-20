@@ -7,7 +7,8 @@ namespace CardCleaner.Scripts.Features.Shop.People;
 ///     A person in the shop. It wears one look from <see cref="Looks" />, scaled to <see cref="Height" />, turns the
 ///     body it belongs to toward where it walks (or toward the point it was told to face while it stands), loops
 ///     idle or walk by speed and plays one-shot actions such as picking an item up. While no model is worn, its
-///     child named Placeholder shows instead, so a scene stays usable without the asset files.
+///     child named Placeholder shows instead, so a scene stays usable without the asset files. What it decides is
+///     in a <see cref="FigureActor" /> and <see cref="FigureWardrobe" />; the node loads, turns and plays.
 /// </summary>
 public partial class HumanFigure : Node3D
 {
@@ -16,13 +17,10 @@ public partial class HumanFigure : Node3D
     private const float DefaultHeight = 1.7f;
     private const float DefaultTurnDegreesPerSecond = 540f;
     private const float BlendSeconds = 0.2f;
-    private const float FacingMeters = 0.01f;
 
+    private readonly FigureActor _actor = new();
     private Node3D? _model;
     private AnimationPlayer? _player;
-    private FigureClip? _action;
-    private FigureClip _loop = FigureClip.Idle;
-    private Vector3? _facePoint;
 
     [Export]
     public FigureLooks? Looks { get; set; }
@@ -50,19 +48,19 @@ public partial class HumanFigure : Node3D
     public AnimationPlayer? Animations => _player;
 
     /// <summary>What the figure is doing: a one-shot action until it ends, else its loop.</summary>
-    public FigureClip Playing => _action ?? _loop;
+    public FigureClip Playing => _actor.Playing;
 
     public override void _Ready()
     {
-        if (Look >= 0 && Worn < 0)
+        if (FigureWardrobe.WearsOnReady(Look, Worn))
             Wear(Look);
     }
 
     /// <summary>Wears a look drawn from <paramref name="random" />. Draws nothing when there are no looks.</summary>
     public void Dress(IRandom random)
     {
-        if (LookCount > 0)
-            Wear(random.RandiRange(0, LookCount - 1));
+        if (FigureWardrobe.Pick(random, LookCount) is { } index)
+            Wear(index);
     }
 
     /// <summary>
@@ -70,7 +68,7 @@ public partial class HumanFigure : Node3D
     /// </summary>
     public bool Wear(int index)
     {
-        if (Looks is null || index < 0 || index >= Looks.Models.Length)
+        if (Looks is null || !FigureWardrobe.Has(index, LookCount))
             return false;
 
         var path = Looks.Models[index];
@@ -106,7 +104,7 @@ public partial class HumanFigure : Node3D
 
         var players = model.FindChildren("*", nameof(AnimationPlayer), true, false);
         _player = players.Count > 0 ? (AnimationPlayer)players[0] : null;
-        _action = null;
+        _actor.ClearAction();
         if (_player != null)
         {
             MakeLoops(_player);
@@ -122,40 +120,16 @@ public partial class HumanFigure : Node3D
     /// </summary>
     public void Follow(Node3D body, Vector3 velocity, double delta)
     {
-        var flat = new Vector2(velocity.X, velocity.Z);
-        var speed = flat.Length();
-        if (TargetYaw(body, flat, speed) is { } target)
-        {
-            var rotation = body.GlobalRotation;
-            var step = Mathf.DegToRad(TurnDegreesPerSecond) * (float)delta;
-            var turned = FigureMotion.TurnToward(rotation.Y, target, step);
-            body.GlobalRotation = new Vector3(rotation.X, turned, rotation.Z);
-        }
+        var rotation = body.GlobalRotation;
+        var frame = _actor.Follow(body.GlobalPosition, rotation.Y, velocity, delta, TurnDegreesPerSecond);
+        if (frame.Yaw is { } yaw)
+            body.GlobalRotation = new Vector3(rotation.X, yaw, rotation.Z);
 
-        _loop = FigureMotion.LoopFor(speed);
-        PlayLoop(speed);
-    }
-
-    // Walking, the body turns down its walk and forgets the face point; standing, it turns to that point, if any.
-    private float? TargetYaw(Node3D body, Vector2 flat, float speed)
-    {
-        if (speed >= FigureMotion.WalkingSpeed)
-        {
-            _facePoint = null;
-            return FigureMotion.YawToward(flat.X, flat.Y);
-        }
-
-        if (_facePoint is not { } point)
-            return null;
-
-        var toPoint = point - body.GlobalPosition;
-        return new Vector2(toPoint.X, toPoint.Z).Length() > FacingMeters
-            ? FigureMotion.YawToward(toPoint.X, toPoint.Z)
-            : null;
+        PlayLoop(frame.Speed);
     }
 
     /// <summary>Turns toward <paramref name="point" /> the next time the figure stands still.</summary>
-    public void FaceToward(Vector3 point) => _facePoint = point;
+    public void FaceToward(Vector3 point) => _actor.FaceToward(point);
 
     /// <summary>
     ///     Plays a one-shot action and returns how many seconds it lasts; the loop comes back when it ends. A loop
@@ -163,11 +137,10 @@ public partial class HumanFigure : Node3D
     /// </summary>
     public float Act(FigureClip clip)
     {
-        if (FigureMotion.Loops(clip) || _player is null || Looks is null || !_player.HasAnimation(Looks.ClipName(clip)))
+        var name = Looks?.ClipName(clip);
+        if (_player is null || name is null || !_player.HasAnimation(name) || !_actor.TryAct(clip))
             return 0f;
 
-        var name = Looks.ClipName(clip);
-        _action = clip;
         _player.Play(name, BlendSeconds);
         _player.SpeedScale = 1f;
         return (float)_player.GetAnimation(name).Length;
@@ -175,30 +148,27 @@ public partial class HumanFigure : Node3D
 
     private void OnActionFinished(StringName clip)
     {
-        if (_action is not { } action || Looks is null || clip != Looks.ClipName(action))
-            return;
-
-        _action = null;
-        PlayLoop(_loop == FigureClip.Walk ? FigureMotion.WalkingSpeed : 0f);
+        if (Looks is not null && _actor.EndAction(clip.ToString(), Looks.ClipNames))
+            PlayLoop(_actor.RestartSpeed);
     }
 
     private void PlayLoop(float speed)
     {
-        if (_player is null || Looks is null || _action != null)
+        if (_player is null || Looks is null || _actor.NextLoop(speed, Looks.WalkClipSpeed) is not { } next)
             return;
 
-        var clip = Looks.ClipName(_loop);
+        var clip = Looks.ClipName(next.Clip);
         if (!_player.HasAnimation(clip))
             return;
         if (_player.CurrentAnimation != clip)
             _player.Play(clip, BlendSeconds);
-        _player.SpeedScale = _loop == FigureClip.Walk ? FigureMotion.WalkPlayback(speed, Looks.WalkClipSpeed) : 1f;
+        _player.SpeedScale = next.SpeedScale;
     }
 
     // Imported glTF clips do not loop, so idle and walk would play once and freeze; they loop from here on.
     private void MakeLoops(AnimationPlayer player)
     {
-        foreach (var clip in new[] { FigureClip.Idle, FigureClip.Walk })
+        foreach (var clip in FigureMotion.LoopClips)
         {
             var name = Looks?.ClipName(clip);
             if (name != null && player.HasAnimation(name))
