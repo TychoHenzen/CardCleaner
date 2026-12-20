@@ -7,7 +7,7 @@ namespace CardCleaner.Scripts.Features.Card.Services;
 ///     callers ask, and a burst of new art is spread over frames. It never touches the engine: a frame loop calls
 ///     <see cref="Pump" /> once a frame and supplies the readback and the texture as functions.
 /// </summary>
-public interface IBakeScheduler<TArt, TMap> where TArt : class where TMap : class
+public interface IBakeScheduler<TArt, TMap> where TArt : notnull where TMap : notnull
 {
     /// <summary>
     ///     Hands the map of <paramref name="art" /> to <paramref name="onReady" />: at once when it is baked,

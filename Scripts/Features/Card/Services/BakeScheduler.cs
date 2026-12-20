@@ -6,7 +6,7 @@ using CardCleaner.Scripts.Features.Card.Models.EffectBaking;
 
 namespace CardCleaner.Scripts.Features.Card.Services;
 
-internal sealed class BakeScheduler<TArt, TMap> : IBakeScheduler<TArt, TMap> where TArt : class where TMap : class
+internal sealed class BakeScheduler<TArt, TMap> : IBakeScheduler<TArt, TMap> where TArt : notnull where TMap : notnull
 {
     // A readback costs about 1.5 ms (up to 10 ms) on Forward+, so a burst of new art is spread over frames.
     private const int MaxReadbacksPerFrame = 2;
@@ -14,7 +14,7 @@ internal sealed class BakeScheduler<TArt, TMap> : IBakeScheduler<TArt, TMap> whe
     private readonly Func<TArt, Task<CardEffectNormalMap>?> _startBake;
     private readonly Func<CardEffectNormalMap, TMap> _makeMap;
     private readonly Action<TArt, Exception?> _onFailed;
-    private readonly ConditionalWeakTable<TArt, Entry> _entries = new();
+    private readonly ConditionalWeakTable<object, Entry> _entries = new();
     private readonly Queue<Entry> _toRead = new();
     private readonly List<Entry> _baking = [];
 
