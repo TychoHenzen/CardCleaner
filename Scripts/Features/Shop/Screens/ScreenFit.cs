@@ -3,7 +3,8 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Screens;
 
-/// <summary>Where the PC desktop sits in the window: scaled to fit, centred, with bars where the aspect differs.</summary>
+/// <summary>Where the PC desktop sits in the window: scaled to fit, centred, with bars where the aspect
+/// differs.</summary>
 public static class ScreenFit
 {
     /// <summary>

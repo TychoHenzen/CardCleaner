@@ -43,5 +43,6 @@ public partial class ExpansionLotData : PinnedResource
     public float StorefrontMinX { get; set; }
 
     /// <summary>The lot as the plain record the plan works on.</summary>
-    public ExpansionLot ToLot() => new(Id, Order, Price, UnlockId, DailyRent, ExtraCustomers, DisplayName, StorefrontMinX);
+    public ExpansionLot ToLot() => new(Id, Order, Price, UnlockId, DailyRent, ExtraCustomers, DisplayName,
+        StorefrontMinX);
 }

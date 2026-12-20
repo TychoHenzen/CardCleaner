@@ -33,8 +33,10 @@ public class ShelfLevelRulesTest
     [TestCase]
     public void AStockTheShelfNeverTakesOrNonFreeStockIsLeftAlone()
     {
-        AssertThat(ShelfLevelRules.OnEntry(ShelfKind.CardShelf, StockKind.Booster, true, true)).IsEqual(BoardEntry.Ignore);
-        AssertThat(ShelfLevelRules.OnEntry(ShelfKind.CardShelf, StockKind.Card, false, true)).IsEqual(BoardEntry.Ignore);
+        AssertThat(ShelfLevelRules.OnEntry(ShelfKind.CardShelf, StockKind.Booster, true, true))
+            .IsEqual(BoardEntry.Ignore);
+        AssertThat(ShelfLevelRules.OnEntry(ShelfKind.CardShelf, StockKind.Card, false, true))
+            .IsEqual(BoardEntry.Ignore);
         AssertThat(ShelfLevelRules.OnEntry(ShelfKind.CardShelf, null, true, true)).IsEqual(BoardEntry.Ignore);
     }
 

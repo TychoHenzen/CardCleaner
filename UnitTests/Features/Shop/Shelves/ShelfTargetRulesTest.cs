@@ -37,7 +37,8 @@ public class ShelfTargetRulesTest
     [TestCase]
     public void ASeatBoxIsTheTriggerBoxGrownDownToTheSurface()
     {
-        var box = ShelfTargetRules.SeatBox(Transform3D.Identity, Transform3D.Identity, new Vector3(2f, 0.2f, 1f), new Vector3(0f, -1f, 0f));
+        var box = ShelfTargetRules.SeatBox(Transform3D.Identity, Transform3D.Identity, new Vector3(2f, 0.2f, 1f),
+            new Vector3(0f, -1f, 0f));
 
         AssertThat(box.Position.X).IsEqual(-1f);
         AssertThat(box.End.X).IsEqual(1f);
@@ -48,7 +49,8 @@ public class ShelfTargetRulesTest
     [TestCase]
     public void ASeatBoxAboveTheSurfaceIsNotGrown()
     {
-        var box = ShelfTargetRules.SeatBox(Transform3D.Identity, Transform3D.Identity, new Vector3(2f, 0.2f, 1f), new Vector3(0f, 5f, 0f));
+        var box = ShelfTargetRules.SeatBox(Transform3D.Identity, Transform3D.Identity, new Vector3(2f, 0.2f, 1f),
+            new Vector3(0f, 5f, 0f));
 
         AssertThat(box.Position.Y).IsEqual(-0.1f);
     }
@@ -56,7 +58,8 @@ public class ShelfTargetRulesTest
     [TestCase]
     public void SeatBoxesMergeIntoOneAndNoBoxesIntoNone()
     {
-        var merged = ShelfTargetRules.Merged([new Aabb(Vector3.Zero, Vector3.One), new Aabb(new Vector3(2f, 0f, 0f), Vector3.One)]);
+        var merged = ShelfTargetRules.Merged([new Aabb(Vector3.Zero, Vector3.One), new Aabb(new Vector3(2f, 0f, 0f),
+            Vector3.One)]);
 
         AssertThat(merged).IsNotNull();
         AssertThat(merged!.Value.Size).IsEqual(new Vector3(3f, 1f, 1f));

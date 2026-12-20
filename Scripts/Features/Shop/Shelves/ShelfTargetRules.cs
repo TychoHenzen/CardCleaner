@@ -24,10 +24,12 @@ public static class ShelfTargetRules
         seatName == null ? $"{levelName}Target" : $"{levelName}{seatName}Target";
 
     /// <summary>The error for a target whose seats have no box trigger.</summary>
-    public static string NoTriggerMessage(string name) => $"{name} has no seat with a box trigger, so it gets no click target";
+    public static string NoTriggerMessage(string name) =>
+        $"{name} has no seat with a box trigger, so it gets no click target";
 
     /// <summary>What the target covers holds stock or can take some: its place, or its whole level.</summary>
-    public static bool HoldsOrHasRoom(bool isPlace, bool seatHasCards, bool seatHasRoom, int levelCount, bool levelHasRoom) =>
+    public static bool HoldsOrHasRoom(bool isPlace, bool seatHasCards, bool seatHasRoom, int levelCount,
+        bool levelHasRoom) =>
         isPlace ? seatHasCards || seatHasRoom : levelCount > 0 || levelHasRoom;
 
     /// <summary>The layer the target sits on: the interaction layer while it is open, none otherwise.</summary>
@@ -38,7 +40,8 @@ public static class ShelfTargetRules
     ///     A seat's trigger box in the level's frame: its eight corners, grown down to a little below the seat's
     ///     origin where the stock lies.
     /// </summary>
-    public static Aabb SeatBox(Transform3D toLevel, Transform3D shapeGlobal, Vector3 boxSize, Vector3 seatGlobalPosition)
+    public static Aabb SeatBox(Transform3D toLevel, Transform3D shapeGlobal, Vector3 boxSize,
+        Vector3 seatGlobalPosition)
     {
         var half = boxSize / 2f;
         var toBox = toLevel * shapeGlobal;
@@ -56,7 +59,9 @@ public static class ShelfTargetRules
     /// <summary>The box over every seat box, or null when no seat had one.</summary>
     public static Aabb? Merged(IEnumerable<Aabb> boxes) => ShelfKindRules.Merged(boxes);
 
-    /// <summary>True when a place of the level takes the item now: the level shows, takes it, and the seat has room.</summary>
-    public static bool PlaceCanPut(bool levelVisible, ShelfKind kind, StockKind? holds, StockKind stock, bool seatCanTake) =>
+    /// <summary>True when a place of the level takes the item now: the level shows, takes it, and the seat has
+    /// room.</summary>
+    public static bool PlaceCanPut(bool levelVisible, ShelfKind kind, StockKind? holds, StockKind stock,
+        bool seatCanTake) =>
         levelVisible && ShelfPlacementRule.LevelTakes(kind, holds, stock) && seatCanTake;
 }

@@ -1,6 +1,7 @@
 namespace CardCleaner.Scripts.Features.Shop.Screens;
 
-/// <summary>The fixed values of a PC terminal: how far it can be used from, which layer it lives on and what it says.</summary>
+/// <summary>The fixed values of a PC terminal: how far it can be used from, which layer it lives on and what it
+/// says.</summary>
 public static class TerminalRules
 {
     /// <summary>Metres from which the player can use a terminal that sets no range of its own.</summary>

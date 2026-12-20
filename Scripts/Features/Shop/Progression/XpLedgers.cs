@@ -1,6 +1,7 @@
 namespace CardCleaner.Scripts.Features.Shop.Progression;
 
-/// <summary>Builds XP ledgers, so a node holds an <see cref="IXpLedger" /> and never names the class behind it.</summary>
+/// <summary>Builds XP ledgers, so a node holds an <see cref="IXpLedger" /> and never names the class behind
+/// it.</summary>
 public static class XpLedgers
 {
     /// <summary>A ledger at 0 XP over the shipped level curve and unlock rows.</summary>

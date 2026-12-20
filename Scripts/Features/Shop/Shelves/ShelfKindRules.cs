@@ -4,7 +4,8 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Shelves;
 
-/// <summary>What a shelf's kind decides: its group, its editor default and the box that stands for its colliders.</summary>
+/// <summary>What a shelf's kind decides: its group, its editor default and the box that stands for its
+/// colliders.</summary>
 public static class ShelfKindRules
 {
     /// <summary>Scene-tree group of every product shelf and card shelf, for shop code that lists sales stock.</summary>

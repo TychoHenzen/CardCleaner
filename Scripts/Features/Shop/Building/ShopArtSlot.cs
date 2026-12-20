@@ -100,7 +100,8 @@ public partial class ShopArtSlot : Node3D
     public override void _Notification(int what)
     {
         // Only the editor sends these. Saving with the placeholder hidden would store visible = false in the scene.
-        if (ArtSlotRules.PlaceholderOnSave(what == NotificationEditorPreSave, what == NotificationEditorPostSave, ArtLoaded)
+        if (ArtSlotRules.PlaceholderOnSave(what == NotificationEditorPreSave, what == NotificationEditorPostSave,
+            ArtLoaded)
             is { } shown && Placeholder != null)
             Placeholder.Visible = shown;
     }

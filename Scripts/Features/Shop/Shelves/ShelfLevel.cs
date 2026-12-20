@@ -205,7 +205,8 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
             return;
 
         var stock = DeckSlot.StockOf(rigid);
-        switch (ShelfLevelRules.OnEntry(Kind, stock, DeckSlot.IsFreeStock(rigid), stock is { } entered && CanTake(entered)))
+        switch (ShelfLevelRules.OnEntry(Kind, stock, DeckSlot.IsFreeStock(rigid), stock is { } entered
+            && CanTake(entered)))
         {
             case BoardEntry.Eject:
                 if (Seats is [var first, ..])

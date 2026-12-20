@@ -12,7 +12,8 @@ public interface IXpLedger
 
     bool AtMaxLevel { get; }
 
-    /// <summary>Adds the XP a checkout of <paramref name="amountPaid" /> earns and returns it. A non-positive result changes nothing.</summary>
+    /// <summary>Adds the XP a checkout of <paramref name="amountPaid" /> earns and returns it. A non-positive result
+    /// changes nothing.</summary>
     int AwardCheckout(int amountPaid);
 
     /// <summary>Sets the total, clamped into the allowed range.</summary>

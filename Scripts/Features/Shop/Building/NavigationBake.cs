@@ -36,7 +36,8 @@ public static class NavigationBake
         "ShopNavigationRegion needs a NavigationMesh in the scene to take its bake settings from.";
 
     /// <summary>
-    ///     True when the first bake has to wait for its scene to be ready: the nodes after the region build their colliders in
+    ///     True when the first bake has to wait for its scene to be ready: the nodes after the region build their
+    /// colliders in
     ///     their own _Ready, so baking before they are ready would leave the starting furniture out of the mesh.
     /// </summary>
     public static bool WaitsForScene(bool sceneReady) => !sceneReady;

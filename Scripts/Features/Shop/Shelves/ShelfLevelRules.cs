@@ -5,20 +5,8 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Shop.Shelves;
 
-/// <summary>What a body that reaches a level's board does to it.</summary>
-public enum BoardEntry
-{
-    /// <summary>The shelf never takes this stock, so it is left alone.</summary>
-    Ignore,
-
-    /// <summary>The level takes it now, so it is locked into the next free seat.</summary>
-    Lock,
-
-    /// <summary>The shelf takes this kind of stock but the level does not now, so it is pushed off.</summary>
-    Eject
-}
-
-/// <summary>The decisions of a shelf level: where a person stands, what an aim hits, what a landing body does.</summary>
+/// <summary>The decisions of a shelf level: where a person stands, what an aim hits, what a landing body
+/// does.</summary>
 public static class ShelfLevelRules
 {
     /// <summary>How far in front of a level a customer or the restocker stands to reach it.</summary>

@@ -35,7 +35,8 @@ public class ShelfKindRulesTest
     [TestCase]
     public void TheFootprintIsTheBoxOverEveryCollider()
     {
-        var merged = ShelfKindRules.Merged([new Aabb(Vector3.Zero, Vector3.One), new Aabb(new Vector3(0f, 2f, 0f), Vector3.One)]);
+        var merged = ShelfKindRules.Merged([new Aabb(Vector3.Zero, Vector3.One), new Aabb(new Vector3(0f, 2f, 0f),
+            Vector3.One)]);
 
         AssertThat(merged!.Value.Size).IsEqual(new Vector3(1f, 3f, 1f));
     }

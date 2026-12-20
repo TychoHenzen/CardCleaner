@@ -3,7 +3,8 @@ using CardCleaner.Scripts.Features.Shop.Day;
 
 namespace CardCleaner.Scripts.Features.Shop.Expansion;
 
-/// <summary>The storefront lots and which of them the shop owns. It decides every purchase and what a save holds.</summary>
+/// <summary>The storefront lots and which of them the shop owns. It decides every purchase and what a save
+/// holds.</summary>
 public interface IExpansionBook
 {
     /// <summary>The lots in purchase order and the owned ones.</summary>

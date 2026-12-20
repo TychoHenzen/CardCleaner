@@ -51,7 +51,8 @@ public partial class PcDesktop : Control
     public event Action? CloseRequested;
 
     private IDesktopScreen Screen =>
-        _screen ??= DesktopScreens.Create(DesktopScreens.Icons.Where(row => AppOf(row.App) != null).Select(row => row.App));
+        _screen ??= DesktopScreens.Create(DesktopScreens.Icons.Where(row => AppOf(row.App) != null).Select(row
+            => row.App));
 
     public override void _Ready()
     {

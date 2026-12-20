@@ -63,12 +63,18 @@ public class ExpansionsSheetTest
     [TestCase]
     public void EachOutcomeHasItsOwnMessage()
     {
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Bought, LotA, null)).IsEqual("Bought Lot A. Its wall is open.");
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.OutOfOrder, LotA, null)).IsEqual("Buy the earlier lots first.");
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Locked, LotA, 3)).IsEqual("Reach shop level 3 to buy Lot A.");
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Locked, LotA, null)).IsEqual("Lot A is not open to buy yet.");
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Unaffordable, LotA, null)).IsEqual("Not enough money: 100 needed.");
-        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.AlreadyOwned, LotA, null)).IsEqual("Lot A is already owned.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Bought, LotA, null))
+            .IsEqual("Bought Lot A. Its wall is open.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.OutOfOrder, LotA, null))
+            .IsEqual("Buy the earlier lots first.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Locked, LotA, 3))
+            .IsEqual("Reach shop level 3 to buy Lot A.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Locked, LotA, null))
+            .IsEqual("Lot A is not open to buy yet.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Unaffordable, LotA, null))
+            .IsEqual("Not enough money: 100 needed.");
+        AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.AlreadyOwned, LotA, null))
+            .IsEqual("Lot A is already owned.");
         AssertThat(ExpansionsSheet.MessageFor(PurchaseOutcome.Unknown, LotA, null)).IsEqual("That lot does not exist.");
     }
 

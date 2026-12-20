@@ -9,7 +9,8 @@ public interface ITerminalSession
     /// <summary>True from an accepted open until the matching close.</summary>
     bool IsOpen { get; }
 
-    /// <summary>Opens the session. False, and no change, when it is already open or <paramref name="canOpen" /> is false.</summary>
+    /// <summary>Opens the session. False, and no change, when it is already open or <paramref name="canOpen" /> is
+    /// false.</summary>
     bool TryOpen(bool canOpen);
 
     /// <summary>Closes the session. False, and no change, when it is not open.</summary>
