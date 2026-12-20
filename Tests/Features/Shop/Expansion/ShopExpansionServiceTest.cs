@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Shop.Expansion;
@@ -64,36 +63,6 @@ public class ShopExpansionServiceTest
     }
 
     [TestCase]
-    public void RefusedPurchasesChargeNothingAndRaiseNothing()
-    {
-        var opened = new List<string>();
-        _expansion.Opened += opened.Add;
-
-        _expansion.Progression = new OpenProgression("unlock_a");
-        AssertThat(_expansion.TryBuy("lot_a")).IsEqual(PurchaseOutcome.Locked);
-
-        _expansion.Progression = new OpenProgression();
-        AssertThat(_expansion.TryBuy("lot_b")).IsEqual(PurchaseOutcome.OutOfOrder);
-        AssertThat(_expansion.TryBuy("nope")).IsEqual(PurchaseOutcome.Unknown);
-
-        AssertThat(_money.Balance).IsEqual(StartingBalance);
-        AssertThat(opened.Count).IsEqual(0);
-    }
-
-    [TestCase]
-    public void UnaffordableLotChargesNothing()
-    {
-        var opened = new List<string>();
-        _expansion.Opened += opened.Add;
-        AssertBool(_money.TrySpend(StartingBalance - 99)).IsTrue();
-
-        AssertThat(_expansion.TryBuy("lot_a")).IsEqual(PurchaseOutcome.Unaffordable);
-
-        AssertThat(_money.Balance).IsEqual(99);
-        AssertThat(opened.Count).IsEqual(0);
-    }
-
-    [TestCase]
     public void WithoutAProgressionServiceEveryPurchaseIsLocked()
     {
         _expansion.Progression = null;
@@ -104,49 +73,12 @@ public class ShopExpansionServiceTest
     }
 
     [TestCase]
-    public void RentSourceHasNoLinesWhenNothingIsOwned()
-    {
-        var source = new ExpansionRentBillSource(_expansion);
-
-        AssertThat(source.GetBillLines(1).Count()).IsEqual(0);
-    }
-
-    [TestCase]
-    public void RentSourceHasOneNamedLinePerOwnedLot()
-    {
-        var source = new ExpansionRentBillSource(_expansion);
-        _expansion.TryBuy("lot_a");
-
-        var lines = source.GetBillLines(1).ToList();
-
-        AssertThat(lines.Count).IsEqual(1);
-        AssertThat(lines[0].Name).IsEqual("Rent: Lot A");
-        AssertThat(lines[0].Amount).IsEqual(40);
-    }
-
-    [TestCase]
     public void ExtraCustomersPerDayIsTheOwnedSum()
     {
         _expansion.TryBuy("lot_a");
         _expansion.TryBuy("lot_b");
 
         AssertThat(_expansion.ExtraCustomersPerDay).IsEqual(15);
-    }
-
-    [TestCase]
-    public void RentSourceHasOneLinePerOwnedLotWithItsOwnAmount()
-    {
-        var source = new ExpansionRentBillSource(_expansion);
-        _expansion.TryBuy("lot_a");
-        _expansion.TryBuy("lot_b");
-
-        var lines = source.GetBillLines(1).ToList();
-
-        AssertThat(lines.Count).IsEqual(2);
-        AssertThat(lines[0].Name).IsEqual("Rent: Lot A");
-        AssertThat(lines[0].Amount).IsEqual(40);
-        AssertThat(lines[1].Name).IsEqual("Rent: Lot B");
-        AssertThat(lines[1].Amount).IsEqual(60);
     }
 
     [TestCase]

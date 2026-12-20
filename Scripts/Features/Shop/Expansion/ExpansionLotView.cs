@@ -14,7 +14,7 @@ public partial class ExpansionLotView : Node3D, IDependent
 {
     private IServiceResolver? _services;
     private IShopExpansion? _expansion;
-    private bool _open;
+    private readonly IOpenLatch _latch = LotOpening.CreateLatch();
 
     /// <summary>The lot that this node shows; its id in the expansion catalog.</summary>
     [Export] public string LotId { get; set; } = "side_wing_1";
@@ -28,7 +28,7 @@ public partial class ExpansionLotView : Node3D, IDependent
     [Export] public ShopNavigationRegion? Navigation { get; set; }
 
     /// <summary>True once the lot has been opened.</summary>
-    public bool IsOpen => _open;
+    public bool IsOpen => _latch.IsOpen;
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -61,25 +61,24 @@ public partial class ExpansionLotView : Node3D, IDependent
     {
         _expansion = expansion;
         expansion.Opened += OnOpened;
-        if (expansion.Plan.Owned.Contains(LotId))
+        if (LotOpening.OpensAtStart(expansion.Plan.Owned, LotId))
             Open();
     }
 
     private void OnOpened(string lotId)
     {
-        if (lotId == LotId)
+        if (LotOpening.OpensFor(LotId, lotId))
             Open();
     }
 
     private void Open()
     {
-        if (_open)
+        if (!_latch.TryOpen())
             return;
-        _open = true;
 
         if (SealingWall == null)
         {
-            ILog.Error($"{Name} has no SealingWall");
+            ILog.Error(LotOpening.MissingWallMessage(Name));
             return;
         }
 
