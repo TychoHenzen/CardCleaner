@@ -10,14 +10,11 @@ namespace CardCleaner.Scripts.Features.Shop.Building;
 /// </summary>
 public partial class TrashCan : StaticBody3D, IInteractable
 {
-    private const float DefaultInteractionRange = 4.5f;
-    private const uint InteractableLayerBit = 4; // Layer 3, in the InteractionSystem mask
-
     [Export]
     public Node3D? HighlightMesh { get; set; }
 
     [Export]
-    public float InteractionRange { get; set; } = DefaultInteractionRange;
+    public float InteractionRange { get; set; } = TrashCanRules.DefaultInteractionRange;
 
     public bool CanInteract => false;
 
@@ -27,7 +24,7 @@ public partial class TrashCan : StaticBody3D, IInteractable
 
     public override void _Ready()
     {
-        CollisionLayer |= InteractableLayerBit;
+        CollisionLayer |= TrashCanRules.InteractableLayerBit;
         ClearHighlight();
     }
 
