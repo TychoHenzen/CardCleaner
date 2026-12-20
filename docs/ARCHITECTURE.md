@@ -161,8 +161,9 @@ The project uses a custom DI container with no static service state: an instance
     on master with #592's, and `ui_biggest_loop` read 5 against 4; nested, the gate measures 2 and 4.
     `ShelfOfferIndexSceneTest`, `PeopleLooksSceneTest`
     and the `ShopCustomer*SceneTest` suites pin the wiring; the rules are in `UnitTests/Features/Shop/Customers` and
-    `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.7% (12,601 of 27,548 lines) to
-    44.9% (12,470 of 27,743), counted as #585's baseline describes, on base `8b641b7e`.
+    `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
+    master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
+    #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
