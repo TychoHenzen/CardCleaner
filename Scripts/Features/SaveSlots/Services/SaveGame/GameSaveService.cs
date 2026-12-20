@@ -32,7 +32,7 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     private IServiceResolver? _services;
 
     // What a load has read and not yet put back; the cards and the hand come back deferred.
-    private readonly PendingRestore _pending = new();
+    private readonly IPendingRestore _pending = PendingRestores.Create();
 
     // The slot files this service reads and writes. Production resolves them in _Ready; tests pass them to the
     // internal constructor, which keeps every save inside their in-memory file system.
@@ -185,7 +185,7 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
             return;
         }
 
-        var respawner = new SavedCardRespawner(GetTree(), _cardSpawningService!, worldNode);
+        var respawner = new Respawner(GetTree(), _cardSpawningService!, worldNode);
         _pending.RecreateCards(respawner.Respawn);
     }
 

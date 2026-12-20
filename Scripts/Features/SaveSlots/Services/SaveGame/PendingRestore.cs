@@ -6,31 +6,27 @@ using Saveable;
 namespace CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
 
 /// <summary>
-///     What a load has read and not yet put back: the card entries and the hand, which the node restores deferred, the
-///     hand first. Decides whether the scene's cards are replaced at all, and respawns the entries one by one so one
-///     unreadable entry costs only itself.
+///     The state behind <see cref="IPendingRestore" />: the card entries and the hand a load has read and not yet put
+///     back.
 /// </summary>
-internal sealed class PendingRestore
+internal sealed class PendingRestore : IPendingRestore
 {
     private List<object>? _cards;
     private HandRecords.Saved? _hand;
 
-    /// <summary>Holds the hand to restore on the next deferred call.</summary>
-    internal void ExpectHand(HandRecords.Saved hand) => _hand = hand;
+    /// <inheritdoc />
+    public void ExpectHand(HandRecords.Saved hand) => _hand = hand;
 
-    /// <summary>The held hand, which is forgotten at once; null when none is pending.</summary>
-    internal HandRecords.Saved? TakeHand()
+    /// <inheritdoc />
+    public HandRecords.Saved? TakeHand()
     {
         var hand = _hand;
         _hand = null;
         return hand;
     }
 
-    /// <summary>
-    ///     Decides whether a load replaces the scene's cards: not when the save has no card list, and not when
-    ///     nothing can spawn them. When it does, the entries are held for <see cref="RecreateCards" />.
-    /// </summary>
-    internal bool ExpectCards(NodeSave save, bool canSpawn)
+    /// <inheritdoc />
+    public bool ExpectCards(NodeSave save, bool canSpawn)
     {
         if (!save.TryGetProperty<List<object>>(SaveParts.CardsKey, out var entries))
         {
@@ -49,8 +45,8 @@ internal sealed class PendingRestore
         return true;
     }
 
-    /// <summary>Whether the deferred respawn has what it needs; logs the reason when it has not.</summary>
-    internal bool CanRecreate(bool canSpawn)
+    /// <inheritdoc />
+    public bool CanRecreate(bool canSpawn)
     {
         ILog.Print("RecreateCards() called");
         if (!canSpawn)
@@ -69,11 +65,8 @@ internal sealed class PendingRestore
         return true;
     }
 
-    /// <summary>
-    ///     Respawns every held entry through <paramref name="respawn" /> and forgets them. An entry that cannot be read
-    ///     or respawned is logged and skipped. Returns how many came back.
-    /// </summary>
-    internal int RecreateCards(Action<SavedCardRecord> respawn)
+    /// <inheritdoc />
+    public int RecreateCards(Action<SavedCardRecord> respawn)
     {
         var recreated = 0;
         foreach (var entry in _cards!)

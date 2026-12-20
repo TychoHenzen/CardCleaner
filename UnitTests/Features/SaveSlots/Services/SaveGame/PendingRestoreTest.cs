@@ -12,7 +12,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void ASaveWithoutACardListLeavesTheSceneCardsAlone()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
 
         AssertBool(pending.ExpectCards(new NodeSave(), canSpawn: true)).IsFalse();
         AssertBool(pending.CanRecreate(canSpawn: true)).IsFalse();
@@ -21,7 +21,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void NothingToSpawnWithLeavesTheSceneCardsAlone()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
 
         AssertBool(pending.ExpectCards(SaveWithCards(Entry(0f)), canSpawn: false)).IsFalse();
         AssertBool(pending.CanRecreate(canSpawn: false)).IsFalse();
@@ -30,7 +30,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void EachSavedCardEntryIsRespawnedInOrder()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
         AssertBool(pending.ExpectCards(SaveWithCards(Entry(1f), Entry(2f), Entry(3f)), canSpawn: true)).IsTrue();
         AssertBool(pending.CanRecreate(canSpawn: true)).IsTrue();
         var xs = new List<float>();
@@ -45,7 +45,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void AnUnreadableEntryIsSkippedAndTheOtherCardsComeBack()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
         var unreadable = new Dictionary<string, object> { ["position"] = Vector3.Zero };
         pending.ExpectCards(SaveWithCards(Entry(1f), unreadable, Entry(3f)), canSpawn: true);
         var xs = new List<float>();
@@ -59,7 +59,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void ACardThatFailsToRespawnCostsOnlyItself()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
         pending.ExpectCards(SaveWithCards(Entry(1f), Entry(2f)), canSpawn: true);
         var seen = 0;
 
@@ -75,7 +75,7 @@ public class PendingRestoreTest
     [TestCase]
     public static void TheHandIsHeldUntilItIsTakenAndThenForgotten()
     {
-        var pending = new PendingRestore();
+        var pending = PendingRestores.Create();
         var hand = new HandRecords.Saved(-1, []);
 
         AssertObject(pending.TakeHand()).IsNull();

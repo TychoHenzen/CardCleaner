@@ -28,7 +28,7 @@ internal enum SpawnParent
 
 /// <summary>
 ///     The decisions of respawning one saved card, from plain facts: where it goes, with what signature and pose, and
-///     whether it keeps no signature at all. <see cref="SavedCardRespawner" /> applies them to the nodes.
+///     whether it keeps no signature at all. <see cref="GameSaveService.Respawner" /> applies them to the nodes.
 /// </summary>
 internal static class RespawnRules
 {
