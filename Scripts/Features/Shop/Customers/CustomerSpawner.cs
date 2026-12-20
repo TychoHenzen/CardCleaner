@@ -1,4 +1,3 @@
-using System;
 using System.Diagnostics.CodeAnalysis;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
@@ -19,15 +18,16 @@ public partial class CustomerSpawner : Node, IDependent
     private const float DefaultStuckSeconds = 8f;
 
     private readonly CustomerBriefing _briefing;
-    private readonly ArrivalDriver _arrivals;
+    private readonly CustomerSpawning _spawning;
     private IServiceResolver? _services;
     private IShopDayService? _dayService;
 
     public CustomerSpawner()
     {
-        _briefing = new CustomerBriefing(GetTree, () => RandomSource);
-        _arrivals = new ArrivalDriver(() => RandomSource, () => EffectiveCustomersPerDay, () => SpawnNow());
-        _arrivals.Opened += () => SpawnedCount = 0;
+        _spawning = new CustomerSpawning(
+            () => Name.ToString(), () => Rng, () => CustomersPerDay, () => Expansion?.ExtraCustomersPerDay ?? 0,
+            () => SpawnNow());
+        _briefing = new CustomerBriefing(GetTree, () => _spawning.RandomSource);
     }
 
     [Export] public PackedScene? CustomerScene { get; set; }
@@ -62,7 +62,7 @@ public partial class CustomerSpawner : Node, IDependent
 
     /// <summary>The customers a day brings: the export plus what the owned expansion lots add.</summary>
     public int EffectiveCustomersPerDay =>
-        Math.Max(0, CustomersPerDay) + Math.Max(0, Expansion?.ExtraCustomersPerDay ?? 0);
+        CustomerSpawning.EffectiveCustomersPerDay(CustomersPerDay, Expansion?.ExtraCustomersPerDay ?? 0);
 
     public ICheckoutHandoff? Handoff { get; set; }
 
@@ -73,15 +73,15 @@ public partial class CustomerSpawner : Node, IDependent
         set
         {
             _dayService = value;
-            _arrivals.Follow(value);
+            _spawning.Arrivals.Follow(value);
         }
     }
 
     /// <summary>Customers spawned since the shop last opened.</summary>
-    public int SpawnedCount { get; private set; }
+    public int SpawnedCount => _spawning.SpawnedCount;
 
     /// <summary>Scheduled arrivals that have not happened yet.</summary>
-    public int PendingArrivals => _arrivals.Pending;
+    public int PendingArrivals => _spawning.Arrivals.Pending;
 
     /// <summary>Offers currently claimed by customers on their way to buy them.</summary>
     public int ClaimedCount => _briefing.ClaimedCount;
@@ -90,12 +90,10 @@ public partial class CustomerSpawner : Node, IDependent
 
     public override void _Ready()
     {
+        _spawning.CheckInjected(
+            _services is not null, DayService is not null, Complaints is not null, Handoff is not null);
         if (_services is null)
-        {
-            if (DayService is null || Complaints is null || Handoff is null)
-                ILog.Error($"{Name} was not injected");
             return;
-        }
 
         ServiceFill.Into<IShopDayService>(_services, () => DayService, service => DayService = service);
         ServiceFill.Into<IComplaintLog>(_services, () => Complaints, log => Complaints = log);
@@ -104,9 +102,9 @@ public partial class CustomerSpawner : Node, IDependent
         ServiceFill.Into<IShopExpansion>(_services, () => Expansion, expansion => Expansion = expansion);
     }
 
-    public override void _EnterTree() => _arrivals.Attach();
+    public override void _EnterTree() => _spawning.Arrivals.Attach();
 
-    public override void _ExitTree() => _arrivals.Release();
+    public override void _ExitTree() => _spawning.Arrivals.Release();
 
     /// <summary>
     ///     Spawns one customer now, whether or not the shop is open, and starts its visit. Null (with an error
@@ -121,7 +119,7 @@ public partial class CustomerSpawner : Node, IDependent
         }
 
         var customer = CreateCustomer();
-        SpawnedCount++;
+        _spawning.Spawned();
         _briefing.Send(customer, CounterMarker.GlobalPosition, DespawnMarker.GlobalPosition);
         return customer;
     }
@@ -134,9 +132,6 @@ public partial class CustomerSpawner : Node, IDependent
     [MemberNotNullWhen(true, nameof(SpawnRoot), nameof(SpawnMarker), nameof(DespawnMarker), nameof(CounterMarker))]
     private bool HasPlaces() =>
         SpawnRoot is not null && SpawnMarker is not null && DespawnMarker is not null && CounterMarker is not null;
-
-    private IRandom RandomSource =>
-        Rng ?? throw new InvalidOperationException($"{Name} has no random source: inject IRandom or assign Rng");
 
     private Customer CreateCustomer()
     {

@@ -9,21 +9,21 @@ namespace CardCleaner.Scripts.Features.Shop.Customers;
 
 /// <summary>
 ///     The shelf items a customer is carrying. A body is held out of the scene tree while carried, so the level's
-///     triggers cannot claim it again.
+///     triggers cannot claim it again. A <see cref="CarryLedger{TItem}" /> keeps the order and the offers.
 /// </summary>
 internal sealed class CarriedStock
 {
-    private readonly List<Carried> _items = new();
+    private readonly CarryLedger<Carried> _ledger = new();
 
-    private sealed record Carried(RigidBody3D Body, ShelfLevel Level, ShelfOffer Offer);
+    private sealed record Carried(RigidBody3D Body, ShelfLevel Level);
 
-    public int Count => _items.Count;
+    public int Count => _ledger.Count;
 
     /// <summary>The offers of everything carried, in the order it was taken.</summary>
-    public IReadOnlyList<ShelfOffer> Offers() => _items.Select(item => item.Offer).ToList();
+    public IReadOnlyList<ShelfOffer> Offers() => _ledger.Offers();
 
     /// <summary>A still copy of every carried item, in the order of <see cref="Offers" />.</summary>
-    public List<StockItemLook?> Looks() => _items
+    public List<StockItemLook?> Looks() => _ledger.Items()
         .Select(item => GodotObject.IsInstanceValid(item.Body) ? StockItemLook.Capture(item.Body) : null)
         .ToList();
 
@@ -37,7 +37,7 @@ internal sealed class CarriedStock
             return false;
 
         seat.RemoveChild(body);
-        _items.Add(new Carried(body, level, offer));
+        _ledger.Add(new Carried(body, level), offer);
         return true;
     }
 
@@ -58,7 +58,7 @@ internal sealed class CarriedStock
                 item.Body.Free();
         }
 
-        _items.Clear();
+        _ledger.Clear();
     }
 
     // The carried bodies are out of the tree, so QueueFree would still free them, but Free is exact and immediate.
@@ -67,8 +67,8 @@ internal sealed class CarriedStock
         foreach (var item in Valid())
             item.Body.Free();
 
-        _items.Clear();
+        _ledger.Clear();
     }
 
-    private List<Carried> Valid() => _items.Where(item => GodotObject.IsInstanceValid(item.Body)).ToList();
+    private List<Carried> Valid() => _ledger.Items().Where(item => GodotObject.IsInstanceValid(item.Body)).ToList();
 }
