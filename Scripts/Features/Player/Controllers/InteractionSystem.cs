@@ -101,8 +101,8 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         if (!Model.ScanDue((float)delta))
             return;
 
-        var (body, point) = PerformRaycast();
-        Model.Scan(body != null ? FindInteractableInHierarchy(body) : null, point);
+        var hit = PerformRaycast();
+        Model.Scan(hit is { } met ? FindInteractableInHierarchy(met.Body) : null, hit?.Point);
     }
 
     // A freed node (an opened box, a sold card) can still be the last target; it is never touched again.
@@ -131,11 +131,11 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
 
     void IAimProbe<IInteractable>.Interact(IInteractable target) => target.Interact();
 
-    // The body the camera's centre ray meets first, with the point where it meets it, or nulls when it meets none.
-    private (Node3D? Body, Vector3? Point) PerformRaycast()
+    // The body the camera's centre ray meets first, with the point where it meets it, or null when it meets none.
+    private RayHit? PerformRaycast()
     {
         if (Camera == null)
-            return (null, null);
+            return null;
         var origin = Camera.GlobalTransform.Origin;
         var forward = -Camera.GlobalTransform.Basis.Z;
 
@@ -144,9 +144,9 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         _ray.CollisionMask = InteractableCollisionMask;
         var result = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (result.Count == 0 || result["collider"].Obj is not Node3D body)
-            return (null, null);
+            return null;
 
-        return (body, result["position"].AsVector3());
+        return new RayHit(body, result["position"].AsVector3());
     }
 
     private static IInteractable? FindInteractableInHierarchy(Node3D startNode)
@@ -163,4 +163,6 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     }
 
     private void OnInteractPressed(MouseActionArgs args) => Model.Click(args.Pressed, args.Shift);
+
+    private readonly record struct RayHit(Node3D Body, Vector3 Point);
 }
