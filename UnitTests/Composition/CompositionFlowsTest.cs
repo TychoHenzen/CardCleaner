@@ -19,7 +19,7 @@ namespace CardCleaner.Tests.Composition;
 
 /// <summary>What the composition registers in which scope, and when it drops the scene scope.</summary>
 [TestSuite]
-public class CompositionFlowTest
+public class CompositionFlowsTest
 {
     private ILog? _previousSink;
     private RecordingLog _log = null!;

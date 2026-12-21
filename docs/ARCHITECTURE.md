@@ -27,7 +27,7 @@ The project uses a custom DI container with no static service state: an instance
   `ILog.Sink` (a static property, because `ILog`'s static helpers have no instance) when it registers `ILog`;
   production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and injects; any other instance logs an error
   and composes nothing.
-  What goes into which scope is not the node's: `CompositionFlows` (`Scripts/Composition/CompositionFlow.cs`) makes a
+  What goes into which scope is not the node's: `CompositionFlows` (`Scripts/Composition/CompositionFlows.cs`) makes a
   plain flow that the node connects to the tree, and the node hands it the engine services (`IAppScopeEngine`) and the
   registration statics of each feature (`RandomServices`, `SafetyServices`, `TileServices`, `BiomeServices`,
   `TransitionServices`). The flow names none of those features: when it did, the dependency gate clustered it with the
