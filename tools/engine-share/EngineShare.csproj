@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!--
-      Prints the engine-bound line share of the checkout it runs in (#747), counted by the dependency gate's own sources.
+      Prints the engine-bound line share of the checkout it runs in (#747), counted by the dependency gate's sources.
       Run it from the repository root with dotnet run on this folder, tools/engine-share.
     -->
     <PropertyGroup>
