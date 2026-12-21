@@ -56,9 +56,9 @@ public partial class CardSpawningService : Node, ICardSpawningService, IServiceP
         // Add to parent and set transform
         parent.AddChild(cardInstance);
         cardInstance.GlobalTransform = spawnTransform;
-        cardInstance.Name = "Card";
+        cardInstance.Name = CardSpawnRules.CardName;
 
-        var look = CardLookSeed.Resolve(signature, lookSeed, _rng);
+        var look = CardSpawnRules.LookSeed(signature, lookSeed, _rng);
 
         // Set up card controller with signature
         if (cardInstance is CardController controller)
@@ -71,7 +71,7 @@ public partial class CardSpawningService : Node, ICardSpawningService, IServiceP
         }
 
         // Dressed a frame later, once the generator has been resolved and the card is ready.
-        var face = cardInstance.GetNodeOrNull<CardFace>("Face");
+        var face = cardInstance.GetNodeOrNull<CardFace>(CardSpawnRules.FaceName);
         if (face != null)
             Callable.From(() => DressFace(face, signature, look)).CallDeferred();
 
@@ -80,17 +80,12 @@ public partial class CardSpawningService : Node, ICardSpawningService, IServiceP
 
     public Node3D? SpawnRandomCard(Transform3D spawnTransform, Node3D parent)
     {
-        var signature = SignatureRandom.Create(_rng);
-        return SpawnCard(signature, spawnTransform, parent);
+        return SpawnCard(CardSpawnRules.RandomSignature(_rng), spawnTransform, parent);
     }
 
     public Vector3 GetRandomOffset(Vector3 offsetRange)
     {
-        return new Vector3(
-            (_rng.Randf() * 2 - 1) * offsetRange.X,
-            (_rng.Randf() * 2 - 1) * offsetRange.Y,
-            (_rng.Randf() * 2 - 1) * offsetRange.Z
-        );
+        return CardSpawnRules.RandomOffset(_rng, offsetRange);
     }
 
     // The card may have been freed before its deferred dressing ran.

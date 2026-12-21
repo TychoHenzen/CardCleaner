@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using CardCleaner.Scripts.Core.DependencyInjection;
@@ -25,13 +24,13 @@ internal sealed class GodotSlotFileSystem : ISlotFileSystem
     public void WriteAllText(string path, string text)
     {
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write)
-            ?? throw new IOException($"Could not open {path} for writing: {FileAccess.GetOpenError()}.");
+            ?? throw SlotFileRules.OpenForWriteFailed(path, FileAccess.GetOpenError().ToString());
         file.StoreString(text);
 
         var error = file.GetError();
-        if (error != Error.Ok)
+        if (SlotFileRules.StepFailed("write", path, error == Error.Ok, error.ToString()) is { } failure)
         {
-            throw new IOException($"Could not write {path}: {error}.");
+            throw failure;
         }
     }
 
@@ -45,36 +44,36 @@ internal sealed class GodotSlotFileSystem : ISlotFileSystem
     public void Delete(string path)
     {
         var absolute = ProjectSettings.GlobalizePath(path);
-        if (!FileAccess.FileExists(path) && !DirAccess.DirExistsAbsolute(absolute))
+        if (!SlotFileRules.DeleteHasWork(FileAccess.FileExists(path), DirAccess.DirExistsAbsolute(absolute)))
         {
             return;
         }
 
         var error = DirAccess.RemoveAbsolute(absolute);
-        if (error != Error.Ok)
+        if (SlotFileRules.StepFailed("delete", path, error == Error.Ok, error.ToString()) is { } failure)
         {
-            throw new IOException($"Could not delete {path}: {error}.");
+            throw failure;
         }
     }
 
     public IReadOnlyList<string> ListFolders(string path)
     {
         using var dir = DirAccess.Open(path);
-        return dir == null ? Array.Empty<string>() : dir.GetDirectories();
+        return SlotFileRules.FoldersOrNone(dir?.GetDirectories());
     }
 
     public void EnsureFolder(string path)
     {
         var absolute = ProjectSettings.GlobalizePath(path);
-        if (DirAccess.DirExistsAbsolute(absolute))
+        if (!SlotFileRules.CreateHasWork(DirAccess.DirExistsAbsolute(absolute)))
         {
             return;
         }
 
         var error = DirAccess.MakeDirRecursiveAbsolute(absolute);
-        if (error != Error.Ok)
+        if (SlotFileRules.StepFailed("create", path, error == Error.Ok, error.ToString()) is { } failure)
         {
-            throw new IOException($"Could not create {path}: {error}.");
+            throw failure;
         }
     }
 }

@@ -18,6 +18,12 @@ public static class CardEffectSeed
         return Mix(CardSignatureHash.Of(signature)) % Range;
     }
 
+    /// <summary>The scratch seed of a card: from its look seed when it has one, otherwise from its signature.</summary>
+    public static float Of(CardSignature signature, int? lookSeed)
+    {
+        return lookSeed.HasValue ? ForLook(lookSeed.Value) : For(signature);
+    }
+
     /// <summary>The scratch seed of a mundane card, from the look seed drawn for it at spawn.</summary>
     public static float ForLook(int lookSeed)
     {
