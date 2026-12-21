@@ -1,5 +1,6 @@
-﻿using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Player.Controllers;
@@ -16,9 +17,6 @@ public partial class InteractionSystem : Node3D, IDependent
 {
     private const float DefaultRayLength = 100f;
     private const uint DefaultInteractableCollisionMask = 6; // Layer 2 (cards) + Layer 3 (buttons)
-
-    /// <summary>Seconds between target scans (20 Hz). A click only reaches what the last scan picked.</summary>
-    public const float RaycastInterval = 0.05f;
 
     private IInputService? _inputService;
     private IServiceResolver? _services;
@@ -102,11 +100,11 @@ public partial class InteractionSystem : Node3D, IDependent
     public override void _PhysicsProcess(double delta)
     {
         _timeSinceLastRaycast += (float)delta;
-        if (_timeSinceLastRaycast < RaycastInterval)
+        if (_timeSinceLastRaycast < InteractionTiming.RaycastInterval)
             return;
 
         DetectInteractable();
-        _timeSinceLastRaycast -= RaycastInterval; // Preserve fractional remainder to prevent drift
+        _timeSinceLastRaycast -= InteractionTiming.RaycastInterval; // Preserve fractional remainder to prevent drift
     }
 
     private void DetectInteractable()

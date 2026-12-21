@@ -1,12 +1,13 @@
-﻿using CardCleaner.Scripts.Core.Data;
+using CardCleaner.Scripts.Core.Data;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 using Saveable;
 
 namespace CardCleaner.Scripts.Features.Player.Controllers;
 
-public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
+public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, IResetCounted
 {
     private const float SafePositionRecordInterval = 1.0f; // Record safe position every 1 second
 

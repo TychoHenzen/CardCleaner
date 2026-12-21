@@ -1,14 +1,14 @@
-using CardCleaner.Scripts.Features.Player.Controllers;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
-/// <summary>The player controller and navigation map as a walk (<see cref="PathWalk" />) moves and reads them.</summary>
-public sealed class PathWalker(PlayerController player) : IWalkBody
+/// <summary>The player body and navigation map as a walk (<see cref="PathWalk" />) moves and reads them.</summary>
+public sealed class PathWalker(Node3D player, IResetCounted resets) : IWalkBody
 {
     public Vector3 Position => player.GlobalPosition;
 
-    public int ResetCount => player.ResetCount;
+    public int ResetCount => resets.ResetCount;
 
     public void Forward(string action, bool pressed, float strength) =>
         Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = pressed, Strength = strength });

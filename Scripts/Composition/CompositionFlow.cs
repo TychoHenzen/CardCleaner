@@ -2,14 +2,6 @@ using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Core.Randomness;
-using CardCleaner.Scripts.Core.Services;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
-using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
-using CardCleaner.Scripts.Features.Worldgen;
-using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
-using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using IServiceProvider = CardCleaner.Scripts.Core.Interfaces.IServiceProvider;
 
 namespace CardCleaner.Scripts.Composition;
@@ -57,14 +49,19 @@ public static class CompositionFlows
     // Tests share this assembly; only game classes are scanned for [Service].
     private const string GameNamespace = "CardCleaner.Scripts";
 
-    public static ICompositionFlow Create(ServiceHost host, IAppScopeEngine engine) => new Flow(host, engine);
+    /// <summary>A flow whose app scope also gets the services that <paramref name="services" /> add.</summary>
+    public static ICompositionFlow Create(
+        IServiceHost host, IAppScopeEngine engine, params Action<IServiceContainer, IAssetPaths>[] services) =>
+        new Flow(host, engine, services);
 
     /// <summary>Registers the plain [Service] classes of the game lazily, the scan the app scope runs.</summary>
     internal static void RegisterGameServiceClasses(IServiceContainer container) =>
         container.RegisterServiceClasses(
             ServiceClassScan.PlainServiceClassesIn(typeof(CompositionFlows).Assembly, GameNamespace));
 
-    private sealed class Flow(ServiceHost host, IAppScopeEngine engine) : ICompositionFlow
+    private sealed class Flow(
+        IServiceHost host, IAppScopeEngine engine, Action<IServiceContainer, IAssetPaths>[] services)
+        : ICompositionFlow
     {
         private object? _scene;
 
@@ -114,8 +111,6 @@ public static class CompositionFlows
 
         private void RegisterCoreServices(IServiceContainer container)
         {
-            container.RegisterSingleton(RandomSources.Create());
-
             engine.RegisterLogging(container);
             // Set before the services below are built: their constructors and _Ready already log through ILog.
             // The sink mirrors the ILog in the host's current container, the same source that Has and Get read.
@@ -123,27 +118,8 @@ public static class CompositionFlows
 
             var assetPaths = engine.RegisterEngineServices(container);
 
-            // The world data is read from files on its first resolve, on the main thread: the workshop in the shop
-            // resolves the map pipeline and the tile registry in its _Ready. The main menu and the tests that never
-            // build a workshop or a map never load it. The [Service] scan builds TileCatalogData and the terrain
-            // phases from these entries.
-            container.RegisterLazy<ITileRegistry>(
-                () => TileCatalogLoad.Load(assetPaths, container.Resolve<ICompiledAtlasSource>()),
-                typeof(ITileMetadataProvider));
-            var biomeRegistry = new Lazy<BiomeRegistry>(() =>
-            {
-                var registry = new BiomeRegistry();
-                registry.RegisterDefaultBiomes(assetPaths);
-                return registry;
-            });
-            container.RegisterLazy<IBiomeCatalog>(() => biomeRegistry.Value);
-            container.RegisterLazy(() => biomeRegistry.Value.ToBiomeSet());
-            var transitionResolver = new Lazy<ITransitionResolver>(() => TransitionResolvers.Create(assetPaths));
-            container.RegisterLazy(() => transitionResolver.Value);
-            container.RegisterLazy(() => new TransitionPairs(transitionResolver.Value.GetAllTransitionPairs()));
-
-            container.RegisterSingleton<IVisibilityChecker, SimpleVisibilityChecker>();
-            container.RegisterSingleton(SafePositionTrackers.Create());
+            foreach (var register in services)
+                register(container, assetPaths);
         }
     }
 }

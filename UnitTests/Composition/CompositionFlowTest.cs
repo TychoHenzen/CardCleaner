@@ -1,8 +1,13 @@
 using CardCleaner.Scripts.Composition;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Randomness;
+using CardCleaner.Scripts.Core.Services;
 using CardCleaner.Scripts.Features.Deckbuilder.Services.GridMapGeneration;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading.CompiledAtlas;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using CardCleaner.Scripts.Features.Worldgen.IrregularMesh;
 using CardCleaner.Scripts.Features.Worldgen.Pipeline;
 using CardCleaner.Tests.Features.Worldgen.Biomes;
@@ -30,7 +35,9 @@ public class CompositionFlowTest
         ILog.Sink = _log;
         _engine = new FakeEngine(_log);
         _host = new ServiceHost();
-        _flow = CompositionFlows.Create(_host, _engine);
+        _flow = CompositionFlows.Create(_host, _engine,
+            (container, _) => RandomServices.Register(container), (container, _) => SafetyServices.Register(container),
+            TileServices.Register, BiomeServices.Register, TransitionServices.Register);
     }
 
     [AfterTest]

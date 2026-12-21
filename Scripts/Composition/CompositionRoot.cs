@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.DependencyInjection;
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Randomness;
 using CardCleaner.Scripts.Core.Services;
+using CardCleaner.Scripts.Features.Deckbuilder.Tiles.Loading;
 using CardCleaner.Scripts.Features.Player.Services;
+using CardCleaner.Scripts.Features.Worldgen.AutoTiling;
+using CardCleaner.Scripts.Features.Worldgen.Biomes;
 using Godot;
 
 namespace CardCleaner.Scripts.Composition;
@@ -28,7 +32,10 @@ public partial class CompositionRoot : Node, IAppScopeEngine
     /// <summary>The container, pending callbacks and resolver of this root; tests read the autoload's.</summary>
     internal ServiceHost Host { get; } = new();
 
-    private ICompositionFlow Flow => _flow ??= CompositionFlows.Create(Host, this);
+    // The core and feature services that this root composes beside the scanned ones and the engine's.
+    private ICompositionFlow Flow => _flow ??= CompositionFlows.Create(Host, this,
+        (container, _) => RandomServices.Register(container), (container, _) => SafetyServices.Register(container),
+        TileServices.Register, BiomeServices.Register, TransitionServices.Register);
 
     public override void _Ready()
     {

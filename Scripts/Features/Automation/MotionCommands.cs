@@ -1,4 +1,4 @@
-using CardCleaner.Scripts.Features.Player.Controllers;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
@@ -9,9 +9,11 @@ public sealed class MotionCommands(Node host) : IMotionPort
     public Vector3? PlayerPosition => AutomationView.FindPlayer(host.GetTree())?.GlobalPosition;
 
     public IWalkBody? Walker =>
-        AutomationView.FindPlayer(host.GetTree()) is PlayerController player ? new PathWalker(player) : null;
+        AutomationView.FindPlayer(host.GetTree()) is IResetCounted and Node3D player
+            ? new PathWalker(player, (IResetCounted)player)
+            : null;
 
-    public double InteractionScanSeconds => InteractionSystem.RaycastInterval;
+    public double InteractionScanSeconds => InteractionTiming.RaycastInterval;
 
     public int PhysicsTicksPerSecond => Engine.PhysicsTicksPerSecond;
 

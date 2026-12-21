@@ -1,18 +1,16 @@
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Numerics;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 using static System.FormattableString;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
 /// <summary>The player a walk moves: its controller's position and reset count, paths and the forward action.</summary>
-public interface IWalkBody
+public interface IWalkBody : IResetCounted
 {
     Vector3 Position { get; }
-
-    /// <summary>How often the controller's stuck and out-of-bounds handling has teleported the player.</summary>
-    int ResetCount { get; }
 
     /// <summary>Holds or releases the forward action.</summary>
     void Forward(string action, bool pressed, float strength);
