@@ -35,8 +35,13 @@ public class CardMapBiomeShareTest
     [TestCase]
     public static void AMapFromOneDesertCardIsDesertOnEveryCellForEverySeed()
     {
-        for (ulong seed = 1; seed <= 10; seed++)
-            AssertThat(BiomeCells(new[] { Desert }, seed).Keys.ToArray()).IsEqual(new[] { "desert" });
+        // Each seed is a map of its own, so the ten are built side by side.
+        var biomes = ShippedBiomes();
+        var found = Enumerable.Range(1, 10).AsParallel().AsOrdered()
+            .Select(seed => string.Join(",", BiomeCells(biomes, new[] { Desert }, (ulong)seed).Keys))
+            .ToArray();
+
+        AssertThat(found).IsEqual(Enumerable.Repeat("desert", 10).ToArray());
     }
 
     [TestCase]
@@ -67,9 +72,11 @@ public class CardMapBiomeShareTest
     // seeds the gradient, the gradient fills the biome provider, and the pipeline reads the provider cell by cell.
     // No WFC generator is given, so the pipeline fills the tiles with its random fallback; the biome map is the
     // same either way.
-    private static Dictionary<string, int> BiomeCells(CardSignature[] cards, ulong seed)
+    private static Dictionary<string, int> BiomeCells(CardSignature[] cards, ulong seed) =>
+        BiomeCells(ShippedBiomes(), cards, seed);
+
+    private static Dictionary<string, int> BiomeCells(BiomeSet biomes, CardSignature[] cards, ulong seed)
     {
-        var biomes = ShippedBiomes();
         var rng = RandomSources.Create(seed);
         var gradient = Gradients.FromCards(cards, rng);
         var provider = BiomeMaps.Create(biomes, gradient.GetSignatureAt, MapSize);

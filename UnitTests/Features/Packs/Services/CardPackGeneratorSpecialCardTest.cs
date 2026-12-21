@@ -60,11 +60,12 @@ public class CardPackGeneratorSpecialCardTest
     [TestCase]
     public static void EveryPackCardStaysUnderTheFaintCapAndRatesCommon()
     {
-        // One box from each of the seeds 1 to 400.
-        var cards = Enumerable.Range(1, 400).SelectMany(seed => Seeded((ulong)seed).OpenBox()).ToArray();
+        // One box from each of the seeds 1 to 400. Every box has a generator of its own, so they open side by side.
+        var cards = Enumerable.Range(1, 400).AsParallel().SelectMany(seed => Seeded((ulong)seed).OpenBox()).ToArray();
 
-        var overCap = cards.Count(c => !c.Elements.All(e => Math.Abs(e) <= SignatureRandom.FaintCap));
-        var notCommon = cards.Count(c => SignatureCardHelper.DetermineRarity(new[] { c }) != CardRarity.Common);
+        var overCap = cards.AsParallel().Count(c => !c.Elements.All(e => Math.Abs(e) <= SignatureRandom.FaintCap));
+        var notCommon = cards.AsParallel()
+            .Count(c => SignatureCardHelper.DetermineRarity(new[] { c }) != CardRarity.Common);
         AssertThat(overCap).IsEqual(0);
         AssertThat(notCommon).IsEqual(0);
 
