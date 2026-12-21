@@ -247,7 +247,7 @@ The project uses a custom DI container with no static service state: an instance
     `ShopScenePlayerWalkTest`, `ShopInteractionHudSceneTest`, `NoFloatingTextSceneTest` and the seam and portal scene
     suites pin the wiring. The slice moved the engine-bound share from 40.9% (11,830 of 28,902 lines) on master
     `4476615e`, its base, to 40.0% (11,653 of 29,106), counted with the dependency gate's own extractor and UI rule,
-    as #585's baseline describes. It moved no gated number: the re-record switch wrote only the class lists.
+    as #585's baseline describes. It moved no gated number, so the dependency baseline is unchanged.
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
