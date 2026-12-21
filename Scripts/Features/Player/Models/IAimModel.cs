@@ -11,8 +11,8 @@ public interface IAimModel<T>
     where T : class
 {
     /// <summary>
-    ///     What a click would use now, or null. A target freed since the last scan reads as null at once, because the
-    ///     HUD reads it every frame.
+    ///     What a click would use now, or null. A target freed since the last scan reads as null at once, because
+    ///     the HUD reads it every frame.
     /// </summary>
     T? Target { get; }
 

@@ -17,8 +17,8 @@ public interface ISeamDoorway
     int CrossingCount { get; }
 
     /// <summary>
-    ///     True once the player has been moved through this doorway on the current save; from then on the seam no longer
-    ///     needs a special card in hand.
+    ///     True once the player has been moved through this doorway on the current save; from then on the seam no
+    ///     longer needs a special card in hand.
     /// </summary>
     bool PassedThrough { get; }
 

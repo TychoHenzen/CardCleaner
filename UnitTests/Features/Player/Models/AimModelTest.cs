@@ -177,7 +177,8 @@ public class AimModelTest
 
         public bool Claims(Thing target) => target.Claimed;
 
-        public ClickPlan? PlanFor(Thing target, Vector3 point, bool shift) => Plan(shift ? target.Shifted : target.Plain);
+        public ClickPlan? PlanFor(Thing target, Vector3 point, bool shift) =>
+            Plan(shift ? target.Shifted : target.Plain);
 
         public ClickPlan? PlanForNothing() => Plan(Nothing);
 

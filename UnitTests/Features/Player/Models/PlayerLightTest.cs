@@ -85,13 +85,15 @@ public class PlayerLightTest
         AssertFloat(settings.LightIntensity).IsEqualApprox(1.2f, 0.001f);
     }
 
-    private static (IPlayerLight Light, IGameSettings Settings) Light(LightMode mode)
+    private static Lamp Light(LightMode mode)
     {
         var settings = Substitute.For<IGameSettings>();
         settings.CurrentLightMode = mode;
         settings.LightIntensity = 1f;
         var light = PlayerLights.Create();
         light.UseSettings(settings);
-        return (light, settings);
+        return new Lamp(light, settings);
     }
+
+    private readonly record struct Lamp(IPlayerLight Light, IGameSettings Settings);
 }
