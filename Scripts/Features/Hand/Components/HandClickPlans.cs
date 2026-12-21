@@ -49,9 +49,9 @@ internal static class HandClickPlans
     ///     it sets the box's last item down where the player aims.
     /// </summary>
     public static ClickPlan? ForNothing(IHand hand) =>
-        CarriesPile(hand)
-            ? new ClickPlan(HandClickRules.ThrowPilePrompt, hand.ThrowPile)
-            : Plan(HandClickRules.OntoNothingPrompt(HeldOpenBox(hand)), hand.PutOneDown);
+        HandClickRules.OntoNothing(CarriesPile(hand), HeldOpenBox(hand)) is { } click
+            ? new ClickPlan(click.Prompt, click.ThrowsPile ? hand.ThrowPile : hand.PutOneDown)
+            : null;
 
     /// <summary>
     ///     The pile Shift and the right button pick up whole: the aimed <paramref name="target" /> when it is a pile

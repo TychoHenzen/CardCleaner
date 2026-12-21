@@ -97,9 +97,22 @@ public class HandClickRulesTest
     [TestCase]
     public static void AClickOnNothingSetsTheHeldBoxesLastItemDownWhenItHasOne()
     {
-        AssertThat(HandClickRules.OntoNothingPrompt(null)).IsNull();
-        AssertThat(HandClickRules.OntoNothingPrompt(new FakeStore())).IsNull();
-        AssertString(HandClickRules.OntoNothingPrompt(new FakeStore(Card(1)))).IsNotEmpty();
+        AssertBool(HandClickRules.OntoNothing(false, null).HasValue).IsFalse();
+        AssertBool(HandClickRules.OntoNothing(false, new FakeStore()).HasValue).IsFalse();
+
+        var click = HandClickRules.OntoNothing(false, new FakeStore(Card(1)))!.Value;
+
+        AssertBool(click.ThrowsPile).IsFalse();
+        AssertString(click.Prompt).IsNotEmpty();
+    }
+
+    [TestCase]
+    public static void AClickOnNothingThrowsACarriedPileWhateverBoxThereIs()
+    {
+        var thrown = new HandClickRules.NothingClick(true, HandClickRules.ThrowPilePrompt);
+
+        AssertThat(HandClickRules.OntoNothing(true, null)!.Value).IsEqual(thrown);
+        AssertThat(HandClickRules.OntoNothing(true, new FakeStore(Card(1)))!.Value).IsEqual(thrown);
     }
 
     [TestCase]

@@ -81,16 +81,20 @@ public static class HandClickRules
     }
 
     /// <summary>
-    ///     The prompt of a click on nothing: the open box in front sets its last item down where the player aims; null
-    ///     without one, or while it is empty.
+    ///     The click on nothing: a carried pile is thrown, else the open box in front sets its last item down where the
+    ///     player aims. Null without a pile or a box, or while the box is empty.
     /// </summary>
-    public static string? OntoNothingPrompt(IItemStore? heldBox)
+    public static NothingClick? OntoNothing(bool carriesPile, IItemStore? heldBox)
     {
+        if (carriesPile)
+            return new NothingClick(true, ThrowPilePrompt);
         if (heldBox == null)
             return null;
 
         var decision = ItemTransfer.DecideFromHeldBoxOntoNothing(heldBox);
-        return TransferPrompt.For(decision, heldBox.Peek(), StoreKind.OpenBox, heldBox.Count);
+        return TransferPrompt.For(decision, heldBox.Peek(), StoreKind.OpenBox, heldBox.Count) is { } prompt
+            ? new NothingClick(false, prompt)
+            : null;
     }
 
     /// <summary>The prompt of a click on the trash can, which takes only an empty held box; null otherwise.</summary>
@@ -102,4 +106,9 @@ public static class HandClickRules
     ///     only item, and it would take it.
     /// </summary>
     public static bool TakesWholePile(int handCount, bool canTake) => handCount == 0 && canTake;
+
+    /// <summary>
+    ///     What a click on nothing does: it throws the carried pile, or else sets an item down out of the held box.
+    /// </summary>
+    public readonly record struct NothingClick(bool ThrowsPile, string Prompt);
 }
