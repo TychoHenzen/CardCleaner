@@ -1,3 +1,5 @@
+using System;
+using CardCleaner.Scripts.Core.Numerics;
 using CardCleaner.Scripts.Features.Card.Models;
 using Godot;
 
@@ -27,9 +29,9 @@ public readonly record struct CardFan(Vector3 Center, float Radius, float Spread
     /// </summary>
     public Transform3D Pose(int index, int count, float depth)
     {
-        var angle = Mathf.DegToRad(HandFan.AngleDegrees(index, count, SpreadDegrees, FillCount));
+        var angle = CoreMath.DegToRad(HandFan.AngleDegrees(index, count, SpreadDegrees, FillCount));
         var pivot = Center + Vector3.Down * Radius;
-        var position = pivot + new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f) * Radius + Vector3.Back * depth;
+        var position = pivot + new Vector3(MathF.Sin(angle), MathF.Cos(angle), 0f) * Radius + Vector3.Back * depth;
 
         // Standing the card up (90 degrees about X) shows its face to the camera with its top up; the roll about the
         // view axis then leans a card right of the middle clockwise.
@@ -40,5 +42,5 @@ public readonly record struct CardFan(Vector3 Center, float Radius, float Spread
     /// <summary>
     ///     The turn that stands a card (or a booster, whose front is also its +Y face) up facing the camera.
     /// </summary>
-    public static readonly Basis FacingCamera = new(Vector3.Right, Mathf.Pi / 2f);
+    public static readonly Basis FacingCamera = new(Vector3.Right, MathF.PI / 2f);
 }

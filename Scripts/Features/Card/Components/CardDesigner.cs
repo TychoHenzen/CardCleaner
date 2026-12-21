@@ -8,9 +8,9 @@ public partial class CardDesigner : Node, ICardComponent
 {
     // The size of the baked card mesh (Data/Card/CardMesh.tres); CardDesignerTest fails when they differ, since a
     // designer left at its defaults sizes its card's collider to them.
-    private const float DefaultWidth = 0.32f;
-    private const float DefaultHeight = 0.45f;
-    private const float DefaultThickness = 0.005f;
+    private const float DefaultWidth = CardCollider.DefaultWidth;
+    private const float DefaultHeight = CardCollider.DefaultHeight;
+    private const float DefaultThickness = CardCollider.DefaultThickness;
 
     // The card's mesh is baked ahead of time (Data/Card/CardMesh.tres), so these only size the collision shape.
     [Export(PropertyHint.Range, "0.1,3.0,0.01")]
@@ -46,12 +46,12 @@ public partial class CardDesigner : Node, ICardComponent
 
     public void Setup(Node cardRoot)
     {
-        var collisionShape = cardRoot.GetNodeOrNull<CollisionShape3D>("CardCollision") ??
+        var collisionShape = cardRoot.GetNodeOrNull<CollisionShape3D>(CardCollider.CollisionNode) ??
                              throw new InvalidOperationException("CardCollision node not found");
 
         var collisionBoxShape = collisionShape.Shape as BoxShape3D ??
                                 throw new InvalidOperationException("CardCollision shape is not BoxShape3D");
 
-        collisionBoxShape.Size = new Vector3(Width, Thickness, Height);
+        collisionBoxShape.Size = CardCollider.BoxSize(Width, Height, Thickness);
     }
 }

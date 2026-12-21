@@ -118,7 +118,7 @@ public class HandPileTest
         AssertThat(topBelowMiddle).IsBetween(15f, _anchor.Fov / 2f - 5f);
         AssertThat(pile.Position.Z + CardBundleRules.PileRadius(count)).IsLess(-0.3f);
         AssertThat(pile.ShownCards.Keys.OrderBy(index => index).ToArray()).IsEqual(faces);
-        AssertThat(faces.Length).IsEqual(Math.Min(count, PileLook.FacesShown));
+        AssertThat(faces.Length).IsEqual(Math.Min(count, PileFaces.FacesShown));
         AssertBool(pile.GetNode<Node3D>("Look").Visible).IsTrue();
     }
 

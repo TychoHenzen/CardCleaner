@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.Hand.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -14,15 +15,10 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// </summary>
 internal sealed class HeldBodies
 {
-    // How far away, and how level, the spot an item out of an open box is set down on may be: arm's reach, and a
-    // surface no steeper than about 45 degrees. The item is set down a little above the spot and falls onto it.
-    private const float PutOneDownReach = 4.5f;
-    private const float LevelEnough = 0.7f;
-    private const float PutDownLift = 0.05f;
     private const uint WorldLayer = 1;
 
     // The collision a container had before the hand took it, so setting it down restores exactly that.
-    private readonly Dictionary<Node3D, (uint Layer, uint Mask)> _collision = new();
+    private readonly Dictionary<Node3D, CollisionBits> _collision = new();
 
     // The layer a card gets back, read when it leaves (the hand's export can change after construction).
     private readonly Func<uint> _cardLayer;
@@ -40,7 +36,7 @@ internal sealed class HeldBodies
         else
         {
             // A container or a carried pile keeps its own layers, and is no longer aimed at once in hand.
-            _collision[body] = (body.CollisionLayer, body.CollisionMask);
+            _collision[body] = new CollisionBits(body.CollisionLayer, body.CollisionMask);
             body.CollisionMask = 0;
             if (body is IInteractable item)
                 item.ClearHighlight();
@@ -82,8 +78,8 @@ internal sealed class HeldBodies
         card.GlobalPosition = at;
         Callable.From(() =>
         {
-            // A card taken back into the hand (or locked into a slot) in the same frame belongs to it now.
-            if (!GodotObject.IsInstanceValid(card) || card.GetParent() != world)
+            var alive = GodotObject.IsInstanceValid(card);
+            if (!HeldBodyRules.StillFalls(alive, alive && card.GetParent() == world))
                 return;
             card.Freeze = false;
             Restore(card);
@@ -102,24 +98,22 @@ internal sealed class HeldBodies
     public void Forget(Node3D body) => _collision.Remove(body);
 
     /// <summary>
-    ///     Where an item out of an open box goes down: the level surface the eye looks at within arm's reach, turned to
-    ///     the player's heading so it lies square to the view; null when there is none.
+    ///     Where an item out of an open box goes down: the level surface the eye looks at within arm's reach
+    ///     (<see cref="HeldBodyRules.PutDownSpot" />); null when there is none.
     /// </summary>
     public static Transform3D? PutDownSpot(Camera3D eye)
     {
-        var from = eye.GlobalPosition;
+        var view = eye.GlobalTransform;
         var hit = eye.GetWorld3D().DirectSpaceState.IntersectRay(new PhysicsRayQueryParameters3D
         {
-            From = from,
-            To = from - eye.GlobalBasis.Z * PutOneDownReach,
+            From = view.Origin,
+            To = HeldBodyRules.PutDownRayEnd(view),
             CollisionMask = WorldLayer,
             Exclude = CameraRay.OwnBodies(eye),
         });
-        if (hit.Count == 0 || hit["normal"].AsVector3().Y < LevelEnough)
-            return null;
-
-        var heading = new Basis(Vector3.Up, eye.GlobalRotation.Y);
-        return new Transform3D(heading, hit["position"].AsVector3() + Vector3.Up * PutDownLift);
+        return hit.Count == 0
+            ? null
+            : HeldBodyRules.PutDownSpot(hit["position"].AsVector3(), hit["normal"].AsVector3(), eye.GlobalRotation.Y);
     }
 
     private void Restore(Node3D body)
@@ -132,7 +126,7 @@ internal sealed class HeldBodies
         }
         else if (body is RigidBody3D other)
         {
-            var (layer, mask) = _collision.TryGetValue(body, out var saved) ? saved : (1u, 1u);
+            var (layer, mask) = HeldBodyRules.CollisionBack(_collision.TryGetValue(body, out var saved), saved);
             _collision.Remove(body);
             other.CollisionLayer = layer;
             other.CollisionMask = mask;

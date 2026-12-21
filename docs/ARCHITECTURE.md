@@ -219,6 +219,21 @@ The project uses a custom DI container with no static service state: an instance
     `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
     share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
     gate's own extractor and UI rule, as #585's baseline describes.
+  - The hand and the card stacks (`Scripts/Features/Hand` and `CardStacks`, #601) take the plain-state form without
+    an interface: the nodes read facts off their bodies and do what a static rule class answers. `HandItems` keeps the
+    stack and now also says whether a busy hand (a booster opening) takes, gives, turns or prunes. `HandRules` says
+    what the hand takes and what the right button does to a container, `HandRouterRules` what the right button and a
+    click may do, `HandClickRules` the store kinds, the Shift rule, the prompts and what a click on nothing does,
+    `HandPoses` the layout defaults and the poses, and `HeldBodyRules` what a body gets back and where an item goes
+    down. `HandPiles.Describe` turns a body into the `HeldItem` those rules read. `BundleRules`, `PileGathering`,
+    `PileFaces`, `BundleShapes` and `PilePush.ShoveOf` hold what `CardBundle`, `CardPileGatherer`, `PileLook`,
+    `CardBundleLook`, `CardBundler` and `LooseCards` decided. A first version gave `HandItems` the record and
+    container types; the gate then clustered it with the box code and raised `up_edges`, `biggest_loop` and
+    `seams_leaky_or_missing`, so `HandItems` stays free of them. Their tests are in `UnitTests/Features/Hand` and
+    `UnitTests/Features/CardStacks`; `HandTest`, `HandPileTest`, `CardHighlighterContainerTest`, `CardBundlerTest`,
+    `CardPileGathererTest` and `CardPileTest` pin the wiring. The slice moved the share of lines in classes that need
+    the engine from 41.5% (11,936 of 28,783) on master `c0d7a9ea` to 40.8% (11,824 of 28,964), counted with the
+    dependency gate's own extractor and UI rule.
   - The player, portal and signage (#602) use the same forms. Player movement, look, safe positions and reset are
     `IPlayerMotion` (`PlayerMotions.Create`), the spotlight's mode, intensity and colour are `IPlayerLight`
     (`PlayerLights.Create`, painted by `PlayerLightController`), and the aim HUD is `IAimHudPresenter`
@@ -244,6 +259,27 @@ The project uses a custom DI container with no static service state: an instance
   28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
   UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
   dependency baseline file stays as recorded.
+- **Card components, models and controllers (#600)** use only the static form, because the state in these nodes is a
+  few numbers and flags. A decision is a pure static class that takes plain values (value types such as `Vector3`
+  and `Rect2` are fine, `Mathf` and node types are not) and the node applies what it returns; a counter that lives
+  across frames is a `readonly record struct` the node holds and replaces (`ArtEffectState`, `ReadoutWindow`), so no
+  interface or factory is needed. Components: `DeckSlotRules` (stock, seats, what an entering body leads to),
+  `SleepRule` (the rest counter of `CardSleepEnforcer`), `FlutterPhysics` (drag, lift and flutter torque from a
+  velocity, normal, clock and noise), `ArtEffectState` and `CardMaterialRules` (request numbers and the shader
+  values of `CardMaterialManager`), `CardDropRules`, `CardRendererRules`, `CardCollider`, `DropPreviewRay` and
+  `CardBlockPlan`. Controllers: `BlacklightExposure` and `CardControllerRules`. Models: `CardTypeMath` (match,
+  rarity and value of `BaseCardType`) and `CardLayerPlan` (the regions, sides and shader order of the card layers,
+  from which `CardTemplate` builds its `LayerData`). Debug: `CardEffectComparisonSheet`, `ReadoutWindow` and the
+  camera and card poses in `CardEffectComparisonLayout`. The classes with no decision left to move are
+  `GemVisual`, `LayerData`, `RarityVisual` and `CardSignatureResource` (exports, defaults and the revert hooks of
+  resources that stay `PinnedResource`), `CardFace` (a once-only setup guard), `ICardMaterialComponent` (an interface)
+  and `CardFan` (a value record that now calls `CoreMath` and `MathF`, so it no longer counts as engine-bound). Their
+  tests are in `UnitTests/Features/Card`; `CardShaderSceneTest`, `CardTemplateEdgesTest`, `CardMaterialManagerTest`,
+  `CardDropperTest`, `BlacklightControllerTest` and `DeckSlotContainerTest` pin the wiring. The slice moved the
+  engine-bound share from 42.4% (12,153 of 28,669 lines) on master `7cd8ba53` to 41.8% (12,055 of 28,844), counted
+  with the dependency gate's own extractor and UI rule as #585's baseline describes. It moved no gated number: the
+  re-record switch wrote only the class lists (`CardFan` left the UI loop classes, and the `ShelfOfferIndex` pairs
+  replaced `Customer -> ShelfOfferIndex` and `CustomerBriefing -> ShelfOfferIndex` among the UI up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
