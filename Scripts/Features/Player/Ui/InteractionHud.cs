@@ -9,8 +9,9 @@ namespace CardCleaner.Scripts.Features.Player.Ui;
 
 /// <summary>
 ///     The player's aim HUD: a crosshair in the middle of the screen, the click prompt of the object under it
-///     ("LMB Pick up card", or "Shift+LMB" for what only a Shift-click does), and a row of key hints at the bottom from <see cref="IControlHints" />. It hides while
-///     anything holds the cursor (a menu, the PC, the payment screen) and never takes mouse input.
+///     ("LMB Pick up card", or "Shift+LMB" for what only a Shift-click does), and a row of key hints at the bottom
+///     from <see cref="IControlHints" />. It hides while anything holds the cursor (a menu, the PC, the payment screen)
+///     and never takes mouse input.
 /// </summary>
 public partial class InteractionHud : Control, IDependent
 {
@@ -90,8 +91,14 @@ public partial class InteractionHud : Control, IDependent
         if (!shown)
             return;
 
-        var target = Interaction?.Target;
-        // The interaction system's prompt, which the hand router decides for the items it claims.
+        ShowPrompt();
+        if (Model.Aim(Interaction?.Target != null))
+            QueueRedraw();
+    }
+
+    // The interaction system's prompt and its key, which the hand router decides for the items it claims.
+    private void ShowPrompt()
+    {
         var prompt = Interaction?.Prompt ?? string.Empty;
         _prompt.Visible = AimHudSheet.ShowsPrompt(prompt);
         if (_promptText.Text != prompt)
@@ -99,8 +106,6 @@ public partial class InteractionHud : Control, IDependent
         var key = Interaction?.PromptKey ?? AimHudSheet.ClickKey;
         if (_promptKey.Text != key)
             _promptKey.Text = key;
-        if (Model.Aim(target != null))
-            QueueRedraw();
     }
 
     public override void _Draw()

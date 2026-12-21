@@ -101,7 +101,7 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         if (!Model.ScanDue((float)delta))
             return;
 
-        var body = PerformRaycast(out var point);
+        var (body, point) = PerformRaycast();
         Model.Scan(body != null ? FindInteractableInHierarchy(body) : null, point);
     }
 
@@ -131,12 +131,11 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
 
     void IAimProbe<IInteractable>.Interact(IInteractable target) => target.Interact();
 
-    // The body the camera's centre ray meets first, with the point where it meets it, or null when it meets none.
-    private Node3D? PerformRaycast(out Vector3? point)
+    // The body the camera's centre ray meets first, with the point where it meets it, or nulls when it meets none.
+    private (Node3D? Body, Vector3? Point) PerformRaycast()
     {
-        point = null;
         if (Camera == null)
-            return null;
+            return (null, null);
         var origin = Camera.GlobalTransform.Origin;
         var forward = -Camera.GlobalTransform.Basis.Z;
 
@@ -145,10 +144,9 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         _ray.CollisionMask = InteractableCollisionMask;
         var result = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
         if (result.Count == 0 || result["collider"].Obj is not Node3D body)
-            return null;
+            return (null, null);
 
-        point = result["position"].AsVector3();
-        return body;
+        return (body, result["position"].AsVector3());
     }
 
     private static IInteractable? FindInteractableInHierarchy(Node3D startNode)
