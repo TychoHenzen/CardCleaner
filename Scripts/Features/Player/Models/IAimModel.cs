@@ -22,7 +22,7 @@ public interface IAimModel<T>
     /// <summary>What a click on the target does now, or empty while there is no target.</summary>
     string Prompt { get; }
 
-    /// <summary>Adds a physics step and says whether the next scan is due. A click only reaches the last scan.</summary>
+    /// <summary>Adds a physics step and says whether the next scan is due. Clicks reach the last scan.</summary>
     bool ScanDue(float delta);
 
     /// <summary>
