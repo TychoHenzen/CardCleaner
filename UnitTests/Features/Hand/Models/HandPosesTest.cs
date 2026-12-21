@@ -1,4 +1,5 @@
 using System;
+using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Hand.Models;
 using Godot;
@@ -204,6 +205,38 @@ public class HandPosesTest
         AssertFloat(third.Origin.Y - first.Origin.Y).IsEqualApprox(0.01f, Exact);
         // Turned back along the view: an eye looking along -Z gets a card with no turn at all.
         AssertThat(first.Basis.Z.DistanceTo(Vector3.Back)).IsLess(Exact);
+    }
+
+    [TestCase]
+    public static void TheFanRaisesOnlyTheTopItemAlongItsOwnLean()
+    {
+        var fan = new CardFan(HandPoses.FanCenter, HandPoses.FanRadius, HandPoses.FanSpreadDegrees,
+            HandPoses.FanFillCount, 0f);
+        HeldSlab[] slabs = [new(0.001f, 0.005f), new(0.001f, 0.005f), new(0.002f, 0.004f)];
+        var depths = HandStackDepth.Of(slabs, HandPoses.FanGap);
+
+        var flat = HandPoses.FanPoses(fan, slabs, HandPoses.FanGap, 0f);
+        var raised = HandPoses.FanPoses(fan, slabs, HandPoses.FanGap, HandPoses.FrontRaise);
+
+        AssertThat(flat.Length).IsEqual(3);
+        for (var i = 0; i < flat.Length; i++)
+            AssertThat(flat[i].IsEqualApprox(fan.Pose(i, flat.Length, depths[i]))).IsTrue();
+        AssertThat(raised[0]).IsEqual(flat[0]);
+        AssertThat(raised[1]).IsEqual(flat[1]);
+        // The top item leans right of the middle, so it moves up its own tilted up axis, not straight up.
+        var lift = raised[2].Origin - flat[2].Origin;
+        AssertFloat(lift.Length()).IsEqualApprox(HandPoses.FrontRaise, Exact);
+        AssertThat(lift.X).IsGreater(0f);
+        AssertFloat(lift.Z).IsEqualApprox(0f, Exact);
+    }
+
+    [TestCase]
+    public static void AnEmptyHandHasNoFanPoses()
+    {
+        var fan = new CardFan(HandPoses.FanCenter, HandPoses.FanRadius, HandPoses.FanSpreadDegrees,
+            HandPoses.FanFillCount, 0f);
+
+        AssertThat(HandPoses.FanPoses(fan, [], HandPoses.FanGap, HandPoses.FrontRaise).Length).IsEqual(0);
     }
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;

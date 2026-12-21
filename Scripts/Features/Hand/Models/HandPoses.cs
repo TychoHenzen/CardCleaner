@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.CardStacks.Models;
 using Godot;
 
@@ -103,6 +104,25 @@ public static class HandPoses
     {
         var all = heights.ToList();
         return all.Count == 0 ? new HeldSlab(0f, 0f) : new HeldSlab(-all.Min(), all.Max());
+    }
+
+    /// <summary>
+    ///     The poses of the items with <paramref name="slabs" />, the bottom of the stack first, in
+    ///     <paramref name="fan" />: the bottom item leftmost and the top item, the front, at the right end. Each item
+    ///     lies in front of the one under it by the reach of both and <paramref name="gap" />
+    ///     (<see cref="HandStackDepth" />), so it is drawn over every item under it. The top item lies at the fan's own
+    ///     depth and the items under it further back, so the top stays in view however many items the hand holds, and
+    ///     it also stands out along its own lean by <paramref name="raise" />.
+    /// </summary>
+    public static Transform3D[] FanPoses(CardFan fan, IReadOnlyList<HeldSlab> slabs, float gap, float raise)
+    {
+        var depths = HandStackDepth.Of(slabs, gap);
+        var poses = new Transform3D[depths.Length];
+        for (var i = 0; i < depths.Length; i++)
+            poses[i] = fan.Pose(i, depths.Length, depths[i]);
+        if (depths.Length > 0)
+            poses[^1] = Raised(poses[^1], CardFan.FacingCamera, raise);
+        return poses;
     }
 
     /// <summary>

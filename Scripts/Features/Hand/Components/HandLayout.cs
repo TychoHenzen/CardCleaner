@@ -31,23 +31,11 @@ internal static class HandLayout
         Defaults.TryGetValue(property.ToString(), out value);
 
     /// <summary>
-    ///     The poses of <paramref name="items" />, the bottom of the stack first, in the fan: the bottom item leftmost
-    ///     and the top item, the front, at the right end. Each item lies in front of the one under it by the reach of
-    ///     both (<see cref="SlabOf" />) and <paramref name="gap" /> (<see cref="HandStackDepth" />), so it is drawn
-    ///     over every item under it. The top item lies at the fan's own depth and the items under it further back, so
-    ///     the top stays in view however many items the hand holds, and it also stands out along its own lean by
-    ///     <paramref name="raise" />.
+    ///     The poses of <paramref name="items" />, the bottom of the stack first, in the fan: what each one draws
+    ///     (<see cref="SlabOf" />) read off its nodes and laid out by <see cref="HandPoses.FanPoses" />.
     /// </summary>
-    public static Transform3D[] FanPoses(CardFan fan, IReadOnlyList<Node3D> items, float gap, float raise)
-    {
-        var depths = HandStackDepth.Of(items.Select(SlabOf).ToList(), gap);
-        var poses = new Transform3D[items.Count];
-        for (var i = 0; i < items.Count; i++)
-            poses[i] = fan.Pose(i, items.Count, depths[i]);
-        if (items.Count > 0)
-            poses[^1] = HandPoses.Raised(poses[^1], CardFan.FacingCamera, raise);
-        return poses;
-    }
+    public static Transform3D[] FanPoses(CardFan fan, IReadOnlyList<Node3D> items, float gap, float raise) =>
+        HandPoses.FanPoses(fan, items.Select(SlabOf).ToList(), gap, raise);
 
     /// <summary>
     ///     How far <paramref name="body" /> is drawn behind and ahead of its origin along its own up axis, which its
