@@ -69,7 +69,8 @@ public sealed record BoxContents
     ///     <see cref="BoxPacking.Left" />.
     /// </summary>
     public BoxPacking Without(int index) =>
-        new BoxContents(_packer, _items.GetRange(0, index), _placed.RemoveRange(index, _placed.Length - index)).Adding(_items.Skip(index + 1));
+        new BoxContents(_packer, _items.GetRange(0, index), _placed.RemoveRange(index, _placed.Length - index))
+            .Adding(_items.Skip(index + 1));
 
     private BoxPacking Adding(IEnumerable<StoredItem> items)
     {
