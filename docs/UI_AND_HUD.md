@@ -11,7 +11,8 @@ out of CLAUDE.md, which keeps only the rules most tasks need. Notes about this a
 
 The player scene (`Scenes/Components/player.tscn`) has an `AimHud` CanvasLayer (layer 5) holding `InteractionHud`
 (`Scripts/Features/Player/Ui`): a crosshair dot, a gold ring while something is aimed at, the click prompt under it
-(a key chip plus `InteractionSystem.Prompt`, the chip reading `LMB` or `Shift+LMB`) and a row of key chips at the bottom of the screen.
+(a key chip plus `InteractionSystem.Prompt`, the chip reading `LMB` or `Shift+LMB`) and a row of key chips at the
+bottom of the screen.
 What it shows is decided by `IAimHudPresenter`, and which object is the target by `IAimModel<T>`, both in
 `Scripts/Features/Player/Models` (see Node and plain model in `docs/ARCHITECTURE.md`).
 It hides while any other owner holds `ICursorOwner` (a menu, the PC, the payment screen). `InteractionSystem.Target`
@@ -20,8 +21,9 @@ is only an interactable a click would use now: it is judged again on every 0.05 
 `Prompt` (default "Use"); a card's reach is 4.5 m. A target the hand router claims (`IClickRouter`, see Moving items: one
 rule in `docs/CONTAINERS_AND_HAND.md`) is judged, prompted and clicked through the router's plan for the point the aim hit (`InteractionSystem.AimPoint`)
 instead of its own `CanInteract`, `Prompt` and `Interact`. A claimed target that only a Shift-click moves stays the
-target, and its prompt is the Shift-click's, with `Shift+LMB` on the chip
-(`InteractionSystem.PromptKey`) whether or not Shift is held; every other prompt's chip reads `LMB`. The key chips come from `IControlHints` (`ControlHintBoard`, a
+target, and its prompt is the Shift-click's, with `Shift+LMB` on the chip (`InteractionSystem.PromptKey`) whether or
+not Shift is held; every other prompt's chip reads `LMB`. The key chips come from `IControlHints` (`ControlHintBoard`,
+a
 Godot-free `[Service]` in `Scripts/Core/Services`): each source publishes its own list (`Publish(source, hints)`, an
 empty list or `Clear(source)` removes it) and the board shows them in publishing order. The sources are
 `CardHighlighter` (the hand, `HandHints`: what the right button and Q do to the front item, the wheel once more than one
