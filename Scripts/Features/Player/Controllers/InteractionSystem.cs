@@ -1,28 +1,27 @@
 ﻿using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Player.Controllers;
 
 /// <summary>
-///     Finds the interactable on the camera's centre ray, highlights it, and carries out a left click on it. A target
-///     the <see cref="Router" /> claims (an item the hand can move) is judged, prompted and clicked through the
-///     router's one plan, aimed at the point the ray hit; any other target through its own members. A left click with
-///     nothing to use asks the router what it does then. The target is judged again on every scan, so one that goes out
-///     of range or stops accepting interaction is dropped at once: the prompt under the crosshair never offers a click
-///     that would do nothing.
+///     Casts the camera's centre ray for the player's aim (<see cref="IAimModel{T}" />) and carries the aim out on the
+///     nodes. A target the <see cref="Router" /> claims (an item the hand can move) is judged, prompted and clicked
+///     through the router's one plan, aimed at the point the ray hit; any other target through its own members. A left
+///     click with nothing to use asks the router what it does then.
 /// </summary>
-public partial class InteractionSystem : Node3D, IDependent
+public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteractable>
 {
     private const float DefaultRayLength = 100f;
     private const uint DefaultInteractableCollisionMask = 6; // Layer 2 (cards) + Layer 3 (buttons)
 
     /// <summary>Seconds between target scans (20 Hz). A click only reaches what the last scan picked.</summary>
-    public const float RaycastInterval = 0.05f;
+    public const float RaycastInterval = AimModels.ScanInterval;
 
     private IInputService? _inputService;
     private IServiceResolver? _services;
-    private float _timeSinceLastRaycast;
+    private IAimModel<IInteractable>? _model;
 
     // One query for every scan. A new query per scan left a finalizable wrapper behind 20 times a game second, and
     // Godot listed thousands of them as leaked when it shut down.
@@ -32,27 +31,22 @@ public partial class InteractionSystem : Node3D, IDependent
     [Export] public float RayLength { get; set; } = DefaultRayLength;
     [Export] public uint InteractableCollisionMask { get; set; } = DefaultInteractableCollisionMask;
 
-    private IInteractable? _target;
-    private Vector3 _aimPoint;
-
     /// <summary>
     ///     The player's hand router, which decides clicks on the items it claims. Set by the router itself.
     /// </summary>
     public IClickRouter? Router { get; set; }
 
-    /// <summary>
-    ///     The interactable a click would use now, or null. A target freed since the last scan reads as null at once,
-    ///     because the HUD reads it every frame.
-    /// </summary>
-    public IInteractable? Target => _target != null && IsAlive(_target) ? _target : null;
+    /// <summary>Which interactable is aimed at and what a click does, judged on this node's answers.</summary>
+    internal IAimModel<IInteractable> Model => _model ??= AimModels.Create<IInteractable>(this);
+
+    /// <summary>The interactable a click would use now, or null.</summary>
+    public IInteractable? Target => Model.Target;
 
     /// <summary>Where the last scan's ray met the target, in world space.</summary>
-    public Vector3 AimPoint => _aimPoint;
+    public Vector3 AimPoint => Model.AimPoint;
 
     /// <summary>What a click on the target does now, or empty while there is no target.</summary>
-    public string Prompt => Target is not { } target ? string.Empty
-        : Claimed(target) ? RoutedPlan(target)?.Prompt ?? string.Empty
-        : target.Prompt;
+    public string Prompt => Model.Prompt;
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -101,23 +95,43 @@ public partial class InteractionSystem : Node3D, IDependent
 
     public override void _PhysicsProcess(double delta)
     {
-        _timeSinceLastRaycast += (float)delta;
-        if (_timeSinceLastRaycast < RaycastInterval)
+        if (!Model.ScanDue((float)delta))
             return;
 
-        DetectInteractable();
-        _timeSinceLastRaycast -= RaycastInterval; // Preserve fractional remainder to prevent drift
+        var body = PerformRaycast(out var point);
+        Model.Scan(body != null ? FindInteractableInHierarchy(body) : null, point);
     }
 
-    private void DetectInteractable()
-    {
-        var hitBody = PerformRaycast();
-        var candidate = hitBody != null ? FindInteractableInHierarchy(hitBody) : null;
-        UpdateTarget(candidate != null && IsUsable(candidate) ? candidate : null);
-    }
+    // A freed node (an opened box, a sold card) can still be the last target; it is never touched again.
+    bool IAimProbe<IInteractable>.IsAlive(IInteractable target) =>
+        target is not GodotObject node || IsInstanceValid(node);
 
-    private Node3D? PerformRaycast()
+    float? IAimProbe<IInteractable>.DistanceSquared(IInteractable target) =>
+        Camera?.GlobalPosition.DistanceSquaredTo(target.InteractionBody.GlobalPosition);
+
+    float IAimProbe<IInteractable>.Range(IInteractable target) => target.InteractionRange;
+
+    bool IAimProbe<IInteractable>.Claims(IInteractable target) => Router?.Claims(target) == true;
+
+    ClickPlan? IAimProbe<IInteractable>.PlanFor(IInteractable target, Vector3 point, bool shift) =>
+        Router?.PlanFor(target, point, shift);
+
+    ClickPlan? IAimProbe<IInteractable>.PlanForNothing() => Router?.PlanForNothing();
+
+    bool IAimProbe<IInteractable>.CanInteract(IInteractable target) => target.CanInteract;
+
+    string IAimProbe<IInteractable>.Prompt(IInteractable target) => target.Prompt;
+
+    void IAimProbe<IInteractable>.Highlight(IInteractable target) => target.Highlight();
+
+    void IAimProbe<IInteractable>.ClearHighlight(IInteractable target) => target.ClearHighlight();
+
+    void IAimProbe<IInteractable>.Interact(IInteractable target) => target.Interact();
+
+    // The body the camera's centre ray meets first, with the point where it meets it, or null when it meets none.
+    private Node3D? PerformRaycast(out Vector3? point)
     {
+        point = null;
         if (Camera == null)
             return null;
         var origin = Camera.GlobalTransform.Origin;
@@ -130,7 +144,7 @@ public partial class InteractionSystem : Node3D, IDependent
         if (result.Count == 0 || result["collider"].Obj is not Node3D body)
             return null;
 
-        _aimPoint = result["position"].AsVector3();
+        point = result["position"].AsVector3();
         return body;
     }
 
@@ -147,54 +161,5 @@ public partial class InteractionSystem : Node3D, IDependent
         return null;
     }
 
-    private void UpdateTarget(IInteractable? candidate)
-    {
-        var current = Target;
-        if (candidate == current)
-        {
-            _target = current;
-            return;
-        }
-
-        current?.ClearHighlight();
-        _target = candidate;
-        _target?.Highlight();
-    }
-
-    // A freed node (an opened box, a sold card) can still be the last target; it is never touched again.
-    private static bool IsAlive(IInteractable target) => target is not GodotObject node || IsInstanceValid(node);
-
-    private bool IsUsable(IInteractable target) =>
-        IsAlive(target) && IsTargetInRange(target)
-                        && (Claimed(target) ? RoutedPlan(target) != null : target.CanInteract);
-
-    // The plain click's plan, or the Shift-click's when only that moves anything (a deck bigger than the hand's room,
-    // an empty hand on the free part of a stocked level), so a target a Shift-click takes from stays the target.
-    private ClickPlan? RoutedPlan(IInteractable target) =>
-        Router!.PlanFor(target, _aimPoint, false) ?? Router.PlanFor(target, _aimPoint, true);
-
-    private bool Claimed(IInteractable target) => Router?.Claims(target) == true;
-
-    private bool IsTargetInRange(IInteractable target)
-    {
-        if (Camera == null)
-            return false;
-        var distanceSquared = Camera.GlobalPosition.DistanceSquaredTo(target.InteractionBody.GlobalPosition);
-        return distanceSquared <= target.InteractionRange * target.InteractionRange;
-    }
-
-    private void OnInteractPressed(MouseActionArgs args)
-    {
-        if (!args.Pressed)
-            return;
-
-        // Judged again at the click: the target can change between scans. Shift reaches the plan only here; the prompt
-        // names the plain click, or the Shift-click when the plain one moves nothing.
-        if (Target is not { } target || !IsUsable(target))
-            Router?.PlanForNothing()?.Apply();
-        else if (Claimed(target))
-            Router!.PlanFor(target, _aimPoint, args.Shift)?.Apply();
-        else
-            target.Interact();
-    }
+    private void OnInteractPressed(MouseActionArgs args) => Model.Click(args.Pressed, args.Shift);
 }
