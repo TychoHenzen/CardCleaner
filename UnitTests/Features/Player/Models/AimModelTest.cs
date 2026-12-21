@@ -12,13 +12,14 @@ namespace CardCleaner.Tests.Features.Player.Models;
 [TestSuite]
 public class AimModelTest
 {
+    private const float Interval = 0.05f;
     private static readonly Vector3 Met = new(1f, 2f, 3f);
 
     [TestCase]
     public static void AUsableTargetInRangeIsHighlightedAndNamesItsClick()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         var sign = new Thing { Prompt = "Open the shop" };
 
         aim.Scan(sign, Met);
@@ -33,7 +34,7 @@ public class AimModelTest
     public static void ATargetOutOfRangeOrRefusingAClickIsNotAimedAt()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
 
         aim.Scan(new Thing { Range = 1f, DistanceSquared = 2f }, Met);
         aim.Scan(new Thing { CanInteract = false }, Met);
@@ -48,7 +49,7 @@ public class AimModelTest
     public static void MovingOnClearsTheOldHighlightOnce()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         var first = new Thing();
         var second = new Thing();
 
@@ -65,7 +66,7 @@ public class AimModelTest
     public static void AFreedTargetReadsAsNullAndIsNotTouchedAgain()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         var thing = new Thing();
         aim.Scan(thing, Met);
 
@@ -81,7 +82,7 @@ public class AimModelTest
     public static void AClaimedItemIsPromptedAndClickedThroughTheRoutersPlan()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         var card = new Thing { Claimed = true, Plain = "Pick up card", Shifted = "Pick up all" };
         aim.Scan(card, Met);
 
@@ -95,7 +96,7 @@ public class AimModelTest
     [TestCase]
     public static void AnItemOnlyShiftCanMoveStaysTheTargetAndPromptsItsShiftClick()
     {
-        var aim = AimModels.Create(new Probe());
+        var aim = AimModels.Create(new Probe(), Interval);
 
         aim.Scan(new Thing { Claimed = true, Shifted = "Take one" }, Met);
 
@@ -106,7 +107,7 @@ public class AimModelTest
     [TestCase]
     public static void AClaimedItemNoClickMovesIsNotAimedAt()
     {
-        var aim = AimModels.Create(new Probe());
+        var aim = AimModels.Create(new Probe(), Interval);
 
         aim.Scan(new Thing { Claimed = true }, Met);
 
@@ -117,7 +118,7 @@ public class AimModelTest
     public static void AClickOnAnUnclaimedTargetInteractsWithItAndAReleaseDoesNothing()
     {
         var probe = new Probe();
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         aim.Scan(new Thing(), Met);
 
         aim.Click(false, false);
@@ -130,7 +131,7 @@ public class AimModelTest
     public static void AClickIsJudgedAgainAndFallsToTheRouterWhenNothingIsUsable()
     {
         var probe = new Probe { Nothing = "Put down" };
-        var aim = AimModels.Create(probe);
+        var aim = AimModels.Create(probe, Interval);
         var thing = new Thing();
         aim.Scan(thing, Met);
 
@@ -143,7 +144,7 @@ public class AimModelTest
     [TestCase]
     public static void AScanIsDueTwentyTimesASecondAndKeepsTheRemainder()
     {
-        var aim = AimModels.Create(new Probe());
+        var aim = AimModels.Create(new Probe(), Interval);
 
         AssertThat(aim.ScanDue(0.03f)).IsFalse();
         AssertThat(aim.ScanDue(0.03f)).IsTrue();

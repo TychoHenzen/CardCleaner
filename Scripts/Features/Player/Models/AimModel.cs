@@ -3,7 +3,7 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Player.Models;
 
-internal sealed class AimModel<T>(IAimProbe<T> probe) : IAimModel<T>
+internal sealed class AimModel<T>(IAimProbe<T> probe, float scanInterval) : IAimModel<T>
     where T : class
 {
     private T? _target;
@@ -20,10 +20,10 @@ internal sealed class AimModel<T>(IAimProbe<T> probe) : IAimModel<T>
     public bool ScanDue(float delta)
     {
         _timeSinceLastScan += delta;
-        if (_timeSinceLastScan < AimModels.ScanInterval)
+        if (_timeSinceLastScan < scanInterval)
             return false;
 
-        _timeSinceLastScan -= AimModels.ScanInterval; // Preserve fractional remainder to prevent drift
+        _timeSinceLastScan -= scanInterval; // Preserve fractional remainder to prevent drift
         return true;
     }
 
