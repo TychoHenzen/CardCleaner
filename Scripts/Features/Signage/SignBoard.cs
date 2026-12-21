@@ -14,13 +14,7 @@ namespace CardCleaner.Scripts.Features.Signage;
 [Tool]
 public partial class SignBoard : Node3D
 {
-    private const float TextLift = 0.002f;
-    private const float TextFill = 0.92f;
-    private const float RodRadius = 0.008f;
-    private const float PostRadius = 0.02f;
-    private const float RodInset = 0.15f;
     private static readonly Color MountColor = new(0.25f, 0.25f, 0.27f);
-    private static readonly Color ScreenColor = new(0.02f, 0.03f, 0.03f);
 
     private readonly List<Node> _built = new();
     private string _text = string.Empty;
@@ -155,8 +149,8 @@ public partial class SignBoard : Node3D
             // The font a Label3D without its own font prints in: the project theme's, else the default theme's.
             var font = FrontFace?.Font ?? ThemeDB.GetProjectTheme()?.DefaultFont ??
                 ThemeDB.GetDefaultTheme()?.DefaultFont ?? ThemeDB.FallbackFont;
-            var printed = font.GetMultilineStringSize(_text, HorizontalAlignment.Center, -1f, _fontSize) * _pixelSize;
-            return printed.X <= _size.X * TextFill && printed.Y <= _size.Y;
+            return SignLayout.Fits(font.GetMultilineStringSize(_text, HorizontalAlignment.Center, -1f, _fontSize),
+                _pixelSize, _size);
         }
     }
 
@@ -194,58 +188,52 @@ public partial class SignBoard : Node3D
             Mesh = new BoxMesh
             {
                 Size = new Vector3(_size.X, _size.Y, _thickness),
-                Material = new StandardMaterial3D { AlbedoColor = _screen ? ScreenColor : _boardColor }
+                Material = new StandardMaterial3D { AlbedoColor = SignLayout.BoardColor(_screen, _boardColor) }
             }
         };
         Add(board);
 
-        FrontFace = Add(Face("Front", _thickness / 2f + TextLift, 0f));
-        BackFace = _twoSided ? Add(Face("Back", -(_thickness / 2f + TextLift), Mathf.Pi)) : null;
+        var faces = SignLayout.Faces(_size, _thickness, _pixelSize, _twoSided, _screen);
+        FrontFace = Add(Face(faces[0]));
+        BackFace = faces.Count > 1 ? Add(Face(faces[1])) : null;
         MountParts = BuildMount();
     }
 
-    private Label3D Face(string name, float depth, float turn) => new()
+    private Label3D Face(SignFace face) => new()
     {
-        Name = name,
+        Name = face.Name,
         Text = _text,
         FontSize = _fontSize,
         PixelSize = _pixelSize,
         Modulate = _textColor,
         OutlineSize = 0,
-        Width = _size.X * TextFill / _pixelSize,
+        Width = face.Width,
         // Breaks only between words: a word too long for the board runs over its edge, which TextFits reports,
         // rather than being cut in two.
         AutowrapMode = TextServer.AutowrapMode.Word,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
         // Printed text takes the room's light like its board; a screen's text glows.
-        Shaded = !_screen,
+        Shaded = face.Shaded,
         DoubleSided = false,
         AlphaCut = Label3D.AlphaCutMode.OpaquePrepass,
-        Position = new Vector3(0f, 0f, depth),
-        Rotation = new Vector3(0f, turn, 0f)
+        Position = face.Position,
+        Rotation = new Vector3(0f, face.Turn, 0f)
     };
 
     private IReadOnlyList<MeshInstance3D> BuildMount()
     {
-        if (_mount == SignMount.Wall || _mountLength <= 0f)
+        var rods = SignLayout.Rods(_mount, _mountLength, _size);
+        if (rods.Count == 0)
             return [];
 
         var material = new StandardMaterial3D { AlbedoColor = MountColor, Metallic = 0.6f, Roughness = 0.4f };
-        if (_mount == SignMount.Post)
-        {
-            var post = Rod("Post", PostRadius, material);
-            post.Position = new Vector3(0f, -(_size.Y + _mountLength) / 2f, 0f);
-            return [Add(post)];
-        }
-
-        var inset = Mathf.Min(RodInset, _size.X / 4f);
         var parts = new List<MeshInstance3D>();
-        foreach (var side in new[] { -1f, 1f })
+        foreach (var rod in rods)
         {
-            var rod = Rod(side < 0 ? "RodLeft" : "RodRight", RodRadius, material);
-            rod.Position = new Vector3(side * (_size.X / 2f - inset), (_size.Y + _mountLength) / 2f, 0f);
-            parts.Add(Add(rod));
+            var part = Rod(rod.Name, rod.Radius, material);
+            part.Position = rod.Position;
+            parts.Add(Add(part));
         }
 
         return parts;

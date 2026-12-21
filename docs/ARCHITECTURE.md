@@ -238,6 +238,20 @@ The project uses a custom DI container with no static service state: an instance
     `CardPileGathererTest` and `CardPileTest` pin the wiring. The slice moved the share of lines in classes that need
     the engine from 41.5% (11,936 of 28,783) on master `c0d7a9ea` to 40.8% (11,824 of 28,964), counted with the
     dependency gate's own extractor and UI rule.
+  - The player, portal and signage (#602) use the same forms. Player movement, look, safe positions and reset are
+    `IPlayerMotion` (`PlayerMotions.Create`), the spotlight's mode, intensity and colour are `IPlayerLight`
+    (`PlayerLights.Create`, painted by `PlayerLightController`), and the aim HUD is `IAimHudPresenter`
+    (`AimHudPresenters.Create`) with its words in `AimHudSheet`. The aim is `IAimModel<T>` (`AimModels.Create`): it
+    asks `IAimProbe<T>`, which `InteractionSystem` answers, for everything about a target, and is generic because
+    `IInteractable` names a node and is a UI class to the gate. The wall seam's phase, door and crossing are
+    `ISeamDoorway` (`SeamDoorways.Create`), which takes transforms, vectors and a `fits` function for the physics
+    query. `SignLayout` holds a sign's board colour, faces, rods and text fit. A scan interval constant on `AimModels`
+    that `AimModel` read made a loop of the two and raised `up_edges` to 1, so the factory takes the interval. Tests are
+    in `UnitTests/Features/Player/Models`, `UnitTests/Features/Portal/Models` and `UnitTests/Features/Signage`;
+    `ShopScenePlayerWalkTest`, `ShopInteractionHudSceneTest`, `NoFloatingTextSceneTest` and the seam and portal scene
+    suites pin the wiring. The slice moved the engine-bound share from 40.9% (11,830 of 28,902 lines) on master
+    `4476615e`, its base, to 40.0% (11,653 of 29,106), counted with the dependency gate's own extractor and UI rule,
+    as #585's baseline describes. It moved no gated number, so the dependency baseline is unchanged.
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
