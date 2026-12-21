@@ -104,4 +104,44 @@ public class CardEffectComparisonLayoutTest
         AssertThat(CardEffectComparisonLayout.BatchSignature(cellCount).ToDebugString())
             .IsEqual(CardEffectComparisonLayout.BatchSignature(0).ToDebugString());
     }
+
+    [TestCase]
+    public static void TheCameraStandsInFrontOfTheMiddleOfTheContent()
+    {
+        var pose = CardEffectComparisonLayout.CameraPose(new Vector2(1920f, 1080f), 40f, 10);
+
+        var bounds = CardEffectComparisonLayout.Bounds(10);
+        AssertThat(pose).IsNotNull();
+        AssertThat(pose!.Value.Origin.X).IsEqualApprox(bounds.GetCenter().X, 1e-5f);
+        AssertThat(pose.Value.Origin.Y).IsEqualApprox(bounds.GetCenter().Y, 1e-5f);
+        AssertThat(pose.Value.Origin.Z).IsGreater(0f);
+    }
+
+    [TestCase]
+    public static void AViewportWithNoHeightGetsNoCameraPose()
+    {
+        AssertThat(CardEffectComparisonLayout.CameraPose(new Vector2(1920f, 0f), 40f, 0)).IsNull();
+    }
+
+    [TestCase]
+    public static void ACardStandsUpAtItsCellFacingTheCamera()
+    {
+        var pose = CardEffectComparisonLayout.CardPose(new Vector2(0.4f, -0.6f));
+
+        AssertThat(pose.Origin).IsEqual(new Vector3(0.4f, -0.6f, 0f));
+        // Its face normal (+Y when it lies flat) points at the camera along +Z.
+        AssertThat((pose.Basis * Vector3.Up).IsEqualApprox(Vector3.Back)).IsTrue();
+    }
+
+    [TestCase]
+    public static void ALabelHangsAtTheTopOfItsAreaUnderTheCard()
+    {
+        var center = new Vector2(0.4f, -0.6f);
+
+        var anchor = CardEffectComparisonLayout.LabelAnchor(center);
+
+        AssertThat(anchor.X).IsEqual(0.4f);
+        AssertThat(anchor.Y).IsEqual(CardEffectComparisonLayout.LabelArea(center).End.Y);
+        AssertThat(anchor.Z).IsEqual(0f);
+    }
 }

@@ -94,6 +94,31 @@ public static class CardEffectComparisonLayout
         return CoreMath.Max(framed.Y / 2f / tanHalfHeight, framed.X / 2f / (tanHalfHeight * aspect));
     }
 
+    /// <summary>
+    ///     Where the camera goes to frame the grid and <paramref name="batchCount" /> batch cards in a viewport of
+    ///     <paramref name="viewportSize" /> pixels, or null while the viewport has no height.
+    /// </summary>
+    public static Transform3D? CameraPose(Vector2 viewportSize, float verticalFovDegrees, int batchCount)
+    {
+        if (viewportSize.Y <= 0f) return null;
+
+        var bounds = Bounds(batchCount);
+        var distance = CameraDistance(bounds.Size, verticalFovDegrees, viewportSize.X / viewportSize.Y);
+        var center = bounds.GetCenter();
+        return new Transform3D(Basis.Identity, new Vector3(center.X, center.Y, distance));
+    }
+
+    /// <summary>
+    ///     The pose of a card laid out at <paramref name="center" />: standing upright facing the camera, which looks
+    ///     down the -Z axis.
+    /// </summary>
+    public static Transform3D CardPose(Vector2 center) =>
+        new(Basis.FromEuler(new Vector3(MathF.PI / 2f, 0f, 0f)), new Vector3(center.X, center.Y, 0f));
+
+    /// <summary>Where the label of the card at <paramref name="center" /> hangs: the top of its label area.</summary>
+    public static Vector3 LabelAnchor(Vector2 center) =>
+        new(center.X, LabelArea(center).End.Y, 0f);
+
     private static float GridBottom()
     {
         return LabelArea(CellCenter(Rarities[0], Tiers[^1])).Position.Y;

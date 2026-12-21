@@ -53,22 +53,8 @@ public partial class BlacklightController : Node, IPhysicsComponent
 
         if (spotlight is not { Visible: true }) return 0.0f;
 
-        var lightPos = spotlight.GlobalPosition;
-        var lightForward = -spotlight.GlobalTransform.Basis.Z;
-
-        var distance = lightPos.DistanceTo(cardPosition);
-        if (distance > BlacklightRange) return 0.0f;
-
-        var distanceFactor = 1.0f - distance / BlacklightRange;
-
-        var toCard = (cardPosition - lightPos).Normalized();
-        var angle = lightForward.Dot(toCard);
-        var spotAngleRad = Mathf.DegToRad(spotlight.SpotAngle);
-
-        if (angle < Mathf.Cos(spotAngleRad)) return 0.0f;
-
-        var angleFactor = (angle - Mathf.Cos(spotAngleRad)) / (1.0f - Mathf.Cos(spotAngleRad));
-        return Mathf.Clamp(distanceFactor * angleFactor * spotlight.LightEnergy, 0.0f, 1.0f);
+        return BlacklightExposure.Of(spotlight.GlobalPosition, -spotlight.GlobalTransform.Basis.Z,
+            spotlight.SpotAngle, spotlight.LightEnergy, cardPosition, BlacklightRange);
     }
 
     public void UpdateBlacklightEffect(ShaderMaterial? material)

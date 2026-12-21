@@ -199,6 +199,26 @@ The project uses a custom DI container with no static service state: an instance
     `SavedContainers` 108 to 55, `SavedHand` 81 to 43, `SavedBundles` 52 to 19, `SavedCardRespawner` 29 inside
     `GameSaveService`, `GodotSlotFileSystem` 32 to 32, whose lines now call `SlotFileRules`). `LegacyShelfSaveMigration`
     was removed by #486, so the area has six classes.
+  - The card services (`Scripts/Features/Card/Services`, #599) are pure static classes and one interface, none with
+    state: `CardLookPlanner` decides a card's look from its signature and look seed (rarity, which option each layer
+    shows, the base type, the gems, the art effects) and answers in numbers, `CardSpawnRules` holds the spawn queue,
+    the key counts, the offset, the placement and the look seed, `ResidualEnergyRules` the modifier effect, its text,
+    its aspect and the two stock recipes, and `SignatureCardHelper` keeps the rarity count and the pick helpers with
+    no engine type left. `CardLookPlanner` asks `ICardLookCatalog` for what only the node knows: option counts, base
+    type match weights, the hash of a signature and the random source. `SignatureCardGenerator` implements it and
+    puts the picked textures on the layers. Bevel map baking is `IBakeScheduler` (`BakeSchedulers.Create`): the
+    queue, the two readbacks a frame, the sharing of one bake between callers; `CardEffectBakePipeline` gives it the
+    readback and the texture and calls `Pump` each frame. The seed and the random source come through the catalog, and
+    the planner names no hub class: a planner that called `SignatureCardHelper.ComputeSeed` and
+    `RandomSources.Create` itself pulled `CardSignatureHash`, `FlavorText`, `RandomSources` and `Pcg32Random` out of the
+    gradient module and into the session one, and the gate read `seams_leaky_or_missing` 1 (`ExplorationSession`) or
+    `up_edges` 1, with no class of the change in the list. `SignatureCardHelper` is no longer a UI class, so it left
+    `ui_loop_classes` in the baseline. `CardLookPlannerTest`, `CardSpawnRulesTest`, `ResidualEnergyRulesTest`,
+    `BakeSchedulerTest` and `SignatureCardHelperTest` are in `UnitTests/Features/Card/Services`;
+    `SignatureCardGeneratorTest`, `CardSpawningServiceTest`, `CardSpawnerSpecialCardTest`,
+    `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
+    share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
+    gate's own extractor and UI rule, as #585's baseline describes.
   - The hand and the card stacks (`Scripts/Features/Hand` and `CardStacks`, #601) take the plain-state form without
     an interface: the nodes read facts off their bodies and do what a static rule class answers. `HandItems` keeps the
     stack and now also says whether a busy hand (a booster opening) takes, gives, turns or prunes. `HandRules` says
@@ -224,6 +244,27 @@ The project uses a custom DI container with no static service state: an instance
   28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
   UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
   dependency baseline file stays as recorded.
+- **Card components, models and controllers (#600)** use only the static form, because the state in these nodes is a
+  few numbers and flags. A decision is a pure static class that takes plain values (value types such as `Vector3`
+  and `Rect2` are fine, `Mathf` and node types are not) and the node applies what it returns; a counter that lives
+  across frames is a `readonly record struct` the node holds and replaces (`ArtEffectState`, `ReadoutWindow`), so no
+  interface or factory is needed. Components: `DeckSlotRules` (stock, seats, what an entering body leads to),
+  `SleepRule` (the rest counter of `CardSleepEnforcer`), `FlutterPhysics` (drag, lift and flutter torque from a
+  velocity, normal, clock and noise), `ArtEffectState` and `CardMaterialRules` (request numbers and the shader
+  values of `CardMaterialManager`), `CardDropRules`, `CardRendererRules`, `CardCollider`, `DropPreviewRay` and
+  `CardBlockPlan`. Controllers: `BlacklightExposure` and `CardControllerRules`. Models: `CardTypeMath` (match,
+  rarity and value of `BaseCardType`) and `CardLayerPlan` (the regions, sides and shader order of the card layers,
+  from which `CardTemplate` builds its `LayerData`). Debug: `CardEffectComparisonSheet`, `ReadoutWindow` and the
+  camera and card poses in `CardEffectComparisonLayout`. The classes with no decision left to move are
+  `GemVisual`, `LayerData`, `RarityVisual` and `CardSignatureResource` (exports, defaults and the revert hooks of
+  resources that stay `PinnedResource`), `CardFace` (a once-only setup guard), `ICardMaterialComponent` (an interface)
+  and `CardFan` (a value record that now calls `CoreMath` and `MathF`, so it no longer counts as engine-bound). Their
+  tests are in `UnitTests/Features/Card`; `CardShaderSceneTest`, `CardTemplateEdgesTest`, `CardMaterialManagerTest`,
+  `CardDropperTest`, `BlacklightControllerTest` and `DeckSlotContainerTest` pin the wiring. The slice moved the
+  engine-bound share from 42.4% (12,153 of 28,669 lines) on master `7cd8ba53` to 41.8% (12,055 of 28,844), counted
+  with the dependency gate's own extractor and UI rule as #585's baseline describes. It moved no gated number: the
+  re-record switch wrote only the class lists (`CardFan` left the UI loop classes, and the `ShelfOfferIndex` pairs
+  replaced `Customer -> ShelfOfferIndex` and `CustomerBriefing -> ShelfOfferIndex` among the UI up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

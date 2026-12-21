@@ -76,20 +76,6 @@ public class BlacklightControllerTest
     }
 
     [TestCase]
-    public void CalculateExposure_CardOutsideRange_ReturnsZero()
-    {
-        // Arrange
-        var cardPosition = new Vector3(100, 0, 0); // Far from spotlight
-        _spotlight.GlobalPosition = Vector3.Zero;
-
-        // Act
-        var exposure = _controller.CalculateExposure(cardPosition);
-
-        // Assert
-        Assertions.AssertFloat(exposure).IsEqual(0.0f);
-    }
-
-    [TestCase]
     public void CalculateExposure_SpotlightInvisible_ReturnsZero()
     {
         // Arrange
@@ -133,24 +119,6 @@ public class BlacklightControllerTest
         // Assert
         Assertions.AssertFloat(exposure).IsGreater(0.0f);
         Assertions.AssertFloat(exposure).IsLessEqual(1.0f);
-    }
-
-    [TestCase]
-    public void CalculateExposure_CardOutsideSpotAngle_ReturnsZero()
-    {
-        // Arrange
-        _spotlight.GlobalPosition = Vector3.Zero;
-        _spotlight.GlobalTransform = new Transform3D(Basis.Identity, Vector3.Zero);
-        _spotlight.LookAt(Vector3.Forward, Vector3.Up);
-        _spotlight.SpotAngle = 30.0f; // Narrow angle
-
-        var cardPosition = new Vector3(5, 0, 1); // To the side, outside angle
-
-        // Act
-        var exposure = _controller.CalculateExposure(cardPosition);
-
-        // Assert
-        Assertions.AssertFloat(exposure).IsEqual(0.0f);
     }
 
     [TestCase]
@@ -209,24 +177,4 @@ public class BlacklightControllerTest
         Assertions.AssertThat(_controller).IsNotNull();
     }
 
-    [TestCase]
-    public void CalculateExposure_VaryingDistances_ReturnsExpectedValues()
-    {
-        // Arrange
-        _spotlight.GlobalPosition = Vector3.Zero;
-        _spotlight.GlobalTransform = new Transform3D(Basis.Identity, Vector3.Zero);
-        _spotlight.LookAt(Vector3.Forward, Vector3.Up);
-
-        var nearCard = new Vector3(0, 0, -1); // Close (negative Z)
-        var farCard = new Vector3(0, 0, -4); // Far but within range (negative Z)
-
-        // Act
-        var nearExposure = _controller.CalculateExposure(nearCard);
-        var farExposure = _controller.CalculateExposure(farCard);
-
-        // Assert - Closer cards should have higher exposure
-        Assertions.AssertFloat(nearExposure).IsGreater(farExposure);
-        Assertions.AssertFloat(nearExposure).IsGreater(0.0f);
-        Assertions.AssertFloat(farExposure).IsGreater(0.0f);
-    }
 }

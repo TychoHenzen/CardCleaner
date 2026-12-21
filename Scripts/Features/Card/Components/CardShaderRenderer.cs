@@ -25,32 +25,32 @@ public partial class CardShaderRenderer : Node, ICardComponent
     public void Setup(Node cardRoot)
     {
         _cardRoot = cardRoot;
-        _materialManager = _cardRoot.GetNode<CardMaterialManager>("MaterialManager");
+        _materialManager = _cardRoot.GetNode<CardMaterialManager>(CardRendererRules.MaterialManagerNode);
     }
 
 
     public void Bake(CardTemplate template)
     {
-        if (_baked) return;
+        if (!CardRendererRules.ShouldBake(_baked)) return;
         CallDeferred(MethodName.DeferredBake, template);
         _baked = true;
     }
 
     private void DeferredBake(CardTemplate template)
     {
-        var box = GetParent().GetNodeOrNull<MeshInstance3D>("OuterBox_Baked");
-        if (box == null || _materialManager == null)
+        var box = GetParent().GetNodeOrNull<MeshInstance3D>(CardRendererRules.BoxNode);
+        if (!CardRendererRules.CanApplyBake(box != null, _materialManager != null))
         {
             CallDeferred(MethodName.DeferredBake, template);
             return;
         }
 
         var layers = template.GatherAllLayers();
-        _materialManager.SetLayerTextures(layers);
-        var material = _materialManager.ApplyMaterial(box);
+        _materialManager!.SetLayerTextures(layers);
+        var material = _materialManager.ApplyMaterial(box!);
 
         if (material == null) return;
-        var blacklightController = _cardRoot.GetNodeOrNull<BlacklightController>("BlacklightController");
+        var blacklightController = _cardRoot.GetNodeOrNull<BlacklightController>(CardRendererRules.BlacklightNode);
         blacklightController?.UpdateBlacklightEffect(material);
     }
 
@@ -70,8 +70,7 @@ public partial class CardShaderRenderer : Node, ICardComponent
         if (_materialManager == null)
         {
             ILog.Error("Card renderer has no material manager; the art effects were not applied.");
-            // 0 names no request, so a map delivered for it is dropped.
-            return 0;
+            return CardRendererRules.NoRequest;
         }
 
         return _materialManager.SetArtEffects(rarity, condition, seed, normalMap);
@@ -84,8 +83,7 @@ public partial class CardShaderRenderer : Node, ICardComponent
 
     public bool ArtEffectsEnabled
     {
-        // Without a material manager no effects can show, so the flag reads false.
-        get => _materialManager?.ArtEffectsEnabled ?? false;
+        get => CardRendererRules.ArtEffectsEnabled(_materialManager?.ArtEffectsEnabled);
         set
         {
             if (_materialManager == null)

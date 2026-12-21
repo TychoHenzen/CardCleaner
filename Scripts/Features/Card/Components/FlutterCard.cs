@@ -31,59 +31,27 @@ public partial class FlutterCard : Node, IPhysicsComponent
         _rng.Seed = (uint)GetInstanceId();
 
         // Different starting points for each flutter mode
-        _twistPhase = _rng.RandfRange(0, Mathf.Pi * 2);
-        _flipPhase = _rng.RandfRange(0, Mathf.Pi * 2);
+        _twistPhase = _rng.RandfRange(0, FlutterPhysics.PhaseRange);
+        _flipPhase = _rng.RandfRange(0, FlutterPhysics.PhaseRange);
     }
 
     public void IntegrateForces(PhysicsDirectBodyState3D state)
     {
         var v = state.LinearVelocity;
-        var speed = v.Length();
-        if (speed < 0.01f)
+        if (!FlutterPhysics.IsMoving(v))
             return;
 
-        // Noise for drag & lift (±5%), and separate noise for each flutter (±20%)
-        var dragNoise = _rng.RandfRange(-0.05f, 0.05f);
-        var liftNoise = _rng.RandfRange(-0.05f, 0.05f);
-        var twistNoise = _rng.RandfRange(-0.2f, 0.2f);
-        var pitchNoise = _rng.RandfRange(-0.2f, 0.2f);
+        var noise = new FlutterNoise(
+            _rng.RandfRange(-FlutterPhysics.ForceNoise, FlutterPhysics.ForceNoise),
+            _rng.RandfRange(-FlutterPhysics.ForceNoise, FlutterPhysics.ForceNoise),
+            _rng.RandfRange(-FlutterPhysics.FlutterNoise, FlutterPhysics.FlutterNoise),
+            _rng.RandfRange(-FlutterPhysics.FlutterNoise, FlutterPhysics.FlutterNoise));
+        var forces = FlutterPhysics.Forces(v, -state.Transform.Basis.X, Time.GetTicksMsec() / 1000f, _twistPhase,
+            _flipPhase, new FlutterCoefficients(AirDensity, DragCoeff, LiftCoeff, FlutterPitch, FlutterTwist), noise);
 
-        // 1) Drag
-        var drag = -v.Normalized()
-                   * (0.5f * AirDensity * DragCoeff * speed * speed)
-                   * (1 + dragNoise);
-        state.ApplyForce(drag, Vector3.Zero);
-
-        // 2) Lift
-        var normal = -state.Transform.Basis.X; // card face normal
-        var side = normal.Cross(v).Normalized(); // wing axis
-        var liftDir = side.Cross(normal).Normalized();
-        var lift = liftDir
-                   * (0.5f * AirDensity * LiftCoeff * speed * speed)
-                   * (1 + liftNoise);
-        state.ApplyForce(lift, Vector3.Zero);
-
-        // Time in seconds
-        var t = Time.GetTicksMsec() / 1000f;
-
-        // 3a) Twist flutter around normal
-        var twistAngle = Mathf.Sin((t + _twistPhase) * 5f);
-        var twistTorque = normal
-                          * twistAngle
-                          * FlutterTwist
-                          * speed
-                          * (1 + twistNoise);
-
-        // 3b) Pitch/flutter around side axis (width-wise)
-        var flipAngle = Mathf.Sin((t + _flipPhase) * 4f); // slightly different frequency
-        var pitchTorque = side
-                          * flipAngle
-                          * FlutterPitch
-                          * speed
-                          * (1 + pitchNoise);
-
-        // Apply both
-        state.ApplyTorque(twistTorque + pitchTorque);
+        state.ApplyForce(forces.Drag, Vector3.Zero);
+        state.ApplyForce(forces.Lift, Vector3.Zero);
+        state.ApplyTorque(forces.Torque);
     }
 
     public void PhysicsProcess(double delta)
