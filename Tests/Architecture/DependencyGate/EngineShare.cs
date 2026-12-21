@@ -30,7 +30,7 @@ internal static class EngineShare
             LayerAnchors.UiClasses(graph.Classes), graph.Classes.Nodes.Count);
     }
 
-    /// <summary>The share over <paramref name="scripts" />, where <paramref name="engine" /> needs the engine.</summary>
+    /// <summary>The share over <paramref name="scripts" />, <paramref name="engine" /> being engine classes.</summary>
     internal static Share Count(IEnumerable<SourceFile> scripts,
         IReadOnlyDictionary<string, IReadOnlyList<string>> classesByFile, ICollection<string> engine, int classes)
     {
