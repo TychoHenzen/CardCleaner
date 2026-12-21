@@ -199,6 +199,26 @@ The project uses a custom DI container with no static service state: an instance
     `SavedContainers` 108 to 55, `SavedHand` 81 to 43, `SavedBundles` 52 to 19, `SavedCardRespawner` 29 inside
     `GameSaveService`, `GodotSlotFileSystem` 32 to 32, whose lines now call `SlotFileRules`). `LegacyShelfSaveMigration`
     was removed by #486, so the area has six classes.
+  - The card services (`Scripts/Features/Card/Services`, #599) are pure static classes and one interface, none with
+    state: `CardLookPlanner` decides a card's look from its signature and look seed (rarity, which option each layer
+    shows, the base type, the gems, the art effects) and answers in numbers, `CardSpawnRules` holds the spawn queue,
+    the key counts, the offset, the placement and the look seed, `ResidualEnergyRules` the modifier effect, its text,
+    its aspect and the two stock recipes, and `SignatureCardHelper` keeps the rarity count and the pick helpers with
+    no engine type left. `CardLookPlanner` asks `ICardLookCatalog` for what only the node knows: option counts, base
+    type match weights, the hash of a signature and the random source. `SignatureCardGenerator` implements it and
+    puts the picked textures on the layers. Bevel map baking is `IBakeScheduler` (`BakeSchedulers.Create`): the
+    queue, the two readbacks a frame, the sharing of one bake between callers; `CardEffectBakePipeline` gives it the
+    readback and the texture and calls `Pump` each frame. The seed and the random source come through the catalog, and
+    the planner names no hub class: a planner that called `SignatureCardHelper.ComputeSeed` and
+    `RandomSources.Create` itself pulled `CardSignatureHash`, `FlavorText`, `RandomSources` and `Pcg32Random` out of the
+    gradient module and into the session one, and the gate read `seams_leaky_or_missing` 1 (`ExplorationSession`) or
+    `up_edges` 1, with no class of the change in the list. `SignatureCardHelper` is no longer a UI class, so it left
+    `ui_loop_classes` in the baseline. `CardLookPlannerTest`, `CardSpawnRulesTest`, `ResidualEnergyRulesTest`,
+    `BakeSchedulerTest` and `SignatureCardHelperTest` are in `UnitTests/Features/Card/Services`;
+    `SignatureCardGeneratorTest`, `CardSpawningServiceTest`, `CardSpawnerSpecialCardTest`,
+    `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
+    share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
+    gate's own extractor and UI rule, as #585's baseline describes.
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
