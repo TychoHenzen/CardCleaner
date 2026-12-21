@@ -171,7 +171,7 @@ internal static class ClassGraphExtractor
         if (syntax is ImplicitObjectCreationExpressionSyntax creation)
         {
             if (model.GetTypeInfo(creation).Type is INamedTypeSymbol created)
-                AddReference(from, created, EdgeKind.Creates, facts, sink);
+                AddReference(from, (created, EdgeKind.Creates), (creation, model), facts, sink);
             return;
         }
 
@@ -179,8 +179,7 @@ internal static class ClassGraphExtractor
         var info = model.GetSymbolInfo(name);
         var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
         if (symbol is IAliasSymbol alias) symbol = alias.Target;
-        var (target, kind) = TargetOf(symbol, name);
-        AddReference(from, target, kind, facts, sink);
+        AddReference(from, TargetOf(symbol, name), (name, model), facts, sink);
     }
 
     // The type a bound name refers to, and how: the type itself, a constructor's, a method's or a member's owner.
@@ -194,9 +193,10 @@ internal static class ClassGraphExtractor
         _ => (null, EdgeKind.Uses),
     };
 
-    private static void AddReference(string from, INamedTypeSymbol? target, EdgeKind kind,
-        SortedDictionary<string, NodeFacts> facts, References sink)
+    private static void AddReference(string from, (INamedTypeSymbol? Target, EdgeKind Kind) reference,
+        (SyntaxNode Syntax, SemanticModel Model) site, SortedDictionary<string, NodeFacts> facts, References sink)
     {
+        var (target, kind) = reference;
         if (target == null) return;
         var outer = Outer(target);
         var to = Key(outer);
@@ -207,10 +207,7 @@ internal static class ClassGraphExtractor
             return;
         }
 
-        // UI rule 1: naming any GodotSharp type that is not a value type (struct or enum) is engine API.
-        if (outer.ContainingAssembly?.Name.StartsWith("GodotSharp", StringComparison.Ordinal) == true
-            && !outer.IsValueType)
-            sink.ApiUsers.Add(from);
+        if (NodeRoleRules.IsEngineApi(target, site.Syntax, site.Model)) sink.ApiUsers.Add(from);
     }
 
     // Where a type name sits decides the edge kind: base list, member signature, creation, or any other use.

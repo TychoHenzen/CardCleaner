@@ -65,6 +65,35 @@ public class ClassGraphExtractorTest
         }
         """;
 
+    private const string EngineEnumSource = """
+        using Godot;
+
+        namespace Fixture.Enums;
+
+        public static class CursorModes
+        {
+            public static Input.MouseModeEnum For(bool claimed) =>
+                claimed ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        }
+
+        public class QualifiedMode { public Godot.Input.MouseModeEnum Mode; }
+
+        public static class Poller { public static bool Pressed() => Input.IsActionPressed("jump"); }
+
+        public static class Signals { public static System.Type Kind => typeof(Node.SignalName); }
+        """;
+
+    // A Godot enum is a value, also when it is nested in an engine class, so naming it does not need the engine.
+    [TestCase]
+    public static void NamingANestedGodotEnumIsNoEngineUse()
+    {
+        var result = ExtractSource("Scripts/Features/Fixture/Enums.cs", EngineEnumSource);
+        var ui = LayerAnchors.UiClasses(result.Graph);
+
+        AssertThat(result.ScriptErrors.Count).IsEqual(0);
+        AssertThat(string.Join(",", ui)).IsEqual("Poller,Signals");
+    }
+
     [TestCase]
     public static void NestedTypesFoldIntoTheirOuterType()
     {
