@@ -14,9 +14,9 @@ public sealed record BoxContents
 {
     private readonly BoxPacker _packer;
     private readonly ImmutableList<StoredItem> _items;
-    private readonly ImmutableList<PackedItem> _placed;
+    private readonly ImmutableArray<PackedItem> _placed;
 
-    private BoxContents(BoxPacker packer, ImmutableList<StoredItem> items, ImmutableList<PackedItem> placed)
+    private BoxContents(BoxPacker packer, ImmutableList<StoredItem> items, ImmutableArray<PackedItem> placed)
     {
         _packer = packer;
         _items = items;
@@ -69,7 +69,7 @@ public sealed record BoxContents
     ///     <see cref="BoxPacking.Left" />.
     /// </summary>
     public BoxPacking Without(int index) =>
-        new BoxContents(_packer, _items.GetRange(0, index), _placed.GetRange(0, index)).Adding(_items.Skip(index + 1));
+        new BoxContents(_packer, _items.GetRange(0, index), _placed.RemoveRange(index, _placed.Length - index)).Adding(_items.Skip(index + 1));
 
     private BoxPacking Adding(IEnumerable<StoredItem> items)
     {
