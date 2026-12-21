@@ -128,6 +128,14 @@ change printed 13 s). What is left is spread over map generation and seeded samp
 where a smaller fixture would check less. A median of five CI runs that passes 10 s is the signal to open `unit.trx`
 and look for the new slow test.
 
+By 2026-12-21 the tier held 2638 tests and CI printed up to 19 s, so #747 cut it. CI runs it without `--blame`, whose
+bookkeeping around every test took about a third of the run, and runs it again with `--blame` only when it fails. The
+test host runs with `TieredPGO` off. The slowest suites build their seeds side by side or use smaller meshes, and
+`BoxContents` keeps the placed items in an array. Running whole suites side by side is not possible: gdUnit4 5.1 runs
+the suites of one assembly one after another whatever `MaxCpuCount` says, so a slow suite shares its own loop between
+the cores. On the dev machine, with a game taking half the processor, the commit before #747 printed 25, 26, 31, 24 and
+25 s with `--blame` and #747 printed 11, 15, 14, 12 and 13 s without it, run in turns.
+
 ## The gdUnit Runner
 
 Tests use the gdUnit4 framework. The suites in `Tests/` require the Godot runtime (`[RequireGodotRuntime]` attribute);
