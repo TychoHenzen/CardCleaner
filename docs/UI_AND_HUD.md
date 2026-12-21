@@ -12,6 +12,8 @@ out of CLAUDE.md, which keeps only the rules most tasks need. Notes about this a
 The player scene (`Scenes/Components/player.tscn`) has an `AimHud` CanvasLayer (layer 5) holding `InteractionHud`
 (`Scripts/Features/Player/Ui`): a crosshair dot, a gold ring while something is aimed at, the click prompt under it
 (`LMB` plus `IInteractable.Prompt` of `InteractionSystem.Target`) and a row of key chips at the bottom of the screen.
+What it shows is decided by `IAimHudPresenter`, and which object is the target by `IAimModel<T>`, both in
+`Scripts/Features/Player/Models` (see Node and plain model in `docs/ARCHITECTURE.md`).
 It hides while any other owner holds `ICursorOwner` (a menu, the PC, the payment screen). `InteractionSystem.Target`
 is only an interactable a click would use now: it is judged again on every 0.05 s scan (alive, `CanInteract`, within
 `InteractionRange`), so the prompt never offers a click that does nothing. An interactable names its click in
