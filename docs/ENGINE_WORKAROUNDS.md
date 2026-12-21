@@ -23,8 +23,8 @@ default, and a card is 5 mm thick, so the default hid cards under the shop floor
 freezes a card only after it has stayed below its thresholds for `RestSeconds` (0.5 s, the rest time Jolt waits before
 it lets a body sleep): freezing on the first slow frame froze a landing card inside the floor, before Jolt had pushed it
 out. It also freezes a card as soon as Jolt puts it to sleep (`SleepingStateChanged`). A sleeping body gets no more
-`IntegrateForces` calls, so when Jolt's own half second ran out first, the enforcer's count never finished and the card lay unfrozen, which
-failed `CardFloorRestTest` on some CI runs and not others (`ACardJoltPutsToSleepIsFrozen` pins it).
+`IntegrateForces` calls, so when Jolt's own half second ran out first, the enforcer's count never finished and the card
+lay unfrozen, which failed `CardFloorRestTest` on some CI runs and not others (`ACardJoltPutsToSleepIsFrozen` pins it).
 
 **C# resources stay loaded** (`PinnedResource`, `Scripts/Core/Resources`). Every C# class that derives from `Resource`
 derives from `PinnedResource` instead (`PinnedResourceTest` fails otherwise), which keeps an instance referenced for the
