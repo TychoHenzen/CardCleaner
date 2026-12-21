@@ -52,7 +52,11 @@ The project uses a custom DI container with no static service state: an instance
   by the `[Service]` scan. UI code names the contracts `ISessionWorld`, `IExplorationSession` and `ICombatSystem`, never
   the concrete classes.
 - **Node and plain model** (#585): a node keeps its exports, its lifecycle, the tree and its save forwarding; the
-  logic lives in plain code that `UnitTests/` reaches without the engine. It takes one of three forms.
+  logic lives in plain code that `UnitTests/` reaches without the engine. It takes one of three forms. A change that
+  moves logic out states the engine-bound line share before and after, as `dotnet run --project tools/engine-share`
+  prints it at each checkout: the code lines under `Scripts/` in classes that need the engine by the dependency gate's
+  UI rule (`Tests/Architecture/DependencyGate/EngineShare.cs`, #747). The figures below were counted before the command
+  existed, and before naming a nested Godot enum stopped counting as engine use.
   - State that lives across frames or events (`ShopDay`, `MoneyAccount`) is a plain class behind a module interface
     (`IShopDay`, `IMoneyAccount`). The node builds it with a pure static factory class (`ShopDays.Create`,
     `MoneyAccounts.Create`), holds it as the interface, exposes it as `Model` and never names the class. The gate

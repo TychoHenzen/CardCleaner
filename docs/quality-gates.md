@@ -21,6 +21,8 @@ warnings, so `-warnaserror` passes it.
   - Build it with
     `dotnet build UnitTests/CardCleaner.UnitTests.csproj --no-restore --configuration Debug -warnaserror -p:EmitAssetsLogMessages=false`.
   - Run the unit tier with `dotnet test UnitTests`.
+  - Print the engine-bound line share with `dotnet run --project tools/engine-share`, which fails the job when the
+    command no longer compiles or runs.
   - Check what an export carries with `node tools/export-check/export-check.mjs publish`.
 - `Build and test (Windows)`:
   - Restore before building with `dotnet restore CardCleaner.csproj`.

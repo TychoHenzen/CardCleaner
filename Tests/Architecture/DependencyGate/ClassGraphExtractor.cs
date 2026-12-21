@@ -27,12 +27,15 @@ internal static class ClassGraphExtractor
     /// <summary>One compile error the gate's own compilation reported in a script file.</summary>
     internal sealed record ScriptError(string File, int Line, string Id, string Message);
 
+    /// <summary>One top-level type declaration in a script file, and the id of the node it folds into.</summary>
+    internal sealed record DeclaredClass(string Id, SyntaxNode Syntax);
+
     /// <summary>
-    /// The graph, the script file each class is declared in (for the scene link reader), and the compile errors
-    /// found in the script files, in path order.
+    /// The graph, the script file each class is declared in (for the scene link reader), every declaration with its
+    /// node, and the compile errors found in the script files, in path order.
     /// </summary>
     internal sealed record Result(ClassGraph Graph, IReadOnlyDictionary<string, IReadOnlyList<string>> ClassesByFile,
-        IReadOnlyList<ScriptError> ScriptErrors);
+        IReadOnlyList<DeclaredClass> Declarations, IReadOnlyList<ScriptError> ScriptErrors);
 
     private sealed record CompiledScripts(CSharpCompilation Compilation, List<SyntaxTree> ScriptTrees);
 
@@ -58,7 +61,7 @@ internal static class ClassGraphExtractor
         var compiled = Compile(scripts, addons, references);
         var (facts, topDeclarations) = CollectDeclarations(compiled.Compilation, compiled.ScriptTrees);
         var merged = CollectReferences(compiled, facts, topDeclarations);
-        return BuildResult(facts, merged.Counts, merged.Errors);
+        return BuildResult(facts, topDeclarations, merged);
     }
 
     private static CompiledScripts Compile(IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
@@ -171,7 +174,7 @@ internal static class ClassGraphExtractor
         if (syntax is ImplicitObjectCreationExpressionSyntax creation)
         {
             if (model.GetTypeInfo(creation).Type is INamedTypeSymbol created)
-                AddReference(from, created, EdgeKind.Creates, facts, sink);
+                AddReference(from, (created, EdgeKind.Creates), (creation, model), facts, sink);
             return;
         }
 
@@ -179,8 +182,7 @@ internal static class ClassGraphExtractor
         var info = model.GetSymbolInfo(name);
         var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
         if (symbol is IAliasSymbol alias) symbol = alias.Target;
-        var (target, kind) = TargetOf(symbol, name);
-        AddReference(from, target, kind, facts, sink);
+        AddReference(from, TargetOf(symbol, name), (name, model), facts, sink);
     }
 
     // The type a bound name refers to, and how: the type itself, a constructor's, a method's or a member's owner.
@@ -194,9 +196,10 @@ internal static class ClassGraphExtractor
         _ => (null, EdgeKind.Uses),
     };
 
-    private static void AddReference(string from, INamedTypeSymbol? target, EdgeKind kind,
-        SortedDictionary<string, NodeFacts> facts, References sink)
+    private static void AddReference(string from, (INamedTypeSymbol? Target, EdgeKind Kind) reference,
+        (SyntaxNode Syntax, SemanticModel Model) site, SortedDictionary<string, NodeFacts> facts, References sink)
     {
+        var (target, kind) = reference;
         if (target == null) return;
         var outer = Outer(target);
         var to = Key(outer);
@@ -207,10 +210,7 @@ internal static class ClassGraphExtractor
             return;
         }
 
-        // UI rule 1: naming any GodotSharp type that is not a value type (struct or enum) is engine API.
-        if (outer.ContainingAssembly?.Name.StartsWith("GodotSharp", StringComparison.Ordinal) == true
-            && !outer.IsValueType)
-            sink.ApiUsers.Add(from);
+        if (NodeRoleRules.IsEngineApi(target, site.Syntax, site.Model)) sink.ApiUsers.Add(from);
     }
 
     // Where a type name sits decides the edge kind: base list, member signature, creation, or any other use.
@@ -249,8 +249,7 @@ internal static class ClassGraphExtractor
     }
 
     private static Result BuildResult(SortedDictionary<string, NodeFacts> facts,
-        SortedDictionary<(string From, string To, EdgeKind Kind), int> siteCounts,
-        IReadOnlyList<ScriptError> scriptErrors)
+        List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> topDeclarations, References merged)
     {
         var nameCounts = facts.Values.GroupBy(f => f.Symbol.Name, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
@@ -271,10 +270,11 @@ internal static class ClassGraphExtractor
             }
         }
 
-        foreach (var ((from, to, kind), count) in siteCounts) graph.AddEdge(ids[from], ids[to], kind, count);
+        foreach (var ((from, to, kind), count) in merged.Counts) graph.AddEdge(ids[from], ids[to], kind, count);
         var byFile = classesByFile.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value,
             StringComparer.Ordinal);
-        return new Result(graph, byFile, scriptErrors);
+        var declarations = topDeclarations.Select(d => new DeclaredClass(ids[d.Key], d.Declaration)).ToList();
+        return new Result(graph, byFile, declarations, merged.Errors);
     }
 
     // ASSUMPTION: a name that is still taken after the namespace suffix (two types with one name in one namespace

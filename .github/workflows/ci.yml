@@ -44,10 +44,21 @@ jobs:
         run: dotnet build UnitTests/CardCleaner.UnitTests.csproj --no-restore --configuration Debug -warnaserror
           -p:EmitAssetsLogMessages=false
 
-      # --blame names the test that was running when the test host crashed. --blame-crash also wrote a full dump,
-      # which made a 3.6 GB unit-reports artifact.
+      # --blame names the test that was running when the test host crashed, but its bookkeeping around every test took
+      # about a third of the run, so only a failed run is run again with it. The step still fails when that second run
+      # passes. --blame-crash also wrote a full dump, which made a 3.6 GB unit-reports artifact.
       - name: Run the unit tests
-        run: dotnet test UnitTests/CardCleaner.UnitTests.csproj --no-build --blame --logger "trx;LogFileName=unit.trx" --results-directory reports/unit
+        run: |
+          dotnet test UnitTests/CardCleaner.UnitTests.csproj --no-build --logger "trx;LogFileName=unit.trx" --results-directory reports/unit
+          if ($LASTEXITCODE -ne 0) {
+            dotnet test UnitTests/CardCleaner.UnitTests.csproj --no-build --blame --logger "trx;LogFileName=unit-blame.trx" --results-directory reports/unit
+            exit 1
+          }
+
+      # The share command compiles the dependency gate's sources with fewer references than the game project has, so
+      # a gate source can compile under the tests and still break the command. It reads the Debug build from above.
+      - name: Print the engine-bound share
+        run: dotnet run --project tools/engine-share
 
       # The exported game carries no test code and no test package (tools/export-check/README.md). The check publishes
       # into a scratch folder of its own, so the Debug packages the steps above restored stay put.
