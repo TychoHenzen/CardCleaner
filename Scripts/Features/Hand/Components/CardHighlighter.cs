@@ -1,6 +1,7 @@
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Card.Components;
+using CardCleaner.Scripts.Features.CardStacks.Components;
 using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Player.Controllers;
@@ -9,9 +10,10 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Hand.Components;
 
 /// <summary>
-///     The player's hand router: the one place that decides what a left click on an item does (<see cref="IClickRouter"
-///     />, plans in <see cref="HandClickPlans" />), the right button on the front item (with Shift and an empty hand,
-///     on an aimed pile: it picks the pile up whole), and the hand's key hints.
+///     The player's hand router: the one place that answers what a left click on an item does
+///     (<see cref="IClickRouter" />, plans in <see cref="HandClickPlans" />), the right button on the front item (with
+///     Shift and an empty hand, on an aimed pile: it picks the pile up whole), and the hand's key hints. The choices
+///     are <see cref="HandRouterRules" />'.
 ///     Nothing is clicked while a booster opens in the hand or a card drop is being aimed.
 /// </summary>
 public partial class CardHighlighter : Node3D, IDependent, IClickRouter
@@ -86,15 +88,14 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
     {
         if (CardDropper.IsPreparingDrop) CardDropper.UpdateDropPreview();
 
-        // The board drops repeated identical hints, so publishing every frame costs one comparison. While a booster
-        // opens in the hand nothing it holds can be used, so no hint shows.
-        if (_hints == null || _hand == null)
+        // The board drops repeated identical hints, so publishing every frame costs one comparison.
+        if (_hints == null || _hand is not { } hand)
             return;
 
-        if (_hand.IsOpening)
-            _hints.Clear(this);
+        if (HandRouterRules.Hints(hand.IsOpening, () => HintState(hand)) is { } hints)
+            _hints.Publish(this, hints);
         else
-            _hints.Publish(this, HandHints.For(HintState(_hand)));
+            _hints.Clear(this);
     }
 
     private HandHintState HintState(IHand hand)
@@ -104,7 +105,7 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
         return new HandHintState(front?.Kind, hand.Count, hand.Cards.Count, CardDropper.IsPreparingDrop,
             front?.IsLidOpen ?? false, front?.Remaining ?? 0, hand.FrontBoosterFits)
         {
-            ShiftTakesMany = shiftTakes > 1,
+            ShiftTakesMany = HandRouterRules.TakesMany(shiftTakes),
             HoldsPile = HandClickPlans.CarriesPile(hand),
             ShiftRightTakesPile = HandClickPlans.WholePile(hand, InteractionSystem.Target) != null
         };
@@ -117,41 +118,35 @@ public partial class CardHighlighter : Node3D, IDependent, IClickRouter
 
     public ClickPlan? PlanForNothing() => ClickingHand() is { } hand ? HandClickPlans.ForNothing(hand) : null;
 
-    // The hand when a click may move something: not while a booster opens in it or a drop is being aimed.
+    // The hand when a click may move something (HandRouterRules.CanClick).
     private IHand? ClickingHand() =>
-        _hand is { IsOpening: false } hand && !CardDropper.IsPreparingDrop ? hand : null;
+        _hand is { } hand && HandRouterRules.CanClick(hand.IsOpening, CardDropper.IsPreparingDrop) ? hand : null;
 
+    // What the button does is HandRouterRules.RightPress's choice.
     private void OnRightPress(MouseActionArgs args)
     {
-        if (!args.Pressed)
-        {
-            CardDropper.CompleteDropPreparation();
+        if (_hand is not { } hand)
             return;
-        }
 
-        // While a booster opens in the hand the right button does nothing.
-        if (_hand is { IsOpening: false } hand)
-            UseRightButton(hand, args);
-    }
-
-    // The right button uses the front item: a container opens (a box swings its flaps, a booster box empties, a
-    // booster opens into the hand) and a card starts aiming a drop. With Shift, an empty hand picks up the aimed pile
-    // whole.
-    private void UseRightButton(IHand hand, MouseActionArgs args)
-    {
-        if (args.Shift && HandClickPlans.WholePile(hand, InteractionSystem.Target) is { } pile)
+        CardBundle? pile = null;
+        var action = HandRouterRules.RightPress(args.Pressed, hand.IsOpening,
+            () => args.Shift && (pile = HandClickPlans.WholePile(hand, InteractionSystem.Target)) != null,
+            () => hand.Front is CardContainer);
+        switch (action)
         {
-            hand.TryTake(pile);
-            return;
+            case RightButton.CompleteDrop:
+                CardDropper.CompleteDropPreparation();
+                break;
+            case RightButton.TakePile:
+                hand.TryTake(pile!);
+                break;
+            case RightButton.UseFront:
+                hand.UseFront();
+                break;
+            case RightButton.AimDrop:
+                CardDropper.StartDropPreparation();
+                break;
         }
-
-        if (hand.Front is CardContainer)
-        {
-            hand.UseFront();
-            return;
-        }
-
-        CardDropper.StartDropPreparation();
     }
 
     private void SetupCardCollisionLayers()

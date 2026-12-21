@@ -8,11 +8,12 @@ Code is organized by feature under `Scripts/Features/`:
   Card Rarity and Flavor Text in `docs/CARDS.md`). A card on the floor offers no pick-up while the hand is full.
 - **Hand/**: The player's one hand (`Hand`, `IHand`), its click router (`CardHighlighter` with `HandClickPlans`, see
   Moving items: one rule under Container Meshes and Opening in `docs/CONTAINERS_AND_HAND.md`) and the Godot-free rules both use: `HandItems` (order,
-  front item, capacity), `ItemTransfer` (the one move rule), `TakePolicy`, `TransferPrompt` and `HandHints`. See The
+  front item, capacity), `HandRules`, `HandRouterRules`, `HandClickRules`, `HeldBodyRules` and `HandPoses` (what the
+  nodes used to decide), `ItemTransfer` (the one move rule), `TakePolicy`, `TransferPrompt` and `HandHints`. See The
   hand under Container Meshes and Opening in `docs/CONTAINERS_AND_HAND.md`.
 - **CardStacks/**: Decks and piles, both a `CardBundle` (one `RigidBody3D` in group `card_bundles` that keeps every
   card as a `StoredCard`, in the order they went in, and is an `IItemStore`). A deck is drawn as one block with a strap
-  (`CardBundleLook`). `CardBundler` (in `player.tscn`) straps the hand's cards into a deck on V (`card_strap`, at least
+  (`CardBundleLook`, its straps from `BundleShapes`). `CardBundler` (in `player.tscn`) straps the hand's cards into a deck on V (`card_strap`, at least
   `CardBundleRules.FewestToStrap`, 2, cards, with no drop aimed) and sets it down in front of the player; a click on a
   deck unstraps it into the hand only when every card fits, in order. A pile is a dome that grows with its count
   (`CardBundleRules.PileRadius`, `PileHeight`) and stays a pile until empty; a plain click takes its top card and
@@ -36,7 +37,7 @@ Code is organized by feature under `Scripts/Features/`:
   come to rest (`CardPileTest`). `CardPileGatherer` (`CardPiles`, under the shop's scene root) runs every 0.5 s: more
   than `CardBundleRules.MostLooseCards` (100) loose cards at rest linked within 0.5 m (`CardClusters`) become one pile
   where they lay, a card at rest beside a pile joins it, and two piles that run into each other pour into the older one,
-  the newer pile's cards laid after the older's. A pile shows a cream mound and its newest `PileLook.FacesShown` (64)
+  the newer pile's cards laid after the older's. A pile shows a cream mound and its newest `PileFaces.FacesShown` (64)
   cards lying face up on it, each at a pose from the Godot-free `PileLayout`: card i lies on the dome the pile had at
   i + 1 cards, at a spot and turn drawn from the pile seed and i alone, so a join adds one node, a take frees one, and
   no other card moves. The pile seed is fixed when the pile is made (`PileLayout.SeedFor`, from the cards it starts
