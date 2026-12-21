@@ -24,18 +24,18 @@ internal static class ClassGraphExtractor
         "NET6_0_OR_GREATER", "NET5_0_OR_GREATER",
     ];
 
-    internal static CSharpParseOptions ParseOptions { get; } =
-        new(LanguageVersion.CSharp12, preprocessorSymbols: PreprocessorSymbols);
-
     /// <summary>One compile error the gate's own compilation reported in a script file.</summary>
     internal sealed record ScriptError(string File, int Line, string Id, string Message);
 
+    /// <summary>One top-level type declaration in a script file, and the id of the node it folds into.</summary>
+    internal sealed record DeclaredClass(string Id, SyntaxNode Syntax);
+
     /// <summary>
-    /// The graph, the script file each class is declared in (for the scene link reader), and the compile errors
-    /// found in the script files, in path order.
+    /// The graph, the script file each class is declared in (for the scene link reader), every declaration with its
+    /// node, and the compile errors found in the script files, in path order.
     /// </summary>
     internal sealed record Result(ClassGraph Graph, IReadOnlyDictionary<string, IReadOnlyList<string>> ClassesByFile,
-        IReadOnlyList<ScriptError> ScriptErrors);
+        IReadOnlyList<DeclaredClass> Declarations, IReadOnlyList<ScriptError> ScriptErrors);
 
     private sealed record CompiledScripts(CSharpCompilation Compilation, List<SyntaxTree> ScriptTrees);
 
@@ -61,16 +61,17 @@ internal static class ClassGraphExtractor
         var compiled = Compile(scripts, addons, references);
         var (facts, topDeclarations) = CollectDeclarations(compiled.Compilation, compiled.ScriptTrees);
         var merged = CollectReferences(compiled, facts, topDeclarations);
-        return BuildResult(facts, merged.Counts, merged.Errors);
+        return BuildResult(facts, topDeclarations, merged);
     }
 
     private static CompiledScripts Compile(IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
         IReadOnlyList<MetadataReference> references)
     {
+        var parse = new CSharpParseOptions(LanguageVersion.CSharp12, preprocessorSymbols: PreprocessorSymbols);
         var scriptTrees = scripts.OrderBy(s => s.RelativePath, StringComparer.Ordinal)
-            .Select(s => CSharpSyntaxTree.ParseText(s.Text, ParseOptions, s.RelativePath)).ToList();
+            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.RelativePath)).ToList();
         var addonTrees = addons.OrderBy(s => s.RelativePath, StringComparer.Ordinal)
-            .Select(s => CSharpSyntaxTree.ParseText(s.Text, ParseOptions, s.RelativePath));
+            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.RelativePath));
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
         var compilation = CSharpCompilation.Create("DependencyGate", scriptTrees.Concat(addonTrees), references,
@@ -154,7 +155,7 @@ internal static class ClassGraphExtractor
             .ThenBy(e => e.Message, StringComparer.Ordinal);
 
     // Every type declaration that is not nested in another type: a nested type folds into its outer type.
-    internal static IEnumerable<SyntaxNode> TopLevelDeclarations(SyntaxNode root) =>
+    private static IEnumerable<SyntaxNode> TopLevelDeclarations(SyntaxNode root) =>
         root.DescendantNodes(n => n is not BaseTypeDeclarationSyntax)
             .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
 
@@ -248,8 +249,7 @@ internal static class ClassGraphExtractor
     }
 
     private static Result BuildResult(SortedDictionary<string, NodeFacts> facts,
-        SortedDictionary<(string From, string To, EdgeKind Kind), int> siteCounts,
-        IReadOnlyList<ScriptError> scriptErrors)
+        List<(SyntaxTree Tree, SyntaxNode Declaration, string Key)> topDeclarations, References merged)
     {
         var nameCounts = facts.Values.GroupBy(f => f.Symbol.Name, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
@@ -270,10 +270,11 @@ internal static class ClassGraphExtractor
             }
         }
 
-        foreach (var ((from, to, kind), count) in siteCounts) graph.AddEdge(ids[from], ids[to], kind, count);
+        foreach (var ((from, to, kind), count) in merged.Counts) graph.AddEdge(ids[from], ids[to], kind, count);
         var byFile = classesByFile.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value,
             StringComparer.Ordinal);
-        return new Result(graph, byFile, scriptErrors);
+        var declarations = topDeclarations.Select(d => new DeclaredClass(ids[d.Key], d.Declaration)).ToList();
+        return new Result(graph, byFile, declarations, merged.Errors);
     }
 
     // ASSUMPTION: a name that is still taken after the namespace suffix (two types with one name in one namespace

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using CardCleaner.Tests.Architecture.DependencyGate;
 
 namespace CardCleaner.Tests.Architecture;
@@ -114,13 +113,39 @@ public class ClassGraphExtractorTest
             public record Size(
                 int Height);
             """;
-        var path = "Scripts/Features/Fixture/Share.cs";
-        var classesByFile = new Dictionary<string, IReadOnlyList<string>> { [path] = ["Panel", "Size"] };
+        var result = ExtractSource("Scripts/Features/Fixture/Share.cs", source);
 
-        var share = EngineShare.Count([new SourceFile(path, source)], classesByFile, ["Panel"], 2);
+        var share = EngineShare.Count(result.Declarations, ["Panel"], 2);
 
         AssertThat(share.ToString())
             .IsEqual("engine-bound share: 66.7% (4 of 6 lines), 1 of 2 classes need the engine");
+    }
+
+    // Both are Slot in a namespace ending in Models, so the second one's id falls back to its full name.
+    [TestCase]
+    public static void TheEngineShareTellsSameNamedTypesApart()
+    {
+        const string source = """
+            namespace Fixture.Data.Models
+            {
+                public class Slot { public int Width; }
+            }
+
+            namespace Fixture.View.Models
+            {
+                public class Slot : Godot.Node
+                {
+                    public int Height;
+                    public int Depth;
+                }
+            }
+            """;
+        var result = ExtractSource("Scripts/Features/Fixture/Slots.cs", source);
+
+        var share = EngineShare.Count(result.Declarations, LayerAnchors.UiClasses(result.Graph), 2);
+
+        AssertThat(share.ToString())
+            .IsEqual("engine-bound share: 75.0% (3 of 4 lines), 1 of 2 classes need the engine");
     }
 
     [TestCase]

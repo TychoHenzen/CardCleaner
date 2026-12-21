@@ -55,6 +55,11 @@ jobs:
             exit 1
           }
 
+      # The share command compiles the dependency gate's sources with fewer references than the game project has, so
+      # a gate source can compile under the tests and still break the command. It reads the Debug build from above.
+      - name: Print the engine-bound share
+        run: dotnet run --project tools/engine-share
+
       # The exported game carries no test code and no test package (tools/export-check/README.md). The check publishes
       # into a scratch folder of its own, so the Debug packages the steps above restored stay put.
       - name: Check what an export carries

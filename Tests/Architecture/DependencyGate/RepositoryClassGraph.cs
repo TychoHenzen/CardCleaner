@@ -22,7 +22,7 @@ internal static class RepositoryClassGraph
     /// <summary>One built graph and the counts the gate prints about it.</summary>
     internal sealed record Graph(ClassGraph Classes, int Scripts, int AddonFiles, int GeneratedFiles, int References,
         IReadOnlyList<ClassGraphExtractor.ScriptError> ScriptErrors, int SceneLinks,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> ClassesByFile);
+        IReadOnlyList<ClassGraphExtractor.DeclaredClass> Declarations);
 
     /// <summary>The graph shared by every suite of this test run, built on first use.</summary>
     internal static Graph Shared => SharedGraph.Value;
@@ -40,7 +40,7 @@ internal static class RepositoryClassGraph
         var links = SceneLinkReader.Read(RepositorySources.Scenes(projectRoot), extracted.ClassesByFile);
         foreach (var link in links) extracted.Graph.AddEdge(link.From, link.To, EdgeKind.MemberType, link.Count);
         return new Graph(extracted.Graph, scripts.Count, addons.Count, generated.Count, references.Count,
-            extracted.ScriptErrors, links.Count, extracted.ClassesByFile);
+            extracted.ScriptErrors, links.Count, extracted.Declarations);
     }
 
     // ASSUMPTION: the game assembly's AssemblyConfiguration attribute names its build's folder under .godot/mono/temp/.
