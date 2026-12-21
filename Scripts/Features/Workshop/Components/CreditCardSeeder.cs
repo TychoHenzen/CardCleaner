@@ -1,6 +1,6 @@
 using CardCleaner.Scripts.Core.Interfaces;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Card.Components;
+using CardCleaner.Scripts.Features.Workshop.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Workshop.Components;
@@ -12,8 +12,6 @@ namespace CardCleaner.Scripts.Features.Workshop.Components;
 /// </summary>
 public partial class CreditCardSeeder : Node, IDependent
 {
-    private static readonly CardSignature CreditSignature = new([0f, 0f, 0.5f, 0f, 0f, 0f, 0.5f, 0f]);
-
     private IServiceResolver? _services;
 
     /// <summary>The holder that receives the credit card.</summary>
@@ -42,11 +40,12 @@ public partial class CreditCardSeeder : Node, IDependent
 
     private void Seed(ICardSpawningService spawner)
     {
-        if (!IsInsideTree() || Card != null || Slot == null || SpawnParent == null)
+        var wired = Slot != null && SpawnParent != null;
+        if (!CreditCardSeeding.IsDue(IsInsideTree(), Card != null, wired) || Slot == null || SpawnParent == null)
             return;
 
         var seat = Slot.GlobalTransform;
         seat.Origin = Slot.SeatPosition(0);
-        Card = spawner.SpawnCard(CreditSignature, seat, SpawnParent);
+        Card = spawner.SpawnCard(CreditCardSeeding.Signature, seat, SpawnParent);
     }
 }

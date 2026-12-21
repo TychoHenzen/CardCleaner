@@ -1,4 +1,5 @@
-﻿using CardCleaner.Scripts.Features.Conveyor.Components;
+using CardCleaner.Scripts.Features.Conveyor.Components;
+using Godot;
 
 namespace CardCleaner.Tests.Features.Conveyor.Components;
 
@@ -55,6 +56,27 @@ public class ConveyorBeltTest
 
         _conveyorBelt.Speed = 0.0f;
         Assertions.AssertFloat(_conveyorBelt.Speed).IsEqual(0.0f);
+    }
+
+    [TestCase]
+    public void A_card_in_the_detection_area_is_driven_at_the_marker()
+    {
+        var belt = new ConveyorBelt { Speed = 2f };
+        var area = new Area3D();
+        area.AddChild(new CollisionShape3D { Name = "CollisionShape3D", Shape = new BoxShape3D() });
+        var marker = new Node3D { Position = new Vector3(0f, -0.1f, 4f) };
+        belt.AddChild(area);
+        belt.AddChild(marker);
+        belt.DetectionArea = area;
+        belt.DestinationMarker = marker;
+        var card = new RigidBody3D { Freeze = true };
+        Assertions.AddNode(belt);
+        Assertions.AddNode(card);
+        area.EmitSignal(Area3D.SignalName.BodyEntered, card);
+
+        belt._PhysicsProcess(0.016);
+
+        Assertions.AssertVector(card.LinearVelocity).IsEqualApprox(new Vector3(0f, 0f, 2f), Vector3.One * 0.001f);
     }
 
     [TestCase]
