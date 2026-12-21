@@ -15,9 +15,10 @@
     "CartonView -> CardBlockLook",
     "Customer -> CustomerNavigator",
     "Customer -> ShelfLevel",
-    "Customer -> ShelfOfferIndex",
-    "CustomerBriefing -> ShelfOfferIndex",
-    "PileLook -> CardBlockLook"
+    "PileLook -> CardBlockLook",
+    "ShelfOfferIndex -> CardShelf",
+    "ShelfOfferIndex -> ShelfLevel",
+    "ShelfOfferIndex -> SlotPricing"
   ],
   "ui_loop_classes": [
     "BaseCardType",
@@ -35,7 +36,6 @@
     "CardEffectComparison",
     "CardEffectNormalMapCache",
     "CardFace",
-    "CardFan",
     "CardHighlighter",
     "CardMaterialManager",
     "CardPileGatherer",

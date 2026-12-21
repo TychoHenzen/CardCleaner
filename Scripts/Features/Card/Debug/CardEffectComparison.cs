@@ -24,16 +24,11 @@ public partial class CardEffectComparison : Node3D, IDependent
 {
     private const float LabelPixelSize = 0.001f;
     private const int LabelFontSize = 44;
-    private const double ReadoutInterval = 0.5;
-
-    // The cards stand upright facing the camera, which looks down the -Z axis.
-    private static readonly Basis StandingCard = Basis.FromEuler(new Vector3(Mathf.Pi / 2f, 0f, 0f));
 
     private ICardSpawningService? _spawner;
     private IServiceResolver? _services;
     private int _batchCount;
-    private double _readoutElapsed;
-    private int _readoutFrames;
+    private ReadoutWindow _readout;
 
     [Export] public Node3D CardParent { get; set; } = null!;
     [Export] public Node3D LabelParent { get; set; } = null!;
@@ -68,12 +63,12 @@ public partial class CardEffectComparison : Node3D, IDependent
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
 
-        switch (key.Keycode)
+        switch (CardEffectComparisonSheet.KeyAction(key.Keycode))
         {
-            case Key.Key2: SpawnBatch(10); break;
-            case Key.Key3: SpawnBatch(100); break;
-            case Key.Key0: ClearBatch(); break;
-            case Key.E: SetEffectsEnabled(!EffectsEnabled); break;
+            case ComparisonKeyAction.AddTen: SpawnBatch(10); break;
+            case ComparisonKeyAction.AddHundred: SpawnBatch(100); break;
+            case ComparisonKeyAction.ClearBatch: ClearBatch(); break;
+            case ComparisonKeyAction.ToggleEffects: SetEffectsEnabled(!EffectsEnabled); break;
             default: return;
         }
 
@@ -84,17 +79,13 @@ public partial class CardEffectComparison : Node3D, IDependent
     {
         if (Readout == null) return;
 
-        _readoutElapsed += delta;
-        _readoutFrames++;
-        if (_readoutElapsed < ReadoutInterval) return;
+        _readout = _readout.Add(delta);
+        if (!_readout.IsDue) return;
 
-        var frameMs = _readoutElapsed * 1000.0 / _readoutFrames;
         var gpuMs = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
-        Readout.Text = $"{CardParent.GetChildCount() + _batchCount} cards, effects {(EffectsEnabled ? "on" : "off")}\n"
-                       + $"frame {frameMs:F1} ms (capped by vsync), GPU {gpuMs:F2} ms\n"
-                       + "2: +10 cards   3: +100 cards   0: remove them   E: effects on/off";
-        _readoutElapsed = 0;
-        _readoutFrames = 0;
+        Readout.Text = CardEffectComparisonSheet.Readout(CardParent.GetChildCount() + _batchCount, EffectsEnabled,
+            _readout.FrameMs, gpuMs);
+        _readout = default;
     }
 
     /// <summary>Adds <paramref name="count" /> frozen cards in rows below the grid, with their effects on.</summary>
@@ -105,7 +96,8 @@ public partial class CardEffectComparison : Node3D, IDependent
         SetEffectsEnabled(true);
         for (var i = 0; i < count; i++, _batchCount++)
             SpawnFrozen(CardEffectComparisonLayout.BatchSignature(_batchCount),
-                CardEffectComparisonLayout.BatchCenter(_batchCount), BatchParent, $"Batch{_batchCount}");
+                CardEffectComparisonLayout.BatchCenter(_batchCount), BatchParent,
+                CardEffectComparisonSheet.BatchName(_batchCount));
         FitCamera();
     }
 
@@ -137,13 +129,9 @@ public partial class CardEffectComparison : Node3D, IDependent
 
     private void FitCamera()
     {
-        var size = GetViewport().GetVisibleRect().Size;
-        if (size.Y <= 0f) return;
-
-        var bounds = CardEffectComparisonLayout.Bounds(_batchCount);
-        var distance = CardEffectComparisonLayout.CameraDistance(bounds.Size, Camera.Fov, size.X / size.Y);
-        var center = bounds.GetCenter();
-        Camera.Transform = new Transform3D(Basis.Identity, new Vector3(center.X, center.Y, distance));
+        var pose = CardEffectComparisonLayout.CameraPose(GetViewport().GetVisibleRect().Size, Camera.Fov,
+            _batchCount);
+        if (pose is { } camera) Camera.Transform = camera;
     }
 
     private void SpawnGrid(ICardSpawningService spawner)
@@ -153,14 +141,14 @@ public partial class CardEffectComparison : Node3D, IDependent
         {
             var center = CardEffectComparisonLayout.CellCenter(rarity, tier);
             SpawnFrozen(CardEffectComparisonGrid.SignatureFor(rarity, tier), center, CardParent,
-                CellName(rarity, tier));
+                CardEffectComparisonSheet.CellName(rarity, tier));
             AddLabel(rarity, tier, center);
         }
     }
 
     private void SpawnFrozen(CardSignature signature, Vector2 center, Node3D parent, string name)
     {
-        var place = GlobalTransform * new Transform3D(StandingCard, new Vector3(center.X, center.Y, 0f));
+        var place = GlobalTransform * CardEffectComparisonLayout.CardPose(center);
         var card = _spawner!.SpawnCard(signature, place, parent);
         if (card == null) return;
 
@@ -174,23 +162,17 @@ public partial class CardEffectComparison : Node3D, IDependent
 
     private void AddLabel(CardRarity rarity, IntensityTier tier, Vector2 center)
     {
-        var area = CardEffectComparisonLayout.LabelArea(center);
         var label = new Label3D
         {
-            Name = CellName(rarity, tier),
-            Text = $"{rarity}\n{tier}",
+            Name = CardEffectComparisonSheet.CellName(rarity, tier),
+            Text = CardEffectComparisonSheet.LabelText(rarity, tier),
             FontSize = LabelFontSize,
             PixelSize = LabelPixelSize,
             Shaded = false,
             NoDepthTest = true,
             VerticalAlignment = VerticalAlignment.Top,
-            Position = new Vector3(center.X, area.End.Y, 0f)
+            Position = CardEffectComparisonLayout.LabelAnchor(center)
         };
         LabelParent.AddChild(label);
-    }
-
-    private static string CellName(CardRarity rarity, IntensityTier tier)
-    {
-        return $"{rarity}_{tier}";
     }
 }

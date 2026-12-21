@@ -45,25 +45,12 @@ public partial class CardSleepEnforcer : Node, IPhysicsComponent
 
     public void IntegrateForces(PhysicsDirectBodyState3D state)
     {
-        if (Rest(state.LinearVelocity, state.AngularVelocity, state.Step))
+        var rested = SleepRule.Rested(_restedSeconds, state.LinearVelocity, state.AngularVelocity, state.Step,
+            LinearSleepThreshold, AngularSleepThreshold);
+        var rest = SleepRule.Settle(rested, RestSeconds);
+        _restedSeconds = rest.Rested;
+        if (rest.Freeze)
             _body.Freeze = true;
-    }
-
-    /// <summary>
-    ///     Counts one physics step of <paramref name="step" /> seconds at the given velocities, and says whether the
-    ///     card has now rested long enough to freeze. Any step above a threshold starts the count again, and so does
-    ///     the freeze itself, so a card that is thrown again rests anew.
-    /// </summary>
-    internal bool Rest(Vector3 linearVelocity, Vector3 angularVelocity, float step)
-    {
-        var slow = linearVelocity.LengthSquared() < LinearSleepThreshold * LinearSleepThreshold
-                   && angularVelocity.LengthSquared() < AngularSleepThreshold * AngularSleepThreshold;
-        _restedSeconds = slow ? _restedSeconds + step : 0f;
-        if (_restedSeconds < RestSeconds)
-            return false;
-
-        _restedSeconds = 0f;
-        return true;
     }
 
     public void PhysicsProcess(double delta)

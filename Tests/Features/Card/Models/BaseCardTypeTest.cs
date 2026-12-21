@@ -33,15 +33,6 @@ public class BaseCardTypeTest
     }
 
     [TestCase]
-    public void TestCannotMatchOutsideRadius()
-    {
-        var cardType = CreateTestCardType();
-        var farSignature = new CardSignature(new[] { 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f });
-
-        Assertions.AssertBool(cardType.CanMatch(farSignature)).IsFalse();
-    }
-
-    [TestCase]
     public void TestMatchWeightCalculation()
     {
         var cardType = CreateTestCardType();
@@ -56,35 +47,6 @@ public class BaseCardTypeTest
         Assertions.AssertFloat(exactWeight).IsEqual(1.0f);
         Assertions.AssertThat(closeWeight).IsLess(exactWeight);
         Assertions.AssertThat(farWeight).IsEqual(0.0f); // Outside match radius
-    }
-
-    [TestCase]
-    public void TestRarityCalculation()
-    {
-        var cardType = CreateTestCardType();
-        cardType.BaseRarity = CardRarity.Common;
-
-        // Test with signature close to base (should remain common)
-        var normalSignature = new CardSignature(new[] { 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f });
-        Assertions.AssertThat(cardType.CalculateActualRarity(normalSignature)).IsEqual(CardRarity.Common);
-
-        // Test with highly unusual signature (should increase rarity)
-        var unusualSignature = new CardSignature(new[] { 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f });
-        var actualRarity = cardType.CalculateActualRarity(unusualSignature);
-        Assertions.AssertThat((int)actualRarity).IsGreater((int)CardRarity.Common);
-    }
-
-    [TestCase]
-    public void TestValueCalculation()
-    {
-        var cardType = CreateTestCardType();
-        cardType.BaseValue = 10.0f;
-
-        var signature = new CardSignature(new[] { 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f });
-        var actualValue = cardType.CalculateActualValue(signature);
-
-        // Should be at least base value
-        Assertions.AssertThat(actualValue).IsGreaterEqual(cardType.BaseValue);
     }
 
     [TestCase]

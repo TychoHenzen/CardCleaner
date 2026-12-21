@@ -43,7 +43,7 @@ public partial class CardDropper : Node3D, IDependent
         _services.Get<IInputService>(input =>
         {
             _inputService = input;
-            _inputService.RegisterAction(this, "card_drop_single", Key.X, DropSingleCard);
+            _inputService.RegisterAction(this, CardDropRules.SingleDropAction, Key.X, DropSingleCard);
         });
     }
 
@@ -55,7 +55,7 @@ public partial class CardDropper : Node3D, IDependent
 
     public void StartDropPreparation()
     {
-        if (_hand.Cards.Count == 0 || _hand.IsOpening) return;
+        if (!CardDropRules.CanStart(_hand.Cards.Count, _hand.IsOpening)) return;
 
         IsPreparingDrop = true;
         _dropPreview.ShowPreview(true);
@@ -79,9 +79,8 @@ public partial class CardDropper : Node3D, IDependent
     {
         if (!IsPreparingDrop) return;
 
-        // The last card first, as the old holder let go of them, so each release re-lays the rest only once.
         var cards = _hand.Cards;
-        for (var i = cards.Count - 1; i >= 0; i--)
+        foreach (var i in CardDropRules.ReleaseOrder(cards.Count))
             _hand.ReleaseCard(cards[i]);
         IsPreparingDrop = false;
         _dropPreview.ShowPreview(false);
@@ -93,14 +92,16 @@ public partial class CardDropper : Node3D, IDependent
     /// <summary>X: lets go of the front item where it hangs when it is a card; a container in front stays.</summary>
     public void DropSingleCard()
     {
-        if (IsPreparingDrop || _hand.Front is not CardController card) return;
-        _hand.ReleaseCard(card);
+        var front = _hand.Front as CardController;
+        if (!CardDropRules.CanDropSingle(IsPreparingDrop, front != null)) return;
+
+        _hand.ReleaseCard(front!);
     }
 
     public void UpdateDropPreview()
     {
         var cards = _hand.Cards;
-        if (!IsPreparingDrop || cards.Count == 0) return;
+        if (!CardDropRules.ShouldUpdatePreview(IsPreparingDrop, cards.Count)) return;
 
         // Update card positions to follow camera
         _hand.PositionCardsForDrop();
