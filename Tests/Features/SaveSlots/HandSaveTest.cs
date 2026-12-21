@@ -176,49 +176,6 @@ public class HandSaveTest
         AssertBool(GodotObject.IsInstanceValid(floorBox) && !floorBox.IsQueuedForDeletion()).IsTrue();
     }
 
-    // Each broken hand record fails the parse: a front that is not one of the items, an item that is not exactly one
-    // card, one container or one pile, a card that cannot be read, and a carried pile without cards.
-    [TestCase("front past the items")]
-    [TestCase("front on an empty hand")]
-    [TestCase("empty item")]
-    [TestCase("card and container")]
-    [TestCase("card and pile")]
-    [TestCase("short signature")]
-    [TestCase("pile without cards")]
-    public static void AMalformedHandRecordFailsTheParse(string fault)
-    {
-        var card = new Dictionary<string, object> { ["Type"] = "card", ["LookSeed"] = 1 };
-        var container = new Dictionary<string, object>
-        {
-            ["ScenePath"] = BoosterScene, ["Kind"] = "Booster", ["Position"] = Vector3.Zero,
-            ["Rotation"] = Vector3.Zero,
-        };
-        var (front, item) = fault switch
-        {
-            "front past the items" => (1, new Dictionary<string, object> { ["Card"] = card }),
-            "front on an empty hand" => (0, null),
-            "empty item" => (0, new Dictionary<string, object>()),
-            "card and container" => (0, new Dictionary<string, object> { ["Card"] = card, ["Container"] = container }),
-            "card and pile" => (0, new Dictionary<string, object> { ["Card"] = card, ["Pile"] = Pile(card) }),
-            "short signature" => (0, new Dictionary<string, object>
-            {
-                ["Card"] = new Dictionary<string, object> { ["Type"] = "card", ["Signature"] = new[] { 0.5f, 0.5f } },
-            }),
-            "pile without cards" => (0, new Dictionary<string, object> { ["Pile"] = Pile() }),
-            _ => throw new ArgumentOutOfRangeException(nameof(fault), fault, "Unknown fault")
-        };
-        var raw = new Dictionary<string, object>
-        {
-            ["Front"] = front,
-            ["Items"] = item == null ? new List<object>() : new List<object> { item },
-        };
-
-        AssertThrown(() => SavedHand.Parse(raw)).IsInstanceOf<FormatException>();
-    }
-
-    private static Dictionary<string, object> Pile(params object[] cards) =>
-        new() { ["Cards"] = cards.ToList(), ["Seed"] = 7 };
-
     // A hand item that reads but cannot be built, here a "container" whose scene is none, costs only itself.
     [TestCase]
     public static async Task AHandItemThatCannotBeBuiltIsLoggedAndTheRestComeBack()
@@ -280,53 +237,6 @@ public class HandSaveTest
         await SaveWorld.TwoFrames();
     }
 
-    [TestCase]
-    public static void AShutBoxSavedOnTheFloorReadsShut()
-    {
-        using var scene = new SaveWorld("ShutBoxSaveWorld", addCardsToTree: false);
-        AddNode(scene.World, autoFree: false);
-        scene.Enter();
-        PlacedBox(scene, Vector3.Zero);
-
-        AssertBool(CaptureAndParse(scene).Single().LidOpen).IsFalse();
-    }
-
-    // Only a cardboard box holds stored items, and each one must be readable: a card with an eight-value signature,
-    // or a booster or booster box with a scene.
-    [TestCase("Pack", "card")]
-    [TestCase("Box", "coin")]
-    [TestCase("Box", "nested box")]
-    [TestCase("Box", "short signature")]
-    [TestCase("Box", "container without a scene")]
-    public static void AContainerRecordWithUnreadableContentsIsMalformed(string kind, string item)
-    {
-        var raw = new List<object>
-        {
-            new Dictionary<string, object>
-            {
-                ["ScenePath"] = BoxScene,
-                ["Kind"] = kind,
-                ["Position"] = new Vector3(1f, 0f, 2f),
-                ["Rotation"] = Vector3.Zero,
-                ["Contents"] = new List<object> { StoredItemRecord(item) },
-            },
-        };
-
-        AssertThrown(() => SavedContainers.Parse(raw)).IsInstanceOf<FormatException>();
-    }
-
-    private static Dictionary<string, object> StoredItemRecord(string item) => item switch
-    {
-        "card" => new Dictionary<string, object> { ["Type"] = "card", ["LookSeed"] = 1 },
-        "coin" => new Dictionary<string, object> { ["Type"] = "coin" },
-        "nested box" => new Dictionary<string, object>
-            { ["Type"] = "container", ["ScenePath"] = BoxScene, ["Kind"] = "Box" },
-        "short signature" => new Dictionary<string, object>
-            { ["Type"] = "card", ["Signature"] = new[] { 0.5f, 0.5f } },
-        "container without a scene" => new Dictionary<string, object> { ["Type"] = "container", ["Kind"] = "Booster" },
-        _ => throw new ArgumentOutOfRangeException(nameof(item), item, "Unknown test item")
-    };
-
     private static CardContainer PlacedBox(SaveWorld scene, Vector3 position)
     {
         var box = GD.Load<PackedScene>(BoxScene).Instantiate<CardContainer>();
@@ -337,8 +247,8 @@ public class HandSaveTest
         return box;
     }
 
-    private static List<SavedContainers.Saved> CaptureAndParse(SaveWorld scene) =>
-        SavedContainers.Parse(SavedContainers.Capture(scene.Tree));
+    private static List<ContainerRecords.Saved> CaptureAndParse(SaveWorld scene) =>
+        ContainerRecords.Parse(SavedContainers.Capture(scene.Tree));
 
     private static CardContainer OnlyRestoredBox(SaveWorld scene)
     {

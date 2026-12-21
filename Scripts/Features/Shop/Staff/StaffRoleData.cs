@@ -4,11 +4,12 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Shop.Staff;
 
 /// <summary>
-///     One staff role as authored in a resource file. <see cref="ToRole" /> converts it to the engine-free
-///     <see cref="StaffRole" /> record that the roster and the cashier rules use.
+///     One staff role as authored in a resource file. <see cref="StaffRoles" /> reads it as an
+///     <see cref="IStaffRoleSource" /> and builds the engine-free <see cref="StaffRole" /> record that the roster and
+///     the cashier rules use.
 /// </summary>
 [GlobalClass]
-public partial class StaffRoleData : PinnedResource
+public partial class StaffRoleData : PinnedResource, IStaffRoleSource
 {
     /// <summary>Stable identifier, unique in the staff catalog.</summary>
     [Export]
@@ -41,14 +42,4 @@ public partial class StaffRoleData : PinnedResource
     /// <summary>Seconds the role takes to take over the till before the first scan.</summary>
     [Export]
     public float TakeOverDelay { get; set; }
-
-    public StaffRole ToRole() => new(
-        Id,
-        DisplayName,
-        UnlockId,
-        HireFee,
-        DailyWage,
-        SecondsPerScan,
-        SecondsPerPayment,
-        TakeOverDelay);
 }

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -70,33 +69,6 @@ public class CardBundleSaveTest
         await BoundedWait.ForQueuedFrees();
     }
 
-    [TestCase("Heap", "card")]
-    [TestCase("Pile", "none")]
-    [TestCase("Deck", "container")]
-    [TestCase("Deck", "short signature")]
-    public static void AMalformedDeckOrPileRecordFailsTheParse(string kind, string item)
-    {
-        var cards = item switch
-        {
-            "none" => new List<object>(),
-            "container" => [Item("container", scenePath: "res://Scenes/Shop/Items/Booster.tscn", kind: "Booster")],
-            "short signature" => [Item("card", signature: [0.5f, 0.5f])],
-            _ => [Item("card")]
-        };
-        var raw = new List<object>
-        {
-            new Dictionary<string, object>
-            {
-                ["Kind"] = kind,
-                ["Position"] = new Vector3(1f, 0f, 2f),
-                ["Rotation"] = Vector3.Zero,
-                ["Cards"] = cards,
-            },
-        };
-
-        Assertions.AssertThrown(() => SavedBundles.Parse(raw)).IsInstanceOf<FormatException>();
-    }
-
     private static Transform3D[] ShownPoses(CardBundle pile) =>
         pile.ShownCards.OrderBy(entry => entry.Key).Select(entry => entry.Value.Transform).ToArray();
 
@@ -109,14 +81,4 @@ public class CardBundleSaveTest
         bundle.Rotation = rotation;
         return bundle;
     }
-
-    private static Dictionary<string, object?> Item(string type, string? scenePath = null, string? kind = null,
-        float[]? signature = null) => new()
-    {
-        ["Type"] = type,
-        ["ScenePath"] = scenePath,
-        ["Kind"] = kind,
-        ["Signature"] = signature,
-        ["LookSeed"] = 1,
-    };
 }

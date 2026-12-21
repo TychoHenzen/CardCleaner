@@ -164,6 +164,41 @@ The project uses a custom DI container with no static service state: an instance
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
     master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
     #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
+  - The shop staff and the restocker (`Scripts/Features/Shop/Staff` and `Restocking`, #595) use the same forms. The
+    staff roster is a model, `IStaffHiring` (`StaffHirings.Create`), that `StaffService` holds as `Model`; the staff
+    app is a presenter, `IStaffAppPresenter` (`StaffScreens.App`), over `StaffSheet`; the cashier's work is
+    `ICashierShift` (`CashierShifts.Create`), which works through the plain `ICheckoutDesk` and asks the node for its
+    figure through `Acted`. The restocker is `IRestockerBrain` (`RestockerBrains.Create`), which asks the engine for
+    everything through `IRestockerWorld` (answered by the internal `RestockerWorld`) and reads a scan as
+    `IRestockView`; `RestockClassifier`, `PutBackRule` and `HandsRule` are the pure judging. Their tests are in
+    `UnitTests/Features/Shop/Staff` and `UnitTests/Features/Shop/Restocking`; `CashierWorkerTest`, `StaffAppTest`,
+    `RestockerTest`, `RestockerCarryTest`, `RestockerScanTest` and the shop staff scene suites pin the wiring. The
+    slice moved the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master
+    `eb24b669`, its base, to 43.1% (12,294 of 28,528), counted with the dependency gate's own extractor and UI rule,
+    the same count as #594's bullet above, which gives the first figure for the same commit. It
+    moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
+    `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
+  - The save area (`Scripts/Features/SaveSlots`, #598) takes the plain-state form without an interface where nothing
+    outside the node reads the state, and one interface where the gate asked for it. The record shapes and their checks
+    are plain static classes (`ContainerRecords`, `BundleRecords`, `HandRecords`, `SavedCards`) that name only the
+    vector value type; `SavedContainers`, `SavedBundles` and `SavedHand` keep the tree walks, the node construction and
+    the frees, and call them. `SaveSelection` says which nodes a save writes and a load frees (from facts the nodes
+    report), `SaveParts` puts and reads the parts of the save node's record, `SlotSession` holds which slot file is
+    written and when (a slot whose save did not load is never written), `RespawnRules` says where a respawned card goes,
+    `HandFront` follows the hand's front item through a refill, `SaveServiceDefaults` holds the exports' defaults, and
+    `SlotFileRules` holds the slot file system's no-op and failure rules. What a load holds for its deferred steps is
+    `IPendingRestore` (`PendingRestores.Create`): the gate rated the node's use of the plain class as a leaky seam.
+    `GameSaveService.Respawner` (`GameSaveService.Respawner.cs`) is the old `SavedCardRespawner` nested in the node,
+    because as a class of its own it was a loose UI class with one up edge to `DeckSlot`, which raised `ui_up_edges`
+    to 3 and `ui_biggest_loop` to 5; nested, the gate measures 2 and 4 as before. The rules are in
+    `UnitTests/Features/SaveSlots`; the save, reload and malformed-save suites under `Tests/Features/SaveSlots` pin the
+    wiring, and `SavedCardReaderFixtureTest` moved to the unit tier. The slice moved the engine-bound share from 44.2%
+    (12,506 of 28,263 lines) on master `eb24b669` to 43.3% (12,288 of 28,375), counted with the dependency gate's own
+    extractor and UI rule, as #585's baseline describes; the same count gives #594's 12,506 of 28,263 on `eb24b669`. The
+    six classes of the area went from 501 engine lines to 283 (`GameSaveService` 199 to 134 with the respawner nested,
+    `SavedContainers` 108 to 55, `SavedHand` 81 to 43, `SavedBundles` 52 to 19, `SavedCardRespawner` 29 inside
+    `GameSaveService`, `GodotSlotFileSystem` 32 to 32, whose lines now call `SlotFileRules`). `LegacyShelfSaveMigration`
+    was removed by #486, so the area has six classes.
   - The card services (`Scripts/Features/Card/Services`, #599) are pure static classes and one interface, none with
     state: `CardLookPlanner` decides a card's look from its signature and look seed (rarity, which option each layer
     shows, the base type, the gems, the art effects) and answers in numbers, `CardSpawnRules` holds the spawn queue,
@@ -184,6 +219,17 @@ The project uses a custom DI container with no static service state: an instance
     `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
     share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
     gate's own extractor and UI rule, as #585's baseline describes.
+- **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
+  for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
+  (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
+  `ContainerRules`, `CartonRules`, `StoredItemRules`, `CartonViewPlan`, `OpeningPartPose`, `ContainerSeeds` and
+  `PackGenerators`. A first try had `PackGenerators.For` build the random source from a seed itself; that linked it to
+  `RandomSources` and the gate then rated `ExplorationSession` a leaky seam, so the node builds the source and the
+  factory only picks the generator. With `CardContainer` holding `CardPackGenerator` itself the gate rated the UI
+  edge leaky, so the node names `ICardPackGenerator`. The slice moved the engine-bound share from 44.3% (12,506 of
+  28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
+  UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
+  dependency baseline file stays as recorded.
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are

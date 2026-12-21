@@ -149,7 +149,7 @@ public class GameSaveServiceLoadTest
         scene.World.AddChild(slot);
         AddNode(scene.World, autoFree: false);
         scene.Enter();
-        var respawner = new SavedCardRespawner(scene.Tree, scene.Spawner, scene.World);
+        var respawner = new GameSaveService.Respawner(scene.Tree, scene.Spawner, scene.World);
         var slotPath = slot.GetPath().ToString();
 
         var oldSeat = slot.SeatPosition(0) + new Vector3(0.5f, 0.3f, -0.2f);

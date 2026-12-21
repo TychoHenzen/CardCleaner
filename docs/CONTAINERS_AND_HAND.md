@@ -159,8 +159,24 @@ needs an empty hand). The right button on a booster pack in front opens it (`Car
 the view, its strip tears off, the eight cards rise out one at a time into a fan (`CardFan`, the same pose math as the
 hand's fan), the empty wrapper shrinks away, and after a short look the cards slide into the hand's fan on top of the
 items already held, in the order they left the booster, so the last card out is the front. The cards come from the
-booster's seed (`CardGenerator().OpenBooster()`), spawned under the camera, frozen and with their `CardCollision` off,
+booster's seed (`PackGenerators.For`), spawned under the camera, frozen and with their `CardCollision` off,
 so they never touch the world. A booster opens only while the hand has room for its eight cards once the booster has
 left it (`IHand.FrontBoosterFits`). While it runs the hand is busy (`IHand.IsOpening`): it takes, gives and uses
 nothing, no click is routed, and no key chips show. A save finishes the reveal first
 (`SavedContainers.FinishOpenings`), so its cards are saved in the hand and no booster is stored.
+
+**Node and plain split (#597).** The six classes of `Scripts/Features/Packs/Components` that used to hold the rules keep
+only node work; the decisions live in plain code in `Packs/Models` (and `PackGenerators` in `Packs/Services`),
+tested in `UnitTests/Features/Packs`. `CartonStorage` holds an `ICartonStock` (`CartonStocks.Create`): what the box
+holds, fresh or packed, which bodies found no room, and taking an item out through a `give` callback (the store's
+`Put`, or building the body on the floor), answered with a `CartonTake` that lists the items to spill. The stock
+raises `Changed` and the node's `CartonView` redraws from `CartonViewPlan.Of`, a list of entries (a scene copy or
+a card block, each with its pose). `CartonRules` holds the aim, catch and spill rules, and `StoredItemRules` which
+bodies a box keeps. `CardContainer` asks `ContainerRules` (what may open, empty, take one), swings its flaps with an
+`IContainerLid` (`ContainerLids.Create`), draws and derives seeds through `ContainerSeeds.ForSave` and `ChildOf`,
+and rolls booster cards through an `ICardPackGenerator` that `PackGenerators.For` picks (the interface, not
+`CardPackGenerator`, so the gate sees no leaky seam from the UI). `BoosterReveal` asks an `IRevealTimeline`
+(`RevealTimelines.Create`, with `BoosterRevealPlan`) what each frame does (a `RevealStep`: cards to release,
+spreading or sliding, give, start the slide) and applies it to the nodes; `OpeningPart` poses itself through
+`OpeningPartPose.At`. `CartonStorageTest`, `CardContainerTest`, `BoosterRevealTest`, `ContainerLidTest` and the shop
+pack scene suites pin the wiring.
