@@ -31,6 +31,9 @@ public interface IAimModel<T>
     /// </summary>
     void Scan(T? hit, Vector3? point);
 
-    /// <summary>A left click. Shift reaches the router's plan only here; the prompt names the plain click.</summary>
+    /// <summary>
+    ///     A left click. Shift reaches the router's plan only here; the prompt names the plain click, or the
+    ///     Shift-click when the plain one moves nothing.
+    /// </summary>
     void Click(bool pressed, bool shift);
 }

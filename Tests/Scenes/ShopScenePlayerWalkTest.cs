@@ -10,6 +10,7 @@ using CardCleaner.Tests.TestUtilities;
 using CardCleaner.Tests.TestUtilities.Helpers;
 using Godot;
 using NSubstitute;
+using Saveable;
 
 namespace CardCleaner.Tests.Scenes;
 
@@ -95,6 +96,26 @@ public class ShopScenePlayerWalkTest
         player.ControlEnabled = false;
         _actions["cycle_light"]();
         AssertThat(settings.CurrentLightMode).IsEqual(LightMode.Blacklight);
+    }
+
+    [TestCase]
+    public void AResetReachesThePlayerModelAndTheLookPitchSurvivesASaveAndLoad()
+    {
+        var player = (PlayerController)_player;
+
+        _input.MouseMoved += Raise.Event<Action<Vector2>>(new Vector2(0f, -10f));
+        var pitch = player.Model.PitchDegrees;
+        AssertFloat(pitch).IsGreater(0f);
+        var save = new NodeSave();
+        player.Save(save);
+        _input.MouseMoved += Raise.Event<Action<Vector2>>(new Vector2(0f, 30f));
+        AssertFloat(player.Model.PitchDegrees).IsLess(pitch);
+        player.Load(save);
+        AssertFloat(player.Model.PitchDegrees).IsEqualApprox(pitch, 0.001f);
+
+        AssertThat(player.ResetCount).IsEqual(0);
+        player.ResetToPosition(player.GlobalPosition);
+        AssertThat(player.ResetCount).IsEqual(1);
     }
 
     [TestCase]

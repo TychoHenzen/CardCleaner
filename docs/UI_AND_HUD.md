@@ -19,7 +19,8 @@ is only an interactable a click would use now: it is judged again on every 0.05 
 `InteractionRange`), so the prompt never offers a click that does nothing. An interactable names its click in
 `Prompt` (default "Use"); a card's reach is 4.5 m. A target the hand router claims (`IClickRouter`, see Moving items: one
 rule in `docs/CONTAINERS_AND_HAND.md`) is judged, prompted and clicked through the router's plan for the point the aim hit (`InteractionSystem.AimPoint`)
-instead of its own `CanInteract`, `Prompt` and `Interact`. The key chips come from `IControlHints` (`ControlHintBoard`, a
+instead of its own `CanInteract`, `Prompt` and `Interact`. A claimed target that only a Shift-click moves stays the
+target, and its prompt is the Shift-click's. The key chips come from `IControlHints` (`ControlHintBoard`, a
 Godot-free `[Service]` in `Scripts/Core/Services`): each source publishes its own list (`Publish(source, hints)`, an
 empty list or `Clear(source)` removes it) and the board shows them in publishing order. The sources are
 `CardHighlighter` (the hand, `HandHints`: what the right button and Q do to the front item, the wheel once more than one

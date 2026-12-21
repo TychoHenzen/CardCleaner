@@ -13,6 +13,15 @@ public interface ISeamDoorway
 {
     SeamPhase Phase { get; }
 
+    /// <summary>
+    ///     True while the crack in the wall glows. It glows only while shut: once open, the opening's own thin edge is
+    ///     all that glows.
+    /// </summary>
+    bool GlowShown { get; }
+
+    /// <summary>True while the doorway stands open: its door is open and the wall across it is not solid.</summary>
+    bool IsOpen { get; }
+
     /// <summary>How many times the player has been moved through the doorway.</summary>
     int CrossingCount { get; }
 
@@ -36,6 +45,12 @@ public interface ISeamDoorway
     ///     so the glow, the plug and the door have to follow.
     /// </summary>
     bool Advance(bool triggered, Vector3 playerOffset, float openRange, float closeRange);
+
+    /// <summary>
+    ///     The doorway the far side shows through, or null when nothing shows: there is no way out, or the door is not
+    ///     visible. The picture so appears as the door widens and is gone once it has shut.
+    /// </summary>
+    DoorwayPassage? Passage(Transform3D entry, Transform3D? wayOut, bool doorVisible, DoorwayOpening opening);
 
     /// <summary>The door's move, or null when an animated move would go where it already is.</summary>
     DoorMove? MoveDoor(bool open, bool animate);

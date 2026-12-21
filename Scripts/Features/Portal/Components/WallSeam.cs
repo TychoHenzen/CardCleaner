@@ -148,7 +148,7 @@ public partial class WallSeam : Node3D, ISaveable
         if (Model.Advance(IsTriggered(), offset, OpenRange, CloseRange))
         {
             ApplyPhase();
-            MoveDoor(Phase == SeamPhase.Open, true);
+            MoveDoor(Model.IsOpen, true);
         }
 
         UpdateCrossing();
@@ -190,20 +190,16 @@ public partial class WallSeam : Node3D, ISaveable
 
     private void ApplyPhase()
     {
-        // The crack only glows while shut: once open, the opening's own thin edge is all that glows.
         if (Glow != null)
-            Glow.Visible = Phase == SeamPhase.Glowing;
+            Glow.Visible = Model.GlowShown;
 
         if (Plug != null)
-            Plug.Disabled = Phase == SeamPhase.Open;
+            Plug.Disabled = Model.IsOpen;
     }
 
-    // The picture shows while the door is visible, so it appears as the door widens and is gone once it has shut.
     private void UpdateView()
     {
-        var passage = Exit != null && Door?.Visible == true
-            ? new DoorwayPassage(GlobalTransform, Exit.GlobalTransform, Opening)
-            : (DoorwayPassage?)null;
+        var passage = Model.Passage(GlobalTransform, Exit?.GlobalTransform, Door?.Visible == true, Opening);
         GetNodeOrNull<DoorwayView>(ViewNode)?.Follow(passage, GetViewport()?.GetCamera3D());
     }
 

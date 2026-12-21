@@ -19,6 +19,10 @@ internal sealed class SeamDoorway : ISeamDoorway
 
     public SeamPhase Phase { get; private set; } = SeamPhase.Hidden;
 
+    public bool GlowShown => Phase == SeamPhase.Glowing;
+
+    public bool IsOpen => Phase == SeamPhase.Open;
+
     public int CrossingCount { get; private set; }
 
     public bool PassedThrough { get; private set; }
@@ -41,6 +45,10 @@ internal sealed class SeamDoorway : ISeamDoorway
             _refusedThisOpening = false;
         return true;
     }
+
+    public DoorwayPassage? Passage(Transform3D entry, Transform3D? wayOut, bool doorVisible,
+        DoorwayOpening opening) =>
+        doorVisible && wayOut is { } way ? new DoorwayPassage(entry, way, opening) : null;
 
     public DoorMove? MoveDoor(bool open, bool animate)
     {

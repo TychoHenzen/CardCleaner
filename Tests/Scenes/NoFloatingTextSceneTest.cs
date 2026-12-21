@@ -69,7 +69,13 @@ public class NoFloatingTextSceneTest
             AssertThat(face.Billboard).IsEqual(BaseMaterial3D.BillboardModeEnum.Disabled);
             AssertBool(face.DoubleSided).IsFalse();
             AssertBool(face.Shaded).IsTrue();
+            AssertFloat(face.Width * face.PixelSize).IsLessEqual(sign.Size.X);
         }
+
+        // Each face is printed just off its own side of the board, never inside it.
+        AssertFloat(sign.FrontFace!.Position.Z).IsGreater(sign.Thickness / 2f);
+        AssertFloat(sign.BackFace!.Position.Z).IsLess(-sign.Thickness / 2f);
+        AssertThat(AddNode(new SignBoard { Text = "OPEN" }).BackFace).IsNull();
 
         AssertBool(sign.FrontFace!.GlobalBasis.Z.Dot(sign.BackFace!.GlobalBasis.Z) < -0.99f).IsTrue();
         AssertThat(sign.MountParts.Count).IsEqual(2);

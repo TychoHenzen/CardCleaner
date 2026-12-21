@@ -61,6 +61,32 @@ public class SeamDoorwayTest
     }
 
     [TestCase]
+    public static void TheCrackGlowsOnlyWhileShutAndTheWallIsOpenOnlyInTheOpenPhase()
+    {
+        var seam = SeamDoorways.Create();
+        AssertThat(seam.GlowShown).IsFalse();
+        AssertThat(seam.IsOpen).IsFalse();
+
+        seam.Advance(true, new Vector3(4f, 0f, 0f), OpenRange, CloseRange);
+        AssertThat(seam.GlowShown).IsTrue();
+        AssertThat(seam.IsOpen).IsFalse();
+
+        seam.Advance(true, Vector3.Zero, OpenRange, CloseRange);
+        AssertThat(seam.GlowShown).IsFalse();
+        AssertThat(seam.IsOpen).IsTrue();
+    }
+
+    [TestCase]
+    public static void TheFarSideShowsOnlyThroughAVisibleDoorThatLeadsSomewhere()
+    {
+        var seam = SeamDoorways.Create();
+
+        AssertThat(seam.Passage(Entry, Exit, true, Opening)).IsEqual(new DoorwayPassage(Entry, Exit, Opening));
+        AssertThat(seam.Passage(Entry, Exit, false, Opening).HasValue).IsFalse();
+        AssertThat(seam.Passage(Entry, null, true, Opening).HasValue).IsFalse();
+    }
+
+    [TestCase]
     public static void AnAnimatedDoorMoveIsMadeOnlyWhenTheDoorChanges()
     {
         var seam = SeamDoorways.Create();
