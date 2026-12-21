@@ -12,7 +12,6 @@
   "ui_up_edge_pairs": [
     "CarriedStock -> DeckSlot",
     "CarriedStock -> ShelfLevel",
-    "CartonView -> CardBlockLook",
     "Customer -> CustomerNavigator",
     "Customer -> ShelfLevel",
     "PileLook -> CardBlockLook",
