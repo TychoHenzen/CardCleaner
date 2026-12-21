@@ -2,15 +2,6 @@ using CardCleaner.Scripts.Core.Interfaces;
 
 namespace CardCleaner.Scripts.Features.Menu.Models;
 
-/// <summary>The audio buses of the running game.</summary>
-public interface IAudioBuses
-{
-    /// <summary>The index of the named bus, negative when the layout has none.</summary>
-    int IndexOf(string name);
-
-    void SetVolume(int index, float linear);
-}
-
 /// <summary>Sets the three bus volumes of the options; a bus the layout lacks is warned about and left alone.</summary>
 public static class AudioRules
 {

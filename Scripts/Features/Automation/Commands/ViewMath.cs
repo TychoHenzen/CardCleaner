@@ -5,12 +5,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
-/// <summary>What the centre ray of the camera meets.</summary>
-public sealed record ViewHit(JsonNode? Collider, Vector3 Position);
-
-/// <summary>Where the camera is, where it looks and what it looks at.</summary>
-public sealed record ViewReading(Vector3 Camera, Vector3 Forward, ViewHit? Hit);
-
 /// <summary>Angles of the active camera and the reply that describes its view.</summary>
 public static class ViewMath
 {

@@ -16,7 +16,9 @@ public static class AutomationLaunch
 
     public static bool Requested => Port != null;
 
-    /// <summary>The mouse mode to hand the engine, see <see cref="AutomationLaunchRules.KeepsPointerVisible" />.</summary>
+    /// <summary>
+    ///     The mouse mode to hand the engine, see <see cref="AutomationLaunchRules.KeepsPointerVisible" />.
+    /// </summary>
     public static Input.MouseModeEnum SafeMouseMode(Input.MouseModeEnum wanted) =>
         AutomationLaunchRules.KeepsPointerVisible(Requested, wanted == Input.MouseModeEnum.Hidden)
             ? Input.MouseModeEnum.Visible

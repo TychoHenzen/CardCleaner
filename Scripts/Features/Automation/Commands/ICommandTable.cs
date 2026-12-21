@@ -10,8 +10,3 @@ public interface ICommandTable
     /// <summary>Runs the request and gives its reply line; a failing command is its own error reply.</summary>
     Task<string> Execute(AutomationRequest request);
 }
-
-public static class CommandTables
-{
-    public static ICommandTable Create() => new CommandTable();
-}

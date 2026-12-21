@@ -6,31 +6,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
-/// <summary>One drawn frame read back from a viewport.</summary>
-public interface ICapturedFrame
-{
-    int Width { get; }
-    int Height { get; }
-    void Resize(int width, int height);
-    Error SavePng(string path);
-}
-
-/// <summary>The engine calls the screenshot command makes.</summary>
-public interface ICapturePort
-{
-    /// <summary>True when no renderer draws a frame.</summary>
-    bool Headless { get; }
-
-    /// <summary>Null when there is no node at the path, else whether that node is a viewport.</summary>
-    bool? IsViewport(string path);
-
-    /// <summary>
-    ///     The next drawn frame of the viewport at <paramref name="viewportPath" /> (the window when null), or null
-    ///     when the viewport gave no image.
-    /// </summary>
-    Task<ICapturedFrame?> Capture(string? viewportPath);
-}
-
 /// <summary>
 ///     Saves what the main viewport drew. Needs a real renderer; a headless run has nothing to read back.
 /// </summary>

@@ -1,31 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
-
-/// <summary>
-///     A node the UI commands read. <see cref="Text" /> is null for a control that shows none, and
-///     <see cref="Viewport" /> is null for one drawn in the root window.
-/// </summary>
-public sealed record UiControl(string Path, string Type, string? Text, Rect2 Rect, bool IsButton, bool Disabled,
-    string? Viewport);
-
-/// <summary>The engine calls the UI commands make.</summary>
-public interface IUiPort
-{
-    /// <summary>Every control of the tree that is visible.</summary>
-    IReadOnlyList<UiControl> VisibleControls();
-
-    /// <summary>The node at a path, or null; not a button unless it is one.</summary>
-    UiControl? At(string path);
-
-    /// <summary>Sends the button at <paramref name="path" /> its pressed signal.</summary>
-    void SignalPressed(string path);
-}
 
 /// <summary>The controls a player can see and read, and pressing one of them by its text.</summary>
 public static class UiCommandSet

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
-using CardCleaner.Scripts.Features.SaveSlots.Services;
 
 namespace CardCleaner.Scripts.Features.Menu.Models;
 
@@ -16,7 +15,9 @@ public interface IMainMenu
     /// <summary>The slots to list, and whether any of them can be continued.</summary>
     event Action<IReadOnlyList<SaveSlotInfo>, bool>? Listed;
 
-    /// <summary>Runs <paramref name="action" />; a failure is logged and shown as <paramref name="failure" />.</summary>
+    /// <summary>
+    ///     Runs <paramref name="action" />; a failure is logged and shown as <paramref name="failure" />.
+    /// </summary>
     void Guard(string failure, Action action);
 
     void Refresh();
@@ -36,10 +37,4 @@ public interface IMainMenu
 
     /// <summary>Deletes the held slot, if any, and lists the slots again.</summary>
     void ConfirmDelete();
-}
-
-public static class MainMenus
-{
-    public static IMainMenu Create(ISaveSlotCatalog catalog, IActiveSaveSlot activeSlot, Action startShop) =>
-        new MainMenuModel(catalog, activeSlot, startShop);
 }

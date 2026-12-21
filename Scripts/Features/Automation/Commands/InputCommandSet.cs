@@ -5,28 +5,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
-/// <summary>One edge of a key press as the engine event is to carry it.</summary>
-public sealed record KeyEdge(Key Code, bool Pressed, KeyModifiers Modifiers, long Unicode);
-
-/// <summary>The Shift, Ctrl and Alt a command asks to hold.</summary>
-public sealed record KeyModifiers(bool Shift, bool Ctrl, bool Alt)
-{
-    public static readonly KeyModifiers None = new(false, false, false);
-
-    public static KeyModifiers From(JsonObject? args) =>
-        args == null ? None : new KeyModifiers(args.Flag("shift"), args.Flag("ctrl"), args.Flag("alt"));
-}
-
-/// <summary>The engine calls the raw input commands make.</summary>
-public interface IInputPort
-{
-    Key Keycode(string name);
-    string KeyName(Key code);
-    bool HasAction(string name);
-    void Send(KeyEdge key);
-    void SendAction(string name, bool pressed, float strength);
-}
-
 /// <summary>
 ///     Raw input: every command builds the same InputEvent a real device would and feeds it through the engine's input,
 ///     so the game's own handlers, actions and GUI routing all run.

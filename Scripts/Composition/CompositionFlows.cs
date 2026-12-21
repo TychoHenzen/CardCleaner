@@ -6,43 +6,6 @@ using IServiceProvider = CardCleaner.Scripts.Core.Interfaces.IServiceProvider;
 
 namespace CardCleaner.Scripts.Composition;
 
-/// <summary>The parts of the app scope that are engine objects, which the composition root node makes.</summary>
-public interface IAppScopeEngine
-{
-    /// <summary>Frees the node services the last composition made.</summary>
-    void FreeOwnedNodes();
-
-    /// <summary>Registers the <see cref="ILog" /> that writes to the Godot output.</summary>
-    void RegisterLogging(IServiceContainer container);
-
-    /// <summary>Registers the other engine services and returns the asset paths among them.</summary>
-    IAssetPaths RegisterEngineServices(IServiceContainer container);
-}
-
-/// <summary>What gets registered in which scope, and when the scene scope is dropped.</summary>
-public interface ICompositionFlow
-{
-    /// <summary>Whether this root composes: only the "Services" autoload does, and any other one logs why not.</summary>
-    bool Accepts(bool underTreeRoot, string name);
-
-    void ComposeAppScope();
-
-    /// <summary>
-    ///     Registers the services of the scene's providers, then runs the callbacks that waited for them. Providers
-    ///     register the same nodes again when called twice, so a repeated pass changes nothing.
-    /// </summary>
-    void ComposeSceneScope(IEnumerable<object> providers);
-
-    /// <summary>Remembers the scene whose providers the scene scope holds.</summary>
-    void SceneArrived(object? scene);
-
-    /// <summary>Drops the scene scope when the removed node is that scene.</summary>
-    void NodeRemoved(object node);
-
-    /// <summary>Injects the node if it asks for services.</summary>
-    void Inject(object node);
-}
-
 /// <summary>Makes the composition flow and runs the service class scan.</summary>
 public static class CompositionFlows
 {

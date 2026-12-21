@@ -27,6 +27,12 @@ public class OptionsSlotIsolationTest
         "res://Scripts/Features/Menu/Models/AudioRules.cs",
         "res://Scripts/Features/Menu/Models/DisplayRules.cs",
         "res://Scripts/Features/Menu/Models/MouseOptions.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsDocument.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsStorage.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsScreen.cs",
+        "res://Scripts/Features/Menu/Models/OptionsScreens.cs",
+        "res://Scripts/Features/Menu/Models/IAudioBuses.cs",
+        "res://Scripts/Features/Menu/Models/DisplayChoice.cs",
     };
 
     private static readonly string[] ForbiddenSaveNames = { "SaveSlots", "user://saves", "SaveSlotLayout" };

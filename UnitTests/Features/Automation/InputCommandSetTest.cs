@@ -8,7 +8,9 @@ using NSubstitute;
 
 namespace CardCleaner.Tests.Features.Automation;
 
-/// <summary>The raw input commands: the key, action and typing events they send and the mouse calls they make.</summary>
+/// <summary>
+///     The raw input commands: the key, action and typing events they send and the mouse calls they make.
+/// </summary>
 [TestSuite]
 public class InputCommandSetTest
 {

@@ -1,20 +1,10 @@
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Numerics;
-using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 using static System.FormattableString;
 
 namespace CardCleaner.Scripts.Features.Automation;
-
-/// <summary>The player a walk moves: its controller's position and reset count, paths and the forward action.</summary>
-public interface IWalkBody : IResetCounted
-{
-    Vector3 Position { get; }
-
-    /// <summary>Holds or releases the forward action.</summary>
-    void Forward(string action, bool pressed, float strength);
-}
 
 /// <summary>
 ///     Walks the player along a navigation path by holding the forward action and steering with mouse motion. It stops
@@ -110,6 +100,3 @@ public static class PathWalk
     // Where and when the player last got somewhere.
     private sealed record Progress(Vector3 Anchor, ulong Since);
 }
-
-/// <summary>What one walk moves and reads.</summary>
-public sealed record WalkRig(IWalkBody Body, IViewAim Aim, IPointer Mouse, IFrameClock Clock, ISessionPort Session);

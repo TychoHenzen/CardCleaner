@@ -5,33 +5,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
 
-/// <summary>What a state reply reads from the running game.</summary>
-public sealed record SessionState(
-    string? ScenePath,
-    bool Paused,
-    string MouseMode,
-    Vector2I Window,
-    JsonNode? Focus,
-    JsonNode? Hovered,
-    Vector3? Player,
-    ViewReading? View);
-
-/// <summary>The engine calls the session commands make.</summary>
-public interface ISessionPort
-{
-    ulong ProcessFrames { get; }
-    double FramesPerSecond { get; }
-    string? ScenePath { get; }
-    ulong TicksMsec { get; }
-    bool Paused { get; set; }
-    bool SceneExists(string path);
-    Error ChangeScene(string path);
-    SessionState State();
-
-    /// <summary>Saves as closing the window does, then quits, after <paramref name="seconds" />.</summary>
-    void QuitAfter(double seconds, int code);
-}
-
 /// <summary>Session commands: liveness, waiting, scene changes, a state summary and quitting.</summary>
 public static class SessionCommandSet
 {
