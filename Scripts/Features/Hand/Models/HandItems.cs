@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using CardCleaner.Scripts.Features.Packs.Models;
 
 namespace CardCleaner.Scripts.Features.Hand.Models;
 
@@ -18,11 +20,72 @@ public sealed class HandItems<T> where T : notnull
 
     private readonly List<T> _items = new();
     private readonly Func<T, bool> _isExclusive;
+    private readonly Func<bool> _isBusy;
 
     /// <param name="isExclusive">Whether an entry takes the whole hand (a booster box or a cardboard box).</param>
-    public HandItems(Func<T, bool> isExclusive)
+    /// <param name="isBusy">
+    ///     Whether the hand is busy (a booster opens in it), so it takes, gives and uses nothing; never, when omitted.
+    /// </param>
+    public HandItems(Func<T, bool> isExclusive, Func<bool>? isBusy = null)
     {
         _isExclusive = isExclusive;
+        _isBusy = isBusy ?? (static () => false);
+    }
+
+    /// <summary>True while the hand takes, gives and uses nothing.</summary>
+    public bool IsBusy => _isBusy();
+
+    /// <summary>The front item while the hand is free to use it, else the default value.</summary>
+    public T? UsableFront => IsBusy ? default : Front;
+
+    /// <summary>Whether the hand may give away <paramref name="item" /> now: it holds it and is not busy.</summary>
+    public bool Gives(T item) => !IsBusy && _items.Contains(item);
+
+    /// <summary>Whether <paramref name="item" />, a thing the hand takes at all, may join it now.</summary>
+    public bool CanTake(T item) => !IsBusy && !_items.Contains(item) && CanAdd(item);
+
+    /// <summary>How many more one-place items the hand takes: none while it is busy.</summary>
+    public int FreeRoom => IsBusy ? 0 : Room;
+
+    /// <summary>How many of <paramref name="item" />, as a record, the hand takes now (<see cref="HandRoom" />).</summary>
+    public int RoomFor(StoredItem item) => IsBusy ? 0 : HandRoom.For(item, Count, FreeRoom);
+
+    /// <summary>
+    ///     Whether a booster in front would open now: the hand has room for its cards once the booster has left it.
+    /// </summary>
+    public bool FrontBoosterFits => RoomOnceFrontLeaves >= CardContainerLayout.ItemsPerContainer;
+
+    /// <summary>Turns the stack by <paramref name="step" /> unless the hand is busy; false when it was busy.</summary>
+    public bool Turn(int step)
+    {
+        if (IsBusy)
+            return false;
+        Rotate(step);
+        return true;
+    }
+
+    /// <summary>
+    ///     Turns the stack until the item at <paramref name="index" /> is on top; false when there is none (a save
+    ///     restore, which a booster opening does not stop).
+    /// </summary>
+    public bool SetFront(int index)
+    {
+        if (index < 0 || index >= _items.Count)
+            return false;
+        Rotate(_items.Count - 1 - index);
+        return true;
+    }
+
+    /// <summary>
+    ///     Removes every item <paramref name="stillHeld" /> rejects, keeping the others in their order, and returns the
+    ///     removed ones.
+    /// </summary>
+    public IReadOnlyList<T> Prune(Func<T, bool> stillHeld)
+    {
+        var gone = _items.Where(item => !stillHeld(item)).ToList();
+        foreach (var item in gone)
+            _items.Remove(item);
+        return gone;
     }
 
     /// <summary>The items from the bottom of the stack to the top.</summary>

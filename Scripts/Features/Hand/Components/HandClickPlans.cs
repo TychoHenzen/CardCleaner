@@ -48,24 +48,21 @@ internal static class HandClickPlans
     ///     A click on nothing usable: with a pile carried it throws the pile, and with an open cardboard box in front
     ///     it sets the box's last item down where the player aims.
     /// </summary>
-    public static ClickPlan? ForNothing(IHand hand)
-    {
-        if (CarriesPile(hand))
-            return new ClickPlan("Throw the pile", hand.ThrowPile);
-        if (HeldOpenBox(hand) is not { } box)
-            return null;
-
-        var decision = ItemTransfer.DecideFromHeldBoxOntoNothing(box);
-        return Plan(TransferPrompt.For(decision, box.Peek(), StoreKind.OpenBox, box.Count), hand.PutOneDown);
-    }
+    public static ClickPlan? ForNothing(IHand hand) =>
+        CarriesPile(hand)
+            ? new ClickPlan(HandClickRules.ThrowPilePrompt, hand.ThrowPile)
+            : Plan(HandClickRules.OntoNothingPrompt(HeldOpenBox(hand)), hand.PutOneDown);
 
     /// <summary>
     ///     The pile Shift and the right button pick up whole: the aimed <paramref name="target" /> when it is a pile
-    ///     and the hand is empty, so the pile becomes its only item. Null otherwise, and the right button then does
-    ///     what it does without Shift.
+    ///     and the hand is empty (<see cref="HandClickRules.TakesWholePile" />). Null otherwise, and the right button
+    ///     then does what it does without Shift.
     /// </summary>
     public static CardBundle? WholePile(IHand hand, IInteractable? target) =>
-        target is CardBundle { Kind: CardBundleKind.Pile } pile && hand.Count == 0 && hand.CanTake(pile) ? pile : null;
+        target is CardBundle { Kind: CardBundleKind.Pile } pile
+        && HandClickRules.TakesWholePile(hand.Count, hand.CanTake(pile))
+            ? pile
+            : null;
 
     /// <summary>Whether the hand carries a pile, its only item.</summary>
     public static bool CarriesPile(IHand hand) => hand.Front is CardBundle;
@@ -79,9 +76,8 @@ internal static class HandClickPlans
             return 0;
 
         var aimed = ForShift(hand, place);
-        var decision = ItemTransfer.Decide(SourceOf(hand), RoomFor(hand, aimed.Store), aimed.Store, aimed.Kind,
-            aimed.Part, true);
-        return decision.Move == TransferMove.TakeMany ? decision.Count : 0;
+        return HandClickRules.ShiftTakes(SourceOf(hand), aimed.Store, aimed.Kind, aimed.Part,
+            RoomFor(hand, aimed.Store));
     }
 
     // The store a target fronts, its kind, and the part of it the aim hit. Piles and decks are all stock.
@@ -89,57 +85,31 @@ internal static class HandClickPlans
     {
         ShelfLevelTarget { Level: { } level } shelf when GodotObject.IsInstanceValid(level) =>
             shelf.Place is { } place
-                ? new Aimed(place, KindOf(level), place.Count > 0 ? AimPart.Stock : AimPart.Space)
-                : new Aimed(level, KindOf(level), level.PartAt(point)),
-        CardBundle bundle => new Aimed(bundle, bundle.Kind == CardBundleKind.Deck ? StoreKind.Deck : StoreKind.Pile,
-            AimPart.Stock),
+                ? new Aimed(place, HandClickRules.KindOf(level.Kind), HandClickRules.PartOfPlace(place.Count))
+                : new Aimed(level, HandClickRules.KindOf(level.Kind), level.PartAt(point)),
+        CardBundle bundle => new Aimed(bundle, HandClickRules.KindOf(bundle.Kind), AimPart.Stock),
         CardContainer { IsHeld: false, IsLidOpen: true, Storage: { } storage } =>
             new Aimed(storage, StoreKind.OpenBox, storage.PartAt(point)),
         _ => null
     };
 
-    // The furniture a level belongs to names the store, so a prompt calls it what the player bought.
-    private static StoreKind KindOf(ShelfLevel level) => level.Kind switch
-    {
-        ShelfKind.CardShelf => StoreKind.CardTable,
-        ShelfKind.StorageRack => StoreKind.StorageRack,
-        _ => StoreKind.ShelfLevel
-    };
-
-    // A plain click on a place of the card display moves that place's card only. Shift keeps the level's rule (as many
-    // cards as the hand has room for, the last first) from a stocked place; on an empty place it takes nothing. An open
-    // box in front puts whatever the key, and Shift changes nothing for it, so an occupied place stays a place that
-    // takes nothing (a Shift plan that put into the level's first free place would make the prompt promise a put the
-    // plain click never makes).
     private static Aimed ForShift(IHand hand, Aimed aimed) =>
-        SourceOf(hand) is not IPickingStore && aimed.Store is ShelfLevelTarget.PlaceStore { Count: > 0 } place
+        aimed.Store is ShelfLevelTarget.PlaceStore place
+        && HandClickRules.ShiftTakesLevel(SourceOf(hand), place.Count)
             ? aimed with { Store = place.Level }
             : aimed;
 
     private static ClickPlan? Store(IHand hand, IInteractable target, Aimed aimed, bool shift)
     {
         var source = SourceOf(hand);
-        var decision = ItemTransfer.Decide(source, RoomFor(hand, aimed.Store), aimed.Store, aimed.Kind, aimed.Part,
-            shift);
-        if (decision.Move == TransferMove.PickUp)
-        {
-            return target is CardContainer container && hand.CanTake(container)
-                ? Plan(TransferPrompt.For(decision, null, aimed.Kind, aimed.Store.Count),
-                    () => hand.TryTake(container))
-                : null;
-        }
+        var click = HandClickRules.Store(source, aimed.Store, aimed.Kind, aimed.Part, shift,
+            RoomFor(hand, aimed.Store), () => (aimed.Store as ShelfLevelTarget.PlaceStore)?.CardName);
+        if (click.Decision.Move != TransferMove.PickUp)
+            return Plan(click.Prompt, () => ItemTransfer.Apply(click.Decision, source, aimed.Store) > 0);
 
-        var item = decision.Move == TransferMove.Put ? ItemTransfer.NextToPut(source, aimed.Store) : aimed.Store.Peek();
-        return Plan(PromptOf(decision, item, aimed), () => ItemTransfer.Apply(decision, source, aimed.Store) > 0);
-    }
-
-    // A card taken from one place is named by what it is ("Rare card"), so the prompt says which card is aimed at.
-    private static string? PromptOf(TransferDecision decision, StoredItem? item, Aimed aimed)
-    {
-        var name = decision.Move == TransferMove.TakeOne && aimed.Store is ShelfLevelTarget.PlaceStore place
-            ? place.CardName
+        return target is CardContainer container && hand.CanTake(container)
+            ? Plan(click.Prompt, () => hand.TryTake(container))
             : null;
-        return TransferPrompt.For(decision, item, aimed.Kind, aimed.Store.Count, name);
     }
 
     private static ClickPlan? Trash(IHand hand)
@@ -147,14 +117,11 @@ internal static class HandClickPlans
         var heldBox = hand.Front is CardContainer { Kind: CardContainerKind.Box, Storage: { } storage }
             ? storage
             : null;
-        var decision = ItemTransfer.DecideTrash(heldBox);
-        return Plan(TransferPrompt.For(decision, null, StoreKind.OpenBox, 0), hand.DiscardFront);
+        return Plan(HandClickRules.TrashPrompt(heldBox), hand.DiscardFront);
     }
 
-    // How many of the store's next items the hand takes: a booster box fills the hand, so a Shift take of booster
-    // boxes takes one.
     private static int RoomFor(IHand hand, IItemStore store) =>
-        store.Peek() is { } next ? hand.RoomFor(next) : hand.Room;
+        HandClickRules.RoomFor(store, hand.RoomFor, hand.Room);
 
     // What a click takes from: the open cardboard box in front, else the hand itself.
     private static IItemStore SourceOf(IHand hand) => HeldOpenBox(hand) ?? (IItemStore)hand;
