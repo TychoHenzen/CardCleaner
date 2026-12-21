@@ -212,7 +212,7 @@ The project uses a custom DI container with no static service state: an instance
     them. Their tests are in `UnitTests/Features/Hand` and `UnitTests/Features/CardStacks`; `HandTest`,
     `HandPileTest`, `CardHighlighterContainerTest`, `CardBundlerTest`, `CardPileGathererTest` and `CardPileTest` pin
     the wiring. The slice moved the share of lines in classes that need the engine from 41.5% (11,936 of 28,783) on
-    master `c0d7a9ea` to 40.8% (11,823 of 28,960), counted with the dependency gate's own extractor and UI rule.
+    master `c0d7a9ea` to 40.8% (11,824 of 28,964), counted with the dependency gate's own extractor and UI rule.
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
