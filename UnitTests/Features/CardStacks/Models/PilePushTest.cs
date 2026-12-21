@@ -10,6 +10,26 @@ public class PilePushTest
     private static readonly Vector3 Walking = new(5f, 0f, 0f);
     private static readonly Vector3 HeadOn = new(-1f, 0f, 0f);
 
+    // A shove takes the pile the way the player walks, keeps its fall, and leaves a pile already that fast alone.
+    [TestCase]
+    public static void AShoveSetsThePileOnTheWalkingWayAndKeepsItsFall()
+    {
+        var shove = PilePush.ShoveOf(true, false, Walking, HeadOn, new Vector3(0f, -2f, 0f), 150);
+
+        AssertThat(shove.Speed).IsEqualApprox(1.25f, 1e-4f);
+        AssertThat(shove.Velocity!.Value.DistanceTo(new Vector3(1.25f, -2f, 0f))).IsLess(1e-4f);
+        var fast = PilePush.ShoveOf(true, false, Walking, HeadOn, new Vector3(3f, 0f, 0f), 150);
+        AssertThat(fast.Speed).IsEqualApprox(1.25f, 1e-4f);
+        AssertThat(fast.Velocity).IsNull();
+    }
+
+    [TestCase]
+    public static void ADeckAndACarriedPileAreNotPushed()
+    {
+        AssertThat(PilePush.ShoveOf(false, false, Walking, HeadOn, Vector3.Zero, 150).Speed).IsEqual(0f);
+        AssertThat(PilePush.ShoveOf(true, true, Walking, HeadOn, Vector3.Zero, 150).Velocity).IsNull();
+    }
+
     // A pile of 150 cards, the mound that more than 100 loose cards turn into, gives way at a quarter of the walking
     // pace: heavy but movable, and well over the 0.5 m a second the issue asks for.
     [TestCase]

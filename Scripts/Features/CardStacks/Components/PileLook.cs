@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
-using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Packs.Models;
@@ -12,7 +11,8 @@ using Godot;
 namespace CardCleaner.Scripts.Features.CardStacks.Components;
 
 /// <summary>
-///     The look of a pile: a cream mound that follows the count, with its newest <see cref="FacesShown" /> cards lying
+///     The look of a pile: a cream mound that follows the count, with its newest
+///     <see cref="PileFaces.FacesShown" /> cards lying
 ///     face up on top, each at its <see cref="PileLayout" /> pose. Each shown card is a <see cref="CardFace" />, the
 ///     same face a loose card shows, dressed from the card's signature and look seed, so a card looks the same in the
 ///     pile as out of it. Each face is kept while its card stays among the newest, so a join adds one face and a take
@@ -20,14 +20,6 @@ namespace CardCleaner.Scripts.Features.CardStacks.Components;
 /// </summary>
 public partial class PileLook : Node3D, IDependent
 {
-    /// <summary>A pile draws only its newest this many cards; older ones lie inside the mound.</summary>
-    // About 0.65 ms a frame per pile, whatever its size (PileFrameCostProbe, see docs/FEATURES.md). ASSUMPTION
-    // (Medium): a shop holds only a few piles; nothing caps the count, and 9 piles take over a third of a 60 fps frame.
-    public const int FacesShown = 64;
-
-    // The mound sits a little inside the dome the cards lie on, so it never shows through them.
-    private const float CoreShare = 0.95f;
-
     private static readonly Lazy<PackedScene> FaceScene = new(() => GD.Load<PackedScene>(CardFace.ScenePath));
 
     private readonly SphereMesh _moundMesh = new() { IsHemisphere = true };
@@ -68,17 +60,15 @@ public partial class PileLook : Node3D, IDependent
 
     /// <summary>
     ///     Shows <paramref name="cards" /> (in join order) laid with <paramref name="seed" />: frees the faces of
-    ///     cards that left or dropped out of the newest <see cref="FacesShown" />, and adds one for each card that
+    ///     cards that left or dropped out of the newest <see cref="PileFaces.FacesShown" />, and adds one for each card that
     ///     joined them.
     /// </summary>
     public void Show(IReadOnlyList<StoredCard> cards, int seed)
     {
         var count = cards.Count;
-        _moundMesh.Radius = CardBundleRules.PileRadius(count) * CoreShare;
-        _moundMesh.Height = CardBundleRules.PileHeight(count) * CoreShare;
+        (_moundMesh.Radius, _moundMesh.Height) = PileFaces.Mound(count);
 
-        var first = Math.Max(0, count - FacesShown);
-        foreach (var gone in _shown.Keys.Where(index => index < first || index >= count).ToList())
+        foreach (var gone in PileFaces.Gone(_shown.Keys, count))
         {
             // Nothing else holds a shown face: freed at once, so no old card waits outside the tree.
             _undressed.Remove(_shown[gone]);
@@ -86,11 +76,8 @@ public partial class PileLook : Node3D, IDependent
             _shown.Remove(gone);
         }
 
-        for (var index = first; index < count; index++)
+        foreach (var index in PileFaces.Missing(_shown.Keys, count))
         {
-            if (_shown.ContainsKey(index))
-                continue;
-
             var face = FaceScene.Value.Instantiate<CardFace>();
             face.Name = $"Card{index}";
             face.Transform = PileLayout.PoseOf(seed, index);
@@ -100,7 +87,6 @@ public partial class PileLook : Node3D, IDependent
         }
     }
 
-    // A record without a signature is a mundane card, as a body made from it would be (StoredItemBodies).
     private void Dress(CardFace face, StoredCard card)
     {
         if (_generator == null)
@@ -110,6 +96,6 @@ public partial class PileLook : Node3D, IDependent
         }
 
         _undressed.Remove(face);
-        face.Dress(_generator, card.Signature ?? new CardSignature(), card.LookSeed);
+        face.Dress(_generator, BundleRules.SignatureOf(card), card.LookSeed);
     }
 }

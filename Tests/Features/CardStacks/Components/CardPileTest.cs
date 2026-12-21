@@ -171,7 +171,7 @@ public class CardPileTest
         await BakeFrames();
 
         var faces = pile.ShownCards;
-        AssertThat(faces.Count).IsEqual(PileLook.FacesShown);
+        AssertThat(faces.Count).IsEqual(PileFaces.FacesShown);
         AssertThat(faces.Values.Select(ArtOf).Distinct().Count()).IsGreater(1);
 
         foreach (var (index, face) in faces.Where(entry => entry.Key % 8 == 0))
@@ -192,20 +192,20 @@ public class CardPileTest
     {
         var pile = AddPile();
         var before = Snapshot(pile);
-        AssertThat(before.Count).IsEqual(PileLook.FacesShown);
+        AssertThat(before.Count).IsEqual(PileFaces.FacesShown);
 
         AssertBool(pile.Put(new StoredCard(null, 900, null))).IsTrue();
 
         var after = Snapshot(pile);
-        AssertThat(after.Count).IsEqual(PileLook.FacesShown);
+        AssertThat(after.Count).IsEqual(PileFaces.FacesShown);
         AssertBool(after.ContainsKey(PileCount)).IsTrue();
-        foreach (var (index, (node, pose)) in before.Where(entry => entry.Key > PileCount - PileLook.FacesShown))
+        foreach (var (index, (node, pose)) in before.Where(entry => entry.Key > PileCount - PileFaces.FacesShown))
         {
             AssertObject(after[index].Node).IsSame(node);
             AssertThat(after[index].Pose).IsEqual(pose);
         }
 
-        AssertBool(after.ContainsKey(PileCount - PileLook.FacesShown)).IsFalse();
+        AssertBool(after.ContainsKey(PileCount - PileFaces.FacesShown)).IsFalse();
     }
 
     // A take frees the top card's node only; the card that comes back among the newest gets one, and no other moves.
@@ -220,7 +220,7 @@ public class CardPileTest
         var after = Snapshot(pile);
         AssertBool(GodotObject.IsInstanceValid(before[PileCount - 1].Node)).IsFalse();
         AssertBool(after.ContainsKey(PileCount - 1)).IsFalse();
-        AssertBool(after.ContainsKey(PileCount - 1 - PileLook.FacesShown)).IsTrue();
+        AssertBool(after.ContainsKey(PileCount - 1 - PileFaces.FacesShown)).IsTrue();
         foreach (var (index, (node, pose)) in before.Where(entry => entry.Key < PileCount - 1))
         {
             AssertObject(after[index].Node).IsSame(node);
