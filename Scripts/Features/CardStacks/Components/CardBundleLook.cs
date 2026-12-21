@@ -5,9 +5,9 @@ using Godot;
 namespace CardCleaner.Scripts.Features.CardStacks.Components;
 
 /// <summary>
-///     The look of a deck (a block of cards with a strap crossed round it, the shapes from <see cref="BundleShapes" />).
-///     A pile's own look is <see cref="PileLook" />. Every part is built under the bundle's look node and collides with
-///     nothing.
+///     The look of a deck (a block of cards with a strap crossed round it, its shapes from
+///     <see cref="BundleShapes" />). A pile's own look is <see cref="PileLook" />. Every part is built under the
+///     bundle's look node and collides with nothing.
 /// </summary>
 internal static class CardBundleLook
 {
@@ -20,9 +20,9 @@ internal static class CardBundleLook
         CardBlockLook.AddBlock(parent, size, centre, CardBlockLook.EdgeMaterial(), CardBlockLook.BackMaterial());
 
         var strap = new StandardMaterial3D { AlbedoColor = StrapColor };
-        var (across, along) = BundleShapes.Straps(size);
-        AddStrap(parent, across, centre, strap);
-        AddStrap(parent, along, centre, strap);
+        var straps = BundleShapes.Straps(size);
+        AddStrap(parent, straps.Across, centre, strap);
+        AddStrap(parent, straps.Along, centre, strap);
     }
 
     private static void AddStrap(Node3D parent, Vector3 size, Transform3D at, Material material) =>

@@ -5,15 +5,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.CardStacks.Models;
 
-/// <summary>A pile as the gathering rules see it: where the middle of its base is and how many cards it holds.</summary>
-public readonly record struct PileSpot(Vector3 At, int Count);
-
-/// <summary>A new pile: the cards it is made of (indices into the loose cards) and where its base goes.</summary>
-public sealed record NewPile(IReadOnlyList<int> Cards, Vector3 At);
-
-/// <summary>A pile that pours into another (both indices into the piles): <paramref name="From" /> is emptied.</summary>
-public readonly record struct PileMerge(int Into, int From);
-
 /// <summary>
 ///     Which loose cards a pass of the card gathering takes: a loose card at rest on or beside a pile joins the nearest
 ///     such pile, more than <see cref="CardBundleRules.MostLooseCards" /> loose cards linked to each other become one
@@ -51,7 +42,7 @@ public static class PileGathering
     /// </summary>
     public static bool IsLoose(bool atRest, bool free) => atRest && free;
 
-    /// <summary>A pile takes cards and merges only when it is there, carried by nobody and in the gathered scope.</summary>
+    /// <summary>A pile takes cards and merges only when it is there, carried by nobody and in the scope.</summary>
     public static bool Gathers(CardBundleKind kind, bool alive, bool held, bool inScope) =>
         kind == CardBundleKind.Pile && alive && !held && inScope;
 

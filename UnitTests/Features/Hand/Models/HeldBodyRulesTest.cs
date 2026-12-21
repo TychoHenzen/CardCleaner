@@ -35,8 +35,9 @@ public class HeldBodyRulesTest
     [TestCase]
     public static void ABodyGetsBackTheCollisionItHadElseTheWorldLayer()
     {
-        AssertThat(HeldBodyRules.CollisionBack(true, (4u, 6u))).IsEqual((4u, 6u));
-        AssertThat(HeldBodyRules.CollisionBack(false, default)).IsEqual((1u, 1u));
+        var had = new CollisionBits(4u, 6u);
+        AssertThat(HeldBodyRules.CollisionBack(true, had)).IsEqual(had);
+        AssertThat(HeldBodyRules.CollisionBack(false, default)).IsEqual(new CollisionBits(1u, 1u));
     }
 
     [TestCase]

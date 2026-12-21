@@ -27,9 +27,9 @@ public class BundleShapesTest
     [TestCase]
     public static void TheStrapsGoRoundTheDeckJustOutsideIt()
     {
-        var (across, along) = BundleShapes.Straps(new Vector3(0.32f, 0.1f, 0.45f));
+        var straps = BundleShapes.Straps(new Vector3(0.32f, 0.1f, 0.45f));
 
-        AssertThat(across.DistanceTo(new Vector3(0.324f, 0.104f, 0.025f))).IsLess(0.0001f);
-        AssertThat(along.DistanceTo(new Vector3(0.025f, 0.104f, 0.454f))).IsLess(0.0001f);
+        AssertThat(straps.Across.DistanceTo(new Vector3(0.324f, 0.104f, 0.025f))).IsLess(0.0001f);
+        AssertThat(straps.Along.DistanceTo(new Vector3(0.025f, 0.104f, 0.454f))).IsLess(0.0001f);
     }
 }

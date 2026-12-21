@@ -18,7 +18,7 @@ internal sealed class HeldBodies
     private const uint WorldLayer = 1;
 
     // The collision a container had before the hand took it, so setting it down restores exactly that.
-    private readonly Dictionary<Node3D, (uint Layer, uint Mask)> _collision = new();
+    private readonly Dictionary<Node3D, CollisionBits> _collision = new();
 
     // The layer a card gets back, read when it leaves (the hand's export can change after construction).
     private readonly Func<uint> _cardLayer;
@@ -36,7 +36,7 @@ internal sealed class HeldBodies
         else
         {
             // A container or a carried pile keeps its own layers, and is no longer aimed at once in hand.
-            _collision[body] = (body.CollisionLayer, body.CollisionMask);
+            _collision[body] = new CollisionBits(body.CollisionLayer, body.CollisionMask);
             body.CollisionMask = 0;
             if (body is IInteractable item)
                 item.ClearHighlight();

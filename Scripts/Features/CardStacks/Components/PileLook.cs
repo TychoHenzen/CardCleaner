@@ -60,13 +60,14 @@ public partial class PileLook : Node3D, IDependent
 
     /// <summary>
     ///     Shows <paramref name="cards" /> (in join order) laid with <paramref name="seed" />: frees the faces of
-    ///     cards that left or dropped out of the newest <see cref="PileFaces.FacesShown" />, and adds one for each card that
-    ///     joined them.
+    ///     cards that left or dropped out of the newest <see cref="PileFaces.FacesShown" />, and adds one for each card
+    ///     that joined them.
     /// </summary>
     public void Show(IReadOnlyList<StoredCard> cards, int seed)
     {
         var count = cards.Count;
-        (_moundMesh.Radius, _moundMesh.Height) = PileFaces.Mound(count);
+        var mound = PileFaces.Mound(count);
+        (_moundMesh.Radius, _moundMesh.Height) = (mound.Radius, mound.Height);
 
         foreach (var gone in PileFaces.Gone(_shown.Keys, count))
         {

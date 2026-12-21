@@ -7,9 +7,6 @@ using Godot;
 
 namespace CardCleaner.Scripts.Features.CardStacks.Models;
 
-/// <summary>Where the highlight box round a bundle goes: its size and the height of its middle.</summary>
-public readonly record struct BundleOutline(Vector3 Size, Vector3 Position);
-
 /// <summary>
 ///     What a deck or pile does with its cards as an item store, and the shape that follows their count. The cards are
 ///     a list the bundle owns, first in first.
@@ -43,7 +40,7 @@ public static class BundleRules
     /// <summary>The card a take gives next, the last one in; null when there is none.</summary>
     public static StoredCard? Top(IReadOnlyList<StoredCard> cards) => cards.Count > 0 ? cards[^1] : null;
 
-    /// <summary>A deck or pile keeps cards only, and an emptied one, already gone from the tree, takes nothing.</summary>
+    /// <summary>A deck or pile keeps cards only, and an emptied one, gone from the tree, takes nothing.</summary>
     public static bool Accepts(StoredItem item, int count) => item is StoredCard && count > 0;
 
     /// <summary>A card without a signature is a mundane card, as a body made from it would be.</summary>

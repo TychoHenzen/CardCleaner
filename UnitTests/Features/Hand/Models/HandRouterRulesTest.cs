@@ -2,7 +2,7 @@ using CardCleaner.Scripts.Features.Hand.Models;
 
 namespace CardCleaner.Tests.Features.Hand.Models;
 
-/// <summary>The hand router's choices: the right button, when a click may move something and which hints show.</summary>
+/// <summary>The hand router's choices: the right button, whether a click may move something, and the hints.</summary>
 [TestSuite]
 public class HandRouterRulesTest
 {

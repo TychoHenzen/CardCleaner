@@ -29,8 +29,8 @@ public static class HeldBodyRules
     /// <summary>
     ///     The layer and mask a container or pile gets back: the ones it had, else the world layer alone.
     /// </summary>
-    public static (uint Layer, uint Mask) CollisionBack(bool saved, (uint Layer, uint Mask) collision) =>
-        saved ? collision : (1u, 1u);
+    public static CollisionBits CollisionBack(bool saved, CollisionBits collision) =>
+        saved ? collision : new CollisionBits(1u, 1u);
 
     /// <summary>
     ///     Whether a card let go of last frame still falls: not freed, and not taken back into the hand (or locked into

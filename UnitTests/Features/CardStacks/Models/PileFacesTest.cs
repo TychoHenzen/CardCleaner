@@ -30,9 +30,9 @@ public class PileFacesTest
     [TestCase]
     public static void TheMoundSitsInsideTheDomeTheCardsLieOn()
     {
-        var (radius, height) = PileFaces.Mound(150);
+        var mound = PileFaces.Mound(150);
 
-        AssertThat(radius).IsEqual(CardBundleRules.PileRadius(150) * 0.95f);
-        AssertThat(height).IsEqual(CardBundleRules.PileHeight(150) * 0.95f);
+        AssertThat(mound.Radius).IsEqual(CardBundleRules.PileRadius(150) * 0.95f);
+        AssertThat(mound.Height).IsEqual(CardBundleRules.PileHeight(150) * 0.95f);
     }
 }

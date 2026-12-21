@@ -16,10 +16,10 @@ public static class BundleShapes
     ///     The two straps crossed round a deck of <paramref name="size" />: one going round it across its length, one
     ///     across its width, each standing just outside the block.
     /// </summary>
-    public static (Vector3 Across, Vector3 Along) Straps(Vector3 size)
+    public static DeckStraps Straps(Vector3 size)
     {
         var around = size.Y + 2f * StrapThickness;
-        return (new Vector3(size.X + 2f * StrapThickness, around, StrapWidth),
+        return new DeckStraps(new Vector3(size.X + 2f * StrapThickness, around, StrapWidth),
             new Vector3(StrapWidth, around, size.Z + 2f * StrapThickness));
     }
 

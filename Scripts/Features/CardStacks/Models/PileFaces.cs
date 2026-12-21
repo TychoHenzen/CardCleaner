@@ -15,8 +15,8 @@ public static class PileFaces
     private const float CoreShare = 0.95f;
 
     /// <summary>The radius and height of the mound of a pile of <paramref name="count" /> cards.</summary>
-    public static (float Radius, float Height) Mound(int count) =>
-        (CardBundleRules.PileRadius(count) * CoreShare, CardBundleRules.PileHeight(count) * CoreShare);
+    public static MoundSize Mound(int count) =>
+        new(CardBundleRules.PileRadius(count) * CoreShare, CardBundleRules.PileHeight(count) * CoreShare);
 
     /// <summary>
     ///     The shown faces (by card index, in join order) to free once the pile holds <paramref name="count" />
