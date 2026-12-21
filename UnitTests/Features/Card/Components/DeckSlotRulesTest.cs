@@ -114,6 +114,19 @@ public class DeckSlotRulesTest
     }
 
     [TestCase]
+    public static void ASlotCanTakeOnlyAFreeNewArrivalItsShelfAcceptsAndHasRoomFor()
+    {
+        var fill = Fill(2, 1, StockKind.Card);
+
+        AssertThat(DeckSlotRules.CanTake(fill, Arrival(StockKind.Card))).IsTrue();
+        AssertThat(DeckSlotRules.CanTake(fill, Arrival(StockKind.Card, free: false))).IsFalse();
+        AssertThat(DeckSlotRules.CanTake(fill, Arrival(StockKind.Card, alreadyHere: true))).IsFalse();
+        AssertThat(DeckSlotRules.CanTake(fill, Arrival(null))).IsFalse();
+        AssertThat(DeckSlotRules.CanTake(Fill(2, 0, null), Arrival(StockKind.Box))).IsFalse();
+        AssertThat(DeckSlotRules.CanTake(Fill(2, 2, StockKind.Card), Arrival(StockKind.Card))).IsFalse();
+    }
+
+    [TestCase]
     public static void SeatsStackUpwardFromTheFirstSeatInTheSlotsOwnFrame()
     {
         var slot = new Transform3D(Basis.Identity, new Vector3(1f, 2f, 3f));

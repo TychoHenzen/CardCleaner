@@ -53,13 +53,18 @@ public static class DeckSlotRules
     /// </summary>
     public static SlotEntry Entry(bool locksOnEntry, bool processingEntry, SlotFill fill, SlotArrival arrival)
     {
-        if (processingEntry || !locksOnEntry) return SlotEntry.Ignore;
-        if (arrival.Stock is not { } stock || !ShelfPlacementRule.Accepts(fill.Kind, stock) || arrival.AlreadyHere
-            || !arrival.Free)
+        if (processingEntry || !locksOnEntry || Wanted(fill, arrival) is not { } stock)
             return SlotEntry.Ignore;
 
         return HasRoomFor(fill, stock) ? SlotEntry.Lock : SlotEntry.Eject;
     }
+
+    /// <summary>
+    ///     Whether the slot would lock a body that arrived as <paramref name="arrival" />: free stock the shelf takes,
+    ///     not already held by the slot, with room for one more of it.
+    /// </summary>
+    public static bool CanTake(SlotFill fill, SlotArrival arrival) =>
+        Wanted(fill, arrival) is { } stock && HasRoomFor(fill, stock);
 
     /// <summary>
     ///     The world position of the body at <paramref name="index" /> in a slot's stack: <paramref name="position" />
@@ -88,4 +93,10 @@ public static class DeckSlotRules
 
         return nearest;
     }
+
+    // The stock of an arrival the slot would take if it had room, or null when it would leave the body alone.
+    private static StockKind? Wanted(SlotFill fill, SlotArrival arrival) =>
+        arrival is { Stock: { } stock, Free: true, AlreadyHere: false } && ShelfPlacementRule.Accepts(fill.Kind, stock)
+            ? stock
+            : null;
 }

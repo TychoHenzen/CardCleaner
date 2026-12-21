@@ -91,8 +91,7 @@ public partial class DeckSlot : Node3D
         // the slot.
         if (body is not RigidBody3D rigid) return;
 
-        var entry = DeckSlotRules.Entry(LocksOnEntry, _processingEntry, Fill,
-            new SlotArrival(StockOf(rigid), IsFreeStock(rigid), _cards.Contains(rigid)));
+        var entry = DeckSlotRules.Entry(LocksOnEntry, _processingEntry, Fill, ArrivalOf(rigid));
         if (entry == SlotEntry.Eject)
         {
             Eject(rigid);
@@ -152,8 +151,10 @@ public partial class DeckSlot : Node3D
     /// Whether <see cref="TryLock" /> would lock <paramref name="body" /> now: free stock (<see cref="IsFreeStock" />)
     /// it takes, with room.
     /// </summary>
-    public bool CanTake(RigidBody3D body) =>
-        IsFreeStock(body) && StockOf(body) is { } stock && CanTake(stock) && !_cards.Contains(body);
+    public bool CanTake(RigidBody3D body) => IsInstanceValid(body) && DeckSlotRules.CanTake(Fill, ArrivalOf(body));
+
+    // A body as the rules read it when it arrives at this slot.
+    private SlotArrival ArrivalOf(RigidBody3D body) => new(StockOf(body), IsFreeStock(body), _cards.Contains(body));
 
     /// <summary>
     ///     Whether <paramref name="body" /> is stock a slot may take: alive, in play (anything carrying a body clears

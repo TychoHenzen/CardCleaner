@@ -25,7 +25,9 @@ public static class SleepRule
 
     /// <summary>
     ///     Whether <paramref name="rested" /> seconds are enough to freeze a card that needs
-    ///     <paramref name="restSeconds" />.
+    ///     <paramref name="restSeconds" />, and the seconds it carries into its next step. The freeze starts the count
+    ///     again, so a card that is thrown again rests anew.
     /// </summary>
-    public static bool ShouldFreeze(float rested, float restSeconds) => rested >= restSeconds;
+    public static RestStep Settle(float rested, float restSeconds) =>
+        rested >= restSeconds ? new RestStep(0f, true) : new RestStep(rested, false);
 }
