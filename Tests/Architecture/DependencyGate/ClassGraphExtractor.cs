@@ -24,6 +24,9 @@ internal static class ClassGraphExtractor
         "NET6_0_OR_GREATER", "NET5_0_OR_GREATER",
     ];
 
+    internal static CSharpParseOptions ParseOptions { get; } =
+        new(LanguageVersion.CSharp12, preprocessorSymbols: PreprocessorSymbols);
+
     /// <summary>One compile error the gate's own compilation reported in a script file.</summary>
     internal sealed record ScriptError(string File, int Line, string Id, string Message);
 
@@ -64,11 +67,10 @@ internal static class ClassGraphExtractor
     private static CompiledScripts Compile(IReadOnlyList<SourceFile> scripts, IReadOnlyList<SourceFile> addons,
         IReadOnlyList<MetadataReference> references)
     {
-        var parse = new CSharpParseOptions(LanguageVersion.CSharp12, preprocessorSymbols: PreprocessorSymbols);
         var scriptTrees = scripts.OrderBy(s => s.RelativePath, StringComparer.Ordinal)
-            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.RelativePath)).ToList();
+            .Select(s => CSharpSyntaxTree.ParseText(s.Text, ParseOptions, s.RelativePath)).ToList();
         var addonTrees = addons.OrderBy(s => s.RelativePath, StringComparer.Ordinal)
-            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.RelativePath));
+            .Select(s => CSharpSyntaxTree.ParseText(s.Text, ParseOptions, s.RelativePath));
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
         var compilation = CSharpCompilation.Create("DependencyGate", scriptTrees.Concat(addonTrees), references,
@@ -152,7 +154,7 @@ internal static class ClassGraphExtractor
             .ThenBy(e => e.Message, StringComparer.Ordinal);
 
     // Every type declaration that is not nested in another type: a nested type folds into its outer type.
-    private static IEnumerable<SyntaxNode> TopLevelDeclarations(SyntaxNode root) =>
+    internal static IEnumerable<SyntaxNode> TopLevelDeclarations(SyntaxNode root) =>
         root.DescendantNodes(n => n is not BaseTypeDeclarationSyntax)
             .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
 

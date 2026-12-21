@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!--
+      Prints the engine-bound line share of the checkout it runs in (#747), counted by the dependency gate's own sources.
+      Run it from the repository root with dotnet run on this folder, tools/engine-share.
+    -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <LangVersion>12.0</LangVersion>
+        <Nullable>enable</Nullable>
+        <!-- The game's build output, which the reference to the game project below fills. -->
+        <GameOutput>..\..\.godot\mono\temp\bin\$(Configuration)</GameOutput>
+    </PropertyGroup>
+    <ItemGroup>
+        <!--
+          The game is built for the files Godot's source generators write and is not referenced: its types would
+          collide with the sources the gate compiles.
+        -->
+        <ProjectReference Include="..\..\CardCleaner.csproj" ReferenceOutputAssembly="false" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+        <Reference Include="GodotSharp">
+            <HintPath>$(GameOutput)\GodotSharp.dll</HintPath>
+        </Reference>
+        <Compile Include="..\..\Tests\Architecture\DependencyGate\*.cs" Link="Gate\%(Filename).cs" />
+    </ItemGroup>
+</Project>

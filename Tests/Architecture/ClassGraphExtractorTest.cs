@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CardCleaner.Tests.Architecture.DependencyGate;
 
 namespace CardCleaner.Tests.Architecture;
@@ -92,6 +93,34 @@ public class ClassGraphExtractorTest
 
         AssertThat(result.ScriptErrors.Count).IsEqual(0);
         AssertThat(string.Join(",", ui)).IsEqual("Poller,Signals");
+    }
+
+    // The command that prints the engine-bound share of #585 counts these lines (tools/engine-share).
+    [TestCase]
+    public static void TheEngineShareCountsCodeAndDirectiveLinesOfTopLevelTypesOnly()
+    {
+        const string source = """
+            namespace Fixture.Share;
+
+            // A comment counts for nothing.
+            public class Panel
+            {
+                #region state
+                public int Width; // a trailing comment
+                #endregion
+            }
+
+            /// <summary>Nor does a doc comment.</summary>
+            public record Size(
+                int Height);
+            """;
+        var path = "Scripts/Features/Fixture/Share.cs";
+        var classesByFile = new Dictionary<string, IReadOnlyList<string>> { [path] = ["Panel", "Size"] };
+
+        var share = EngineShare.Count([new SourceFile(path, source)], classesByFile, ["Panel"], 2);
+
+        AssertThat(share.ToString())
+            .IsEqual("engine-bound share: 66.7% (4 of 6 lines), 1 of 2 classes need the engine");
     }
 
     [TestCase]

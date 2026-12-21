@@ -170,3 +170,6 @@ openspec/*
 .impeccable/hook.cache.json
 .impeccable/hook.pending.json
 .impeccable/config.local.json
+# dotnet build of the engine share command (tools/engine-share, run with dotnet run)
+tools/engine-share/obj/
+tools/engine-share/bin/
