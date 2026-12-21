@@ -1,5 +1,4 @@
 using System.Linq;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Hand.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Portal.Models;
@@ -17,8 +16,8 @@ namespace CardCleaner.Scripts.Features.Portal.Components;
 ///     (<see cref="ViewNode" />). The wall's collision has a gap at the opening, shut by <see cref="Plug" /> unless
 ///     the doorway is open, and the player is moved to the far side with no cut, keeping their offset and facing
 ///     relative to the doorway, once their eye reaches the doorway's plane. The node sits on the wall's face and
-///     faces its local +Z, into the room. The rules live in <see cref="SeamTriggerRule" />,
-///     <see cref="SeamPhaseRule" /> and <see cref="PortalTransform" />.
+///     faces its local +Z, into the room. The state and its rules live in <see cref="ISeamDoorway" />,
+///     <see cref="SeamTriggerRule" />, <see cref="SeamPhaseRule" /> and <see cref="PortalTransform" />.
 /// </summary>
 public partial class WallSeam : Node3D, ISaveable
 {
@@ -29,10 +28,7 @@ public partial class WallSeam : Node3D, ISaveable
     private const float DefaultDoorHalfWidth = 1f;
     private const float DefaultDoorBottom = -1.5f;
     private const float DefaultDoorTop = 1.2f;
-    private const float LandingStep = 0.25f;
-    private const int LandingAttempts = 5;
     private const float DoorTweenSeconds = 0.6f;
-    private const float ClosedDoorScaleX = 0.05f;
 
     /// <summary>The name of the doorway scene's child that shows the far side live while the door is visible.</summary>
     public const string ViewNode = "View";
@@ -41,10 +37,6 @@ public partial class WallSeam : Node3D, ISaveable
     private const string EyeCameraPath = "Head/Camera3D";
 
     private Tween? _tween;
-    private bool _warnedNoExit;
-    private bool _refusedThisOpening;
-    private bool _doorOpen;
-    private bool _eyeWasInFront;
 
     /// <summary>The backoffice room volume. Decides whether the player is "in the backoffice".</summary>
     [Export]
@@ -106,7 +98,10 @@ public partial class WallSeam : Node3D, ISaveable
     [Export]
     public float DoorTop { get; set; } = DefaultDoorTop;
 
-    public SeamPhase Phase { get; private set; } = SeamPhase.Hidden;
+    /// <summary>The seam's phase, its crossings and the decisions of its door.</summary>
+    internal ISeamDoorway Model { get; } = SeamDoorways.Create();
+
+    public SeamPhase Phase => Model.Phase;
 
     /// <summary>The see-through opening, local to this node.</summary>
     public DoorwayOpening Opening => new(DoorHalfWidth, DoorBottom, DoorTop);
@@ -114,13 +109,13 @@ public partial class WallSeam : Node3D, ISaveable
     public bool GlowTextureLoaded { get; private set; }
 
     /// <summary>How many times the player has been moved through the doorway.</summary>
-    public int CrossingCount { get; private set; }
+    public int CrossingCount => Model.CrossingCount;
 
     /// <summary>
     ///     True once the player has been moved through this doorway on the current save. Saved with the slot; from
     ///     then on the seam no longer needs a special card in hand.
     /// </summary>
-    public bool PassedThrough { get; private set; }
+    public bool PassedThrough => Model.PassedThrough;
 
     /// <summary>
     ///     The seam's path in its scene, so the backoffice seam and the way back each save their own record.
@@ -131,7 +126,7 @@ public partial class WallSeam : Node3D, ISaveable
 
     // Read as object: a typed read of a corrupt value throws and would stop every later saveable's load.
     public void Load(NodeSave save) =>
-        PassedThrough = save.TryGetProperty<object>(PassedThroughKey, out var raw) && raw is true;
+        Model.Restore(save.TryGetProperty<object>(PassedThroughKey, out var raw) ? raw : null);
 
     public override void _Ready()
     {
@@ -149,9 +144,12 @@ public partial class WallSeam : Node3D, ISaveable
         if (Player == null)
             return;
 
-        var next = SeamPhaseRule.Next(Phase, IsTriggered(), HorizontalDistanceToPlayer(), OpenRange, CloseRange);
-        if (next != Phase)
-            ChangePhase(next);
+        var offset = Player.GlobalPosition - GlobalPosition;
+        if (Model.Advance(IsTriggered(), offset, OpenRange, CloseRange))
+        {
+            ApplyPhase();
+            MoveDoor(Phase == SeamPhase.Open, true);
+        }
 
         UpdateCrossing();
     }
@@ -162,20 +160,8 @@ public partial class WallSeam : Node3D, ISaveable
     private void UpdateCrossing()
     {
         var eye = EyePosition();
-        if (ToLocal(eye).Z > 0f)
-        {
-            _eyeWasInFront = true;
-            return;
-        }
-
-        if (!PortalTransform.HasCrossed(GlobalTransform, eye, Opening))
-        {
-            _eyeWasInFront = false;
-            return;
-        }
-
-        if (Phase == SeamPhase.Open && _eyeWasInFront && TryCross())
-            _eyeWasInFront = false;
+        if (Model.WantsCrossing(ToLocal(eye).Z, GlobalTransform, eye, Opening))
+            Cross(Player!);
     }
 
     // Where the player looks from: their camera, or their body when they have none.
@@ -190,48 +176,26 @@ public partial class WallSeam : Node3D, ISaveable
     /// </summary>
     public bool IsTriggered()
     {
-        if (AlwaysOpen)
-            return true;
-
         var inBackoffice = Zone != null && Player != null && Zone.OverlapsBody(Player);
-        var carried = (PlayerHand as IHand)?.Cards.OfType<CardController>()
-            .Select(card => card.Signature).ToArray() ?? [];
-        return SeamTriggerRule.ShouldShow(inBackoffice, PassedThrough, carried);
-    }
-
-    private float HorizontalDistanceToPlayer()
-    {
-        var offset = Player!.GlobalPosition - GlobalPosition;
-        return new Vector2(offset.X, offset.Z).Length();
+        var carried = (PlayerHand as IHand)?.Cards.OfType<CardController>().Select(card => card.Signature) ?? [];
+        return Model.IsTriggered(AlwaysOpen, inBackoffice, carried);
     }
 
     // The doorway starts hidden with its door shut at once, so nothing is logged and nothing animates.
     private void StartHidden()
     {
-        EnterPhase(SeamPhase.Hidden);
-        SetDoor(false, false);
+        ApplyPhase();
+        MoveDoor(false, false);
     }
 
-    private void ChangePhase(SeamPhase phase)
+    private void ApplyPhase()
     {
-        ILog.Print($"Wall seam {Phase} -> {phase}");
-        EnterPhase(phase);
-        SetDoor(phase == SeamPhase.Open, true);
-    }
-
-    private void EnterPhase(SeamPhase phase)
-    {
-        Phase = phase;
-
         // The crack only glows while shut: once open, the opening's own thin edge is all that glows.
         if (Glow != null)
-            Glow.Visible = phase == SeamPhase.Glowing;
-
-        if (phase != SeamPhase.Open)
-            _refusedThisOpening = false;
+            Glow.Visible = Phase == SeamPhase.Glowing;
 
         if (Plug != null)
-            Plug.Disabled = phase == SeamPhase.Open;
+            Plug.Disabled = Phase == SeamPhase.Open;
     }
 
     // The picture shows while the door is visible, so it appears as the door widens and is gone once it has shut.
@@ -243,66 +207,44 @@ public partial class WallSeam : Node3D, ISaveable
         GetNodeOrNull<DoorwayView>(ViewNode)?.Follow(passage, GetViewport()?.GetCamera3D());
     }
 
-    private void SetDoor(bool open, bool animate)
+    private void MoveDoor(bool open, bool animate)
     {
-        if (Door == null || (animate && open == _doorOpen))
+        if (Door == null || Model.MoveDoor(open, animate) is not { } move)
             return;
 
-        _doorOpen = open;
         _tween?.Kill();
-        var target = open ? 1f : ClosedDoorScaleX;
-        if (!animate || !IsInsideTree())
+        if (!move.Animate || !IsInsideTree())
         {
-            Door.Scale = new Vector3(target, 1f, 1f);
-            Door.Visible = open;
+            Door.Scale = new Vector3(move.ScaleX, 1f, 1f);
+            Door.Visible = move.Open;
             return;
         }
 
         Door.Visible = true;
         _tween = CreateTween();
-        _tween.TweenProperty(Door, "scale:x", target, DoorTweenSeconds);
-        if (!open)
+        _tween.TweenProperty(Door, "scale:x", move.ScaleX, DoorTweenSeconds);
+        if (!move.Open)
             _tween.TweenCallback(Callable.From(() => Door.Visible = false));
     }
 
-    private bool TryCross()
+    private void Cross(CharacterBody3D player)
     {
-        if (Exit == null)
-        {
-            if (!_warnedNoExit)
-                ILog.Warning("Wall seam has no Exit; the doorway leads nowhere");
-            _warnedNoExit = true;
-            return false;
-        }
+        var crossing = Model.Cross(GlobalTransform, Exit?.GlobalTransform, player.GlobalTransform, player.Velocity,
+            FitsAt(player));
+        if (crossing is not { } step)
+            return;
 
-        var player = Player!;
-        var entry = GlobalTransform;
-        var exit = Exit.GlobalTransform;
-        var landing = PortalTransform.Map(player.GlobalTransform, entry, exit);
-        if (ClearSpotNear(player, landing.Origin) is not { } spot)
-        {
-            if (!_refusedThisOpening)
-                ILog.Warning($"Wall seam crossing refused: no room to land near {landing.Origin}");
-            _refusedThisOpening = true;
-            return false;
-        }
-
-        var velocity = PortalTransform.MapVelocity(player.Velocity, entry, exit);
-        player.GlobalTransform = new Transform3D(landing.Basis, spot);
-        player.Velocity = velocity;
+        player.GlobalTransform = step.Landing;
+        player.Velocity = step.Velocity;
         player.ResetPhysicsInterpolation();
-        CrossingCount++;
-        PassedThrough = true;
-        ILog.Print($"Wall seam crossed: player moved to {spot}");
-        return true;
     }
 
-    // The first landing candidate the player's shape fits at, or null when every one is blocked.
-    private Vector3? ClearSpotNear(CharacterBody3D player, Vector3 landing)
+    // Whether the player's shape is clear of everything at a spot; a player without a shape fits anywhere.
+    private System.Func<Vector3, bool> FitsAt(CharacterBody3D player)
     {
         var shape = player.GetNodeOrNull<CollisionShape3D>("CollisionShape3D")?.Shape;
         if (shape == null)
-            return landing;
+            return _ => true;
 
         var space = GetWorld3D().DirectSpaceState;
         var query = new PhysicsShapeQueryParameters3D
@@ -311,15 +253,11 @@ public partial class WallSeam : Node3D, ISaveable
             CollisionMask = player.CollisionMask,
             Exclude = [player.GetRid()]
         };
-        for (var attempt = 0; attempt < LandingAttempts; attempt++)
+        return spot =>
         {
-            var spot = PortalTransform.Candidate(landing, attempt, LandingStep);
             query.Transform = new Transform3D(Basis.Identity, spot);
-            if (space.IntersectShape(query, 1).Count == 0)
-                return spot;
-        }
-
-        return null;
+            return space.IntersectShape(query, 1).Count == 0;
+        };
     }
 
     private bool TryApplyGlowTexture()
