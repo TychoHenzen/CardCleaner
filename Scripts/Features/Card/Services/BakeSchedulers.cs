@@ -16,8 +16,8 @@ public static class BakeSchedulers
         Func<TArt, Task<CardEffectNormalMap>?> startBake,
         Func<CardEffectNormalMap, TMap> makeMap,
         Action<TArt, Exception?> onFailed)
-        where TArt : notnull
-        where TMap : notnull
+        where TMap : class?
+        where TArt : class
     {
         return new BakeScheduler<TArt, TMap>(startBake, makeMap, onFailed);
     }

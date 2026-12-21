@@ -131,16 +131,13 @@ internal sealed class SignatureCardGenerator : ICardGenerator, ICardLookCatalog
     /// </remarks>
     private static void ShowArtEffects(CardShaderRenderer renderer, ArtEffectPlan effects, float seed, Texture2D? art)
     {
-        if (!effects.NeedsBevelMap || art == null)
-        {
-            renderer.SetArtEffects(effects.Rarity, effects.Condition, seed, null);
-            return;
-        }
-
+        var (rarityNow, artToBake) = effects.Start(art);
         // The request number lets a map that arrives after a newer generation of this card be ignored.
-        var request = renderer.SetArtEffects(RarityEffect.None, effects.Condition, seed, null);
+        var request = renderer.SetArtEffects(rarityNow, effects.Condition, seed, null);
+        if (artToBake == null) return;
+
         var rendererId = renderer.GetInstanceId();
-        CardEffectNormalMapCache.Request(art, map =>
+        CardEffectNormalMapCache.Request(artToBake, map =>
         {
             // The card may have been freed while its map was baking.
             if (GodotObject.InstanceFromId(rendererId) is CardShaderRenderer waiting)

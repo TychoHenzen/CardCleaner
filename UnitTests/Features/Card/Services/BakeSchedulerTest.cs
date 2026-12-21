@@ -188,4 +188,30 @@ public class BakeSchedulerTest
         Assertions.AssertBool(more).IsFalse();
         Assertions.AssertBool(called).IsFalse();
     }
+
+    [TestCase]
+    public static void ArtAskedForAgainAfterACancelIsBakedAgain()
+    {
+        var rig = new Rig();
+        var reading = new Art("a");
+        var waiting = new Art("b");
+        var cancelled = false;
+        rig.Scheduler.Request(reading, _ => cancelled = true);
+        rig.Scheduler.Pump(); // a is baking
+        rig.Scheduler.Request(waiting, _ => cancelled = true); // b is not read back yet
+        rig.Scheduler.Cancel();
+        var maps = 0;
+
+        var readingQueued = rig.Scheduler.Request(reading, _ => maps++);
+        var waitingQueued = rig.Scheduler.Request(waiting, _ => maps++);
+        rig.Scheduler.Pump();
+        rig.Finish(reading);
+        rig.Finish(waiting);
+        rig.Scheduler.Pump();
+
+        Assertions.AssertBool(readingQueued).IsTrue();
+        Assertions.AssertBool(waitingQueued).IsTrue();
+        Assertions.AssertThat(maps).IsEqual(2);
+        Assertions.AssertBool(cancelled).IsFalse();
+    }
 }
