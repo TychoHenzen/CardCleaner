@@ -26,6 +26,7 @@ public class AimModelTest
 
         AssertThat(ReferenceEquals(aim.Target, sign)).IsTrue();
         AssertThat(aim.Prompt).IsEqual("Open the shop");
+        AssertThat(aim.PromptKey).IsEqual("LMB");
         AssertThat(aim.AimPoint).IsEqual(Met);
         AssertThat(probe.Log).ContainsExactly("highlight");
     }
@@ -87,21 +88,27 @@ public class AimModelTest
         aim.Scan(card, Met);
 
         AssertThat(aim.Prompt).IsEqual("Pick up card");
+        AssertThat(aim.PromptKey).IsEqual("LMB");
         aim.Click(true, false);
         aim.Click(true, true);
 
         AssertThat(probe.Log).ContainsExactly("highlight", "Pick up card", "Pick up all");
     }
 
+    // E1 (#758): a target only a Shift-click takes from is prompted as Shift+LMB, and stays highlighted and takeable.
     [TestCase]
     public static void AnItemOnlyShiftCanMoveStaysTheTargetAndPromptsItsShiftClick()
     {
-        var aim = AimModels.Create(new Probe(), Interval);
+        var probe = new Probe();
+        var aim = AimModels.Create(probe, Interval);
 
         aim.Scan(new Thing { Claimed = true, Shifted = "Take one" }, Met);
 
         AssertThat(aim.Target == null).IsFalse();
         AssertThat(aim.Prompt).IsEqual("Take one");
+        AssertThat(aim.PromptKey).IsEqual("Shift+LMB");
+        aim.Click(true, true);
+        AssertThat(probe.Log).ContainsExactly("highlight", "Take one");
     }
 
     [TestCase]

@@ -48,6 +48,9 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     /// <summary>What a click on the target does now, or empty while there is no target.</summary>
     public string Prompt => Model.Prompt;
 
+    /// <summary>The click that does what <see cref="Prompt" /> says.</summary>
+    public string PromptKey => Model.PromptKey;
+
     public void Inject(IServiceResolver services) => _services = services;
 
     public override bool _PropertyCanRevert(StringName property)
@@ -98,8 +101,8 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         if (!Model.ScanDue((float)delta))
             return;
 
-        var body = PerformRaycast(out var point);
-        Model.Scan(body != null ? FindInteractableInHierarchy(body) : null, point);
+        var hit = PerformRaycast();
+        Model.Scan(hit is { } met ? FindInteractableInHierarchy(met.Body) : null, hit?.Point);
     }
 
     // A freed node (an opened box, a sold card) can still be the last target; it is never touched again.
@@ -129,9 +132,8 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     void IAimProbe<IInteractable>.Interact(IInteractable target) => target.Interact();
 
     // The body the camera's centre ray meets first, with the point where it meets it, or null when it meets none.
-    private Node3D? PerformRaycast(out Vector3? point)
+    private RayHit? PerformRaycast()
     {
-        point = null;
         if (Camera == null)
             return null;
         var origin = Camera.GlobalTransform.Origin;
@@ -144,8 +146,7 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
         if (result.Count == 0 || result["collider"].Obj is not Node3D body)
             return null;
 
-        point = result["position"].AsVector3();
-        return body;
+        return new RayHit(body, result["position"].AsVector3());
     }
 
     private static IInteractable? FindInteractableInHierarchy(Node3D startNode)
@@ -162,4 +163,6 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     }
 
     private void OnInteractPressed(MouseActionArgs args) => Model.Click(args.Pressed, args.Shift);
+
+    private readonly record struct RayHit(Node3D Body, Vector3 Point);
 }
