@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CardCleaner.Scripts.Features.Packs.Models;
 
 namespace CardCleaner.Scripts.Features.Hand.Models;
 
@@ -47,13 +46,11 @@ public sealed class HandItems<T> where T : notnull
     /// <summary>How many more one-place items the hand takes: none while it is busy.</summary>
     public int FreeRoom => IsBusy ? 0 : Room;
 
-    /// <summary>How many of <paramref name="item" />, as a record, the hand takes now (<see cref="HandRoom" />).</summary>
-    public int RoomFor(StoredItem item) => IsBusy ? 0 : HandRoom.For(item, Count, FreeRoom);
-
     /// <summary>
-    ///     Whether a booster in front would open now: the hand has room for its cards once the booster has left it.
+    ///     Whether a booster of <paramref name="cards" /> cards in front would open now: the hand has room for its
+    ///     cards once the booster has left it.
     /// </summary>
-    public bool FrontBoosterFits => RoomOnceFrontLeaves >= CardContainerLayout.ItemsPerContainer;
+    public bool FrontFits(int cards) => RoomOnceFrontLeaves >= cards;
 
     /// <summary>Turns the stack by <paramref name="step" /> unless the hand is busy; false when it was busy.</summary>
     public bool Turn(int step)

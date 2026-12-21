@@ -1,6 +1,5 @@
 using System.Linq;
 using CardCleaner.Scripts.Features.Hand.Models;
-using CardCleaner.Scripts.Features.Packs.Models;
 
 namespace CardCleaner.Tests.Features.Hand.Models;
 
@@ -37,7 +36,6 @@ public class HandItemsTest
         AssertBool(hand.Gives("A")).IsFalse();
         AssertThat(hand.UsableFront).IsNull();
         AssertThat(hand.FreeRoom).IsEqual(0);
-        AssertThat(hand.RoomFor(new StoredCard(null, 1, null))).IsEqual(0);
         AssertBool(hand.Turn(1)).IsFalse();
         AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "B" });
         AssertBool(hand.SetFront(0)).IsTrue();
@@ -56,7 +54,6 @@ public class HandItemsTest
         AssertBool(hand.Gives("C")).IsFalse();
         AssertThat(hand.UsableFront).IsEqual("B");
         AssertThat(hand.FreeRoom).IsEqual(HandItems<string>.MostPlaces - 2);
-        AssertThat(hand.RoomFor(new StoredCard(null, 1, null))).IsEqual(HandItems<string>.MostPlaces - 2);
         AssertBool(hand.Turn(1)).IsTrue();
         AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "A" });
     }
@@ -90,12 +87,12 @@ public class HandItemsTest
     [TestCase]
     public static void AFrontBoosterOpensOnlyWhileItsCardsFitOnceItHasLeft()
     {
-        var room = HandItems<string>.MostPlaces - CardContainerLayout.ItemsPerContainer;
-        var hand = NewHand(Cards(room + 1));
+        const int cards = 8;
+        var hand = NewHand(Cards(HandItems<string>.MostPlaces - cards + 1));
 
-        AssertBool(hand.FrontBoosterFits).IsTrue();
+        AssertBool(hand.FrontFits(cards)).IsTrue();
         AssertBool(hand.Add("one more")).IsTrue();
-        AssertBool(hand.FrontBoosterFits).IsFalse();
+        AssertBool(hand.FrontFits(cards)).IsFalse();
     }
 
     [TestCase]

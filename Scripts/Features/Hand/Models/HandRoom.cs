@@ -16,4 +16,7 @@ public static class HandRoom
             StoredCard or StoredContainer => room,
             _ => 0
         };
+
+    /// <summary>As <see cref="For(StoredItem, int, int)" />, but none while the hand is <paramref name="busy" />.</summary>
+    public static int For(StoredItem item, bool busy, int count, int room) => busy ? 0 : For(item, count, room);
 }

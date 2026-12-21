@@ -37,4 +37,12 @@ public class HandRoomTest
             AssertThat(HandRoom.For(exclusive, 1, 99)).IsEqual(0);
         }
     }
+
+    // While a booster opens in the hand it takes nothing, not even a box an empty hand would take.
+    [TestCase]
+    public static void ABusyHandTakesNothing()
+    {
+        AssertThat(HandRoom.For(Card, true, 3, 97)).IsEqual(0);
+        AssertThat(HandRoom.For(Card, false, 3, 97)).IsEqual(97);
+    }
 }

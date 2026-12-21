@@ -66,7 +66,7 @@ public partial class Hand : Node3D, IHand, IDependent
     public bool IsOpening => _items.IsBusy;
     public uint CardCollisionLayer => CardCollisionLayerExport;
 
-    public bool FrontBoosterFits => Live().FrontBoosterFits;
+    public bool FrontBoosterFits => Live().FrontFits(CardContainerLayout.ItemsPerContainer);
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -132,7 +132,8 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public bool CanPut(StoredItem item) => RoomFor(item) > 0;
 
-    public int RoomFor(StoredItem item) => _anchor == null ? 0 : Live().RoomFor(item);
+    public int RoomFor(StoredItem item) =>
+        _anchor == null ? 0 : HandRoom.For(item, Live().IsBusy, Count, Room);
 
     public bool Put(StoredItem item)
     {
