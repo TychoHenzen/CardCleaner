@@ -151,7 +151,7 @@ public class ShelfPriceSaveTest
     {
         var raw = new List<object> { BoosterRecord("abc"), BoosterRecord(-3L), BoosterRecord(6L) };
 
-        var records = SavedContainers.Parse(raw);
+        var records = ContainerRecords.Parse(raw);
 
         AssertBool(records[0].Price.HasValue).IsFalse();
         AssertBool(records[1].Price.HasValue).IsFalse();

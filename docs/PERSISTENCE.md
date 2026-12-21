@@ -9,13 +9,28 @@ The final save runs on the window's close request (`NotificationWMCloseRequest`)
 Godot takes a scene's later children out first, so that save lost loose items a load had put under the root. Quit to
 menu saves before changing scene; e2e `quit` sends the request.
 
-`GameSaveService.Load` reads and checks the container, deck and pile, and hand records first (`ReadList`,
-`SavedHand.Parse`), so a malformed one throws before anything is freed. Then each part is restored in its own step:
-the hand deferred (`RestoreHand`), containers and decks and piles under the scene (`RestoreUnderWorld`), and the cards
-through `ReplaceCards`, which frees the scene's cards at once and respawns the saved ones deferred, after the hand
-(`RecreateCards`), skipping a card record it cannot read. The card steps stay in `GameSaveService`: a separate cards
-class reshuffled the dependency gate's UI clusters (#495). A new part read before anything is freed gets a
-`Saved<Part>` class with `Parse` and `Restore`, and one read line and one restore line in `Load`.
+`GameSaveService.Load` reads and checks the container, deck and pile, and hand records first (`SaveParts.ReadAll`,
+which calls `ContainerRecords.Parse`, `BundleRecords.Parse` and `HandRecords.Parse`), so a malformed one throws before
+anything is freed. Then each part is restored in its own step: the hand deferred (`RestoreHand`), containers and decks
+and piles under the scene (`RestoreUnderWorld`), and the cards through `ReplaceCards`, which frees the scene's cards at
+once and respawns the saved ones deferred, after the hand (`RecreateCards`), skipping a card record it cannot read. A
+new part read before anything is freed gets a `<Part>Records` class (plain, no node: its record shape, `RecordOf` and
+`Parse`), a `Saved<Part>` class for the node side (`Capture` and `Restore`), and one read line and one restore line
+in `Load`.
+
+The save area follows the node and plain split of `docs/ARCHITECTURE.md` (#598). The node classes (`GameSaveService`,
+`SavedContainers`, `SavedBundles`, `SavedHand`, `GameSaveService.Respawner`, `GodotSlotFileSystem`) keep the tree, the
+engine calls and the lifecycle. Plain classes hold the rest: the record shapes and their checks (`ContainerRecords`,
+`BundleRecords`, `HandRecords`, `SavedCards`), what a save writes and a load frees (`SaveSelection`), the parts of the
+save node's record (`SaveParts`), which slot file is written and when (`SlotSession`), what a load holds for its
+deferred steps (`IPendingRestore`, built by `PendingRestores`), where a respawned card goes (`RespawnRules`), which
+place the hand's front item takes (`HandFront`), the exports' defaults (`SaveServiceDefaults`) and the slot file
+system's no-op and failure rules (`SlotFileRules`). Their tests are in `UnitTests/Features/SaveSlots`; the
+`SaveSlot*`, `HandSaveTest`, `CardBundleSaveTest`, `SealedBoxSaveTest`, `GameSaveServiceLoadTest` and
+`ShopLeaveSaveTest` suites save and reload a scene and pin the wiring. `PendingRestore` sits behind `IPendingRestore`
+because the gate rates a node that names a plain class holding state as a leaky seam; `GameSaveService.Respawner` is
+nested in the node because as a class of its own it went loose in the UI view and raised `ui_up_edges` to 3 and
+`ui_biggest_loop` to 5.
 
 A slot whose save was refused, or whose load threw, is not written until it loads (`GameSaveService.LoadGame`), so the
 fresh or partly loaded scene never replaces that file (`SaveSlotAutosaveTest`). The autosave and the Save button then
@@ -60,7 +75,8 @@ stable, and restored boxes are tracked by the `DeliveryMarker` so a new order av
 (cards and containers) is saved by `GameSaveService`, not in the furniture record, at the seat it is locked on.
 
 A card or container saved on a slot's seat (`DeckSlot.SeatAt`, the nearest seat within 5 cm) is locked back into that
-slot while the save loads (`SavedContainers.Restore`, `SavedCardRespawner`), before any physics step, lower seats first.
+slot while the save loads (`SavedContainers.Restore`, `GameSaveService.Respawner`), before any physics step, lower seats
+first.
 The slot's trigger cannot do it: a seat can lie inside its shelf's solid collider (the product shelf's does), which
 pushes a free body off the seat, and out of the trigger, on the first step.
 `ShelfStockSaveTest.StockIsBackInItsSlotsBeforeAnyPhysicsStep` pins it. The load first takes the scene's own cards and
