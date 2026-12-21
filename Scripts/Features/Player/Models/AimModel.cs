@@ -14,8 +14,12 @@ internal sealed class AimModel<T>(IAimProbe<T> probe, float scanInterval) : IAim
     public Vector3 AimPoint { get; private set; }
 
     public string Prompt => Target is not { } target ? string.Empty
-        : probe.Claims(target) ? RoutedPlan(target)?.Prompt ?? string.Empty
+        : probe.Claims(target) ? RoutedClick(target)?.Plan.Prompt ?? string.Empty
         : probe.Prompt(target);
+
+    public string PromptKey => Target is { } target && probe.Claims(target)
+        ? RoutedClick(target)?.Key ?? AimHudSheet.ClickKey
+        : AimHudSheet.ClickKey;
 
     public bool ScanDue(float delta)
     {
@@ -67,7 +71,7 @@ internal sealed class AimModel<T>(IAimProbe<T> probe, float scanInterval) : IAim
 
     private bool IsUsable(T target) =>
         probe.IsAlive(target) && IsInRange(target)
-                              && (probe.Claims(target) ? RoutedPlan(target) != null : probe.CanInteract(target));
+                              && (probe.Claims(target) ? RoutedClick(target) != null : probe.CanInteract(target));
 
     private bool IsInRange(T target)
     {
@@ -76,7 +80,15 @@ internal sealed class AimModel<T>(IAimProbe<T> probe, float scanInterval) : IAim
     }
 
     // The plain click's plan, or the Shift-click's when only that moves anything (a deck bigger than the hand's room,
-    // an empty hand on the free part of a stocked level), so a target a Shift-click takes from stays the target.
-    private ClickPlan? RoutedPlan(T target) =>
-        probe.PlanFor(target, AimPoint, false) ?? probe.PlanFor(target, AimPoint, true);
+    // an empty hand on the free part of a stocked level), so a target a Shift-click takes from stays the target. The
+    // key is the click that carries the plan out.
+    private (ClickPlan Plan, string Key)? RoutedClick(T target)
+    {
+        if (probe.PlanFor(target, AimPoint, false) is { } plain)
+            return (plain, AimHudSheet.ClickKey);
+
+        return probe.PlanFor(target, AimPoint, true) is { } shifted
+            ? (shifted, AimHudSheet.ShiftClickKey)
+            : null;
+    }
 }

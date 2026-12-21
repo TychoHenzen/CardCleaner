@@ -9,7 +9,7 @@ namespace CardCleaner.Scripts.Features.Player.Ui;
 
 /// <summary>
 ///     The player's aim HUD: a crosshair in the middle of the screen, the click prompt of the object under it
-///     ("LMB Pick up card"), and a row of key hints at the bottom from <see cref="IControlHints" />. It hides while
+///     ("LMB Pick up card", or "Shift+LMB" for what only a Shift-click does), and a row of key hints at the bottom from <see cref="IControlHints" />. It hides while
 ///     anything holds the cursor (a menu, the PC, the payment screen) and never takes mouse input.
 /// </summary>
 public partial class InteractionHud : Control, IDependent
@@ -26,6 +26,7 @@ public partial class InteractionHud : Control, IDependent
 
     private IServiceResolver? _services;
     private HBoxContainer _prompt = null!;
+    private Label _promptKey = null!;
     private Label _promptText = null!;
     private HBoxContainer _hintRow = null!;
     private bool _built;
@@ -39,6 +40,9 @@ public partial class InteractionHud : Control, IDependent
 
     /// <summary>The prompt text shown now, or empty when nothing is aimed at.</summary>
     internal string PromptText => _prompt.Visible ? _promptText.Text : string.Empty;
+
+    /// <summary>The key shown beside the prompt now, or empty when nothing is aimed at.</summary>
+    internal string PromptKeyText => _prompt.Visible ? _promptKey.Text : string.Empty;
 
     /// <summary>The hints shown now, as "Key: action" lines.</summary>
     internal IReadOnlyList<string> HintLines
@@ -92,6 +96,9 @@ public partial class InteractionHud : Control, IDependent
         _prompt.Visible = AimHudSheet.ShowsPrompt(prompt);
         if (_promptText.Text != prompt)
             _promptText.Text = prompt;
+        var key = Interaction?.PromptKey ?? AimHudSheet.ClickKey;
+        if (_promptKey.Text != key)
+            _promptKey.Text = key;
         if (Model.Aim(target != null))
             QueueRedraw();
     }
@@ -125,7 +132,9 @@ public partial class InteractionHud : Control, IDependent
         _prompt.GrowHorizontal = GrowDirection.Both;
         _prompt.OffsetTop = PromptOffset;
         _prompt.OffsetBottom = PromptOffset;
-        _prompt.AddChild(KeyChip(AimHudSheet.ClickKey));
+        var keyChip = KeyChip(AimHudSheet.ClickKey);
+        _promptKey = keyChip.GetChild<Label>(0);
+        _prompt.AddChild(keyChip);
         _promptText = ShadowedLabel(string.Empty);
         _prompt.AddChild(_promptText);
         AddChild(_prompt);

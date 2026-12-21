@@ -48,6 +48,9 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     /// <summary>What a click on the target does now, or empty while there is no target.</summary>
     public string Prompt => Model.Prompt;
 
+    /// <summary>The click that does what <see cref="Prompt" /> says.</summary>
+    public string PromptKey => Model.PromptKey;
+
     public void Inject(IServiceResolver services) => _services = services;
 
     public override bool _PropertyCanRevert(StringName property)

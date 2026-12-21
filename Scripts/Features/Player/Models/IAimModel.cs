@@ -22,6 +22,9 @@ public interface IAimModel<T>
     /// <summary>What a click on the target does now, or empty while there is no target.</summary>
     string Prompt { get; }
 
+    /// <summary>The click that does what <see cref="Prompt" /> says: LMB, or Shift+LMB when only that does.</summary>
+    string PromptKey { get; }
+
     /// <summary>Adds a physics step and says whether the next scan is due. Clicks reach the last scan.</summary>
     bool ScanDue(float delta);
 
@@ -32,8 +35,8 @@ public interface IAimModel<T>
     void Scan(T? hit, Vector3? point);
 
     /// <summary>
-    ///     A left click. Shift reaches the router's plan only here; the prompt names the plain click, or the
-    ///     Shift-click when the plain one moves nothing.
+    ///     A left click. Shift reaches the router's plan only here; the prompt and its key name the plain click, or
+    ///     the Shift-click when the plain one moves nothing.
     /// </summary>
     void Click(bool pressed, bool shift);
 }
