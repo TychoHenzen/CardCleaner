@@ -199,6 +199,20 @@ The project uses a custom DI container with no static service state: an instance
     `SavedContainers` 108 to 55, `SavedHand` 81 to 43, `SavedBundles` 52 to 19, `SavedCardRespawner` 29 inside
     `GameSaveService`, `GodotSlotFileSystem` 32 to 32, whose lines now call `SlotFileRules`). `LegacyShelfSaveMigration`
     was removed by #486, so the area has six classes.
+  - The hand and the card stacks (`Scripts/Features/Hand` and `CardStacks`, #601) take the plain-state form without
+    an interface: the nodes read facts off their bodies and do what a static rule class answers. `HandItems` keeps the
+    stack and now also says whether a busy hand (a booster opening) takes, gives, turns or prunes. `HandRules` says
+    what the hand takes and what the right button does to a container, `HandRouterRules` what the right button and a
+    click may do, `HandClickRules` the store kinds, the Shift rule and the prompts of a click, `HandPoses` the layout
+    defaults and the poses, and `HeldBodyRules` what a body gets back and where an item goes down. `HandPiles.Describe`
+    turns a body into the `HeldItem` those rules read. `BundleRules`, `PileGathering`, `PileFaces`, `BundleShapes` and
+    `PilePush.ShoveOf` hold what `CardBundle`, `CardPileGatherer`, `PileLook`, `CardBundleLook`, `CardBundler` and
+    `LooseCards` decided. A first version gave `HandItems` the record and container types; the gate then clustered it
+    with the box code and raised `up_edges`, `biggest_loop` and `seams_leaky_or_missing`, so `HandItems` stays free of
+    them. Their tests are in `UnitTests/Features/Hand` and `UnitTests/Features/CardStacks`; `HandTest`,
+    `HandPileTest`, `CardHighlighterContainerTest`, `CardBundlerTest`, `CardPileGathererTest` and `CardPileTest` pin
+    the wiring. The slice moved the share of lines in classes that need the engine from 41.5% (11,936 of 28,783) on
+    master `c0d7a9ea` to 40.8% (11,823 of 28,960), counted with the dependency gate's own extractor and UI rule.
 - **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
   for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
   (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
