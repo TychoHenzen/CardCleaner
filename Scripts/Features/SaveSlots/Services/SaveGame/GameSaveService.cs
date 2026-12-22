@@ -206,7 +206,8 @@ public partial class GameSaveService : Node, ISaveable, ISaveGameCommand, IDepen
     // The autosave timer's Timeout handler; the bool result is for ManualSave only.
     public void SaveGame() => _session.Save(Payload);
 
-    public void LoadGame() => _session.Load(payload => SaveSystem.LoadTreeFromJson(payload, GetTree().CurrentScene));
+    public void LoadGame() => _session.Load(payload =>
+        SaveSystem.LoadTreeFromJson(payload, GetTree().CurrentScene ?? throw new NoSceneToLoadException()));
 
     public bool ManualSave() => _session.SaveManually(Payload);
 

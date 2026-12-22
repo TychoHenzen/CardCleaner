@@ -91,9 +91,16 @@ internal sealed class SlotSession
             _unloadedSlot = null;
             ILog.Print("Game loaded from save file");
         }
+        catch (NoSceneToLoadException ex)
+        {
+            // Expected when a load runs with no current scene; the slot stays marked as not loaded.
+            ILog.Error($"Game not loaded: {ex.Message}");
+        }
         catch (Exception ex)
         {
-            ILog.Error($"Failed to load game: {ex.Message}");
+            // The exception's own text holds its kind and the code lines it was thrown from, so a failed load names
+            // the node that threw (#760).
+            ILog.Error($"Failed to load game: {ex}");
         }
     }
 }
