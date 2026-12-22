@@ -3,7 +3,11 @@
 Read this when you add saved state or change saving, loading, save slots or a saved node. Moved out of CLAUDE.md, which
 keeps only the rules most tasks need. Notes about this area belong here.
 
-Uses the Saveable addon (`addons/saveable/`) with Newtonsoft.Json. Implement `ISaveable` interface with `UniqueID`, `Load(NodeSave)`, and `Save(NodeSave)` methods. The shop's `GameSaveService` (`Scripts/Features/SaveSlots/Services/SaveGame`, with the `Saved*` classes that write and read the cards, containers, decks, piles and hand) autosaves the active slot on a timer and on the pause menu's Save button (`ISaveGameCommand.ManualSave`).
+Uses the Saveable addon (`addons/saveable/`) with Newtonsoft.Json. Implement `ISaveable` interface with `UniqueID`,
+`Load(NodeSave)`, and `Save(NodeSave)` methods. The shop's `GameSaveService`
+(`Scripts/Features/SaveSlots/Services/SaveGame`, with the `Saved*` classes that write and read the cards, containers,
+decks, piles and hand) autosaves the active slot on a timer and on the pause menu's Save button
+(`ISaveGameCommand.ManualSave`).
 
 The final save runs on the window's close request (`NotificationWMCloseRequest`), never as the shop leaves the tree:
 Godot takes a scene's later children out first, so that save lost loose items a load had put under the root. Quit to
@@ -42,26 +46,44 @@ piece or box is touched), so the shop keeps its starting furniture and the slot 
 The same holds for the bought storefront lots (`owned`), the hired staff (`hired`), the shop XP (`xp`) and the shop day
 (`day`) with its debt (`debt`): an entry that is there but is not a JSON list of ids, or not a whole number, throws a
 `FormatException` before the service changes (`SavedIdList.Read`, `ShopProgression.Load`, `DaySaveFormat.Read`), so the
-slot keeps it (`ShopUnreadableEntrySaveSceneTest`). An entry that is absent (an older save) loads as a fresh shop, and an
+slot keeps it (`ShopUnreadableEntrySaveSceneTest`). An entry that is absent (an older save) loads as a fresh shop, and
+an
 unknown id in a readable list is logged and dropped. A whole-number XP outside the range is clamped, not refused. The
 game writes the day and the debt together, so a save with neither loads as day 1 with no debt, but one with only one of
 them fails the load. A day or debt beyond the int range (2147483647 either way) fails the load too, because clamping it
 would leave a debt of two billion; a whole day below 1 or debt below 0 is clamped, with a warning.
 
-Save slots (`Scripts/Features/SaveSlots`) live under `user://saves/<slot>/save.json` (`SaveSlotLayout`). Each file is a `SaveEnvelope` at version 1. `SlotStore` writes `save.json.tmp` first and renames it into place, so a crash leaves the previous save intact. `SlotStore` also implements `ISaveSlotCatalog`, and a slot without a readable `save.json` is listed as unreadable. Slot names (`SaveSlotName`) are 1 to 32 characters of letters, digits, spaces, `-` and `_`, and cannot be `con`, `prn`, `aux` or `nul` (compared without case). `ActiveSaveSlot` starts on the `default` slot until one is selected. A first save that fails removes the slot it started. A booster still opening in the hand when the game saves is finished first, so its cards are saved instead of it. A `CardContainer` draws a content seed only when a save asks for one (`SeedForSave`); the seed is saved with the slot, so the same seed opens the same cards after a reload, and an unseeded booster box or booster opens from the shared random source as before. Each later stateful slice adds its own saved state to the envelope and a round-trip test that saves, reloads and compares it. Prices live with the stock, never with a price tag: a card's own price (`CardController.ShopPrice`) is saved with the card (`price` in its record) and a booster's or pack's (`CardContainer.ShopPrice`) with the container (`Price` in its `SavedContainers` record), and each comes back with its item into its slot. A save that still holds an old tag markup (an id starting `slot_price:`) loads with that entry ignored, so its stock asks the market price, and a corrupt price logs a warning and falls back to the market price.
+Save slots (`Scripts/Features/SaveSlots`) live under `user://saves/<slot>/save.json` (`SaveSlotLayout`). Each file is a
+`SaveEnvelope` at version 1. `SlotStore` writes `save.json.tmp` first and renames it into place, so a crash leaves the
+previous save intact. `SlotStore` also implements `ISaveSlotCatalog`, and a slot without a readable `save.json` is
+listed as unreadable. Slot names (`SaveSlotName`) are 1 to 32 characters of letters, digits, spaces, `-` and `_`, and
+cannot be `con`, `prn`, `aux` or `nul` (compared without case). `ActiveSaveSlot` starts on the `default` slot until one
+is selected. A first save that fails removes the slot it started. A booster still opening in the hand when the game
+saves is finished first, so its cards are saved instead of it. A `CardContainer` draws a content seed only when a save
+asks for one (`SeedForSave`); the seed is saved with the slot, so the same seed opens the same cards after a reload, and
+an unseeded booster box or booster opens from the shared random source as before. Each later stateful slice adds its own
+saved state to the envelope and a round-trip test that saves, reloads and compares it. Prices live with the stock, never
+with a price tag: a card's own price (`CardController.ShopPrice`) is saved with the card (`price` in its record) and a
+booster's or pack's (`CardContainer.ShopPrice`) with the container (`Price` in its `SavedContainers` record), and each
+comes back with its item into its slot. A save that still holds an old tag markup (an id starting `slot_price:`) loads
+with that entry ignored, so its stock asks the market price, and a corrupt price logs a warning and falls back to the
+market price.
 
 Decks and piles save under `bundles` in `GameSaveService`'s record (`SavedBundles`): each with its kind, pose and every
-card in order (and a pile its seed, so it reloads the same heap), a card written the same way a cardboard box writes one (`SavedStoredItems`, which both share). A load
+card in order (and a pile its seed, so it reloads the same heap), a card written the same way a cardboard box writes one
+(`SavedStoredItems`, which both share). A load
 parses every record before it frees anything, then replaces the scene's decks and piles with the saved ones under the
 current scene's root (`CardBundleSaveTest`). A record with an unknown kind, no cards or anything but cards fails the
 load, which logs the error. A pile the hand carries is no pile lying in the scene: it saves with the hand, as a `Pile`
 item of its cards in order and its seed (`SavedHand`), and comes back into the hand (`HandSaveTest`).
 
-Furniture saves under UniqueID `furniture` (`FurnitureSaveService`) as one JSON string of `FurnitureRecord` entries: every
+Furniture saves under UniqueID `furniture` (`FurnitureSaveService`) as one JSON string of `FurnitureRecord` entries:
+every
 placed piece with its pose and node name, the scene's starting pieces included, and unopened furniture boxes with their
 position. A load makes the furniture match the records: a standing piece whose record has its name and item is kept and
 moved to the saved pose (so its price tags and stock load onto the same nodes), a record with no such piece makes a new
-one, and a standing piece no record keeps is freed. Boxes are always replaced, and the navigation mesh is rebaked once. A
+one, and a standing piece no record keeps is freed. Boxes are always replaced, and the navigation mesh is rebaked once.
+A
 save without furniture records leaves the scene as authored, and a record that cannot be read, or has an unknown id or a
 non-finite coordinate, is skipped with an error. A record whose pose no longer fits (a piece that grew since the save, a
 lot not owned, an overlap) logs an error and comes back as its box on a free cell of the delivery area
@@ -80,7 +102,8 @@ first.
 The slot's trigger cannot do it: a seat can lie inside its shelf's solid collider (the product shelf's does), which
 pushes a free body off the seat, and out of the trigger, on the first step.
 `ShelfStockSaveTest.StockIsBackInItsSlotsBeforeAnyPhysicsStep` pins it. The load first takes the scene's own cards and
-containers out of the tree at once (`RemoveChild`, then `QueueFree`), and a slot releases any locked body that leaves the
+containers out of the tree at once (`RemoveChild`, then `QueueFree`), and a slot releases any locked body that leaves
+the
 tree, so a card-shelf slot, which holds one card, is free again before the saved copy of its card respawns
 (`GameSaveServiceLoadTest.ReloadingPutsTheSavedCopyOfAShelvedCardIntoItsOneCardSlot`).
 
