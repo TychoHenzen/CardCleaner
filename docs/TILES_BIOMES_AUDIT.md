@@ -2,7 +2,8 @@
 
 ## Executive Summary
 
-This document provides a comprehensive audit of CardCleaner's tile and biome system, analyzing appropriateness, completeness, consistency, and providing visual design guidance.
+This document provides a comprehensive audit of CardCleaner's tile and biome system, analyzing appropriateness,
+completeness, consistency, and providing visual design guidance.
 
 ---
 
@@ -97,7 +98,8 @@ Some tiles have questionable layer assignments:
 
 ### 3.1 What is "Scree"?
 
-**Definition**: Scree (also called talus) is a collection of broken rock fragments that accumulate at the base of crags, mountain cliffs, or valley shoulders. It forms through mechanical weathering (freeze-thaw cycles, rock falls).
+**Definition**: Scree (also called talus) is a collection of broken rock fragments that accumulate at the base of crags,
+mountain cliffs, or valley shoulders. It forms through mechanical weathering (freeze-thaw cycles, rock falls).
 
 **Visual Characteristics:**
 - Angular rock fragments (unlike rounded river gravel)
@@ -238,7 +240,8 @@ Tiles that could have gameplay effects:
 ## 5. Recommendations Summary
 
 ### 5.1 Immediate Fixes
-1. **Review passability of decoration tiles**: `forest_mushrooms`, `swamp_lily_pads`, `desert_bones` should likely be passable
+1. **Review passability of decoration tiles**: `forest_mushrooms`, `swamp_lily_pads`, `desert_bones` should likely be
+   passable
 2. **Add auto-tiling to primary terrain tiles**: `tundra_snow`, `swamp_mud`, `mountains_rock`, `plains_grass`
 3. **Standardize layer assignments**: Create clear criteria for terrain vs decoration
 

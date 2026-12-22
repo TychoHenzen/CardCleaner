@@ -6,7 +6,9 @@
 
 ## Overview
 
-The current system uses singleton patterns for game sessions, making it impossible to run multiple independent sessions. The modular device architecture replaces this with purchasable in-game devices that players can wire together using physical cables.
+The current system uses singleton patterns for game sessions, making it impossible to run multiple independent sessions.
+The modular device architecture replaces this with purchasable in-game devices that players can wire together using
+physical cables.
 
 **Key Vision**:
 - Card slots, buttons, and screens are modular devices
@@ -19,7 +21,8 @@ The current system uses singleton patterns for game sessions, making it impossib
 
 ### IDevice
 
-Base interface for all pluggable hardware. A device is a physical object in the game world that can be purchased, placed, and wired.
+Base interface for all pluggable hardware. A device is a physical object in the game world that can be purchased,
+placed, and wired.
 
 ```
 IDevice

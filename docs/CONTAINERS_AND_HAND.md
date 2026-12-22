@@ -123,7 +123,8 @@ exactly what the click does and a click that would move nothing offers no prompt
 level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. A `ShelfLevelTarget` covers a
 whole level on a product shelf and a storage rack, and one place on the card table (`Place`, a `PlaceStore`): there a
 plain click moves the card of that place only, and Shift takes by level from a stocked place
-(`HandClickRules.ShiftTakesLevel`), except with an open cardboard box in front, where Shift changes nothing, so a place that
+(`HandClickRules.ShiftTakesLevel`), except with an open cardboard box in front, where Shift changes nothing, so a place
+that
 already holds a card offers no put. A Shift take names the furniture by the name it is bought under: `HandClickRules`
 maps a level's `ShelfKind` to a `StoreKind` (`CardTable`, `StorageRack`, and `ShelfLevel` for a product shelf), and
 `TransferPrompt` prints "Take 5 cards from the card table (5 in it)", "...from the storage rack..." or "...from the

@@ -25,7 +25,8 @@ The project uses a custom DI container with no static service state: an instance
   uses `Get<T>(callback)`; a scanned `[Service]` must never stand in for a node a scene provides, since a scene node
   could resolve it before the provider registers (`InstantCheckout` is therefore not scanned). It also sets
   `ILog.Sink` (a static property, because `ILog`'s static helpers have no instance) when it registers `ILog`;
-  production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and injects; any other instance logs an error
+  production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and
+  injects; any other instance logs an error
   and composes nothing.
 - **ILog** (`Scripts/Core/Interfaces/ILog.cs`) names no Godot type: `ILog.Print` / `Warning` / `Error` go to
   `ILog.Sink` (the `LoggingService` the root installs, which prints through `GD`) and fall back to `Console.Out` /
@@ -43,7 +44,8 @@ The project uses a custom DI container with no static service state: an instance
   parameters, resolving each parameter from the container; a missing one throws `InvalidOperationException` naming
   the class and the service (`Cannot construct Foo: service IBar not registered`).
 - **Lazy [Service] scan** (`ServiceClassScan.PlainServiceClassesIn` finds them, `RegisterServiceClasses` registers
-  them): a non-abstract `[Service]` class that is not a Godot object is registered under its `[Service]` types (its interfaces when it names none). It counts as registered only once every
+  them): a non-abstract `[Service]` class that is not a Godot object is registered under its `[Service]` types (its
+  interfaces when it names none). It counts as registered only once every
   parameter of its constructor is registered, so callbacks waiting for it stay pending until then; it is built once,
   on its first resolve, and shared by all its types. An explicit registration of the same type replaces it. `[Service]`
   nodes are never built by the container; `AutoServiceProvider` registers the live node.
@@ -298,13 +300,15 @@ The project uses a custom DI container with no static service state: an instance
   and variation mode names through `ParseHelpers`, ignoring case: a missing or empty name loads the default (passable,
   terrain, per instance) quietly, and an unknown one loads it with a warning that names the tile and the value. The
   compiled atlas is loaded by the stateless `TileVisualLoader`, which returns a `TileVisualCatalog` that `TileRegistry`
-  exposes as `Visuals` (UI users read the tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no static cache: `Load` reads its file on
+  exposes as `Visuals` (UI users read the tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no
+  static cache: `Load` reads its file on
   every call, and `WorldMapComponents` passes the loaded mapping to `TerrainTransitions.Create`. The compiled
   atlas's TileSet (`CompiledAtlasLoader`, one per mapping file) creates its 25,700 transition tiles only when a cell
   first shows one (`CompiledAtlasTiles`), because creating them all took about 18 s: every cell painted on a world-map
   layer goes through `AtlasCells.Set`, never `TileMapLayer.SetCell`. `MeshStatistics` (a
   readonly struct) and `AutoTileFormatDefinition` (a sealed record) are immutable: every property is set once.
-- **IServiceProvider**: Nodes implementing this interface and added to the `service_providers` group will have their services registered at startup
+- **IServiceProvider**: Nodes implementing this interface and added to the `service_providers` group will have their
+  services registered at startup
 - **Tree injection**: a node implementing `IDependent` (`Scripts/Core/Interfaces`) gets `Inject(IServiceResolver)`
   from the autoload on `SceneTree.NodeAdded`: after the node's `_EnterTree`, before its `_Ready`, and again whenever it
   re-enters the tree (reparent). `Inject` only stores the resolver; the node does its wiring in `_Ready` through it.
