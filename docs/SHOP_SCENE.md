@@ -5,22 +5,55 @@ Moved out of CLAUDE.md, which keeps only the rules most tasks need. Notes about 
 
 ## Shop Scene and Licensed Assets
 
-`Scenes/Gameplay/ShopScene.tscn` is the graybox shop (a storefront at x 0..16, z 0..12; one storage and backoffice room along its back and right sides, 24 m wide at the back; a road door in the right arm at x 18.05 that joins the room to the street; and a locked expansion lot to the left of the storefront, sealed by the single wall at x = 0). `Scenes/UI/MainMenu.tscn` is the main scene, so the game starts at the main menu, which opens `ShopScene.tscn` on a save slot (see Main Menu and Options in `docs/UI_AND_HUD.md`). `Scenes/Gameplay/StartScene.tscn` is a legacy scene and is no longer the main scene. Wall, floor, door and counter art comes from the licensed Synty packs. Only the Synty files exported through the Asset Manager are committed, and only in the private submodule, never in this repo:
+`Scenes/Gameplay/ShopScene.tscn` is the graybox shop (a storefront at x 0..16, z 0..12; one storage and backoffice room
+along its back and right sides, 24 m wide at the back; a road door in the right arm at x 18.05 that joins the room to
+the street; and a locked expansion lot to the left of the storefront, sealed by the single wall at x = 0).
+`Scenes/UI/MainMenu.tscn` is the main scene, so the game starts at the main menu, which opens `ShopScene.tscn` on a save
+slot (see Main Menu and Options in `docs/UI_AND_HUD.md`). `Scenes/Gameplay/StartScene.tscn` is a legacy scene and is no
+longer the main scene. Wall, floor, door and counter art comes from the licensed Synty packs. Only the Synty files
+exported through the Asset Manager are committed, and only in the private submodule, never in this repo:
 
-- To add Synty files, export them through the Asset Manager tab (export roots are in `project.godot`), open the project in Godot so it imports the FBX files, then commit the new files and their `.import` files inside `Assets/` first and the `Assets` pointer here second.
+- To add Synty files, export them through the Asset Manager tab (export roots are in `project.godot`), open the project
+  in Godot so it imports the FBX files, then commit the new files and their `.import` files inside `Assets/` first and
+  the `Assets` pointer here second.
 - Each shop issue exports its own assets.
-- `ShopArtSlot` nodes load a pack mesh at runtime and hide their graybox placeholder. Without the import the scene still loads and shows the placeholders. The script is a `[Tool]`, so the editor viewport shows the real art too; the placeholder is restored around every editor save (`NotificationEditorPreSave` / `PostSave`) so no scene ever stores it hidden, and the loaded `Art` child has no owner and is never saved. Changing `ArtPath` or `ArtScale` in the inspector reloads the preview. The pack FBX files have no usable texture and are single-sided, so a slot applies its pack's colour atlas on a double-sided material (`PackMaterialCatalog` maps a pack folder to its atlas, both the `res://Assets/Synty/` packs and the Asset Manager's exports under `res://Assets/Models/`, which keep the library's folder layout; add a new pack there, and `ShopArtMaterialSceneTest` fails when a Synty model in the shop is in no known folder). A slot's `Tint` is multiplied into that atlas (the shop's walls are cream and its floor tiles warm); slots of one pack and tint share one material. `ArtOffset` moves a pack model authored far from its origin back onto the slot (it is not scaled by `ArtScale`). The storage rack shows `SM_Rack_B` (PolygonSurvivalWorkshop), the product shelf `SM_Food_Shelf_02` (PolygonSurvivalConstruction) and a furniture box `SM_Cardboard_Box_01_Closed` (PolygonSurvivalTools). Collision is hand-authored and independent of the art.
+- `ShopArtSlot` nodes load a pack mesh at runtime and hide their graybox placeholder. Without the import the scene still
+  loads and shows the placeholders. The script is a `[Tool]`, so the editor viewport shows the real art too; the
+  placeholder is restored around every editor save (`NotificationEditorPreSave` / `PostSave`) so no scene ever stores it
+  hidden, and the loaded `Art` child has no owner and is never saved. Changing `ArtPath` or `ArtScale` in the inspector
+  reloads the preview. The pack FBX files have no usable texture and are single-sided, so a slot applies its pack's
+  colour atlas on a double-sided material (`PackMaterialCatalog` maps a pack folder to its atlas, both the
+  `res://Assets/Synty/` packs and the Asset Manager's exports under `res://Assets/Models/`, which keep the library's
+  folder layout; add a new pack there, and `ShopArtMaterialSceneTest` fails when a Synty model in the shop is in no
+  known folder). A slot's `Tint` is multiplied into that atlas (the shop's walls are cream and its floor tiles warm);
+  slots of one pack and tint share one material. `ArtOffset` moves a pack model authored far from its origin back onto
+  the slot (it is not scaled by `ArtScale`). The storage rack shows `SM_Rack_B` (PolygonSurvivalWorkshop), the product
+  shelf `SM_Food_Shelf_02` (PolygonSurvivalConstruction) and a furniture box `SM_Cardboard_Box_01_Closed`
+  (PolygonSurvivalTools). Collision is hand-authored and independent of the art.
 
-**Roof, lights and sign.** `Scenes/Shop/ShopRoof.tscn` (instanced as `World/Roof`) closes the building: a ceiling of world-space tiles (`Shaders/ceiling_tiles.gdshader`) at 3.5 m, the top of the wall art, so no gap shows above a wall; a roof slab; a fascia with the shop name over the street door; and the ceiling light fixtures (an emissive panel and one shadowless `OmniLight3D` each) that light every room, the expansion lot included. The roof covers the whole footprint x -8..24, z -8..12; a room or lot added outside it needs the ceiling and a fixture grid extended. The ceiling collides on the default layer but is not in `shop_navigation`, so the navigation bake never walks on it. `ShopRoofSceneTest` fails when a floor tile lies outside the ceiling. The shop sign (`World/Storefront/ShopSign`) is a lit two-sided board on a post by the door (a screen `SignBoard`) that reads OPEN in green or CLOSED in red; the click prompt says what a click does. Every aim highlight (sign, counter, PC, price tags, boxes, packs, boosters) uses `Data/Ui/AimHighlightMaterial.tres`, a box drawn as glowing edges (`Shaders/highlight_edges.gdshader`), so the object inside stays readable.
+**Roof, lights and sign.** `Scenes/Shop/ShopRoof.tscn` (instanced as `World/Roof`) closes the building: a ceiling of
+world-space tiles (`Shaders/ceiling_tiles.gdshader`) at 3.5 m, the top of the wall art, so no gap shows above a wall; a
+roof slab; a fascia with the shop name over the street door; and the ceiling light fixtures (an emissive panel and one
+shadowless `OmniLight3D` each) that light every room, the expansion lot included. The roof covers the whole footprint x
+-8..24, z -8..12; a room or lot added outside it needs the ceiling and a fixture grid extended. The ceiling collides on
+the default layer but is not in `shop_navigation`, so the navigation bake never walks on it. `ShopRoofSceneTest` fails
+when a floor tile lies outside the ceiling. The shop sign (`World/Storefront/ShopSign`) is a lit two-sided board on a
+post by the door (a screen `SignBoard`) that reads OPEN in green or CLOSED in red; the click prompt says what a click
+does. Every aim highlight (sign, counter, PC, price tags, boxes, packs, boosters) uses
+`Data/Ui/AimHighlightMaterial.tres`, a box drawn as glowing edges (`Shaders/highlight_edges.gdshader`), so the object
+inside stays readable.
 
 **Street and neighbourhood.** `Scenes/Shop/Neighbourhood.tscn` is the whole outside, and everything in it is solid. The
 player walks the sidewalk (`World/Street` in `ShopScene.tscn`, x -16..24, extended west to x -30 and east to x 39 by
-`Walkways`), crosses the road and reaches the buildings on the far side. There is no invisible wall: the street is closed
+`Walkways`), crosses the road and reaches the buildings on the far side. There is no invisible wall: the street is
+closed
 by things the player sees. `Fences/EndBarrierWest` and `EndBarrierEast` (orange hoardings at x -30 and 39) cross the
-sidewalk, road and far sidewalk; `Fences/YardWallWest` and `YardWallEast` (stone walls at z 12) keep the player out of the
+sidewalk, road and far sidewalk; `Fences/YardWallWest` and `YardWallEast` (stone walls at z 12) keep the player out of
+the
 neighbours' yards; and the `Facades` stand in one unbroken row with their fronts at z 28, so no gap lets the player slip
 behind them (`NeighbourhoodSceneTest`). Every building, house and street object is a `ShopArtSlot` with a `Body` child
-(`StaticBody3D`) holding hand-authored boxes taken from the model's bounds at its slot scale: a street light is a pole and
+(`StaticBody3D`) holding hand-authored boxes taken from the model's bounds at its slot scale: a street light is a pole
+and
 an arm, a bench or a car is one box (`NeighbourhoodScenerySceneTest`). A shape follows what the player sees at its own
 height, so a lamp head above 1.8 m stops no one, and `StreetWalkSceneTest` walks the real player into each object. The
 far sidewalk art has no collision of its own, and neither has the road: `Walkways` holds one deck for each, and a short
