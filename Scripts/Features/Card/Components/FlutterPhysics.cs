@@ -4,7 +4,7 @@ using Godot;
 namespace CardCleaner.Scripts.Features.Card.Components;
 
 /// <summary>
-///     The air a falling card moves through: drag against its motion, lift across its face, and two flutters (a twist
+///     The air a falling card moves through: drag against its motion, lift across its motion, and two flutters (a twist
 ///     about its normal and a pitch about its wing axis) that keep it from falling straight. The card passes in its own
 ///     velocity, face normal, clock and noise and applies what comes back.
 /// </summary>
@@ -42,19 +42,35 @@ public static class FlutterPhysics
         // 1) Drag, against the motion.
         var drag = -velocity.Normalized() * (dynamicPressure * coefficients.DragCoeff) * (1 + noise.Drag);
 
-        // 2) Lift, across the card: the wing axis is across both the normal and the motion.
-        var side = normal.Cross(velocity).Normalized();
-        var liftDirection = side.Cross(normal).Normalized();
-        var lift = liftDirection * (dynamicPressure * coefficients.LiftCoeff) * (1 + noise.Lift);
+        // 2) Lift, across the motion: the air pushes the card along its face normal, and only the part of that push
+        // at right angles to the motion is lift, so it never speeds the card up or slows it down. With the normal at
+        // angle a to the motion the strength follows sin(2a), full at 45 degrees and none face-on or edge-on.
+        var liftScale = dynamicPressure * coefficients.LiftCoeff * (1 + noise.Lift);
+        var lift = LiftDirection(velocity.Normalized(), normal.Normalized()) * liftScale;
 
-        // 3a) Twist flutter around the normal.
+        // 3a) The twist turns the card about its own normal, so it spins in the plane of its face.
         var twistAngle = MathF.Sin((seconds + twistPhase) * TwistFrequency);
         var twistTorque = normal * twistAngle * coefficients.FlutterTwist * speed * (1 + noise.Twist);
 
-        // 3b) Pitch flutter around the side axis (width-wise).
+        // 3b) Pitch flutter around the side axis (width-wise): the wing axis, across both the normal and the motion.
+        var side = normal.Cross(velocity).Normalized();
         var flipAngle = MathF.Sin((seconds + flipPhase) * PitchFrequency);
         var pitchTorque = side * flipAngle * coefficients.FlutterPitch * speed * (1 + noise.Pitch);
 
         return new FlutterForces(drag, lift, twistTorque + pitchTorque);
+    }
+
+    /// <summary>
+    ///     The lift for a unit motion and a unit face normal, as a vector whose length is sin(2a) for the angle a
+    ///     between the normal and the motion. It points to the side of the card the air presses on, so a slanted card
+    ///     falling slides toward its lower edge, whichever face is up.
+    /// </summary>
+    private static Vector3 LiftDirection(Vector3 motion, Vector3 normal)
+    {
+        var along = normal.Dot(motion);
+        var across = normal - motion * along;
+        // sin(2a) = 2 sin(a) cos(a): across has length sin(a), along has size cos(a), and -sign(along) turns the
+        // across part to the face the card moves into.
+        return across * (-2f * along);
     }
 }
