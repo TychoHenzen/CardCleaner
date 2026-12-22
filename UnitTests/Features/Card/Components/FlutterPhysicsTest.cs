@@ -39,16 +39,63 @@ public class FlutterPhysicsTest
         AssertThat(noisy.Drag.IsEqualApprox(plain.Drag * 1.04f)).IsTrue();
     }
 
+    // A face slanted from flat by the given angle, tilted toward +X, so its lower edge is on the +X side.
+    private static Vector3 Slanted(float degrees) =>
+        new(MathF.Sin(Mathf.DegToRad(degrees)), MathF.Cos(Mathf.DegToRad(degrees)), 0f);
+
     [TestCase]
-    public static void LiftKeepsTheDirectionAndSizeItHadBeforeItMoved()
+    public static void LiftSlidesASlantedCardLevelTowardItsLowerEdge()
+    {
+        var forces = FlutterPhysics.Forces(Falling, Slanted(45f), 0f, 0f, 0f, Defaults, NoNoise);
+
+        // 0.5 * 1 * 0.2 * 3 * 3 = 0.9 newtons, all of it level and toward +X: none of it speeds up or slows the fall.
+        AssertThat(forces.Lift.IsEqualApprox(new Vector3(0.9f, 0f, 0f))).IsTrue();
+    }
+
+    [TestCase]
+    public static void LiftSlidesATurnedOverCardTowardTheSameLowerEdge()
+    {
+        var forces = FlutterPhysics.Forces(Falling, -Slanted(45f), 0f, 0f, 0f, Defaults, NoNoise);
+
+        AssertThat(forces.Lift.IsEqualApprox(new Vector3(0.9f, 0f, 0f))).IsTrue();
+    }
+
+    [TestCase]
+    public static void LiftOnACardFallingEdgeOnIsZero()
     {
         var forces = FlutterPhysics.Forces(Falling, Normal, 0f, 0f, 0f, Defaults, NoNoise);
 
-        // The lift direction is the wing axis crossed with the normal, which for a normal across the motion lies along
-        // the velocity. The move out of the node keeps it as it was.
-        AssertThat(forces.Lift.Normalized().IsEqualApprox(Falling.Normalized())).IsTrue();
-        // 0.5 * 1 * 0.2 * 3 * 3 = 0.9
-        AssertThat(forces.Lift.Length()).IsEqualApprox(0.9f, 1e-4f);
+        AssertThat(forces.Lift.Length()).IsEqualApprox(0f, 1e-5f);
+    }
+
+    [TestCase]
+    public static void LiftOnACardFallingFlatIsZero()
+    {
+        var forces = FlutterPhysics.Forces(Falling, Vector3.Up, 0f, 0f, 0f, Defaults, NoNoise);
+
+        AssertThat(forces.Lift.Length()).IsEqualApprox(0f, 1e-5f);
+    }
+
+    [TestCase]
+    public static void LiftOnACardSlanted15DegreesIsHalfTheLiftAt45()
+    {
+        var steep = FlutterPhysics.Forces(Falling, Slanted(45f), 0f, 0f, 0f, Defaults, NoNoise);
+        var shallow = FlutterPhysics.Forces(Falling, Slanted(15f), 0f, 0f, 0f, Defaults, NoNoise);
+
+        AssertThat(shallow.Lift.Length()).IsEqualApprox(steep.Lift.Length() / 2f, 1e-4f);
+        AssertThat(shallow.Lift.Normalized().IsEqualApprox(Vector3.Right)).IsTrue();
+    }
+
+    [TestCase]
+    public static void LiftBendsAThrownCardTowardItsFaceWithoutChangingItsSpeed()
+    {
+        var thrown = new Vector3(2f, -2f, 0f);
+        var forces = FlutterPhysics.Forces(thrown, Normal, 0f, 0f, 0f, Defaults, NoNoise);
+
+        // At right angles to the motion, and toward straight down (the way the face lies): slower forward, faster down.
+        AssertThat(forces.Lift.Dot(thrown)).IsEqualApprox(0f, 1e-4f);
+        AssertThat(forces.Lift.X).IsLess(-0.1f);
+        AssertThat(forces.Lift.Y).IsLess(-0.1f);
     }
 
     [TestCase]

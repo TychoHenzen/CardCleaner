@@ -42,10 +42,14 @@ public static class FlutterPhysics
         // 1) Drag, against the motion.
         var drag = -velocity.Normalized() * (dynamicPressure * coefficients.DragCoeff) * (1 + noise.Drag);
 
-        // 2) Lift, across the card: the wing axis is across both the normal and the motion.
+        // 2) Lift, across the motion like a sheet of paper's: the part of the normal that is at right angles to the
+        // velocity, pointed toward the side the air pushes the card (the lower edge of a falling card). Its strength
+        // follows the sine of twice the angle between normal and velocity, so it is full at a 45 degree slant and
+        // nothing when the card falls flat or on its edge. With c the cosine of that angle, that is -2c times the
+        // normal's part across the velocity, which is also unchanged when the card is turned over.
         var side = normal.Cross(velocity).Normalized();
-        var liftDirection = side.Cross(normal).Normalized();
-        var lift = liftDirection * (dynamicPressure * coefficients.LiftCoeff) * (1 + noise.Lift);
+        var lift = SlantLift(velocity.Normalized(), normal.Normalized())
+                   * (dynamicPressure * coefficients.LiftCoeff) * (1 + noise.Lift);
 
         // 3a) Twist flutter around the normal.
         var twistAngle = MathF.Sin((seconds + twistPhase) * TwistFrequency);
@@ -56,5 +60,17 @@ public static class FlutterPhysics
         var pitchTorque = side * flipAngle * coefficients.FlutterPitch * speed * (1 + noise.Pitch);
 
         return new FlutterForces(drag, lift, twistTorque + pitchTorque);
+    }
+
+    /// <summary>
+    ///     The lift for a unit <paramref name="direction" /> of motion and unit face <paramref name="normal" />, as a
+    ///     fraction of the full lift: at right angles to the motion, with the length of the sine of twice the angle
+    ///     between them, and the same whichever side of the card faces up.
+    /// </summary>
+    private static Vector3 SlantLift(Vector3 direction, Vector3 normal)
+    {
+        var cosine = normal.Dot(direction);
+        var across = normal - direction * cosine;
+        return across * (-2f * cosine);
     }
 }

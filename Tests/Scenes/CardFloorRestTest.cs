@@ -104,12 +104,14 @@ public class CardFloorRestTest
     }
 
     [TestCase]
-    public static async Task LiftPushesAThrownCardAlongItsFace()
+    public static async Task LiftBendsAThrownCardTowardItsFaceWithoutSpeedingItUp()
     {
         var card = await ThrowThroughAir(flutter => flutter.LiftCoeff = 0.2f);
 
-        AssertThat(card.LinearVelocity.X).IsEqualApprox(Throw.X, 0.001f);
+        // Forward more slowly, down faster, and the same speed: the lift is at right angles to the motion.
+        AssertThat(card.LinearVelocity.X).IsLess(Throw.X - 0.1f);
         AssertThat(card.LinearVelocity.Y).IsLess(Throw.Y - 0.1f);
+        AssertThat(card.LinearVelocity.Length()).IsEqualApprox(Throw.Length(), 0.02f);
         AssertThat(card.AngularVelocity.Length()).IsLess(0.001f);
     }
 
