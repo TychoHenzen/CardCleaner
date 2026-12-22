@@ -30,7 +30,7 @@ public class SaveSlotAutosaveTest
     {
         using var scene = new SaveWorld("SlotAutosaveWorld");
         var files = new InMemorySlotFileSystem();
-        var service = Start(scene, files, autoLoad: false);
+        var service = Start(scene, files);
 
         await NextAutosave(service);
 
@@ -44,7 +44,7 @@ public class SaveSlotAutosaveTest
     {
         using var scene = new SaveWorld("SlotAutosaveFreshWorld");
         var files = new InMemorySlotFileSystem();
-        var service = Start(scene, files, autoLoad: true);
+        var service = StartLoadingOnReady(scene, files);
 
         await NextAutosave(service);
 
@@ -71,7 +71,7 @@ public class SaveSlotAutosaveTest
         using var scene = new SaveWorld("SlotFailedLoadLogWorld");
         var files = new InMemorySlotFileSystem();
         files.Seed(SaveSlotLayout.FileFor(SlotName("a")), SaveEnvelope.Write(SaveWithAnUnknownKind(), DateTime.UtcNow));
-        var service = Start(scene, files, autoLoad: false);
+        var service = Start(scene, files);
         var sink = new RecordingLog();
         ILog.Sink = sink;
 
@@ -92,7 +92,7 @@ public class SaveSlotAutosaveTest
         var file = SaveSlotLayout.FileFor(SlotName("a"));
         var saveText = SaveEnvelope.Write("{}", DateTime.UtcNow);
         files.Seed(file, saveText);
-        var service = Start(scene, files, autoLoad: false);
+        var service = Start(scene, files);
         scene.Tree.CurrentScene = null;
         var sink = new RecordingLog();
         ILog.Sink = sink;
@@ -126,7 +126,7 @@ public class SaveSlotAutosaveTest
         var files = new InMemorySlotFileSystem();
         var file = SaveSlotLayout.FileFor(SlotName("a"));
         files.Seed(file, "not a save");
-        var service = Start(scene, files, autoLoad: false);
+        var service = Start(scene, files);
         service.LoadGame();
         AssertBool(service.ManualSave()).IsFalse();
 
@@ -142,7 +142,7 @@ public class SaveSlotAutosaveTest
         var files = new InMemorySlotFileSystem();
         var file = SaveSlotLayout.FileFor(SlotName("a"));
         files.Seed(file, saveText);
-        var service = Start(scene, files, autoLoad: true);
+        var service = StartLoadingOnReady(scene, files);
 
         await NextAutosave(service);
 
@@ -151,14 +151,19 @@ public class SaveSlotAutosaveTest
         AssertThat(files.Peek(file)).IsEqual(saveText);
     }
 
-    // A service on slot "a" in a world that is the current scene, with a short autosave interval.
-    private static GameSaveService Start(SaveWorld scene, InMemorySlotFileSystem files, bool autoLoad)
+    // A service on slot "a" in a world that is the current scene, with a short autosave interval. It loads only when
+    // the test asks.
+    private static GameSaveService Start(SaveWorld scene, InMemorySlotFileSystem files) =>
+        Enter(scene, new GameSaveService(files, SaveWorld.SlotNamed("a")) { AutoLoadOnStart = false });
+
+    // The same service, loading the slot as it becomes ready (a deferred load).
+    private static GameSaveService StartLoadingOnReady(SaveWorld scene, InMemorySlotFileSystem files) =>
+        Enter(scene, new GameSaveService(files, SaveWorld.SlotNamed("a")) { AutoLoadOnStart = true });
+
+    private static GameSaveService Enter(SaveWorld scene, GameSaveService created)
     {
-        var service = scene.Add(new GameSaveService(files, SaveWorld.SlotNamed("a"))
-        {
-            AutoLoadOnStart = autoLoad,
-            AutoSaveInterval = ShortInterval,
-        });
+        created.AutoSaveInterval = ShortInterval;
+        var service = scene.Add(created);
         AddNode(scene.World, autoFree: false);
         scene.Enter();
         return service;
