@@ -28,14 +28,26 @@ public class CreditCardSeederTest
     {
         _spawner = Substitute.For<ICardSpawningService>();
         _spawner.SpawnCard(Arg.Any<CardSignature>(), Arg.Any<Transform3D>(), Arg.Any<Node3D>())
-            .Returns(_ => new Node3D { Name = "CreditCard" });
+            .Returns(call =>
+            {
+                var card = new Node3D { Name = "CreditCard" };
+                call.ArgAt<Node3D>(2).AddChild(card);
+                return card;
+            });
         TestServices.Container.RegisterSingleton(_spawner);
 
-        _parent = new Node3D { Name = "Parent" };
+        // The nodes join the tree in the hook, so gdUnit counts none of them as orphans when the hook returns.
+        _parent = AddNode(new Node3D { Name = "Parent" });
         _slot = GD.Load<PackedScene>(SlotScene).Instantiate<DeckSlot>();
-        _seeder = new CreditCardSeeder { Slot = _slot, SpawnParent = _parent };
         _parent.AddChild(_slot);
+    }
+
+    /// <summary>A seeder for the slot; entering the tree queues its deferred seeding call.</summary>
+    private CreditCardSeeder AddSeeder()
+    {
+        _seeder = new CreditCardSeeder { Slot = _slot, SpawnParent = _parent };
         _parent.AddChild(_seeder);
+        return _seeder;
     }
 
     [AfterTest]
@@ -48,7 +60,7 @@ public class CreditCardSeederTest
     public async Task Seed_AfterTheSeederWasFreed_ReturnsQuietly()
     {
         // Entering the tree queues the deferred seeding call; the seeder is freed before that call runs.
-        AddNode(_parent);
+        AddSeeder();
         _seeder.Free();
 
         await ISceneRunner.SyncProcessFrame;
@@ -59,7 +71,7 @@ public class CreditCardSeederTest
     [TestCase]
     public void Seed_CalledDirectlyOnAFreedSeeder_DoesNotThrow()
     {
-        AddNode(_parent);
+        AddSeeder();
         var seeder = _seeder;
         seeder.Free();
 
@@ -71,7 +83,7 @@ public class CreditCardSeederTest
     [TestCase]
     public async Task Seed_ForASeederInTheScene_SeatsItsCardInTheSlot()
     {
-        AddNode(_parent);
+        AddSeeder();
 
         await ISceneRunner.SyncProcessFrame;
 
