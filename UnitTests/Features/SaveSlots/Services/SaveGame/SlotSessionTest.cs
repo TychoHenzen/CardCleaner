@@ -1,7 +1,10 @@
 using System;
+using System.Linq;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Services;
 using CardCleaner.Scripts.Features.SaveSlots.Services.SaveGame;
+using CardCleaner.Tests.TestUtilities;
 
 namespace CardCleaner.Tests.Features.SaveSlots.Services.SaveGame;
 
@@ -88,6 +91,57 @@ public class SlotSessionTest
         AssertThat(files.WriteCalls).IsEqual(0);
         AssertThat(files.Peek(SaveSlotLayout.FileFor(Name("a")))).IsEqual(text);
     }
+
+    [TestCase]
+    public static void AFailedLoadLogsTheKindOfErrorAndWhereItWasThrown()
+    {
+        var (session, files) = Start();
+        files.Seed(SaveSlotLayout.FileFor(Name("a")), SaveEnvelope.Write("{}", DateTime.UtcNow));
+        var log = new RecordingLog();
+        var previous = ILog.Sink;
+        ILog.Sink = log;
+        try
+        {
+            session.Load(_ => ThrowTheBadRecord());
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
+
+        var line = log.Errors.Single(error => error.StartsWith("Failed to load game", StringComparison.Ordinal));
+        AssertBool(line.Contains("System.FormatException", StringComparison.Ordinal)).IsTrue();
+        AssertBool(line.Contains("bad record", StringComparison.Ordinal)).IsTrue();
+        AssertBool(line.Contains(nameof(ThrowTheBadRecord), StringComparison.Ordinal)).IsTrue();
+    }
+
+    [TestCase]
+    public static void ALoadWithNoSceneLogsOnePlainLineAndRefusesTheNextSave()
+    {
+        var (session, files) = Start();
+        var file = SaveSlotLayout.FileFor(Name("a"));
+        var text = SaveEnvelope.Write("{}", DateTime.UtcNow);
+        files.Seed(file, text);
+        var log = new RecordingLog();
+        var previous = ILog.Sink;
+        ILog.Sink = log;
+        try
+        {
+            session.Load(_ => throw new NoSceneToLoadException());
+        }
+        finally
+        {
+            ILog.Sink = previous;
+        }
+
+        var line = log.Errors.Single(error => error.Contains("no scene is loaded", StringComparison.Ordinal));
+        AssertBool(line.Contains("Exception", StringComparison.Ordinal)).IsFalse();
+        AssertBool(session.Save(() => "{}")).IsFalse();
+        AssertThat(files.WriteCalls).IsEqual(0);
+        AssertThat(files.Peek(file)).IsEqual(text);
+    }
+
+    private static void ThrowTheBadRecord() => throw new FormatException("bad record");
 
     [TestCase]
     public static void ASlotIsSavedAgainOnceItLoads()
