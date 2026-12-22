@@ -1,8 +1,11 @@
-// Runs strip-psd.mjs on small models built here, so it needs no Assets submodule and no Godot.
+// Runs strip-psd.mjs on small models built here, so it needs no Assets
+// submodule and no Godot.
 // Usage: node tools/strip-psd/strip-psd.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,16 +20,24 @@ function typed(type, length, write) {
   return bytes;
 }
 
-const long = (value) => typed('L', 8, (bytes) => bytes.writeBigInt64LE(BigInt(value), 1));
-const int = (value) => typed('I', 4, (bytes) => bytes.writeInt32LE(value, 1));
+const long = (value) =>
+  typed('L', 8, (bytes) => bytes.writeBigInt64LE(BigInt(value), 1));
+const int = (value) =>
+  typed('I', 4, (bytes) => bytes.writeInt32LE(value, 1));
 const text = (value) => typed('S', 4 + value.length, (bytes) => {
   bytes.writeUInt32LE(value.length, 1);
   bytes.write(value, 5, 'latin1');
 });
 
-const node = (name, props, children = []) =>
-  ({ name, count: props.length, props: Buffer.concat(props), children, terminated: children.length > 0 });
-const type = (name, count) => node('ObjectType', [text(name)], [node('Count', [int(count)])]);
+const node = (name, props, children = []) => ({
+  name,
+  count: props.length,
+  props: Buffer.concat(props),
+  children,
+  terminated: children.length > 0,
+});
+const type = (name, count) =>
+  node('ObjectType', [text(name)], [node('Count', [int(count)])]);
 const file = (record, path) => node(record, [text(path)]);
 const link = (from, to) => node('C', [text('OO'), long(from), long(to)]);
 
