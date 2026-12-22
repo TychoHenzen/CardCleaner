@@ -48,7 +48,7 @@ public static class FlutterPhysics
         var liftScale = dynamicPressure * coefficients.LiftCoeff * (1 + noise.Lift);
         var lift = LiftDirection(velocity.Normalized(), normal.Normalized()) * liftScale;
 
-        // 3a) Twist flutter around the normal.
+        // 3a) The twist turns the card about its own normal, so it spins in the plane of its face.
         var twistAngle = MathF.Sin((seconds + twistPhase) * TwistFrequency);
         var twistTorque = normal * twistAngle * coefficients.FlutterTwist * speed * (1 + noise.Twist);
 
