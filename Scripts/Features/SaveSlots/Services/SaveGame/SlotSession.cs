@@ -85,22 +85,30 @@ internal sealed class SlotSession
         if (!result.IsLoaded)
             return;
 
+        if (!TryApply(apply, result.Envelope!.Payload))
+            return;
+
+        _unloadedSlot = null;
+        ILog.Print("Game loaded from save file");
+    }
+
+    private static bool TryApply(Action<string> apply, string payload)
+    {
         try
         {
-            apply(result.Envelope!.Payload);
-            _unloadedSlot = null;
-            ILog.Print("Game loaded from save file");
+            apply(payload);
+            return true;
         }
         catch (NoSceneToLoadException ex)
         {
-            // Expected when a load runs with no current scene; the slot stays marked as not loaded.
             ILog.Error($"Game not loaded: {ex.Message}");
         }
         catch (Exception ex)
         {
-            // The exception's own text holds its kind and the code lines it was thrown from, so a failed load names
-            // the node that threw (#760).
+            // The exception's own text holds its kind and the code lines it was thrown from (#760).
             ILog.Error($"Failed to load game: {ex}");
         }
+
+        return false;
     }
 }
