@@ -191,7 +191,11 @@ The project uses a custom DI container with no static service state: an instance
     `FigureClipNames` (which clip plays which action). `Customer.Shelves` is an engine class nested in the node
     (`Customer.Shelves.cs`), so the gate folds its references into `Customer` and the baseline stays as it was. As a
     top-level `CustomerShelves` it split the customer and figure classes off the checkout cluster once this slice sat
-    on master with #592's, and `ui_biggest_loop` read 5 against 4; nested, the gate measures 2 and 4.
+    on master with #592's, and `ui_biggest_loop` read 5 against 4; nested, the gate measures 2 and 4. Merged with
+    #596's pricing, shelf and screen classes, `VisitBriefing` joined the stored-item module through `ShoppingPlanner`
+    and `CustomerBriefing` crossed it as a concrete class, so the seam from the UI into it rated leaky
+    (`seams_leaky_or_missing` 1); `IVisitBriefing` and `VisitBriefings.Create` keep the node on contract classes and
+    the gate measures 0 seams again.
     `ShelfOfferIndexSceneTest`, `PeopleLooksSceneTest`
     and the `ShopCustomer*SceneTest` suites pin the wiring; the rules are in `UnitTests/Features/Shop/Customers` and
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
@@ -211,6 +215,35 @@ The project uses a custom DI container with no static service state: an instance
     the same count as #594's bullet above, which gives the first figure for the same commit. It
     moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
     `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
+  - The shop screens, pricing, shelves, expansions, progression and building pieces (`Scripts/Features/Shop/Screens`,
+    `Pricing`, `Shelves`, `Expansion`, `Progression`, `Building`, #596) use the same forms. Models behind an interface
+    with a factory: `ITerminalSession` (`TerminalSessions.Create`; whether a PC terminal is open, so a second open or
+    close does nothing), `IDesktopScreen` (`DesktopScreens.Create`; which app of the PC desktop is open, over the
+    `DesktopApp` rows that `PcDesktop` maps to its controls), `IPriceDialog` (`PriceDialogs.Create`; the stock the
+    pricing screen prices, its figures, the market button and Set price), `IXpLedger` (`XpLedgers.Create`; the XP total,
+    the level and the unlocks, behind `ShopProgression`), `IExpansionBook` (`ExpansionBooks.Create`; the lots, which
+    are owned, every purchase and the owned list of a save, behind `ShopExpansionService`), `IOpenLatch`
+    (`LotOpening.CreateLatch`; a lot's wall opens once) and `ICloseUpTracker` (`CloseUpTrackers.Create`; when a shelf
+    level closes the gap a body left). Static rules and sheets: `TerminalRules`, `ScreenFit` (where the desktop sits in
+    the window), `ScreenFocus`, `ScreenPanelSpec`, `LevelBarSheet`, `XpSaveFormat`, `PriceTagSheet`, `CardMarketValue`,
+    `StoredItemPrices`, `ExpansionsSheet` (the lot cards and the purchase messages), `LotOpening`, `ArtSlotRules`,
+    `NavigationBake`, `TrashCanRules`, `ShelfKindRules`, `ShelfLevelRules` (where a person stands, what an aim hits and
+    what a body that lands on a board does, as `BoardEntry`) and `ShelfTargetRules`. The rarity lookup stays in the
+    nodes (`StockMarketValue`, `SlotPricing`), because `SignatureCardHelper` needs the engine and a plain class that
+    named it would raise `refs_from_non_ui_to_ui`. The nodes keep the exact edge weights between UI classes they had:
+    a try that moved the `StoredItem` price calls of `ShelfLevel` and the lot conversion of `ShopExpansionService`
+    out of the UI classes split the shelf and the player off the checkout cluster and raised `ui_up_edges` to 5 and
+    `ui_biggest_loop` to 5, so `StockPrices` keeps forwarding `Of` and `With` for a stored item, `ShopExpansionService`
+    keeps `ToLot`, and `ShelfLevelTarget` keeps the seat loop. The gate measures 2 and 4 as before and the re-record
+    switch wrote nothing. Merged with #601's `HandRoom`, the gate put `HandRoom` and `ShelfPlacementRule` in a module
+    below the one that holds `StoredBox`, and the two type tests that named it raised `up_edges` to 1 and
+    `biggest_loop` to 2; both now read `StoredItem.Shape`, and the gate measures 0 and 1 again. Their tests are in
+    `UnitTests/Features/Shop`; `ShopProgressionSaveTest`, `LevelBarTest`, `PricingScreenTest`, `SlotPricingTest`,
+    `ShopExpansionServiceTest`, `PcDesktopTest`, `PcDesktopLinkTest`, `PcScreenOverlayTest`, `ShopArtSlotTest`, the
+    shelf suites and the shop scene suites pin the wiring. The slice moved the share of lines in classes that need the
+    engine from 44.2% (12,506 of 28,263) on master `eb24b669`, the base of its pull request, to 43.3% (12,363 of 28,530)
+    at its head, counted with the gate's own extractor and UI rule as #585's baseline describes; the same count gives
+    12,637 of 28,065 on `023b0400` and 12,506 of 28,263 on `c3f0aa49`.
   - The save area (`Scripts/Features/SaveSlots`, #598) takes the plain-state form without an interface where nothing
     outside the node reads the state, and one interface where the gate asked for it. The record shapes and their checks
     are plain static classes (`ContainerRecords`, `BundleRecords`, `HandRecords`, `SavedCards`) that name only the

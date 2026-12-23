@@ -13,4 +13,5 @@ public partial class ExpansionLotCatalog : PinnedResource
     /// <summary>The lots, in any order; the purchase order is each lot's own order.</summary>
     [Export]
     public ExpansionLotData[] Lots { get; set; } = [];
+
 }

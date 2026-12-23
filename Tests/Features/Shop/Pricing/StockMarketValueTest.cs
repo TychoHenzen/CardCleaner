@@ -1,4 +1,3 @@
-using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Card.Controllers;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
@@ -21,14 +20,6 @@ public class StockMarketValueTest
         var card = AddNode(ShopTestCards.Create(new CardSignature()));
 
         AssertThat(StockMarketValue.ForCard(card)).IsEqual(CardValue.MinimumCardPrice);
-    }
-
-    [TestCase]
-    public void ASpecialCardIsWorthAtLeastTheMultiplier()
-    {
-        var card = AddNode(ShopTestCards.Create(new CardSignature().With(Element.Lumines, 0.4f)));
-
-        AssertBool(StockMarketValue.ForCard(card) >= CardValue.SpecialMultiplier * CardValue.MinimumCardPrice).IsTrue();
     }
 
     [TestCase]

@@ -21,18 +21,18 @@ namespace CardCleaner.Scripts.Features.Shop.Shelves;
 public partial class CardShelf : RigidBody3D
 {
     /// <summary>Scene-tree group of every product shelf and card shelf, for shop code that lists sales stock.</summary>
-    public const string SalesGroupName = "sales_shelves";
+    public const string SalesGroupName = ShelfKindRules.SalesGroupName;
 
     /// <summary>Scene-tree group of every storage rack.</summary>
-    public const string StorageGroupName = "storage_racks";
+    public const string StorageGroupName = ShelfKindRules.StorageGroupName;
 
-    private const ShelfKind DefaultKind = ShelfKind.CardShelf;
+    private const ShelfKind DefaultKind = ShelfKindRules.DefaultKind;
 
     /// <summary>What this shelf is: a card shelf, a product shelf or a storage rack.</summary>
     [Export] public ShelfKind Kind { get; set; } = DefaultKind;
 
     /// <summary>True for a storage rack.</summary>
-    public bool IsStorage => Kind == ShelfKind.StorageRack;
+    public bool IsStorage => ShelfKindRules.IsStorage(Kind);
 
     /// <summary>The levels (boards) of this shelf, in scene order.</summary>
     public IEnumerable<ShelfLevel> Levels => GetChildren().OfType<ShelfLevel>();
@@ -76,19 +76,19 @@ public partial class CardShelf : RigidBody3D
 
     public override bool _PropertyCanRevert(StringName property)
     {
-        return property.ToString() == nameof(Kind) || base._PropertyCanRevert(property);
+        return ShelfKindRules.RevertsProperty(property.ToString()) || base._PropertyCanRevert(property);
     }
 
     public override Variant _PropertyGetRevert(StringName property)
     {
-        return property.ToString() == nameof(Kind)
+        return ShelfKindRules.RevertsProperty(property.ToString())
             ? (int)DefaultKind
             : base._PropertyGetRevert(property);
     }
 
     public override void _Ready()
     {
-        AddToGroup(IsStorage ? StorageGroupName : SalesGroupName);
+        AddToGroup(ShelfKindRules.GroupFor(Kind));
 
         foreach (var level in Levels.ToList())
         {
@@ -109,7 +109,7 @@ public partial class CardShelf : RigidBody3D
     /// <summary>The box over this shelf's whole bounds, on no physics layer.</summary>
     public Area3D? FootprintVolume => GetNodeOrNull<Area3D>(FootprintVolumeName);
 
-    private const string FootprintVolumeName = "ShelfFootprint";
+    private const string FootprintVolumeName = ShelfKindRules.FootprintVolumeName;
 
     // The shelf's colliders follow its model's parts, so they leave the space between two boards open. One trigger
     // box over the bounds of those colliders is in DeliveryMarker.FootprintGroup, so a delivered shelf stacks as its
@@ -120,10 +120,10 @@ public partial class CardShelf : RigidBody3D
     private void AddFootprintVolume()
     {
         var shapes = GetChildren().OfType<CollisionShape3D>().ToList();
-        if (shapes.Count == 0 || FootprintVolume != null)
+        if (!ShelfKindRules.NeedsFootprint(shapes.Count, FootprintVolume != null))
             return;
 
-        var bounds = shapes.Skip(1).Aggregate(BoundsOf(shapes[0]), (box, shape) => box.Merge(BoundsOf(shape)));
+        var bounds = ShelfKindRules.Merged(shapes.Select(BoundsOf))!.Value;
         var area = new Area3D
         {
             Name = FootprintVolumeName,

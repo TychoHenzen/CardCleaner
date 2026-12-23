@@ -1,5 +1,4 @@
 using CardCleaner.Scripts.Features.Card.Controllers;
-using CardCleaner.Scripts.Features.Card.Models.Effects;
 using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Features.Packs.Components;
 using Godot;
@@ -14,12 +13,11 @@ public static class StockMarketValue
 {
     public static int ForCard(CardController? card)
     {
-        if (card is null || !card.HasSignature) return 0;
+        if (card is not { HasSignature: true })
+            return 0;
 
         var signature = card.Signature;
-        var rarity = SignatureCardHelper.DetermineRarity(new[] { signature });
-        var intensity = CardEffectMapping.IntensityOf(signature.Elements);
-        return CardValue.For(rarity, intensity, signature.HasMagicalPotential());
+        return CardMarketValue.For(SignatureCardHelper.DetermineRarity([signature]), signature);
     }
 
     public static int For(RigidBody3D? body)

@@ -12,11 +12,7 @@ namespace CardCleaner.Scripts.Features.Shop.Screens;
 /// </summary>
 public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, IModalScreen
 {
-    private const float DefaultInteractionRange = 4.5f;
-    // Layer 3, in the InteractionSystem mask
-    private const uint InteractableLayerBit = 4;
-    private const string CloseAction = "ui_cancel";
-
+    private readonly ITerminalSession _session = TerminalSessions.Create();
     private PlayerController? _player;
     private ICursorOwner? _cursor;
 
@@ -24,7 +20,7 @@ public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, I
     public Node3D? HighlightMesh { get; set; }
 
     [Export]
-    public float InteractionRange { get; set; } = DefaultInteractionRange;
+    public float InteractionRange { get; set; } = TerminalRules.DefaultInteractionRange;
 
     /// <summary>
     ///     Raised when the terminal opens, before the cursor is claimed.
@@ -36,13 +32,13 @@ public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, I
     /// </summary>
     public event Action? Closed;
 
-    public bool IsOpen { get; private set; }
+    public bool IsOpen => _session.IsOpen;
 
     public virtual bool CanInteract => !IsOpen;
 
     public Node3D InteractionBody => this;
 
-    public string Prompt => "Use the computer";
+    public string Prompt => TerminalRules.Prompt;
 
     /// <summary>
     ///     The services this terminal resolves, set by <see cref="Inject" />.
@@ -73,7 +69,7 @@ public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, I
 
     public override void _Ready()
     {
-        CollisionLayer |= InteractableLayerBit;
+        CollisionLayer |= TerminalRules.InteractableLayerBit;
         ClearHighlight();
 
         var services = Services;
@@ -98,7 +94,7 @@ public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, I
     // fullscreen overlay forwards every key to it except Escape, so the terminal in the main tree handles it.
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!IsOpen || !@event.IsActionPressed(CloseAction))
+        if (!_session.ClosesOn(@event.IsActionPressed(TerminalRules.CloseAction)))
             return;
 
         GetViewport().SetInputAsHandled();
@@ -107,26 +103,24 @@ public partial class ScreenTerminal : StaticBody3D, IInteractable, IDependent, I
 
     public void Open()
     {
-        if (IsOpen || !CanOpen)
+        if (!_session.TryOpen(CanOpen))
             return;
 
-        IsOpen = true;
         ClearHighlight();
         OnOpening();
         Opened?.Invoke();
 
         _cursor?.Claim(this);
-        _player = GetTree().GetFirstNodeInGroup("player") as PlayerController;
+        _player = GetTree().GetFirstNodeInGroup(TerminalRules.PlayerGroup) as PlayerController;
         if (_player != null)
             _player.ControlEnabled = false;
     }
 
     public void Close()
     {
-        if (!IsOpen)
+        if (!_session.TryClose())
             return;
 
-        IsOpen = false;
         OnClosing();
         Closed?.Invoke();
 

@@ -19,13 +19,6 @@ internal static class StockPrices
         _ => null
     };
 
-    public static int? Of(StoredItem item) => item switch
-    {
-        StoredCard card => card.Price,
-        StoredContainer container => container.Price,
-        _ => null
-    };
-
     public static void Set(RigidBody3D body, int? price)
     {
         switch (body)
@@ -39,10 +32,9 @@ internal static class StockPrices
         }
     }
 
-    public static StoredItem With(StoredItem item, int? price) => item switch
-    {
-        StoredCard card => card with { Price = price },
-        StoredContainer container => container with { Price = price },
-        _ => item
-    };
+    /// <summary>The price a stored item carries, or null for an item with none.</summary>
+    public static int? Of(StoredItem item) => StoredItemPrices.Of(item);
+
+    /// <summary>The stored item with its price replaced.</summary>
+    public static StoredItem With(StoredItem item, int? price) => StoredItemPrices.With(item, price);
 }

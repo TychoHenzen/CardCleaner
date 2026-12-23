@@ -27,7 +27,7 @@ public class VisitBriefingTest
         var method = expected.RandiRange(0, 1) == 0 ? PaymentMethod.Card : PaymentMethod.Cash;
         var look = expected.RandiRange(0, 11);
 
-        var brief = new VisitBriefing().Draw(offers, () => NoPoints, 12, new Pcg32Random(Seed));
+        var brief = VisitBriefings.Create().Draw(offers, () => NoPoints, 12, new Pcg32Random(Seed));
 
         AssertThat(brief.Plan.Select(pick => pick.Offer.OfferId)).ContainsExactly(plan.Select(p => p.Offer.OfferId));
         AssertThat(brief.Method).IsEqual(method);
@@ -40,7 +40,7 @@ public class VisitBriefingTest
         var rng = new Pcg32Random(Seed);
         var same = new Pcg32Random(Seed);
 
-        var brief = new VisitBriefing().Draw(Offers("a"), () => NoPoints, 0, rng);
+        var brief = VisitBriefings.Create().Draw(Offers("a"), () => NoPoints, 0, rng);
 
         AssertThat(brief.Look).IsNull();
         ShoppingPlanner.Plan(Offers("a"), new HashSet<string>(), ShoppingPlanner.DrawWish(same), same);
@@ -51,7 +51,7 @@ public class VisitBriefingTest
     [TestCase]
     public static void AnOfferOneCustomerClaimedIsNotPlannedForTheNextUntilTheFirstFinishes()
     {
-        var briefing = new VisitBriefing();
+        var briefing = VisitBriefings.Create();
         var offers = Offers("a", "b", "c");
         var first = briefing.Draw(offers, () => NoPoints, 0, new Pcg32Random(1UL));
         var second = briefing.Draw(offers, () => NoPoints, 0, new Pcg32Random(2UL));
@@ -69,7 +69,7 @@ public class VisitBriefingTest
     {
         var points = new[] { new Vector3(1f, 0f, 1f) };
 
-        var brief = new VisitBriefing().Draw(Offers("a"), () => points, 0, new Pcg32Random(Seed));
+        var brief = VisitBriefings.Create().Draw(Offers("a"), () => points, 0, new Pcg32Random(Seed));
 
         AssertThat(brief.Plan.Count).IsGreater(0);
         AssertBool(brief.Browse.HasValue).IsFalse();
@@ -78,7 +78,7 @@ public class VisitBriefingTest
     [TestCase]
     public static void CustomersWithNothingToBuyTakeTheBrowsePointsInTurn()
     {
-        var briefing = new VisitBriefing();
+        var briefing = VisitBriefings.Create();
         var points = new[] { new Vector3(1f, 0f, 1f), new Vector3(2f, 0f, 2f) };
 
         var turns = Enumerable.Range(0, 3)
@@ -91,7 +91,7 @@ public class VisitBriefingTest
     [TestCase]
     public static void WithNoBrowsePointsAnEmptyHandedCustomerHasNoneToGoTo()
     {
-        var brief = new VisitBriefing().Draw(Offers(), () => NoPoints, 0, new Pcg32Random(Seed));
+        var brief = VisitBriefings.Create().Draw(Offers(), () => NoPoints, 0, new Pcg32Random(Seed));
 
         AssertBool(brief.Browse.HasValue).IsFalse();
     }

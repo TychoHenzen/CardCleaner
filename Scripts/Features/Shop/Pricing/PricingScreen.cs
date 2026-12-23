@@ -19,12 +19,11 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
     private const int PanelWidth = 440;
     private const int Margin = 16;
     private const int TitleFontSize = 26;
-    private const string CloseAction = "ui_cancel";
 
+    private readonly IPriceDialog _dialog = PriceDialogs.Create();
     private IServiceResolver? _services;
     private ICursorOwner? _cursor;
     private PlayerController? _player;
-    private IPricedStock? _stock;
     private Label _title = null!;
     private Label _scope = null!;
     private Label _figures = null!;
@@ -72,7 +71,7 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!Visible || !@event.IsActionPressed(CloseAction))
+        if (!_dialog.ClosesOn(@event.IsActionPressed(TerminalRules.CloseAction)))
             return;
 
         GetViewport().SetInputAsHandled();
@@ -81,22 +80,21 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
 
     public void Open(IPricedStock stock)
     {
-        _stock = stock;
+        var claims = _dialog.Open(stock, out var price);
         _title.Text = stock.ItemName;
         _scope.Text = stock.Scope;
-        var price = ShopPrice.Clamp(stock.Price);
         _entry.Value = price;
         // A reopen at the same price sets no new value, so neither the text left from a cancelled edit nor the
         // figures of the previous stock would be replaced.
         _entry.GetLineEdit().Text = $"{price}";
         ShowFigures();
 
-        if (Visible)
+        if (!claims)
             return;
 
         Visible = true;
         _cursor?.Claim(this);
-        _player = GetTree().GetFirstNodeInGroup("player") as PlayerController;
+        _player = GetTree().GetFirstNodeInGroup(TerminalRules.PlayerGroup) as PlayerController;
         if (_player != null)
             _player.ControlEnabled = false;
     }
@@ -104,11 +102,10 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
     // Idempotent: Set price, Cancel, Escape, leaving the tree and the day report may each call it.
     public void Close()
     {
-        if (!Visible)
+        if (!_dialog.Close())
             return;
 
         Visible = false;
-        _stock = null;
         _cursor?.Release(this);
         if (_player != null)
         {
@@ -117,22 +114,18 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
         }
     }
 
-    private int EntryPrice => ShopPrice.Clamp((long)_entry.Value);
-
     // The entry's value is current: typing updates it as the text changes (UpdateOnTextChanged), and its text can lag
     // behind a value set by the buttons, so the text is never read here.
     private void Apply()
     {
-        _stock?.SetPrice(EntryPrice);
+        _dialog.Apply((long)_entry.Value);
         Close();
     }
 
     private void ShowFigures()
     {
-        if (_stock == null)
-            return;
-
-        _figures.Text = string.Join("\n", PricingSheet.Lines(_stock.MarketValue, _stock.UnitCost, EntryPrice));
+        if (_dialog.Stock != null)
+            _figures.Text = _dialog.Figures((long)_entry.Value);
     }
 
     private void BuildLayout()
@@ -161,7 +154,7 @@ public partial class PricingScreen : CanvasLayer, IDependent, IModalScreen, IPri
         _raise = Plain("+", () => _entry.Value += 1);
         column.AddChild(Row(new Label { Text = "Your price" }, _lower, _entry, _raise));
 
-        _market = Plain("Market price", () => _entry.Value = _stock?.MarketValue ?? _entry.Value);
+        _market = Plain("Market price", () => _entry.Value = _dialog.MarketEntry(_entry.Value));
         _apply = Plain("Set price", Apply);
         _cancel = Plain("Cancel", Close);
         column.AddChild(Row(_market, _apply, _cancel));

@@ -6,12 +6,12 @@ namespace CardCleaner.Scripts.Features.Shop.Customers;
 
 /// <summary>
 ///     Sends a fresh customer shopping: reads the shelf offers and browse points off the tree, has a
-///     <see cref="VisitBriefing" /> plan the visit, and applies the brief to the customer and its figure. The claims
+///     <see cref="IVisitBriefing" /> plan the visit, and applies the brief to the customer and its figure. The claims
 ///     are released when the customer finishes.
 /// </summary>
 internal sealed class CustomerBriefing
 {
-    private readonly VisitBriefing _briefing = new();
+    private readonly IVisitBriefing _briefing = VisitBriefings.Create();
     private readonly Func<SceneTree> _tree;
     private readonly Func<IRandom> _random;
 
