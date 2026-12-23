@@ -131,6 +131,19 @@ The project uses a custom DI container with no static service state: an instance
     default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
     27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
     wrote nothing, so the dependency baseline file stays as recorded.
+  - Shop ordering (#591) uses the sheet and plan forms and one model. Sheet: `OrderingSheet` (every line the terminal
+    and the Stock app show), `StockCardRules` (what a card's button reads), `OrderingRules` (which orders are refused
+    before anything is built or charged), `WholesalePrices`. Model: `IOrderCart` (`OrderCarts.Create`), which the Stock
+    app and its cart panel hold instead of the class. `StockCheckoutRules.Run` runs a checkout and takes the ordering
+    call as a function. Where a delivery goes is `DeliveryPlacer` (the search), `DeliveryFit` (the overlap, support
+    and clearance rules), `DeliveryOccupants` (what a standing item holds up), over a `DeliveryArea` of value inputs
+    (the grid's columns, rows and cell size, so no placer calls back into the marker) and `DeliveryTuning`.
+    `DeliveryMarker` gathers the bodies and `DeliveryFootprints` reads the shapes off the nodes.
+    The groups `DeliveryMarker.FootprintGroup` and `NoFootprintGroup` are aliases of `DeliveryTuning`'s, so
+    `DeliveryFootprints` never names the marker (a mutual reference moved the UI clustering of the gate).
+    `StockAppTest`, `OrderingServiceTest`, `OrderTerminalTest` and `BackofficeCatalogTest` check the node wiring;
+    `UnitTests/Features/Shop/Ordering` tests the rest. The slice moved the engine-bound share from 45.8% (12,656 of
+    27,628 lines) on base `8b641b7e` to 45.2% (12,530 of 27,710), counted as #585's baseline describes.
   - The shop checkout (`Scripts/Features/Shop/Checkout`, #592) uses the same forms. The sale is a model:
     `ICheckoutDesk` (`CheckoutDesks.Create`) holds the queue, the front customer's session, the cashier's claim,
     payment and the text of the register, and `CheckoutCounter` holds it as `Model`. The desk asks for the engine

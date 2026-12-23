@@ -71,6 +71,33 @@ public class OrderingServiceTest
             .IsTrue();
     }
 
+    // The refusal rules are in OrderingRulesTest; this checks that the node applies them before it charges or spawns.
+    [TestCase]
+    public void ALockedItemIsRefusedBeforeChargingOrSpawning()
+    {
+        _ordering.Progression = new OpenProgression(lockedId: "crate");
+        var childrenBefore = _world.GetChildCount();
+
+        var result = _ordering.Order(_crate);
+
+        AssertThat(result.Status).IsEqual(OrderStatus.Locked);
+        AssertThat(_money.Balance).IsEqual(StartingBalance);
+        AssertThat(_ordering.DeliveredCount).IsEqual(0);
+        AssertThat(_world.GetChildCount()).IsEqual(childrenBefore);
+    }
+
+    [TestCase]
+    public void WithoutAProgressionServiceEveryOrderIsRefusedAsLocked()
+    {
+        _ordering.Progression = null;
+
+        var result = _ordering.Order(_crate);
+
+        AssertThat(result.Status).IsEqual(OrderStatus.Locked);
+        AssertThat(_money.Balance).IsEqual(StartingBalance);
+        AssertThat(_ordering.DeliveredCount).IsEqual(0);
+    }
+
     [TestCase]
     public void UnaffordableOrderSpawnsNothingAndChargesNothing()
     {
