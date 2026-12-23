@@ -1,3 +1,4 @@
+using System;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
@@ -15,12 +16,18 @@ internal sealed class PlacementKeys
     public void Bind(IInputService input)
     {
         _input = input;
-        input.RegisterAction(_owner, "furniture_rotate", Key.T, _actions.Rotate);
-        input.RegisterAction(_owner, "furniture_confirm", Key.E, _actions.Confirm);
-        input.RegisterAction(_owner, "furniture_cancel", Key.C, _actions.Cancel);
-        input.RegisterAction(_owner, "furniture_pickup", Key.G, _actions.PickUp);
-        input.RegisterAction(_owner, "furniture_pack", Key.B, _actions.Pack);
+        foreach (var binding in PlacementKeyTable.All)
+            input.RegisterAction(_owner, binding.Action, binding.Key, ActionOf(binding.Command));
     }
+
+    private Action ActionOf(PlacementCommand command) => command switch
+    {
+        PlacementCommand.Rotate => _actions.Rotate,
+        PlacementCommand.Confirm => _actions.Confirm,
+        PlacementCommand.Cancel => _actions.Cancel,
+        PlacementCommand.PickUp => _actions.PickUp,
+        _ => _actions.Pack,
+    };
 
     public void Unbind() => _input?.UnregisterAllActions(_owner);
 }

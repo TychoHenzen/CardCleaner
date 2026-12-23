@@ -162,6 +162,20 @@ The project uses a custom DI container with no static service state: an instance
     A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
     cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
     `StockItemLook`, and the gate measured 2 and 4 as before.
+  - Shop furniture (#593) uses the stateless form, as static classes beside the nodes. `PlacementRules` holds the aim,
+    turn and start pose, whether a pose is valid, why a box or a piece is refused (`PlacementRefusal`), what a commit
+    does next (`CommitEffect`), which key hints show and the ghost tint; `PlacementKeyTable` lists the five keys that
+    `PlacementKeys` binds. `FurnitureRestoreRules` judges a saved record (`RestoreVerdict`) and decides which standing
+    piece a record keeps; `FurnitureNames` picks a piece name; `FurnitureBoxRules` holds when a box opens, its prompt
+    and where a box stands; `FurnitureVolume` holds the collider and probe boxes and the reach; `FurnitureLookup` is the
+    catalog search both catalogs share. The nodes keep the tree, physics and rendering calls. `FurnitureNodesTest`,
+    `FurniturePlacementKeysTest`, `FurnitureCameraAimTest` and the two save suites pin the wiring; the rules run in
+    `UnitTests/Features/Shop/Furniture`. `FurnitureSaveServiceTest` and `FurnitureSaveDeliveryTest` share
+    `FurnitureSaveRig`, which keeps each under 300 lines. The slice moved the share of lines in classes that need the
+    engine in `Scripts/Features/Shop/Furniture` from 84.4% (577 of 684) on master `023b0400` to 69.9% (565 of 808), and
+    in all of `Scripts/` from 45.0% (12,637 of 28,065) to 44.8% (12,625 of 28,189), counted by the rule of #585's
+    baseline: the gate's UI classes, and the code lines of each whole class with its partial files merged. It moved no
+    gated number: the re-record switch wrote nothing, so the dependency baseline file stays as recorded.
   - Customers and people (#594) take the plain-state form without an interface, since nothing outside the node reads
     them. `CustomerVisit` is the whole visit of one customer (walk the picks, take or refuse, hand over, queue, leave)
     as a state machine: each call answers with the `VisitEffect` the node does next (`Walk`, `Act`, `FaceCounter`,

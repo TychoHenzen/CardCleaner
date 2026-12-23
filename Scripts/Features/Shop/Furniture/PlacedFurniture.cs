@@ -17,11 +17,6 @@ public partial class PlacedFurniture : StaticBody3D
 {
     public const string ContentName = "Content";
 
-    /// <summary>
-    ///     The prefix of a generated piece name; the number after it is the first one free under the root.
-    /// </summary>
-    public const string NamePrefix = "Furniture";
-
     private const string FootprintName = "Footprint";
     private const uint FloorCollisionLayer = 1;
 
@@ -90,28 +85,19 @@ public partial class PlacedFurniture : StaticBody3D
         }
 
         Frame();
-        QuarterTurns = FurniturePlacementModel.Turn((int)Mathf.Round(Rotation.Y / (Mathf.Pi / 2f)), 0);
+        QuarterTurns = FurniturePlacementModel.TurnsOfYaw(Rotation.Y);
     }
 
     /// <summary>
     ///     Adds the piece under <paramref name="root" />. It keeps <paramref name="savedName" /> when that is a valid
     ///     node name no sibling has, so a restored piece has the node path it was saved with, and with it the save id
-    ///     of every price tag on it. Otherwise it takes the first free <see cref="NamePrefix" /> name.
+    ///     of every price tag on it. Otherwise it takes the first free <see cref="FurnitureNames.Prefix" /> name.
     /// </summary>
     public void StandUnder(Node root, string? savedName = null)
     {
-        Name = savedName is { Length: > 0 } && savedName.ValidateNodeName() == savedName && !root.HasNode(savedName)
-            ? savedName
-            : FreeName(root);
+        var savedIsValid = savedName != null && savedName.ValidateNodeName() == savedName;
+        Name = FurnitureNames.Choose(savedName, savedIsValid, candidate => root.HasNode(candidate));
         root.AddChild(this);
-    }
-
-    private static string FreeName(Node root)
-    {
-        var index = 0;
-        while (root.HasNode($"{NamePrefix}{index}"))
-            index++;
-        return $"{NamePrefix}{index}";
     }
 
     // The collider and the frozen content, built once: an authored piece has neither until it is ready.
@@ -121,11 +107,12 @@ public partial class PlacedFurniture : StaticBody3D
         CollisionMask = 0;
         if (GetNodeOrNull(FootprintName) == null && Item != null)
         {
+            var volume = FurnitureVolume.Standing(Item.Width, Item.Height, Item.Depth);
             AddChild(new CollisionShape3D
             {
                 Name = FootprintName,
-                Shape = new BoxShape3D { Size = new Vector3(Item.Width, Item.Height, Item.Depth) },
-                Position = new Vector3(0f, Item.Height / 2f, 0f),
+                Shape = new BoxShape3D { Size = new Vector3(volume.Width, volume.Height, volume.Depth) },
+                Position = new Vector3(volume.CentreX, volume.CentreY, volume.CentreZ),
             });
         }
 
@@ -146,7 +133,7 @@ public partial class PlacedFurniture : StaticBody3D
     public void Place(FurniturePose pose)
     {
         Position = new Vector3(pose.X, 0f, pose.Z);
-        Rotation = new Vector3(0f, pose.QuarterTurns * Mathf.Pi / 2f, 0f);
+        Rotation = new Vector3(0f, FurniturePlacementModel.Yaw(pose.QuarterTurns), 0f);
         QuarterTurns = pose.QuarterTurns;
     }
 }
