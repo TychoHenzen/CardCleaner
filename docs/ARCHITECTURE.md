@@ -25,7 +25,8 @@ The project uses a custom DI container with no static service state: an instance
   uses `Get<T>(callback)`; a scanned `[Service]` must never stand in for a node a scene provides, since a scene node
   could resolve it before the provider registers (`InstantCheckout` is therefore not scanned). It also sets
   `ILog.Sink` (a static property, because `ILog`'s static helpers have no instance) when it registers `ILog`;
-  production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and injects; any other instance logs an error
+  production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and
+  injects; any other instance logs an error
   and composes nothing.
 - **ILog** (`Scripts/Core/Interfaces/ILog.cs`) names no Godot type: `ILog.Print` / `Warning` / `Error` go to
   `ILog.Sink` (the `LoggingService` the root installs, which prints through `GD`) and fall back to `Console.Out` /
@@ -43,7 +44,8 @@ The project uses a custom DI container with no static service state: an instance
   parameters, resolving each parameter from the container; a missing one throws `InvalidOperationException` naming
   the class and the service (`Cannot construct Foo: service IBar not registered`).
 - **Lazy [Service] scan** (`ServiceClassScan.PlainServiceClassesIn` finds them, `RegisterServiceClasses` registers
-  them): a non-abstract `[Service]` class that is not a Godot object is registered under its `[Service]` types (its interfaces when it names none). It counts as registered only once every
+  them): a non-abstract `[Service]` class that is not a Godot object is registered under its `[Service]` types (its
+  interfaces when it names none). It counts as registered only once every
   parameter of its constructor is registered, so callbacks waiting for it stay pending until then; it is built once,
   on its first resolve, and shared by all its types. An explicit registration of the same type replaces it. `[Service]`
   nodes are never built by the container; `AutoServiceProvider` registers the live node.
@@ -52,7 +54,11 @@ The project uses a custom DI container with no static service state: an instance
   by the `[Service]` scan. UI code names the contracts `ISessionWorld`, `IExplorationSession` and `ICombatSystem`, never
   the concrete classes.
 - **Node and plain model** (#585): a node keeps its exports, its lifecycle, the tree and its save forwarding; the
-  logic lives in plain code that `UnitTests/` reaches without the engine. It takes one of three forms.
+  logic lives in plain code that `UnitTests/` reaches without the engine. It takes one of three forms. A change that
+  moves logic out states the engine-bound line share before and after, as `dotnet run --project tools/engine-share`
+  prints it at each checkout: the code lines under `Scripts/` in classes that need the engine by the dependency gate's
+  UI rule (`Tests/Architecture/DependencyGate/EngineShare.cs`, #747). The figures below were counted before the command
+  existed, and before naming a nested Godot enum stopped counting as engine use.
   - State that lives across frames or events (`ShopDay`, `MoneyAccount`) is a plain class behind a module interface
     (`IShopDay`, `IMoneyAccount`). The node builds it with a pure static factory class (`ShopDays.Create`,
     `MoneyAccounts.Create`), holds it as the interface, exposes it as `Model` and never names the class. The gate
@@ -125,6 +131,19 @@ The project uses a custom DI container with no static service state: an instance
     default text). The slice moved the engine-bound share from 49.4% (13,349 of 27,014 lines) to 48.5% (13,174 of
     27,141), counted as #585's baseline describes, on base `6358eb1a`. It moved no gated number: the re-record switch
     wrote nothing, so the dependency baseline file stays as recorded.
+  - Shop ordering (#591) uses the sheet and plan forms and one model. Sheet: `OrderingSheet` (every line the terminal
+    and the Stock app show), `StockCardRules` (what a card's button reads), `OrderingRules` (which orders are refused
+    before anything is built or charged), `WholesalePrices`. Model: `IOrderCart` (`OrderCarts.Create`), which the Stock
+    app and its cart panel hold instead of the class. `StockCheckoutRules.Run` runs a checkout and takes the ordering
+    call as a function. Where a delivery goes is `DeliveryPlacer` (the search), `DeliveryFit` (the overlap, support
+    and clearance rules), `DeliveryOccupants` (what a standing item holds up), over a `DeliveryArea` of value inputs
+    (the grid's columns, rows and cell size, so no placer calls back into the marker) and `DeliveryTuning`.
+    `DeliveryMarker` gathers the bodies and `DeliveryFootprints` reads the shapes off the nodes.
+    The groups `DeliveryMarker.FootprintGroup` and `NoFootprintGroup` are aliases of `DeliveryTuning`'s, so
+    `DeliveryFootprints` never names the marker (a mutual reference moved the UI clustering of the gate).
+    `StockAppTest`, `OrderingServiceTest`, `OrderTerminalTest` and `BackofficeCatalogTest` check the node wiring;
+    `UnitTests/Features/Shop/Ordering` tests the rest. The slice moved the engine-bound share from 45.8% (12,656 of
+    27,628 lines) on base `8b641b7e` to 45.2% (12,530 of 27,710), counted as #585's baseline describes.
   - The shop checkout (`Scripts/Features/Shop/Checkout`, #592) uses the same forms. The sale is a model:
     `ICheckoutDesk` (`CheckoutDesks.Create`) holds the queue, the front customer's session, the cashier's claim,
     payment and the text of the register, and `CheckoutCounter` holds it as `Model`. The desk asks for the engine
@@ -143,6 +162,20 @@ The project uses a custom DI container with no static service state: an instance
     A try that moved the `IBasketLooks` call into the desk split the customer and figure classes off the checkout
     cluster and raised `ui_up_edges` to 3 and `ui_biggest_loop` to 5; the node keeps the calls to `IBasketLooks` and
     `StockItemLook`, and the gate measured 2 and 4 as before.
+  - Shop furniture (#593) uses the stateless form, as static classes beside the nodes. `PlacementRules` holds the aim,
+    turn and start pose, whether a pose is valid, why a box or a piece is refused (`PlacementRefusal`), what a commit
+    does next (`CommitEffect`), which key hints show and the ghost tint; `PlacementKeyTable` lists the five keys that
+    `PlacementKeys` binds. `FurnitureRestoreRules` judges a saved record (`RestoreVerdict`) and decides which standing
+    piece a record keeps; `FurnitureNames` picks a piece name; `FurnitureBoxRules` holds when a box opens, its prompt
+    and where a box stands; `FurnitureVolume` holds the collider and probe boxes and the reach; `FurnitureLookup` is the
+    catalog search both catalogs share. The nodes keep the tree, physics and rendering calls. `FurnitureNodesTest`,
+    `FurniturePlacementKeysTest`, `FurnitureCameraAimTest` and the two save suites pin the wiring; the rules run in
+    `UnitTests/Features/Shop/Furniture`. `FurnitureSaveServiceTest` and `FurnitureSaveDeliveryTest` share
+    `FurnitureSaveRig`, which keeps each under 300 lines. The slice moved the share of lines in classes that need the
+    engine in `Scripts/Features/Shop/Furniture` from 84.4% (577 of 684) on master `023b0400` to 69.9% (565 of 808), and
+    in all of `Scripts/` from 45.0% (12,637 of 28,065) to 44.8% (12,625 of 28,189), counted by the rule of #585's
+    baseline: the gate's UI classes, and the code lines of each whole class with its partial files merged. It moved no
+    gated number: the re-record switch wrote nothing, so the dependency baseline file stays as recorded.
   - Customers and people (#594) take the plain-state form without an interface, since nothing outside the node reads
     them. `CustomerVisit` is the whole visit of one customer (walk the picks, take or refuse, hand over, queue, leave)
     as a state machine: each call answers with the `VisitEffect` the node does next (`Walk`, `Act`, `FaceCounter`,
@@ -168,6 +201,20 @@ The project uses a custom DI container with no static service state: an instance
     `UnitTests/Features/Shop/People`. The slice moved the engine-bound share from 45.0% (12,637 of 28,065 lines) on
     master `023b0400` to 44.2% (12,506 of 28,263), counted with the dependency gate's own extractor and UI rule, as
     #585's baseline describes; the same count gives #592's 12,637 of 28,065 on `023b0400`.
+  - The shop staff and the restocker (`Scripts/Features/Shop/Staff` and `Restocking`, #595) use the same forms. The
+    staff roster is a model, `IStaffHiring` (`StaffHirings.Create`), that `StaffService` holds as `Model`; the staff
+    app is a presenter, `IStaffAppPresenter` (`StaffScreens.App`), over `StaffSheet`; the cashier's work is
+    `ICashierShift` (`CashierShifts.Create`), which works through the plain `ICheckoutDesk` and asks the node for its
+    figure through `Acted`. The restocker is `IRestockerBrain` (`RestockerBrains.Create`), which asks the engine for
+    everything through `IRestockerWorld` (answered by the internal `RestockerWorld`) and reads a scan as
+    `IRestockView`; `RestockClassifier`, `PutBackRule` and `HandsRule` are the pure judging. Their tests are in
+    `UnitTests/Features/Shop/Staff` and `UnitTests/Features/Shop/Restocking`; `CashierWorkerTest`, `StaffAppTest`,
+    `RestockerTest`, `RestockerCarryTest`, `RestockerScanTest` and the shop staff scene suites pin the wiring. The
+    slice moved the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master
+    `eb24b669`, its base, to 43.1% (12,294 of 28,528), counted with the dependency gate's own extractor and UI rule,
+    the same count as #594's bullet above, which gives the first figure for the same commit. It
+    moved no gated number: the re-record switch wrote only the class lists (`RestockerIds` left the loop classes and
+    `RestockerWorld` joined them, and `CartonView -> CardBlockLook` joined the up-edge pairs).
   - The shop screens, pricing, shelves, expansions, progression and building pieces (`Scripts/Features/Shop/Screens`,
     `Pricing`, `Shelves`, `Expansion`, `Progression`, `Building`, #596) use the same forms. Models behind an interface
     with a factory: `ITerminalSession` (`TerminalSessions.Create`; whether a PC terminal is open, so a second open or
@@ -188,12 +235,117 @@ The project uses a custom DI container with no static service state: an instance
     out of the UI classes split the shelf and the player off the checkout cluster and raised `ui_up_edges` to 5 and
     `ui_biggest_loop` to 5, so `StockPrices` keeps forwarding `Of` and `With` for a stored item, `ShopExpansionService`
     keeps `ToLot`, and `ShelfLevelTarget` keeps the seat loop. The gate measures 2 and 4 as before and the re-record
-    switch wrote nothing. Their tests are in `UnitTests/Features/Shop`; `ShopProgressionSaveTest`, `LevelBarTest`,
-    `PricingScreenTest`, `SlotPricingTest`, `ShopExpansionServiceTest`, `PcDesktopTest`, `PcDesktopLinkTest`,
-    `PcScreenOverlayTest`, `ShopArtSlotTest`, the shelf suites and the shop scene suites pin the wiring. The slice moved
-    the share of lines in classes that need the engine from 44.2% (12,506 of 28,263) on master `eb24b669`, the base of
-    its pull request, to 43.3% (12,363 of 28,530) at its head, counted with the gate's own extractor and UI rule as
-    #585's baseline describes; the same count gives 12,637 of 28,065 on `023b0400` and 12,506 of 28,263 on `c3f0aa49`.
+    switch wrote nothing. Merged with #601's `HandRoom`, the gate put `HandRoom` and `ShelfPlacementRule` in a module
+    below the one that holds `StoredBox`, and the two type tests that named it raised `up_edges` to 1 and
+    `biggest_loop` to 2; both now read `StoredItem.Shape`, and the gate measures 0 and 1 again. Their tests are in
+    `UnitTests/Features/Shop`; `ShopProgressionSaveTest`, `LevelBarTest`, `PricingScreenTest`, `SlotPricingTest`,
+    `ShopExpansionServiceTest`, `PcDesktopTest`, `PcDesktopLinkTest`, `PcScreenOverlayTest`, `ShopArtSlotTest`, the
+    shelf suites and the shop scene suites pin the wiring. The slice moved the share of lines in classes that need the
+    engine from 44.2% (12,506 of 28,263) on master `eb24b669`, the base of its pull request, to 43.3% (12,363 of 28,530)
+    at its head, counted with the gate's own extractor and UI rule as #585's baseline describes; the same count gives
+    12,637 of 28,065 on `023b0400` and 12,506 of 28,263 on `c3f0aa49`.
+  - The save area (`Scripts/Features/SaveSlots`, #598) takes the plain-state form without an interface where nothing
+    outside the node reads the state, and one interface where the gate asked for it. The record shapes and their checks
+    are plain static classes (`ContainerRecords`, `BundleRecords`, `HandRecords`, `SavedCards`) that name only the
+    vector value type; `SavedContainers`, `SavedBundles` and `SavedHand` keep the tree walks, the node construction and
+    the frees, and call them. `SaveSelection` says which nodes a save writes and a load frees (from facts the nodes
+    report), `SaveParts` puts and reads the parts of the save node's record, `SlotSession` holds which slot file is
+    written and when (a slot whose save did not load is never written), `RespawnRules` says where a respawned card goes,
+    `HandFront` follows the hand's front item through a refill, `SaveServiceDefaults` holds the exports' defaults, and
+    `SlotFileRules` holds the slot file system's no-op and failure rules. What a load holds for its deferred steps is
+    `IPendingRestore` (`PendingRestores.Create`): the gate rated the node's use of the plain class as a leaky seam.
+    `GameSaveService.Respawner` (`GameSaveService.Respawner.cs`) is the old `SavedCardRespawner` nested in the node,
+    because as a class of its own it was a loose UI class with one up edge to `DeckSlot`, which raised `ui_up_edges`
+    to 3 and `ui_biggest_loop` to 5; nested, the gate measures 2 and 4 as before. The rules are in
+    `UnitTests/Features/SaveSlots`; the save, reload and malformed-save suites under `Tests/Features/SaveSlots` pin the
+    wiring, and `SavedCardReaderFixtureTest` moved to the unit tier. The slice moved the engine-bound share from 44.2%
+    (12,506 of 28,263 lines) on master `eb24b669` to 43.3% (12,288 of 28,375), counted with the dependency gate's own
+    extractor and UI rule, as #585's baseline describes; the same count gives #594's 12,506 of 28,263 on `eb24b669`. The
+    six classes of the area went from 501 engine lines to 283 (`GameSaveService` 199 to 134 with the respawner nested,
+    `SavedContainers` 108 to 55, `SavedHand` 81 to 43, `SavedBundles` 52 to 19, `SavedCardRespawner` 29 inside
+    `GameSaveService`, `GodotSlotFileSystem` 32 to 32, whose lines now call `SlotFileRules`). `LegacyShelfSaveMigration`
+    was removed by #486, so the area has six classes.
+  - The card services (`Scripts/Features/Card/Services`, #599) are pure static classes and one interface, none with
+    state: `CardLookPlanner` decides a card's look from its signature and look seed (rarity, which option each layer
+    shows, the base type, the gems, the art effects) and answers in numbers, `CardSpawnRules` holds the spawn queue,
+    the key counts, the offset, the placement and the look seed, `ResidualEnergyRules` the modifier effect, its text,
+    its aspect and the two stock recipes, and `SignatureCardHelper` keeps the rarity count and the pick helpers with
+    no engine type left. `CardLookPlanner` asks `ICardLookCatalog` for what only the node knows: option counts, base
+    type match weights, the hash of a signature and the random source. `SignatureCardGenerator` implements it and
+    puts the picked textures on the layers. Bevel map baking is `IBakeScheduler` (`BakeSchedulers.Create`): the
+    queue, the two readbacks a frame, the sharing of one bake between callers; `CardEffectBakePipeline` gives it the
+    readback and the texture and calls `Pump` each frame. The seed and the random source come through the catalog, and
+    the planner names no hub class: a planner that called `SignatureCardHelper.ComputeSeed` and
+    `RandomSources.Create` itself pulled `CardSignatureHash`, `FlavorText`, `RandomSources` and `Pcg32Random` out of the
+    gradient module and into the session one, and the gate read `seams_leaky_or_missing` 1 (`ExplorationSession`) or
+    `up_edges` 1, with no class of the change in the list. `SignatureCardHelper` is no longer a UI class, so it left
+    `ui_loop_classes` in the baseline. `CardLookPlannerTest`, `CardSpawnRulesTest`, `ResidualEnergyRulesTest`,
+    `BakeSchedulerTest` and `SignatureCardHelperTest` are in `UnitTests/Features/Card/Services`;
+    `SignatureCardGeneratorTest`, `CardSpawningServiceTest`, `CardSpawnerSpecialCardTest`,
+    `ResidualEnergyModifierTest` and `CardEffectNormalMapCacheTest` pin the wiring. The slice moved the engine-bound
+    share from 44.2% (12,506 of 28,263 lines) on `eb24b669` to 43.7% (12,400 of 28,377), counted with the dependency
+    gate's own extractor and UI rule, as #585's baseline describes.
+  - The hand and the card stacks (`Scripts/Features/Hand` and `CardStacks`, #601) take the plain-state form without
+    an interface: the nodes read facts off their bodies and do what a static rule class answers. `HandItems` keeps the
+    stack and now also says whether a busy hand (a booster opening) takes, gives, turns or prunes. `HandRules` says
+    what the hand takes and what the right button does to a container, `HandRouterRules` what the right button and a
+    click may do, `HandClickRules` the store kinds, the Shift rule, the prompts and what a click on nothing does,
+    `HandPoses` the layout defaults and the poses, and `HeldBodyRules` what a body gets back and where an item goes
+    down. `HandPiles.Describe` turns a body into the `HeldItem` those rules read. `BundleRules`, `PileGathering`,
+    `PileFaces`, `BundleShapes` and `PilePush.ShoveOf` hold what `CardBundle`, `CardPileGatherer`, `PileLook`,
+    `CardBundleLook`, `CardBundler` and `LooseCards` decided. A first version gave `HandItems` the record and
+    container types; the gate then clustered it with the box code and raised `up_edges`, `biggest_loop` and
+    `seams_leaky_or_missing`, so `HandItems` stays free of them. Their tests are in `UnitTests/Features/Hand` and
+    `UnitTests/Features/CardStacks`; `HandTest`, `HandPileTest`, `CardHighlighterContainerTest`, `CardBundlerTest`,
+    `CardPileGathererTest` and `CardPileTest` pin the wiring. The slice moved the share of lines in classes that need
+    the engine from 41.5% (11,936 of 28,783) on master `c0d7a9ea` to 40.8% (11,824 of 28,964), counted with the
+    dependency gate's own extractor and UI rule.
+  - The player, portal and signage (#602) use the same forms. Player movement, look, safe positions and reset are
+    `IPlayerMotion` (`PlayerMotions.Create`), the spotlight's mode, intensity and colour are `IPlayerLight`
+    (`PlayerLights.Create`, painted by `PlayerLightController`), and the aim HUD is `IAimHudPresenter`
+    (`AimHudPresenters.Create`) with its words in `AimHudSheet`. The aim is `IAimModel<T>` (`AimModels.Create`): it
+    asks `IAimProbe<T>`, which `InteractionSystem` answers, for everything about a target, and is generic because
+    `IInteractable` names a node and is a UI class to the gate. The wall seam's phase, door and crossing are
+    `ISeamDoorway` (`SeamDoorways.Create`), which takes transforms, vectors and a `fits` function for the physics
+    query. `SignLayout` holds a sign's board colour, faces, rods and text fit. A scan interval constant on `AimModels`
+    that `AimModel` read made a loop of the two and raised `up_edges` to 1, so the factory takes the interval. Tests are
+    in `UnitTests/Features/Player/Models`, `UnitTests/Features/Portal/Models` and `UnitTests/Features/Signage`;
+    `ShopScenePlayerWalkTest`, `ShopInteractionHudSceneTest`, `NoFloatingTextSceneTest` and the seam and portal scene
+    suites pin the wiring. The slice moved the engine-bound share from 40.9% (11,830 of 28,902 lines) on master
+    `4476615e`, its base, to 40.0% (11,653 of 29,106), counted with the dependency gate's own extractor and UI rule,
+    as #585's baseline describes. It moved no gated number, so the dependency baseline is unchanged.
+- **Boxes, boosters and cardboard storage (#597)** use the stateful and static forms (see `docs/CONTAINERS_AND_HAND.md`
+  for each class). State is behind an interface with a factory: `ICartonStock` (`CartonStocks.Create`), `IContainerLid`
+  (`ContainerLids.Create`) and `IRevealTimeline` (`RevealTimelines.Create`). Stateless decisions are static classes:
+  `ContainerRules`, `CartonRules`, `StoredItemRules`, `CartonViewPlan`, `OpeningPartPose`, `ContainerSeeds` and
+  `PackGenerators`. A first try had `PackGenerators.For` build the random source from a seed itself; that linked it to
+  `RandomSources` and the gate then rated `ExplorationSession` a leaky seam, so the node builds the source and the
+  factory only picks the generator. With `CardContainer` holding `CardPackGenerator` itself the gate rated the UI
+  edge leaky, so the node names `ICardPackGenerator`. The slice moved the engine-bound share from 44.3% (12,506 of
+  28,262 lines) on master `eb24b669` to 43.5% (12,365 of 28,404), counted with the dependency gate's own extractor and
+  UI rule as #585's baseline describes. It moved no gated number, so the re-record switch wrote nothing and the
+  dependency baseline file stays as recorded.
+- **Card components, models and controllers (#600)** use only the static form, because the state in these nodes is a
+  few numbers and flags. A decision is a pure static class that takes plain values (value types such as `Vector3`
+  and `Rect2` are fine, `Mathf` and node types are not) and the node applies what it returns; a counter that lives
+  across frames is a `readonly record struct` the node holds and replaces (`ArtEffectState`, `ReadoutWindow`), so no
+  interface or factory is needed. Components: `DeckSlotRules` (stock, seats, what an entering body leads to),
+  `SleepRule` (the rest counter of `CardSleepEnforcer`), `FlutterPhysics` (drag, lift and flutter torque from a
+  velocity, normal, clock and noise), `ArtEffectState` and `CardMaterialRules` (request numbers and the shader
+  values of `CardMaterialManager`), `CardDropRules`, `CardRendererRules`, `CardCollider`, `DropPreviewRay` and
+  `CardBlockPlan`. Controllers: `BlacklightExposure` and `CardControllerRules`. Models: `CardTypeMath` (match,
+  rarity and value of `BaseCardType`) and `CardLayerPlan` (the regions, sides and shader order of the card layers,
+  from which `CardTemplate` builds its `LayerData`). Debug: `CardEffectComparisonSheet`, `ReadoutWindow` and the
+  camera and card poses in `CardEffectComparisonLayout`. The classes with no decision left to move are
+  `GemVisual`, `LayerData`, `RarityVisual` and `CardSignatureResource` (exports, defaults and the revert hooks of
+  resources that stay `PinnedResource`), `CardFace` (a once-only setup guard), `ICardMaterialComponent` (an interface)
+  and `CardFan` (a value record that now calls `CoreMath` and `MathF`, so it no longer counts as engine-bound). Their
+  tests are in `UnitTests/Features/Card`; `CardShaderSceneTest`, `CardTemplateEdgesTest`, `CardMaterialManagerTest`,
+  `CardDropperTest`, `BlacklightControllerTest` and `DeckSlotContainerTest` pin the wiring. The slice moved the
+  engine-bound share from 42.4% (12,153 of 28,669 lines) on master `7cd8ba53` to 41.8% (12,055 of 28,844), counted
+  with the dependency gate's own extractor and UI rule as #585's baseline describes. It moved no gated number: the
+  re-record switch wrote only the class lists (`CardFan` left the UI loop classes, and the `ShelfOfferIndex` pairs
+  replaced `Customer -> ShelfOfferIndex` and `CustomerBriefing -> ShelfOfferIndex` among the UI up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
@@ -208,13 +360,15 @@ The project uses a custom DI container with no static service state: an instance
   and variation mode names through `ParseHelpers`, ignoring case: a missing or empty name loads the default (passable,
   terrain, per instance) quietly, and an unknown one loads it with a warning that names the tile and the value. The
   compiled atlas is loaded by the stateless `TileVisualLoader`, which returns a `TileVisualCatalog` that `TileRegistry`
-  exposes as `Visuals` (UI users read the tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no static cache: `Load` reads its file on
+  exposes as `Visuals` (UI users read the tileset path, atlas flag and `TilesetConfig` there). `AtlasMapping` holds no
+  static cache: `Load` reads its file on
   every call, and `WorldMapComponents` passes the loaded mapping to `TerrainTransitions.Create`. The compiled
   atlas's TileSet (`CompiledAtlasLoader`, one per mapping file) creates its 25,700 transition tiles only when a cell
   first shows one (`CompiledAtlasTiles`), because creating them all took about 18 s: every cell painted on a world-map
   layer goes through `AtlasCells.Set`, never `TileMapLayer.SetCell`. `MeshStatistics` (a
   readonly struct) and `AutoTileFormatDefinition` (a sealed record) are immutable: every property is set once.
-- **IServiceProvider**: Nodes implementing this interface and added to the `service_providers` group will have their services registered at startup
+- **IServiceProvider**: Nodes implementing this interface and added to the `service_providers` group will have their
+  services registered at startup
 - **Tree injection**: a node implementing `IDependent` (`Scripts/Core/Interfaces`) gets `Inject(IServiceResolver)`
   from the autoload on `SceneTree.NodeAdded`: after the node's `_EnterTree`, before its `_Ready`, and again whenever it
   re-enters the tree (reparent). `Inject` only stores the resolver; the node does its wiring in `_Ready` through it.

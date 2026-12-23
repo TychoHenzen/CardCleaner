@@ -25,17 +25,24 @@ public class WalkableAreaJoinerRandomGridTest
     [TestCase]
     public static void GridsOfEveryDensityComeOutAsOneAreaByOpeningOnlyBlockedCells()
     {
+        // The grids are drawn one after another from one stream, then joined and checked side by side.
         var random = new System.Random(2026);
-        for (var round = 0; round < 300; round++)
+        var grids = Enumerable.Range(0, 300).Select(_ =>
         {
             var size = new Vector2I(3 + random.Next(20), 3 + random.Next(20));
-            var walkable = WalkableGrids.Random(random, size, random.NextDouble());
+            return WalkableGrids.Random(random, size, random.NextDouble());
+        }).ToArray();
 
-            var opened = WalkableAreaJoiner.FindCellsToOpen(walkable);
+        var broken = grids.AsParallel().Count(walkable => !IsJoinedByOpeningBlockedCellsOnce(walkable));
 
-            AssertThat(opened.All(cell => !walkable[cell.Y, cell.X])).IsTrue();
-            AssertThat(opened.Distinct().Count()).IsEqual(opened.Count);
-            AssertThat(WalkableGrids.IsOneArea(WalkableGrids.WalkableCells(walkable).Concat(opened))).IsTrue();
-        }
+        AssertThat(broken).IsEqual(0);
+    }
+
+    private static bool IsJoinedByOpeningBlockedCellsOnce(bool[,] walkable)
+    {
+        var opened = WalkableAreaJoiner.FindCellsToOpen(walkable);
+        return opened.All(cell => !walkable[cell.Y, cell.X])
+            && opened.Distinct().Count() == opened.Count
+            && WalkableGrids.IsOneArea(WalkableGrids.WalkableCells(walkable).Concat(opened));
     }
 }

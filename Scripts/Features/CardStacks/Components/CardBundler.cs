@@ -40,10 +40,7 @@ public partial class CardBundler : Node, IDependent
 
     /// <summary>True when V would strap the hand into a deck now.</summary>
     public bool CanStrap =>
-        HandIsFree && _hand!.Cards.Count >= CardBundleRules.FewestToStrap;
-
-    // A booster opening fills the hand, and a drop being aimed keeps the cards where they are.
-    private bool HandIsFree => _hand is { IsOpening: false } && !CardDropper.IsPreparingDrop;
+        _hand is { } hand && BundleRules.CanStrap(hand.IsOpening, CardDropper.IsPreparingDrop, hand.Cards.Count);
 
     public override void _Ready()
     {

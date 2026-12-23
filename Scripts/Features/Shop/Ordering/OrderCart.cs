@@ -6,7 +6,7 @@ namespace CardCleaner.Scripts.Features.Shop.Ordering;
 /// <summary>
 ///     The Stock app cart: one line per item id, merged on add and capped per line. Pure rules, no engine types.
 /// </summary>
-public sealed class OrderCart
+public sealed class OrderCart : IOrderCart
 {
     public const int MaxQuantity = 99;
 

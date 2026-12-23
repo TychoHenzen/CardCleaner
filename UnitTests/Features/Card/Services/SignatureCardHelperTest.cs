@@ -16,7 +16,7 @@ public class SignatureCardHelperTest
     public static void TestComputeSeed_AllZeros()
     {
         var signature = new CardSignature();
-        var seed = SignatureCardHelper.ComputeSeed(signature);
+        var seed = CardSignatureHash.Of(signature);
         Assertions.AssertThat(seed).IsEqual(1331286749777);
     }
 
@@ -118,5 +118,41 @@ public class SignatureCardHelperTest
             reached.Add(SignatureCardHelper.PickUniform(RandomSources.Create(seed), items));
 
         Assertions.AssertThat(reached.Count).IsEqual(3);
+    }
+
+    [TestCase]
+    public static void AnOptionCountPicksNoneOneOrAUniformIndex()
+    {
+        var rng = RandomSources.Create(42UL);
+
+        Assertions.AssertThat(SignatureCardHelper.PickOption(rng, 0)).IsNull();
+        Assertions.AssertThat(SignatureCardHelper.PickOption(rng, 1)).IsEqual(0);
+        Assertions.AssertThat(rng.Randi()).IsEqual(RandomSources.Create(42UL).Randi());
+        var reached = new HashSet<int?>();
+        for (ulong seed = 1; seed <= 50; seed++)
+            reached.Add(SignatureCardHelper.PickOption(RandomSources.Create(seed), 3));
+        Assertions.AssertThat(reached.Count).IsEqual(3);
+    }
+
+    [TestCase]
+    public static void AWeightedPickFollowsTheWeightsAndSpendsOneDraw()
+    {
+        var rng = RandomSources.Create(42UL);
+        var expected = RandomSources.Create(42UL);
+        expected.Randf();
+
+        var index = SignatureCardHelper.SelectWeightedIndex(rng, new[] { 0f, 1f, 0f });
+
+        Assertions.AssertThat(index).IsEqual(1);
+        Assertions.AssertThat(rng.Randi()).IsEqual(expected.Randi());
+    }
+
+    [TestCase]
+    public static void AllZeroWeightsPickTheFirstWithoutADraw()
+    {
+        var rng = RandomSources.Create(42UL);
+
+        Assertions.AssertThat(SignatureCardHelper.SelectWeightedIndex(rng, new[] { 0f, 0f })).IsEqual(0);
+        Assertions.AssertThat(rng.Randi()).IsEqual(RandomSources.Create(42UL).Randi());
     }
 }

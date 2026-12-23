@@ -1,12 +1,15 @@
-// Runs strip-psd.mjs on small models built here, so it needs no Assets submodule and no Godot.
+// Runs strip-psd.mjs on small models built here, so it needs no Assets
+// submodule and no Godot.
 // Usage: node tools/strip-psd/strip-psd.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { serialize } from './binary-fbx.mjs';
+import { parse, serialize } from './binary-fbx.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'strip-psd.mjs');
 
@@ -17,16 +20,24 @@ function typed(type, length, write) {
   return bytes;
 }
 
-const long = (value) => typed('L', 8, (bytes) => bytes.writeBigInt64LE(BigInt(value), 1));
-const int = (value) => typed('I', 4, (bytes) => bytes.writeInt32LE(value, 1));
+const long = (value) =>
+  typed('L', 8, (bytes) => bytes.writeBigInt64LE(BigInt(value), 1));
+const int = (value) =>
+  typed('I', 4, (bytes) => bytes.writeInt32LE(value, 1));
 const text = (value) => typed('S', 4 + value.length, (bytes) => {
   bytes.writeUInt32LE(value.length, 1);
   bytes.write(value, 5, 'latin1');
 });
 
-const node = (name, props, children = []) =>
-  ({ name, count: props.length, props: Buffer.concat(props), children, terminated: children.length > 0 });
-const type = (name, count) => node('ObjectType', [text(name)], [node('Count', [int(count)])]);
+const node = (name, props, children = []) => ({
+  name,
+  count: props.length,
+  props: Buffer.concat(props),
+  children,
+  terminated: children.length > 0,
+});
+const type = (name, count) =>
+  node('ObjectType', [text(name)], [node('Count', [int(count)])]);
 const file = (record, path) => node(record, [text(path)]);
 const link = (from, to) => node('C', [text('OO'), long(from), long(to)]);
 
@@ -42,6 +53,19 @@ function model(version, definitions, objects, connections) {
     node('Connections', [], connections),
   ];
   return serialize({ version, header, nodes, footer: Buffer.alloc(16 + 140, 7) });
+}
+
+/**
+ * The same model with its footer padded the way SM_Cardboard_Box_01_Closed, SM_Food_Shelf_02 and SM_Rack_B pad it: the
+ * 4 zeros before the tail end on a 16-byte boundary (16 more zeros when they would start on one), where `serialize`
+ * pads up to the boundary first. The bytes are cut and joined here, so the fixture does not depend on `serialize`.
+ */
+function paddedLikeSynty(bytes) {
+  const footer = parse(bytes).footer;
+  const body = bytes.subarray(0, bytes.length - footer.length);
+  const id = footer.subarray(0, 16);
+  const padding = 16 - ((body.length + id.length + 4) % 16);
+  return Buffer.concat([body, id, Buffer.alloc(padding + 4), footer.subarray(-140)]);
 }
 
 const mesh = node('Geometry', [long(1)]);
@@ -88,6 +112,25 @@ try {
     assert.notEqual(refused.status, 0);
     assert.match(refused.output, /model\.fbx: names a \.psd outside/);
     assert.ok(refused.bytes.equals(elsewhere));
+
+    // 4. A footer padded the way three of the Synty models pad it is read back byte for byte, and the strip keeps
+    // that padding at the new length of the model.
+    const synty = paddedLikeSynty(before);
+    assert.ok(!synty.equals(before), 'the fixture must pad the footer another way than serialize does');
+    assert.ok(serialize(parse(synty)).equals(synty), `version ${version}: the Synty footer does not read back`);
+    const cleaned = run(synty);
+    assert.equal(cleaned.status, 0, cleaned.output);
+    assert.match(cleaned.output, /changed 1 model/);
+    assert.ok(cleaned.bytes.equals(paddedLikeSynty(after)), `version ${version}: the Synty footer changed`);
+
+    // 5. Every remainder of the model's length, for both paddings, reads back byte for byte.
+    for (let extra = 0; extra < 16; extra += 1) {
+      const plain = model(version, [type('Geometry', 1)],
+        [node('Geometry', [long(1)], [file('Note', 'n'.repeat(extra))])], [link(1, 0)]);
+      for (const bytes of [plain, paddedLikeSynty(plain)]) {
+        assert.ok(serialize(parse(bytes)).equals(bytes), `version ${version}: a footer after ${extra} extra bytes`);
+      }
+    }
 
     console.log(`ok - FBX ${version}`);
   }

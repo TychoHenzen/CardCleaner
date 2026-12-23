@@ -7,14 +7,14 @@ namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
 /// <summary>
 ///     The cart half of the Stock app: the cart rows, the total, the message line and the Checkout button. It
-///     shows an <see cref="OrderCart" /> and reports presses back to the app; the rules stay in the cart.
+///     shows an <see cref="IOrderCart" /> and reports presses back to the app; the rules stay in the cart.
 /// </summary>
 [SuppressMessage("Reliability", "CA1001:Types that own disposable fields should be disposable",
     Justification = "AddTo parents every control under the app's column, so the scene tree frees them; " +
                     "the panel only keeps references.")]
 internal sealed class StockCartPanel
 {
-    private readonly OrderCart _cart;
+    private readonly IOrderCart _cart;
     private readonly Func<int> _level;
     private readonly Dictionary<string, Button> _minusButtons = new();
     private readonly Action _onCheckout;
@@ -26,7 +26,7 @@ internal sealed class StockCartPanel
     private Label _message = null!;
     private Button _checkout = null!;
 
-    public StockCartPanel(OrderCart cart, Func<int> level, Action onCheckout)
+    public StockCartPanel(IOrderCart cart, Func<int> level, Action onCheckout)
     {
         _cart = cart;
         _level = level;
@@ -46,7 +46,7 @@ internal sealed class StockCartPanel
     {
         // The rows take the free height, so the total, message and Checkout sit at the bottom of the cart.
         _rows = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        _total = new Label { Text = "Total: 0" };
+        _total = new Label { Text = OrderingSheet.CartTotal(0) };
         _message = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _checkout = new Button { Text = "Checkout", Disabled = true };
         _checkout.Pressed += _onCheckout;
@@ -72,7 +72,7 @@ internal sealed class StockCartPanel
 
         foreach (var line in _cart.Lines)
             _rows.AddChild(BuildRow(line));
-        _total.Text = $"Total: {_cart.Total}";
+        _total.Text = OrderingSheet.CartTotal(_cart.Total);
         _checkout.Disabled = _cart.IsEmpty;
     }
 
@@ -85,7 +85,7 @@ internal sealed class StockCartPanel
         var row = new HBoxContainer();
         row.AddChild(new Label
         {
-            Text = $"{line.Entry.Name} x{line.Quantity}",
+            Text = OrderingSheet.CartRow(line.Entry.Name, line.Quantity),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         });
 

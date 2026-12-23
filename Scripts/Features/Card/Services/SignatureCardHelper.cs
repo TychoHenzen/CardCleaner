@@ -3,14 +3,11 @@ using System.Linq;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Core.Interfaces;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Card.Services;
 
 public static class SignatureCardHelper
 {
-    public static ulong ComputeSeed(CardSignature signature) => CardSignatureHash.Of(signature);
-
     /// <summary>An element whose magnitude reaches this is pure.</summary>
     public const float PureThreshold = 0.9f;
 
@@ -33,13 +30,14 @@ public static class SignatureCardHelper
         };
     }
 
-    public static void Apply(IRandom rng, LayerData layer, Texture2D[] options)
+    /// <summary>
+    ///     Picks which of <paramref name="count" /> options a layer shows: none when it has no option, the only one
+    ///     without a draw, otherwise a uniform one.
+    /// </summary>
+    public static int? PickOption(IRandom rng, int count)
     {
-        if (options == null || options.Length == 0) return;
-        var idx = options.Length == 1
-            ? 0
-            : rng.RandiRange(0, options.Length - 1);
-        layer.Texture = options[idx];
+        if (count <= 0) return null;
+        return count == 1 ? 0 : rng.RandiRange(0, count - 1);
     }
 
     /// <summary>Picks one item with equal chance. <paramref name="items" /> must not be empty.</summary>
@@ -53,19 +51,27 @@ public static class SignatureCardHelper
         T[] items,
         Func<T, float> weightFn)
     {
-        var weights = items.Select(weightFn).ToArray();
+        return items[SelectWeightedIndex(rng, items.Select(weightFn).ToArray())];
+    }
+
+    /// <summary>
+    ///     Picks an index with a chance in proportion to its weight. All weights zero or less pick the first, and one
+    ///     draw is spent otherwise.
+    /// </summary>
+    public static int SelectWeightedIndex(IRandom rng, float[] weights)
+    {
         var total = weights.Sum();
-        if (total <= 0f) return items[0];
+        if (total <= 0f) return 0;
 
         var pick = rng.Randf() * total;
         var cum = 0f;
-        for (var i = 0; i < items.Length; i++)
+        for (var i = 0; i < weights.Length; i++)
         {
             cum += weights[i];
             if (pick <= cum)
-                return items[i];
+                return i;
         }
 
-        return items[^1];
+        return weights.Length - 1;
     }
 }

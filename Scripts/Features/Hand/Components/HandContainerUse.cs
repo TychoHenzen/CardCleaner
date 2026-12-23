@@ -1,5 +1,5 @@
+using CardCleaner.Scripts.Features.Hand.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
-using CardCleaner.Scripts.Features.Packs.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Hand.Components;
@@ -26,12 +26,12 @@ internal sealed class HandContainerUse
         }
     }
 
-    /// <summary>Swings a cardboard box's flaps, empties a booster box into the hand, or opens a booster.</summary>
+    /// <summary>Does what <see cref="HandRules.UseOf" /> says for the container.</summary>
     public bool Use(CardContainer container) =>
-        container.Kind switch
+        HandRules.UseOf(container.Kind) switch
         {
-            CardContainerKind.Box => container.SetLidOpen(!container.IsLidOpen),
-            CardContainerKind.Pack => EmptyIntoHand(container),
+            ContainerUse.SwingLid => container.SetLidOpen(!container.IsLidOpen),
+            ContainerUse.EmptyIntoHand => EmptyIntoHand(container),
             _ => OpenInHand(container)
         };
 

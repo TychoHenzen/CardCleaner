@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
@@ -31,10 +30,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     // Loose cards lie on layer 2 (collision_layer of Scenes/Components/CardShader.tscn).
     private const uint CardLayer = 2;
 
-    // The join area reaches this far past the dome, so a card resting on the dome's surface overlaps it.
-    private const float JoinMargin = 0.05f;
     private const float Reach = 4.5f;
-    private const float HighlightMargin = 0.04f;
     private const string HighlightMaterialPath = "res://Data/Ui/AimHighlightMaterial.tres";
 
     private readonly List<StoredCard> _cards = new();
@@ -84,7 +80,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     {
         var bundle = new CardBundle { Kind = kind, Name = kind.ToString() };
         bundle._cards.AddRange(cards);
-        bundle.PileSeed = seed ?? PileLayout.SeedFor(bundle._cards.Select(card => card.LookSeed).ToList());
+        bundle.PileSeed = BundleRules.SeedOf(bundle._cards, seed);
         bundle.AddChild(bundle._shape);
         bundle.AddChild(bundle._look);
         bundle.AddChild(bundle._highlight);
@@ -117,7 +113,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
 
         var cards = _joining.Distinct().Where(card => IsInstanceValid(card) && LooseCards.IsFree(card)).ToList();
         _joining.Clear();
-        if (cards.Count > 0 && LooseCards.IsAlive(this) && !IsHeld)
+        if (BundleRules.Joins(cards.Count, LooseCards.IsAlive(this), IsHeld))
             Add(LooseCards.TakeRecords(cards));
     }
 
@@ -134,9 +130,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     /// </summary>
     public IReadOnlyList<StoredCard> Take(int count)
     {
-        var take = Math.Clamp(count, 0, _cards.Count);
-        var taken = _cards.GetRange(_cards.Count - take, take);
-        _cards.RemoveRange(_cards.Count - take, take);
+        var taken = BundleRules.TakeLast(_cards, count);
         if (_cards.Count == 0)
         {
             GetParent()?.RemoveChild(this);
@@ -151,12 +145,12 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     }
 
     /// <summary>The card a take gives next: the last one in.</summary>
-    public StoredItem? Peek() => _cards.Count > 0 ? _cards[^1] : null;
+    public StoredItem? Peek() => BundleRules.Top(_cards);
 
     /// <summary>
     ///     A deck or pile keeps cards only, and an emptied one, already gone from the tree, takes nothing.
     /// </summary>
-    public bool CanPut(StoredItem item) => item is StoredCard && _cards.Count > 0;
+    public bool CanPut(StoredItem item) => BundleRules.Accepts(item, _cards.Count);
 
     public bool Put(StoredItem item)
     {
@@ -172,28 +166,19 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
 
     /// <summary>
     ///     A pile gives way to a player who walks into it, along the floor the way they walk, at a share of their pace
-    ///     (<see cref="PilePush" />): a heavy pile moves, but slowly. A deck, and a pile the hand carries, do not.
+    ///     (<see cref="PilePush.ShoveOf" />): a heavy pile moves, but slowly. A deck, and a pile the hand carries, do
+    ///     not.
     /// </summary>
     public float PushedBy(Vector3 walking, Vector3 normal)
     {
-        if (Kind != CardBundleKind.Pile || IsHeld)
-            return 0f;
-
-        var speed = PilePush.Speed(walking, normal, Count);
-        if (speed <= 0f)
-            return 0f;
-
-        // The pile goes exactly the way the player walks, whatever the facets of its hull do to it where the player's
-        // rounded body touches it, so a push a little off its middle does not slew it round. It keeps its fall, and a
-        // pile already moving that fast along the push is left as it is.
-        var direction = new Vector3(walking.X, 0f, walking.Z).Normalized();
-        if (LinearVelocity.Dot(direction) < speed)
+        var shove = PilePush.ShoveOf(Kind == CardBundleKind.Pile, IsHeld, walking, normal, LinearVelocity, Count);
+        if (shove.Velocity is { } velocity)
         {
             Sleeping = false;
-            LinearVelocity = new Vector3(direction.X * speed, LinearVelocity.Y, direction.Z * speed);
+            LinearVelocity = velocity;
         }
 
-        return speed;
+        return shove.Speed;
     }
 
     // The hand router plans every click on a bundle (it claims this target).
@@ -209,12 +194,9 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     private void Rebuild()
     {
         var bounds = Kind == CardBundleKind.Deck ? BuildDeck() : BuildPile();
-        _highlight.Mesh = new BoxMesh
-        {
-            Size = bounds + Vector3.One * HighlightMargin,
-            Material = GD.Load<Material>(HighlightMaterialPath)
-        };
-        _highlight.Position = new Vector3(0f, bounds.Y / 2f, 0f);
+        var outline = BundleRules.OutlineOf(bounds);
+        _highlight.Mesh = new BoxMesh { Size = outline.Size, Material = GD.Load<Material>(HighlightMaterialPath) };
+        _highlight.Position = outline.Position;
         Mass = CardBundleRules.MassOf(Count);
     }
 
@@ -235,11 +217,11 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
     {
         var radius = CardBundleRules.PileRadius(Count);
         var height = CardBundleRules.PileHeight(Count);
-        _shape.Shape = new ConvexPolygonShape3D { Points = CardBundleLook.DomePoints(radius, height) };
+        _shape.Shape = new ConvexPolygonShape3D { Points = BundleShapes.DomePoints(radius, height) };
         _shape.Position = Vector3.Zero;
         _joinShape!.Shape = new ConvexPolygonShape3D
         {
-            Points = CardBundleLook.DomePoints(radius + JoinMargin, height + JoinMargin)
+            Points = BundleShapes.DomePoints(radius + BundleRules.JoinMargin, height + BundleRules.JoinMargin)
         };
         if (_pileLook == null)
         {
@@ -248,7 +230,7 @@ public partial class CardBundle : RigidBody3D, IInteractable, IItemStore, IPusha
         }
 
         _pileLook.Show(_cards, PileSeed);
-        return new Vector3(2f * radius, height, 2f * radius);
+        return BundleRules.PileBounds(Count);
     }
 
     // An area over the dome that sees loose cards only and that nothing sees (no layer), so the interaction ray,

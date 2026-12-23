@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Deckbuilder.Tiles;
@@ -46,10 +48,9 @@ public class NoDecorationOddsTest
             .IsEqualApprox(ShareWithoutExtras.Value, ThreePercentagePoints);
     }
 
+    // Each seed is a map of its own, so the seeds are shared between the cores, each worker with its own generator.
     private static float DecoratedShare(TileCatalogData catalog)
     {
-        var generator = WfcMapGenerator.Factory.Build(Array.Empty<(string, string)>(), catalog);
-        generator.EnableConnectivity = false;
         var meadow = new BiomeDefinition("meadow", new CardSignature(), TilePool.Empty, TilePool.Empty)
         {
             ForegroundTiles = new HashSet<string>(Decorations)
@@ -57,18 +58,29 @@ public class NoDecorationOddsTest
         var biomes = BiomeSet.From(new[] { meadow });
 
         var decorated = 0;
-        for (var seed = 1; seed <= Seeds; seed++)
+        var failed = 0;
+        Parallel.For(1, Seeds + 1, () => CreateGenerator(catalog), (seed, _, generator) =>
         {
             var result = generator.GenerateMultiBiome(
                 biomes, _ => meadow, Vector2I.One, (ulong)seed, new FullStrength(),
                 biomeLists: BiomeListLayer.Foreground);
 
-            AssertThat(result.Success).IsTrue();
-            if (Decorations.Contains(result.TileIds![0, 0]))
-                decorated++;
-        }
+            if (!result.Success)
+                Interlocked.Increment(ref failed);
+            else if (Decorations.Contains(result.TileIds![0, 0]))
+                Interlocked.Increment(ref decorated);
+            return generator;
+        }, _ => { });
 
+        AssertThat(failed).IsEqual(0);
         return decorated / (float)Seeds;
+    }
+
+    private static WfcMapGenerator CreateGenerator(TileCatalogData catalog)
+    {
+        var generator = WfcMapGenerator.Factory.Build(Array.Empty<(string, string)>(), catalog);
+        generator.EnableConnectivity = false;
+        return generator;
     }
 
     private static TileCatalogData Catalog(int extraGrounds, string? restrictedTo = null)

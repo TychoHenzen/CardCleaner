@@ -46,11 +46,13 @@ through the overload that takes the packed scene. A suite or rig that registers 
 
 ## gdUnit Report Folders
 
-The vendored gdUnit4 is 6.2.3, which cleans a relative `-rd` report folder correctly: `GdUnitFileAccess.delete_directory`
+The vendored gdUnit4 is 6.2.3, which cleans a relative `-rd` report folder correctly:
+`GdUnitFileAccess.delete_directory`
 resolves the folder to its absolute path before it deletes, so a direct `GdUnitCmdTool.gd` run with a relative `-rd` (as
 `Run-GdUnit.ps1` uses with `-rd reports/ci`) logs no `ERROR: Delete` lines. Without `-rc`, gdUnit keeps the newest 20
 `report_<n>` folders in its report folder and removes the older ones. `Run-GdUnit.ps1` and the one-liners below pass no
-`-rc`. One run through the runner writes at most `-MaxResumes` + 1 report folders (11 at the limit of 10), so the cleanup
+`-rc`. One run through the runner writes at most `-MaxResumes` + 1 report folders (11 at the limit of 10), so the
+cleanup
 never removes a report of the current run. A run without `-rd` uses gdUnit's absolute default report path.
 
 ## Running Godot Without PowerShell
@@ -58,16 +60,25 @@ never removes a report of the current run. A run without `-rd` uses gdUnit's abs
 **Without PowerShell.** Start Godot from Bash through node, so no console window opens:
 
 ```bash
-# One suite, the same arguments as Run-GdUnit.ps1 uses for a single suite (reports/<dir> is relative; gdUnit keeps its newest 20 report folders, see above)
+# One suite, the same arguments as Run-GdUnit.ps1 uses for a single suite (reports/<dir> is relative;
+# gdUnit keeps its newest 20 report folders, see above)
 # Godot gets a fresh temp user data folder (APPDATA and CARDCLEANER_GDUNIT_USERDATA), removed afterwards
-node -e "const fs=require('fs'),os=require('os'),path=require('path');const u=path.join(os.tmpdir(),'cardcleaner-gdunit-userdata-'+Date.now());const r=require('child_process').spawnSync('<godot console exe>',['--headless','--path','.','-s','res://addons/gdUnit4/bin/GdUnitCmdTool.gd','-c','--ignoreHeadlessMode','-rd','reports/<dir>','-a','res://Tests/<path>Test.cs'],{stdio:'inherit',windowsHide:true,env:{...process.env,APPDATA:u,CARDCLEANER_GDUNIT_USERDATA:u}});fs.rmSync(u,{recursive:true,force:true});process.exit(r.status??1)"
+node -e "const fs=require('fs'),os=require('os'),path=require('path');
+const u=path.join(os.tmpdir(),'cardcleaner-gdunit-userdata-'+Date.now());
+const r=require('child_process').spawnSync('<godot console exe>',
+['--headless','--path','.','-s','res://addons/gdUnit4/bin/GdUnitCmdTool.gd','-c','--ignoreHeadlessMode',
+'-rd','reports/<dir>','-a','res://Tests/<path>Test.cs'],
+{stdio:'inherit',windowsHide:true,env:{...process.env,APPDATA:u,CARDCLEANER_GDUNIT_USERDATA:u}});
+fs.rmSync(u,{recursive:true,force:true});process.exit(r.status??1)"
 
 # The .uid import (writes only the sidecars, see Godot .uid Sidecars in CLAUDE.md)
-node -e "const r=require('child_process').spawnSync('<godot console exe>',['--headless','--path','.','--import'],{stdio:'inherit',windowsHide:true});process.exit(r.status??1)"
+node -e "const r=require('child_process').spawnSync('<godot console exe>',
+['--headless','--path','.','--import'],{stdio:'inherit',windowsHide:true});process.exit(r.status??1)"
 ```
 
 These give one suite and the .uid import when powershell.exe cannot start. The one-liners exit with Godot's own status,
-and non-zero (1) when Godot cannot start, so a missing exe fails the command. They have no watchdog, no resume and no suite
+and non-zero (1) when Godot cannot start, so a missing exe fails the command. They have no watchdog, no resume and no
+suite
 aggregation, so Run-GdUnit.ps1 stays the supported path for a full or -SkipDaily run.
 
 ## The Test User Folder
@@ -84,7 +95,8 @@ the editor, the regeneration commands in other docs) are not isolated. A new sui
 ## CI
 
 CI scope: pull requests and pushes to `master` run the unit tier and the pull-request tier (`-SkipDaily`). Every suite
-runs on the daily schedule, on a pull request while the latest daily run is red (see Test tiers in CLAUDE.md), and on a manual
+runs on the daily schedule, on a pull request while the latest daily run is red (see Test tiers in CLAUDE.md), and on a
+manual
 dispatch with `full=true`. A green pull request therefore does not prove the Daily suites; dispatch `full=true` on the
 branch (or tag) whose head needs them, e.g. `gh workflow run ci.yml --ref <branch> -f full=true`.
 
@@ -94,10 +106,14 @@ command, with `-SkipDaily` only on a run that skips the Daily suites. Do not tur
 script, or name the switch in a script comment, because the log would then show the switch on every run. Further down,
 the runner's `Including` or `Skipping` line names the Daily suites (see The gdUnit Runner below).
 
-The Godot download in CI goes through `Scripts/ci/Install-Godot.ps1`. It retries a failed download or unzip (an HTTP 5xx such
-as the 504 that failed the 2026-11-08 weekly run, a connection error, a truncated archive) for 3 attempts in all, waiting 15 s
-and then 30 s, and writes `Godot download attempt <n> of 3 failed: <error>` as a warning for each failure, so the retry shows in
-the run log. An archive that unzips without the executable fails at once. `Scripts/ci/Test-InstallGodot.ps1` proves the loop
+The Godot download in CI goes through `Scripts/ci/Install-Godot.ps1`. It retries a failed download or unzip (an HTTP 5xx
+such
+as the 504 that failed the 2026-11-08 weekly run, a connection error, a truncated archive) for 3 attempts in all,
+waiting 15 s
+and then 30 s, and writes `Godot download attempt <n> of 3 failed: <error>` as a warning for each failure, so the retry
+shows in
+the run log. An archive that unzips without the executable fails at once. `Scripts/ci/Test-InstallGodot.ps1` proves the
+loop
 against a loopback HTTP server (no Godot and no network), and the `runner-fixture` job runs it under pwsh. A daily run
 that still fails for a reason like that makes pull requests run every suite until `gh run rerun <run-id> --failed`
 turns it green.
@@ -128,12 +144,21 @@ change printed 13 s). What is left is spread over map generation and seeded samp
 where a smaller fixture would check less. A median of five CI runs that passes 10 s is the signal to open `unit.trx`
 and look for the new slow test.
 
+By 2026-12-21 the tier held 2638 tests and CI printed up to 19 s, so #747 cut it. CI runs it without `--blame`, whose
+bookkeeping around every test took about a third of the run, and runs it again with `--blame` only when it fails. The
+test host runs with `TieredPGO` off. The slowest suites build their seeds side by side or use smaller meshes, and
+`BoxContents` keeps the placed items in an array. Running whole suites side by side is not possible: gdUnit4 5.1 runs
+the suites of one assembly one after another whatever `MaxCpuCount` says, so a slow suite shares its own loop between
+the cores. On the dev machine, with a game taking half the processor, the commit before #747 printed 25, 26, 31, 24 and
+25 s with `--blame` and #747 printed 11, 15, 14, 12 and 13 s without it, run in turns.
+
 ## The gdUnit Runner
 
 Tests use the gdUnit4 framework. The suites in `Tests/` require the Godot runtime (`[RequireGodotRuntime]` attribute);
 the suites in `UnitTests/` run without it. Both mirror the `Scripts/` structure.
 
-**A new clone or worktree restores first.** `Run-GdUnit.ps1` builds `CardCleaner.csproj` with `--no-restore`, so it needs
+**A new clone or worktree restores first.** `Run-GdUnit.ps1` builds `CardCleaner.csproj` with `--no-restore`, so it
+needs
 no network, but a checkout that was never restored has no `project.assets.json` and the build stops with `error
 NETSDK1004`. Run `dotnet restore CardCleaner.csproj` in a new clone or worktree before `Scripts/ci/Run-GdUnit.ps1`. CI
 restores in its own step before the runner.
@@ -154,7 +179,8 @@ first try converted, so the retry has less to do; on 2026-12-05 a loaded machine
 again on the retry`, before any test, and a passing retry leaves the import stamp as a first-try pass does. An import
 that fails with an exit code is not retried. Exits 100, 101, 103, 104 and 105
 keep their own handling and never resume (105 is gdUnit 6.2.3's script errors found during discovery: no report is
-written, and the run fails naming the script errors), and an abnormal exit after a green report still fails. Reports and logs go to
+written, and the run fails naming the script errors), and an abnormal exit after a green report still fails. Reports and
+logs go to
 `reports/ci`; before the first Godot attempt, stale generated attempt logs directly in that directory matching
 `godot.stdout.log`, `godot.stderr.log`, `godot.resume*.stdout.log`, `godot.resume*.stderr.log`, or the import retry's
 `godot-import.retry.stdout.log` and `godot-import.retry.stderr.log` are removed, while
@@ -162,12 +188,15 @@ report folders and other files survive. Each attempt then has one log pair (`god
 `godot.resume<n>.stdout.log`). Every `-ReportDirectory` name leaves its own folder directly under `reports/`, so after
 its argument checks the runner keeps the 10 newest of those folders by write time, the current run's included, and
 removes the rest (`Removed old report folder: reports/<name>` for each; a folder it cannot remove is a warning, not a
-failed run). It never touches a file directly under `reports/` (`.gdignore`), `reports/e2e`, or a junction or link. Every stall or crash also appends a line such as `crash 0xC000001D in <suite> (logs: ...)`
+failed run). It never touches a file directly under `reports/` (`.gdignore`), `reports/e2e`, or a junction or link.
+Every stall or crash also appends a line such as `crash 0xC000001D in <suite> (logs: ...)`
 to `reports/ci/interruptions.txt` (a marker left by an earlier run is removed at start). CI uploads `reports/ci`
 as the `gdunit-reports` artifact on failure, on the
-daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside a run that resumed to green keeps its
+daily and `full=true` runs, on a pull request that runs every suite, and whenever that marker exists, so a crash inside
+a run that resumed to green keeps its
 logs. `Test-RunGdUnit.ps1` runs the real runner against a fake Godot and covers its build wait (a build that leaves a
-worker running), build failure, watchdog, resume, import-retry, repeated-stall, crash, repeated-crash, exit-code, orphan-node,
+worker running), build failure, watchdog, resume, import-retry, repeated-stall, crash, repeated-crash, exit-code,
+orphan-node,
 interruption-marker, report-aggregation and old-report-folder paths, the Daily skip (`-SkipDaily`, on the first attempt
 and on a resume), the `Including` line (and its absence on `-SkipDaily` and `-Suite` runs), the build, import and suite
 time lines, and the import skip

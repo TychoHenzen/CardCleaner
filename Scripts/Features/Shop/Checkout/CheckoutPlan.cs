@@ -12,7 +12,7 @@ public readonly record struct CheckoutPlan(CheckoutRefusal Refusal, int Total, i
     /// <summary>
     ///     Checks the cart in a fixed order: empty cart first, then any locked line, then the balance.
     /// </summary>
-    public static CheckoutPlan Evaluate(OrderCart cart, int balance, int shopLevel)
+    public static CheckoutPlan Evaluate(IOrderCart cart, int balance, int shopLevel)
     {
         if (cart.IsEmpty)
         {
