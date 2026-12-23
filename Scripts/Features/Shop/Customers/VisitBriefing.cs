@@ -12,7 +12,7 @@ namespace CardCleaner.Scripts.Features.Shop.Customers;
 ///     offers it buys, picks the payment method and the look, and hands out the browse points in turn. The claims
 ///     are released when the customer finishes. It takes the offers as a list and names no node.
 /// </summary>
-internal sealed class VisitBriefing
+internal sealed class VisitBriefing : IVisitBriefing
 {
     private readonly HashSet<string> _claimed = new(StringComparer.Ordinal);
     private int _browseTurn;

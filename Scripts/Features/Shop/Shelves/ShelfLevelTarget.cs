@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
@@ -23,10 +22,6 @@ namespace CardCleaner.Scripts.Features.Shop.Shelves;
 /// </summary>
 public partial class ShelfLevelTarget : StaticBody3D, IInteractable
 {
-    private const uint InteractableLayerBit = 4;
-    private const float StockReach = 4.5f;
-    private const float SurfaceMargin = 0.05f;
-    private const string HighlightMaterialPath = "res://Data/Ui/AimHighlightMaterial.tres";
 
     private ShelfLevel? _level;
     private MeshInstance3D? _highlight;
@@ -44,7 +39,7 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
 
     public Node3D InteractionBody => this;
 
-    public float InteractionRange => StockReach;
+    public float InteractionRange => ShelfTargetRules.StockReach;
 
     public string Prompt => string.Empty;
 
@@ -66,10 +61,10 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     // The target of one place, or of the whole level when no place is given.
     private static ShelfLevelTarget? Build(Node3D shelf, ShelfLevel level, PlaceStore? place)
     {
-        var name = place == null ? $"{level.Name}Target" : $"{level.Name}{place.Seat.Name}Target";
+        var name = ShelfTargetRules.TargetName(level.Name, place?.Seat.Name);
         if (BoundsInLevel(level, place == null ? level.Seats : [place.Seat]) is not { } bounds)
         {
-            ILog.Error($"{name} has no seat with a box trigger, so it gets no click target");
+            ILog.Error(ShelfTargetRules.NoTriggerMessage(name));
             return null;
         }
 
@@ -78,7 +73,7 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
         target._highlight = new MeshInstance3D
         {
             Mesh = new BoxMesh { Size = bounds.Size },
-            MaterialOverride = GD.Load<Material>(HighlightMaterialPath),
+            MaterialOverride = GD.Load<Material>(ShelfTargetRules.HighlightMaterialPath),
             Visible = false,
         };
         target.AddChild(target._highlight);
@@ -92,28 +87,16 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
     // Every given seat's trigger box, each grown down to a little below its seat's origin, merged in the level's frame.
     private static Aabb? BoundsInLevel(ShelfLevel level, IReadOnlyList<DeckSlot> seats)
     {
-        Aabb? bounds = null;
+        var boxes = new List<Aabb>();
         var toLevel = level.GlobalTransform.AffineInverse();
         foreach (var seat in seats)
         {
             var shapeNode = seat.Area?.GetChildOrNull<CollisionShape3D>(0);
-            if (shapeNode?.Shape is not BoxShape3D box)
-                continue;
-
-            var half = box.Size / 2f;
-            var toBox = toLevel * shapeNode.GlobalTransform;
-            var corners = from x in new[] { -half.X, half.X }
-                from y in new[] { -half.Y, half.Y }
-                from z in new[] { -half.Z, half.Z }
-                select toBox * new Vector3(x, y, z);
-            var seatBox = corners.Aggregate(new Aabb(toBox.Origin, Vector3.Zero), (b, c) => b.Expand(c));
-            var surface = (toLevel * seat.GlobalPosition).Y - SurfaceMargin;
-            if (surface < seatBox.Position.Y)
-                seatBox = seatBox.Expand(new Vector3(seatBox.Position.X, surface, seatBox.Position.Z));
-            bounds = bounds is { } merged ? merged.Merge(seatBox) : seatBox;
+            if (shapeNode?.Shape is BoxShape3D box)
+                boxes.Add(ShelfTargetRules.SeatBox(toLevel, shapeNode.GlobalTransform, box.Size, seat.GlobalPosition));
         }
 
-        return bounds;
+        return ShelfTargetRules.Merged(boxes);
     }
 
     public override void _Ready()
@@ -163,15 +146,14 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
             _highlight.Visible = false;
     }
 
-    // What the target covers holds stock or can take some: its place, or its whole level.
-    private bool HoldsOrHasRoom(ShelfLevel level) =>
-        Place is { Seat: var seat } ? seat.HasCards || seat.HasRoom : level.Count > 0 || level.HasRoom;
+    private bool HoldsOrHasRoom(ShelfLevel level) => ShelfTargetRules.HoldsOrHasRoom(
+        Place != null, Place?.Seat.HasCards ?? false, Place?.Seat.HasRoom ?? false, level.Count, level.HasRoom);
 
     private void RefreshLayer()
     {
-        var open = _level != null && IsInstanceValid(_level) && IsVisibleInTree() && HoldsOrHasRoom(_level);
-        CollisionLayer = open ? InteractableLayerBit : 0;
-        if (!open)
+        var valid = _level != null && IsInstanceValid(_level);
+        CollisionLayer = ShelfTargetRules.LayerFor(valid, IsVisibleInTree(), valid && HoldsOrHasRoom(_level!));
+        if (CollisionLayer == 0)
             ClearHighlight();
     }
 
@@ -211,8 +193,8 @@ public partial class ShelfLevelTarget : StaticBody3D, IInteractable
         public bool CanPut(StoredItem item)
         {
             var stock = ShelfPlacementRule.From(item);
-            return Level.IsVisibleInTree() && ShelfPlacementRule.LevelTakes(Level.Kind, Level.Holds, stock)
-                   && Seat.CanTake(stock);
+            return ShelfTargetRules.PlaceCanPut(
+                Level.IsVisibleInTree(), Level.Kind, Level.Holds, stock, Seat.CanTake(stock));
         }
 
         /// <summary>Puts the item into this place, not into the level's first free seat.</summary>

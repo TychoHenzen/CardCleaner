@@ -17,9 +17,8 @@ namespace CardCleaner.Scripts.Features.Shop.Building;
 [Tool]
 public partial class ShopArtSlot : Node3D
 {
-    private const float DefaultArtScale = 1.0f;
-    private const float PackMaterialRoughness = 0.9f;
-    private const string ArtNodeName = "Art";
+    private const float DefaultArtScale = ArtSlotRules.DefaultArtScale;
+    private const string ArtNodeName = ArtSlotRules.ArtNodeName;
 
     // One material per atlas and tint, shared by every slot of that pack with that tint.
     private static readonly Dictionary<(string Atlas, Color Tint), StandardMaterial3D> PackMaterials = [];
@@ -101,14 +100,10 @@ public partial class ShopArtSlot : Node3D
     public override void _Notification(int what)
     {
         // Only the editor sends these. Saving with the placeholder hidden would store visible = false in the scene.
-        if (what == NotificationEditorPreSave)
-        {
-            ShowPlaceholder();
-            return;
-        }
-
-        if (what == NotificationEditorPostSave)
-            SyncPlaceholderWithArt();
+        if (ArtSlotRules.PlaceholderOnSave(what == NotificationEditorPreSave, what == NotificationEditorPostSave,
+            ArtLoaded)
+            is { } shown && Placeholder != null)
+            Placeholder.Visible = shown;
     }
 
     private void ShowArt()
@@ -121,7 +116,7 @@ public partial class ShopArtSlot : Node3D
     // before the node is in the tree, so nothing reloads then and _Ready does the first load.
     private void ReloadInEditor()
     {
-        if (!Engine.IsEditorHint() || !IsInsideTree())
+        if (!ArtSlotRules.ReloadsInEditor(Engine.IsEditorHint(), IsInsideTree()))
             return;
 
         if (GetNodeOrNull(ArtNodeName) is { } old)
@@ -134,17 +129,11 @@ public partial class ShopArtSlot : Node3D
         ShowArt();
     }
 
-    private void ShowPlaceholder()
-    {
-        if (Placeholder != null)
-            Placeholder.Visible = true;
-    }
-
     // The graybox stands in only while no pack mesh is loaded.
     private void SyncPlaceholderWithArt()
     {
         if (Placeholder != null)
-            Placeholder.Visible = !ArtLoaded;
+            Placeholder.Visible = ArtSlotRules.PlaceholderShown(ArtLoaded);
     }
 
     private static StandardMaterial3D? PackMaterial(string atlasPath, Color tint)
@@ -161,7 +150,7 @@ public partial class ShopArtSlot : Node3D
             AlbedoColor = tint,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps,
-            Roughness = PackMaterialRoughness
+            Roughness = ArtSlotRules.PackMaterialRoughness
         };
         PackMaterials[(atlasPath, tint)] = material;
         return material;
@@ -173,19 +162,19 @@ public partial class ShopArtSlot : Node3D
         if (atlasPath == null || PackMaterial(atlasPath, Tint) is not { } material)
             return false;
 
-        var textured = false;
+        var covered = 0;
         var meshes = art.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>();
         foreach (var mesh in art is MeshInstance3D root ? meshes.Append(root) : meshes)
         {
             mesh.MaterialOverride = material;
-            textured = true;
+            covered++;
         }
-        return textured;
+        return ArtSlotRules.Textured(covered);
     }
 
     private bool TryLoadArt()
     {
-        if (string.IsNullOrEmpty(ArtPath) || !ResourceLoader.Exists(ArtPath))
+        if (!ArtSlotRules.CanLoad(ArtPath, path => ResourceLoader.Exists(path)))
             return false;
 
         var scene = ResourceLoader.Load<PackedScene>(ArtPath);
@@ -194,7 +183,7 @@ public partial class ShopArtSlot : Node3D
 
         var art = scene.Instantiate<Node3D>();
         art.Name = ArtNodeName;
-        art.Scale = Vector3.One * ArtScale;
+        art.Scale = ArtSlotRules.ArtScaleOf(ArtScale);
         art.Position = ArtOffset;
         ArtTextured = ApplyPackMaterial(art);
         AddChild(art);

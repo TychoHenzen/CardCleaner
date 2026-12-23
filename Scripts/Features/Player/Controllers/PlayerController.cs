@@ -1,5 +1,4 @@
-using CardCleaner.Scripts.Core.Data;
-using CardCleaner.Scripts.Core.Enumeration;
+﻿using CardCleaner.Scripts.Core.Enumeration;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
@@ -9,20 +8,16 @@ namespace CardCleaner.Scripts.Features.Player.Controllers;
 
 public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, IResetCounted
 {
-    private const float SafePositionRecordInterval = 1.0f; // Record safe position every 1 second
-
     private PlayerPush? _push;
-    private readonly StuckDetector _stuckDetector = new();
     private float _gravity;
     private Node3D? _head;
     private IInputService? _inputService;
-    private float _pitchDeg;
-    private IPlayerResetService? _playerResetService;
-    private ISafePositionTracker? _safePositionTracker;
     private IServiceResolver? _services;
     private IGameSettings? _settings;
     private PlayerLightController? _light;
-    private float _timeSinceLastSafeRecord;
+
+    /// <summary>The decisions about how the player moves, looks and gets reset.</summary>
+    internal IPlayerMotion Model { get; } = PlayerMotions.Create();
 
     public StringName UniqueID => "player";
 
@@ -30,10 +25,14 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
     ///     False while a modal UI (for example the shop PC) owns the mouse and keyboard.
     ///     Movement input, mouse look and jumping are ignored; gravity still applies.
     /// </summary>
-    public bool ControlEnabled { get; set; } = true;
+    public bool ControlEnabled
+    {
+        get => Model.ControlEnabled;
+        set => Model.ControlEnabled = value;
+    }
 
     /// <summary>How many times <see cref="ResetToPosition" /> has teleported the player.</summary>
-    public int ResetCount { get; private set; }
+    public int ResetCount => Model.ResetCount;
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -41,7 +40,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
     {
         save.SetOrAddProperty("position", GlobalPosition);
         save.SetOrAddProperty("rotation", GlobalRotation);
-        save.SetOrAddProperty("pitchDeg", _pitchDeg);
+        save.SetOrAddProperty("pitchDeg", Model.PitchDegrees);
 
         if (_settings != null)
         {
@@ -59,7 +58,7 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
             GlobalRotation = rot;
 
         if (save.TryGetProperty<float>("pitchDeg", out var pitch))
-            _pitchDeg = pitch;
+            Model.PitchDegrees = pitch;
 
         if (_settings != null)
         {
@@ -101,7 +100,8 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
         _services.Get<IGameSettings>(settings =>
         {
             _settings = settings;
-            _light?.UseSettings(settings);
+            Model.UseSettings(settings);
+            _light?.Model.UseSettings(settings);
             _light?.Configure();
         });
 
@@ -111,40 +111,28 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
             RegisterInputActions();
         });
 
-        _services.Get<ISafePositionTracker>(tracker =>
-        {
-            _safePositionTracker = tracker;
-            _safePositionTracker.SetSpawnPosition(GlobalPosition);
-            _safePositionTracker.RecordSafePosition(GlobalPosition);
-        });
-
-        _services.Get<IPlayerResetService>(resetService => _playerResetService = resetService);
+        _services.Get<ISafePositionTracker>(tracker => Model.UseSafePositions(tracker, GlobalPosition));
+        _services.Get<IPlayerResetService>(Model.UseResetService);
     }
 
     private void RegisterInputActions()
     {
         if (_inputService == null) return;
         // Every keyboard action is gated by ControlEnabled so a modal screen owns the keyboard.
-        _inputService.RegisterAction(this, "cycle_light", Key.F, WhenControlled(() => _light?.Cycle()));
-        System.Action brighter = WhenControlled(() => _light?.AdjustIntensity(0.2f));
+        _inputService.RegisterAction(this, "cycle_light", Key.F, Model.WhenControlled(() => _light?.Model.Cycle()));
+        var brighter = Model.WhenControlled(() => _light?.Model.Brighter());
         _inputService.RegisterAction(this, "increase_light_intensity", Key.Plus, brighter);
         _inputService.RegisterAction(this, "decrease_light_intensity", Key.Minus,
-            WhenControlled(() => _light?.AdjustIntensity(-0.2f)));
+            Model.WhenControlled(() => _light?.Model.Dimmer()));
         _inputService.RegisterAction(this, "increase_light_intensity_alt", Key.Equal, brighter);
 
-        _inputService.RegisterAction(this, "player_reset", Key.R, WhenControlled(OnResetRequested));
+        _inputService.RegisterAction(this, "player_reset", Key.R, Model.WhenControlled(Model.RequestReset));
 
         // Subscribe to mouse movement
         _inputService.MouseMoved += OnMouseMoved;
 
         ILog.Print("Registered light controls and mouse input");
     }
-
-    private System.Action WhenControlled(System.Action action) => () =>
-    {
-        if (ControlEnabled)
-            action();
-    };
 
     // Made on first use, once the scene has set the player's floor angle that a pushed step puts back.
     private PlayerPush Push => _push ??= new PlayerPush(this);
@@ -165,100 +153,27 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
 
     private void OnMouseMoved(Vector2 delta)
     {
-        if (_settings == null || _head == null || !ControlEnabled) return;
-        var yawDelta = -delta.X * _settings.MouseSensitivity;
-        RotateY(Mathf.DegToRad(yawDelta));
-
-        var pitchSign = _settings.InvertY ? -1f : 1f;
-        _pitchDeg = Mathf.Clamp(_pitchDeg - delta.Y * _settings.MouseSensitivity * pitchSign, _settings.MinPitch,
-            _settings.MaxPitch);
-        _head.RotationDegrees = new Vector3(_pitchDeg, 0, 0);
+        if (_head == null || Model.Look(delta) is not { } turn) return;
+        RotateY(turn.YawRadians);
+        _head.RotationDegrees = new Vector3(turn.PitchDegrees, 0, 0);
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_settings == null) return;
-        // Movement input
-        var input = ControlEnabled
-            ? new Vector2(
-                Input.GetActionStrength("ui_right") - Input.GetActionStrength("ui_left"),
-                Input.GetActionStrength("ui_down") - Input.GetActionStrength("ui_up")
-            ).Normalized()
-            : Vector2.Zero;
+        var step = (float)delta;
+        var input = new WalkInput(
+            Input.GetActionStrength("ui_left"), Input.GetActionStrength("ui_right"),
+            Input.GetActionStrength("ui_up"), Input.GetActionStrength("ui_down"),
+            Input.IsActionJustPressed("ui_accept"), IsOnFloor(), Transform.Basis, Velocity, _gravity, step);
+        if (Model.Walk(input) is not { } walk) return;
 
-        // Apply movement
-        var vel = Velocity;
-        var dir = Transform.Basis.X * input.X + Transform.Basis.Z * input.Y;
-        vel.X = dir.X * _settings.MovementSpeed;
-        vel.Z = dir.Z * _settings.MovementSpeed;
-
-        // Jumping
-        if (ControlEnabled && IsOnFloor() && Input.IsActionJustPressed("ui_accept"))
-            vel.Y = _settings.JumpVelocity;
-
-        // Gravity
-        vel.Y -= _gravity * (float)delta;
-
-        Velocity = Push.Walk(vel, (float)delta);
+        Velocity = Push.Walk(walk.Velocity, step);
         MoveAndSlide();
 
-        // Record safe position periodically when on floor
-        RecordSafePositionIfOnGround((float)delta);
-
-        // Check for out-of-bounds and auto-reset
-        CheckOutOfBounds();
-
-        // Check for stuck state (only when player is trying to move)
-        CheckStuck((float)delta, input.LengthSquared() > 0.01f);
-    }
-
-    private void RecordSafePositionIfOnGround(float delta)
-    {
-        if (_safePositionTracker == null || !IsOnFloor())
-            return;
-
-        _timeSinceLastSafeRecord += delta;
-        if (_timeSinceLastSafeRecord >= SafePositionRecordInterval)
-        {
-            _safePositionTracker.RecordSafePosition(GlobalPosition);
-            _timeSinceLastSafeRecord = 0f;
-        }
-    }
-
-    private void CheckOutOfBounds()
-    {
-        if (!WorldLimits.HasFallen(GlobalPosition.Y))
-            return;
-
-        if (_playerResetService == null || _playerResetService.IsOnCooldown)
-            return;
-
-        ILog.Warning($"Player fell out of bounds (Y={GlobalPosition.Y:F1}), triggering safety reset");
-        _playerResetService.ResetPlayerToSafety();
-    }
-
-    private void CheckStuck(float delta, bool hasMovementInput)
-    {
-        if (!_stuckDetector.Update(GlobalPosition, delta, hasMovementInput))
-            return;
-
-        if (_playerResetService == null || _playerResetService.IsOnCooldown)
-            return;
-
-        ILog.Warning("Player appears stuck (minimal movement despite input), triggering safety reset");
-        _playerResetService.ResetPlayerToSafety();
-    }
-
-    private void OnResetRequested()
-    {
-        if (_playerResetService == null)
-        {
-            ILog.Warning("Player reset service not available");
-            return;
-        }
-
-        ILog.Print("Manual reset requested by player (R key)");
-        _playerResetService.ResetPlayerToSafety();
+        // Each reads the position again: a reset in one moves the player before the next looks.
+        Model.RecordSafePosition(GlobalPosition, IsOnFloor(), step);
+        Model.CheckFall(GlobalPosition);
+        Model.CheckStuck(GlobalPosition, step, walk.TryingToMove);
     }
 
     /// <summary>
@@ -270,8 +185,6 @@ public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, 
     {
         GlobalPosition = position;
         Velocity = Vector3.Zero;
-        _stuckDetector.Teleported();
-        ResetCount++;
-        ILog.Print($"Player reset to position: {position}");
+        Model.Teleported(position);
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Features.Card.Components;
 using CardCleaner.Scripts.Features.Card.Controllers;
+using CardCleaner.Scripts.Features.CardStacks.Models;
 using CardCleaner.Scripts.Features.Packs.Components;
 using CardCleaner.Scripts.Features.Packs.Models;
 using Godot;
@@ -20,7 +21,8 @@ internal static class LooseCards
 
     /// <summary>Whether <paramref name="card" /> lies free in the world.</summary>
     public static bool IsFree(CardController card) =>
-        IsAlive(card) && card.CollisionLayer != 0 && !HasAncestor<DeckSlot>(card) && !HasAncestor<Camera3D>(card);
+        BundleRules.IsFree(IsAlive(card), card.CollisionLayer, HasAncestor<DeckSlot>(card),
+            HasAncestor<Camera3D>(card));
 
     /// <summary>
     ///     The records of <paramref name="cards" />, in order. The cards leave the tree at once and are freed, so no

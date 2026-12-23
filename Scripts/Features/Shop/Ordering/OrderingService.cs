@@ -48,24 +48,18 @@ public partial class OrderingService : Node, IOrderingService, IDependent
 
     public OrderResult Order(OrderItem item, DeliveryMarker? deliveryPoint = null)
     {
-        if (item.Scene == null || item.Price <= 0)
-            return Fail(item, OrderStatus.InvalidItem);
-
-        if (Progression == null)
-        {
-            ILog.Warning($"{Name} has no progression service; {item.Id} is refused.");
-            return Fail(item, OrderStatus.Locked);
-        }
-
-        if (!Progression.IsUnlocked(item.Id))
-            return Fail(item, OrderStatus.Locked);
-
         var point = deliveryPoint ?? DeliveryPoint;
         var parent = ParentFor(point);
-        if (point == null || parent == null || Money == null)
-            return Fail(item, OrderStatus.NoDeliveryPoint);
+        if (Progression == null)
+            ILog.Warning($"{Name} has no progression service; {item.Id} is refused.");
 
-        return Deliver(item, item.Scene, point, parent, Money);
+        var refusal = OrderingRules.Refusal(
+            item.Scene != null, item.Price, Progression?.IsUnlocked(item.Id), point != null, parent != null,
+            Money != null);
+        if (refusal is { } reason)
+            return Fail(item, reason);
+
+        return Deliver(item, item.Scene!, point!, parent!, Money!);
     }
 
     private Node? ParentFor(DeliveryMarker? point) => SpawnRoot ?? point?.GetParent();
@@ -96,17 +90,18 @@ public partial class OrderingService : Node, IOrderingService, IDependent
         }
 
         parent.AddChild(instance);
-        instance.GlobalPosition = point.GlobalPosition + point.SlotOffset(place.Slot) + Vector3.Up * place.Lift;
+        instance.GlobalPosition = DeliveryPlacer.WorldPosition(
+            point.GlobalPosition, point.SlotOffset(place.Slot), place.Lift);
         point.Track(instance);
         DeliveredCount++;
 
-        ILog.Print($"Order succeeded: {item.Id} for {item.Price}, balance now {money.Balance}");
+        ILog.Print(OrderingRules.Succeeded(item.Id, item.Price, money.Balance));
         return new OrderResult(OrderStatus.Success, instance);
     }
 
     private static OrderResult Fail(OrderItem item, OrderStatus status)
     {
-        ILog.Print($"Order rejected: {item.Id} ({status})");
+        ILog.Print(OrderingRules.Rejected(item.Id, status));
         return new OrderResult(status);
     }
 }

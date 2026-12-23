@@ -72,7 +72,7 @@ internal sealed class StockCardGrid
             any = true;
         }
 
-        _empty.Text = any ? string.Empty : "Nothing to order.";
+        _empty.Text = any ? string.Empty : OrderingSheet.NothingToOrder;
         _empty.Visible = !any;
     }
 
@@ -97,7 +97,7 @@ internal sealed class StockCardGrid
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(CardWidth - 2 * CardGap, 0)
         });
-        var price = new Label { Text = $"${item.Price}" };
+        var price = new Label { Text = OrderingSheet.CardPrice(item.Price) };
         price.AddThemeColorOverride("font_color", PriceColour);
         column.AddChild(price);
         var button = BuildButton(item, entry, level, onAdd);
@@ -109,24 +109,15 @@ internal sealed class StockCardGrid
 
     private static Button BuildButton(OrderItem item, StockEntry entry, int level, Action<StockEntry> onAdd)
     {
-        if (!IsSellable(item))
-        {
+        var view = StockCardRules.Button(item.Scene != null, item.Price, entry, level);
+        if (view.Unsellable)
             ILog.Warning($"Stock item '{item.Id}' has no scene or no positive price and is shown unavailable.");
-            return new Button { Text = LockLabel(null), Disabled = true };
-        }
 
-        if (entry.IsLocked(level))
-            return new Button { Text = LockLabel(entry.RequiredLevel), Disabled = true };
-
-        var button = new Button { Text = "Add" };
-        button.Pressed += () => onAdd(entry);
+        var button = new Button { Text = view.Text, Disabled = view.Disabled };
+        if (!view.Disabled)
+            button.Pressed += () => onAdd(entry);
         return button;
     }
-
-    private static bool IsSellable(OrderItem item) => item.Scene != null && item.Price > 0;
-
-    private static string LockLabel(int? requiredLevel) =>
-        requiredLevel is { } level ? $"Level {level}" : "Unavailable";
 
     private static Control BuildThumbnail(OrderItem item)
     {
@@ -146,11 +137,9 @@ internal sealed class StockCardGrid
             Color = new Color(0.25f, 0.3f, 0.4f),
             CustomMinimumSize = new Vector2(0, TileHeight)
         };
-        var name = item.DisplayName ?? string.Empty;
-        var initial = name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
         var label = new Label
         {
-            Text = initial,
+            Text = OrderingSheet.CardInitial(item.DisplayName),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };

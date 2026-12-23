@@ -1,4 +1,3 @@
-using System;
 using CardCleaner.Scripts.Core.Resources;
 using Godot;
 
@@ -12,14 +11,5 @@ public partial class FurnitureCatalog : PinnedResource
     public FurnitureItem[] Items { get; set; } = [];
 
     /// <summary>The first item with this id (ordinal comparison), or null when none has it.</summary>
-    public FurnitureItem? Find(string id)
-    {
-        foreach (var item in Items)
-        {
-            if (string.Equals(item.Id, id, StringComparison.Ordinal))
-                return item;
-        }
-
-        return null;
-    }
+    public FurnitureItem? Find(string id) => FurnitureLookup.Find(Items, item => item.Id, id);
 }

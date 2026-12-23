@@ -36,7 +36,7 @@ public partial class LevelBar : HBoxContainer
         {
             Name = "Bar",
             MinValue = 0,
-            MaxValue = 1,
+            MaxValue = LevelBarSheet.BarMax,
             ShowPercentage = false,
             CustomMinimumSize = new Vector2(120, 12),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
@@ -71,14 +71,7 @@ public partial class LevelBar : HBoxContainer
     {
         if (LevelLabel == null || Bar == null)
             return;
-        if (_progression == null)
-        {
-            LevelLabel.Text = "Level -";
-            Bar.Value = 0;
-            return;
-        }
-
-        LevelLabel.Text = _progression.AtMaxLevel ? $"Level {_progression.Level} (max)" : $"Level {_progression.Level}";
-        Bar.Value = _progression.Progress;
+        LevelLabel.Text = LevelBarSheet.LevelText(_progression);
+        Bar.Value = LevelBarSheet.Fill(_progression);
     }
 }

@@ -22,9 +22,6 @@ namespace CardCleaner.Scripts.Features.Shop.Pricing;
 /// </summary>
 public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
 {
-    private const uint InteractableLayerBit = 4;
-    private const float DefaultInteractionRange = 3.0f;
-
     private DeckSlot? _slot;
     private ShelfLevel? _level;
     private IServiceResolver? _services;
@@ -39,7 +36,7 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     public Node3D? HighlightMesh { get; set; }
 
     [Export]
-    public float InteractionRange { get; set; } = DefaultInteractionRange;
+    public float InteractionRange { get; set; } = PriceTagSheet.DefaultInteractionRange;
 
     /// <summary>The card seat this tag prices, on a card shelf. Set on the instance root in the shelf scene.</summary>
     [Export]
@@ -76,18 +73,18 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     ///     The price a customer pays for the current stock: its set price, else its market price. 0 when the slot
     ///     holds nothing for sale.
     /// </summary>
-    public int AskingValue => MarketValue <= 0 ? 0 : Stock switch
+    public int AskingValue => PriceTagSheet.Asking(MarketValue, Stock switch
     {
-        CardController card => card.ShopPrice ?? MarketValue,
-        CardContainer container => container.ShopPrice ?? MarketValue,
-        _ => MarketValue
-    };
+        CardController card => card.ShopPrice,
+        CardContainer container => container.ShopPrice,
+        _ => null
+    });
 
-    public bool CanInteract => MarketValue > 0;
+    public bool CanInteract => PriceTagSheet.CanPrice(MarketValue);
 
     public Node3D InteractionBody => this;
 
-    public string Prompt => $"Set price (now {AskingValue})";
+    public string Prompt => PriceTagSheet.Prompt(AskingValue);
 
     // The item a customer takes next: the level's last one, or the top of the seat's stack.
     private RigidBody3D? Stock =>
@@ -100,7 +97,7 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
 
     public override void _Ready()
     {
-        CollisionLayer |= InteractableLayerBit;
+        CollisionLayer |= PriceTagSheet.InteractableLayerBit;
         CollisionMask = 0;
         ClearHighlight();
         _services?.Get<IWholesaleCosts>(costs => _wholesale = costs);
@@ -127,7 +124,7 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     /// <summary>The current stock as the pricing screen prices it, or null when nothing here can be priced.</summary>
     public IPricedStock? PricedStock()
     {
-        if (MarketValue <= 0)
+        if (!PriceTagSheet.CanPrice(MarketValue))
             return null;
 
         return Stock switch
@@ -164,11 +161,8 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     ///     pricing screen and the aim prompt on a card place both use it, so the card a player aims at is the card the
     ///     screen then prices.
     /// </summary>
-    public static string CardName(CardController card)
-    {
-        var rarity = SignatureCardHelper.DetermineRarity([card.Signature]);
-        return card.Signature.HasMagicalPotential() ? $"{rarity} special card" : $"{rarity} card";
-    }
+    public static string CardName(CardController card) =>
+        PriceTagSheet.CardName(SignatureCardHelper.DetermineRarity([card.Signature]), card.Signature);
 
     public void Highlight()
     {
@@ -188,7 +182,7 @@ public partial class SlotPricing : StaticBody3D, IInteractable, IDependent
     public void Refresh()
     {
         if (TagLabel != null)
-            TagLabel.Text = MarketValue > 0 ? $"{AskingValue}" : string.Empty;
+            TagLabel.Text = PriceTagSheet.Tag(MarketValue, AskingValue);
     }
 
     private void SubscribeSlot()

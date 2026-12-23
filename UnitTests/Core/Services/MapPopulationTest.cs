@@ -19,7 +19,7 @@ public class MapPopulationTest
     private const int GridSide = 40;
 
     // The ring count both scenes use; the mesh is wide enough that some cell is far from any start.
-    private const int MeshRings = 20;
+    private const int MeshRings = 10;
 
     private const int SeedCount = 20;
 

@@ -38,8 +38,12 @@ public partial class CreditCardSeeder : Node, IDependent
         _services.Get<ICardSpawningService>(spawner => Callable.From(() => Seed(spawner)).CallDeferred());
     }
 
-    private void Seed(ICardSpawningService spawner)
+    // The deferred call can run after the node was freed, and IsInsideTree throws on a freed node, so check first.
+    internal void Seed(ICardSpawningService spawner)
     {
+        if (!IsInstanceValid(this))
+            return;
+
         var wired = Slot != null && SpawnParent != null;
         if (!CreditCardSeeding.IsDue(IsInsideTree(), Card != null, wired) || Slot == null || SpawnParent == null)
             return;

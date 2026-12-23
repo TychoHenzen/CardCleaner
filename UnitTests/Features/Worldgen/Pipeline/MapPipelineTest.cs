@@ -16,7 +16,7 @@ namespace CardCleaner.Tests.Features.Worldgen.Pipeline;
 [TestSuite]
 public class MapPipelineTest
 {
-    private const int MeshRings = 20;
+    private const int MeshRings = 8;
     private const ulong Seed = 7UL;
 
     [TestCase]

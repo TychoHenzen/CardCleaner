@@ -26,9 +26,7 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     public delegate void ChangedEventHandler();
 
     private IServiceResolver? _services;
-    private int _count;
-    private bool _closeUpQueued;
-    private bool _closingUp;
+    private readonly ICloseUpTracker _closeUp = CloseUpTrackers.Create();
 
     /// <summary>The shelf kind this level belongs to, which decides the stock it takes. Set by its shelf.</summary>
     public ShelfKind Kind { get; private set; } = ShelfKind.CardShelf;
@@ -55,20 +53,21 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     /// <summary>
     ///     True while the level takes one more of what it holds, or anything its shelf takes while empty.
     /// </summary>
-    public bool HasRoom => Holds is { } held
-        ? NextSeatFor(held) != null
-        : Seats.Any(seat => seat.Capacity > 0);
+    public bool HasRoom => ShelfLevelRules.HasRoom(
+        Holds != null, Holds is { } held && NextSeatFor(held) != null, Seats.Any(seat => seat.Capacity > 0));
 
     /// <summary>How many seats hold nothing.</summary>
     public int EmptySeats => Seats.Count(seat => !seat.HasCards);
 
     /// <summary>How far in front of a level a customer or the restocker stands to reach it.</summary>
-    public const float StandMeters = 0.8f;
+    public const float StandMeters = ShelfLevelRules.StandMeters;
 
     // The level's own position lies inside its shelf at its board's height, where no walk can end, so every walk to
     // a level ends here: in front of it (its shelf's -Z), on the floor the shelf stands on.
     /// <summary>Where a person stands to reach this level.</summary>
-    public Vector3 StandPoint => GetParent() is Node3D shelf ? StandPointOf(shelf) : GlobalPosition;
+    public Vector3 StandPoint => GetParent() is Node3D shelf
+        ? ShelfLevelRules.StandPoint(GlobalPosition, shelf.GlobalBasis.Z, shelf.GlobalPosition.Y)
+        : GlobalPosition;
 
     /// <summary>
     ///     Sets the shelf kind on the level and its seats, and takes over their triggers. Called by the shelf.
@@ -101,7 +100,7 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
             area.BodyEntered += OnBodyEntered;
         }
 
-        _count = Count;
+        _closeUp.Reset(Count);
     }
 
     public override void _ExitTree()
@@ -152,8 +151,7 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     /// </summary>
     public AimPart PartAt(Vector3 point)
     {
-        var nearest = Seats.OrderBy(seat => Flat(seat.SeatPosition(0) - point).LengthSquared()).FirstOrDefault();
-        return nearest is { HasCards: true } ? AimPart.Stock : AimPart.Space;
+        return ShelfLevelRules.PartAt(Seats.Select(seat => (seat.SeatPosition(0), seat.HasCards)), point);
     }
 
     // The price every item on the level asks: the first item's own, which every later one took.
@@ -202,20 +200,23 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     // another kind than it holds) is pushed off; one its shelf never takes is left alone, as a seat leaves it.
     private void OnBodyEntered(Node3D body)
     {
-        if (body is not RigidBody3D rigid || DeckSlot.StockOf(rigid) is not { } stock
-            || !ShelfPlacementRule.Accepts(Kind, stock) || !DeckSlot.IsFreeStock(rigid))
+        if (body is not RigidBody3D rigid)
             return;
 
-        if (!CanTake(stock))
+        var stock = DeckSlot.StockOf(rigid);
+        switch (ShelfLevelRules.OnEntry(Kind, stock, DeckSlot.IsFreeStock(rigid), stock is { } entered
+            && CanTake(entered)))
         {
-            if (Seats is [var first, ..])
-                first.Eject(rigid);
-            return;
+            case BoardEntry.Eject:
+                if (Seats is [var first, ..])
+                    first.Eject(rigid);
+                break;
+            case BoardEntry.Lock:
+                // Deferred: the body may enter several seats' triggers in one step, and TryLock checks again that it
+                // is still free, so only the first call locks it.
+                CallDeferred(MethodName.LockEntered, rigid);
+                break;
         }
-
-        // Deferred: the body may enter several seats' triggers in one step, and TryLock checks again that it is still
-        // free, so only the first call locks it.
-        CallDeferred(MethodName.LockEntered, rigid);
     }
 
     private void LockEntered(RigidBody3D body)
@@ -227,33 +228,21 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
     private void OnSeatChanged()
     {
         var count = Count;
-        if (ShouldCloseUp(count))
-        {
-            _closeUpQueued = true;
-            // Deferred: a seat may be in the middle of removing a child (a load frees every body at once), and a
-            // reparent into a busy node fails.
+        // Deferred: a seat may be in the middle of removing a child (a load frees every body at once), and a
+        // reparent into a busy node fails.
+        if (_closeUp.Observe(count, ShelfPlacementRule.HasPlaces(Kind)))
             CallDeferred(MethodName.CloseUp);
-        }
 
-        _count = count;
-        if (!_closingUp)
+        if (!_closeUp.Closing)
             EmitSignal(SignalName.Changed);
     }
-
-    // Only a body leaving opens a gap. A lock never closes up: a load locks saved stock seat by seat, possibly out of
-    // order, and moving it would undo the saved seats. The card display never closes up either: its cards stay in
-    // their places, a gap included.
-    private bool ShouldCloseUp(int count) =>
-        count < _count && !ShelfPlacementRule.HasPlaces(Kind) && !_closingUp && !_closeUpQueued;
 
     // Moves the stock down into the seats a gap left free, keeping its order, so the last body put on stays last.
     private void CloseUp()
     {
-        _closeUpQueued = false;
-        if (!IsInsideTree() || IsFilledInOrder())
+        if (!_closeUp.Begin(IsInsideTree(), IsFilledInOrder()))
             return;
 
-        _closingUp = true;
         var stock = Stock.Where(body => IsInstanceValid(body) && !body.IsQueuedForDeletion()).ToList();
         foreach (var body in stock)
             (body.GetParent() as DeckSlot)?.ReleaseCard(body);
@@ -263,33 +252,13 @@ public partial class ShelfLevel : Node3D, IItemStore, IDependent
                 ILog.Error($"{Name}: {body.Name} found no seat while the level closed up");
         }
 
-        _closingUp = false;
-        _count = Count;
+        _closeUp.Complete(Count);
         EmitSignal(SignalName.Changed);
     }
 
-    // No seat with room comes before a seat that holds anything.
-    private bool IsFilledInOrder()
-    {
-        var room = false;
-        foreach (var seat in Seats)
-        {
-            if (room && seat.HasCards)
-                return false;
-            room |= seat.Holds is { } held ? seat.CanTake(held) : seat.Capacity > 0;
-        }
-
-        return true;
-    }
+    private bool IsFilledInOrder() => ShelfLevelRules.IsFilledInOrder(
+        Seats.Select(seat => (seat.HasCards, seat.Holds is { } held ? seat.CanTake(held) : seat.Capacity > 0)));
 
     private ICardSpawningService? Spawning() =>
         _services != null && _services.Has<ICardSpawningService>() ? _services.Get<ICardSpawningService>() : null;
-
-    private static Vector3 Flat(Vector3 offset) => new(offset.X, 0f, offset.Z);
-
-    private Vector3 StandPointOf(Node3D shelf)
-    {
-        var point = GlobalPosition - shelf.GlobalBasis.Z * StandMeters;
-        return new Vector3(point.X, shelf.GlobalPosition.Y, point.Z);
-    }
 }

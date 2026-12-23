@@ -65,6 +65,89 @@ public class ClassGraphExtractorTest
         }
         """;
 
+    private const string EngineEnumSource = """
+        using Godot;
+
+        namespace Fixture.Enums;
+
+        public static class CursorModes
+        {
+            public static Input.MouseModeEnum For(bool claimed) =>
+                claimed ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        }
+
+        public class QualifiedMode { public Godot.Input.MouseModeEnum Mode; }
+
+        public static class Poller { public static bool Pressed() => Input.IsActionPressed("jump"); }
+
+        public static class Signals { public static System.Type Kind => typeof(Node.SignalName); }
+        """;
+
+    // A Godot enum is a value, also when it is nested in an engine class, so naming it does not need the engine.
+    [TestCase]
+    public static void NamingANestedGodotEnumIsNoEngineUse()
+    {
+        var result = ExtractSource("Scripts/Features/Fixture/Enums.cs", EngineEnumSource);
+        var ui = LayerAnchors.UiClasses(result.Graph);
+
+        AssertThat(result.ScriptErrors.Count).IsEqual(0);
+        AssertThat(string.Join(",", ui)).IsEqual("Poller,Signals");
+    }
+
+    // The command that prints the engine-bound share of #585 counts these lines (tools/engine-share).
+    [TestCase]
+    public static void TheEngineShareCountsCodeAndDirectiveLinesOfTopLevelTypesOnly()
+    {
+        const string source = """
+            namespace Fixture.Share;
+
+            // A comment counts for nothing.
+            public class Panel
+            {
+                #region state
+                public int Width; // a trailing comment
+                #endregion
+            }
+
+            /// <summary>Nor does a doc comment.</summary>
+            public record Size(
+                int Height);
+            """;
+        var result = ExtractSource("Scripts/Features/Fixture/Share.cs", source);
+
+        var share = EngineShare.Count(result.Declarations, ["Panel"], 2);
+
+        AssertThat(share.ToString())
+            .IsEqual("engine-bound share: 66.7% (4 of 6 lines), 1 of 2 classes need the engine");
+    }
+
+    // Both are Slot in a namespace ending in Models, so the second one's id falls back to its full name.
+    [TestCase]
+    public static void TheEngineShareTellsSameNamedTypesApart()
+    {
+        const string source = """
+            namespace Fixture.Data.Models
+            {
+                public class Slot { public int Width; }
+            }
+
+            namespace Fixture.View.Models
+            {
+                public class Slot : Godot.Node
+                {
+                    public int Height;
+                    public int Depth;
+                }
+            }
+            """;
+        var result = ExtractSource("Scripts/Features/Fixture/Slots.cs", source);
+
+        var share = EngineShare.Count(result.Declarations, LayerAnchors.UiClasses(result.Graph), 2);
+
+        AssertThat(share.ToString())
+            .IsEqual("engine-bound share: 75.0% (3 of 4 lines), 1 of 2 classes need the engine");
+    }
+
     [TestCase]
     public static void NestedTypesFoldIntoTheirOuterType()
     {

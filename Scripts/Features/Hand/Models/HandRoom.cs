@@ -10,10 +10,15 @@ namespace CardCleaner.Scripts.Features.Hand.Models;
 public static class HandRoom
 {
     public static int For(StoredItem item, int count, int room) =>
-        item switch
+        item.Shape switch
         {
-            StoredBox or StoredContainer { Kind: CardContainerKind.Pack } => count == 0 ? 1 : 0,
-            StoredCard or StoredContainer => room,
+            ItemShape.Box or ItemShape.Pack => count == 0 ? 1 : 0,
+            ItemShape.Card or ItemShape.Booster => room,
             _ => 0
         };
+
+    /// <summary>
+    ///     As <see cref="For(StoredItem, int, int)" />, but none while the hand is <paramref name="busy" />.
+    /// </summary>
+    public static int For(StoredItem item, bool busy, int count, int room) => busy ? 0 : For(item, count, room);
 }

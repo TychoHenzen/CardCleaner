@@ -75,7 +75,7 @@ public partial class OrderTerminalUi : CanvasLayer
         {
             var button = new Button
             {
-                Text = $"{item.DisplayName}  -  {item.Price}",
+                Text = OrderingSheet.ItemRow(item.DisplayName, item.Price),
                 Alignment = HorizontalAlignment.Left,
                 TooltipText = item.Id
             };
@@ -88,7 +88,7 @@ public partial class OrderTerminalUi : CanvasLayer
     public void SetBalance(int balance)
     {
         EnsureLayout();
-        _balanceLabel.Text = $"Balance: {balance}";
+        _balanceLabel.Text = OrderingSheet.Balance(balance);
     }
 
     public void ShowMessage(string message)

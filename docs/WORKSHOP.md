@@ -3,7 +3,16 @@
 Read this when you change the workshop, its layout, seams or cabinet. Moved out of CLAUDE.md, which keeps only the rules
 most tasks need. Notes about this area belong here.
 
-The workshop (`Scenes/Components/Workshop.tscn`, instanced in `ShopScene.tscn`) is one 40 x 40 m warehouse: the cabinet room in the centre, a 3.2 m hallway or hall leaving each of its sides, ordering rooms (order office, delivery bay) to the west and build rooms to the east. The backoffice seam (a `PortalDoorway`, `Scenes/Portal/PortalDoorway.tscn`) only shows while the player stands in the backoffice holding a special card (press 4 in the shop to spawn one) and leads to `WorkshopEntry`. Once the player has walked through it on a save, it shows in the backoffice with any hand (`WallSeam.PassedThrough`, saved with the slot under `wall_seam:<path>`), so a card left in the workshop cannot lock them out; coming back through `ReturnSeam` alone does not count. The seam still opens within 3.5 m and falls back to a glow past 4.5 m; the always-open `ReturnSeam` on the cabinet room's south wall leads back to `World/Markers/ShopReturn`. `ReturnSeam` is a node of `ShopScene.tscn` (a `PortalDoorway` instance under `World/Workshop`), not of `Workshop.tscn`, because the shop decides where the door leads.
+The workshop (`Scenes/Components/Workshop.tscn`, instanced in `ShopScene.tscn`) is one 40 x 40 m warehouse: the cabinet
+room in the centre, a 3.2 m hallway or hall leaving each of its sides, ordering rooms (order office, delivery bay) to
+the west and build rooms to the east. The backoffice seam (a `PortalDoorway`, `Scenes/Portal/PortalDoorway.tscn`) only
+shows while the player stands in the backoffice holding a special card (press 4 in the shop to spawn one) and leads to
+`WorkshopEntry`. Once the player has walked through it on a save, it shows in the backoffice with any hand
+(`WallSeam.PassedThrough`, saved with the slot under `wall_seam:<path>`), so a card left in the workshop cannot lock
+them out; coming back through `ReturnSeam` alone does not count. The seam still opens within 3.5 m and falls back to a
+glow past 4.5 m; the always-open `ReturnSeam` on the cabinet room's south wall leads back to `World/Markers/ShopReturn`.
+`ReturnSeam` is a node of `ShopScene.tscn` (a `PortalDoorway` instance under `World/Workshop`), not of `Workshop.tscn`,
+because the shop decides where the door leads.
 
 The workshop is the arcade, and it lies underground: `World/Workshop` in `ShopScene.tscn` sits at y -10, so its floor is
 at y -10 and the top of its ceiling at -5.8, below the grass `Neighbourhood/Ground` that covers its whole footprint (x
@@ -45,6 +54,12 @@ so the eye can reach the opening's edge only where the capsule fits: 0.5 m from 
   plane, it still fills the opening, so the picture does not flicker to the wall behind it. In the shop the art's
   main face is the plane itself, so the art is clipped with the surface and nothing of it stands in front of the box.
 
-The walls are a 0.2 m `GridMap` (`WorkshopGrid`) baked from the spec in `Scripts/Features/Workshop/Models/WorkshopHallLayout.cs`. To change the layout, edit the spec, then press "Bake Layout" on the `WorkshopGrid` node in the inspector and save the scene; `WorkshopGridSceneContractTest` fails while the baked cells differ from the spec. Section markers under `WorkshopGrid/Sections` carry each room's sign (a hanging two-sided `SignBoard` that faces along the doorway the player enters through from the cabinet room) and light.
+The walls are a 0.2 m `GridMap` (`WorkshopGrid`) baked from the spec in
+`Scripts/Features/Workshop/Models/WorkshopHallLayout.cs`. To change the layout, edit the spec, then press "Bake Layout"
+on the `WorkshopGrid` node in the inspector and save the scene; `WorkshopGridSceneContractTest` fails while the baked
+cells differ from the spec. Section markers under `WorkshopGrid/Sections` carry each room's sign (a hanging two-sided
+`SignBoard` that faces along the doorway the player enters through from the cabinet room) and light.
 
-The cabinet, holders, button and wires are `Scenes/Workshop/CabinetAssembly.tscn`, shared by the workshop's cabinet and the orderable `ArcadeCabinet`. The map screens stay on the workshop cabinet only, because they are wired to its `DeckbuilderController`.
+The cabinet, holders, button and wires are `Scenes/Workshop/CabinetAssembly.tscn`, shared by the workshop's cabinet and
+the orderable `ArcadeCabinet`. The map screens stay on the workshop cabinet only, because they are wired to its
+`DeckbuilderController`.

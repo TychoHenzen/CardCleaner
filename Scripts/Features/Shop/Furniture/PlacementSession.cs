@@ -34,7 +34,8 @@ internal sealed class PlacementSession
         new(item, null, new CarriedFurniture(furniture));
 
     /// <summary>Where a moved piece stood, else <paramref name="newPiecePose" />.</summary>
-    public FurniturePose StartPose(FurniturePose newPiecePose) => _carried?.OldPose ?? newPiecePose;
+    public FurniturePose StartPose(FurniturePose newPiecePose) =>
+        PlacementRules.StartPose(_carried?.OldPose, newPiecePose);
 
     /// <summary>
     ///     Sets a lifted box down again, or puts a carried piece back where it was. True only when a piece went back,
@@ -50,14 +51,15 @@ internal sealed class PlacementSession
     public CommitOutcome Commit(FurniturePose pose, Node3D? root)
     {
         if (_carried != null)
-            return _carried.PutDownAt(pose) ? CommitOutcome.Placed : CommitOutcome.Gone;
+            return PlacementRules.MoveOutcome(_carried.PutDownAt(pose));
 
         var placed = root == null ? null : PlacedFurniture.Create(Item, pose);
-        if (placed == null)
-            return CommitOutcome.Kept;
+        if (placed != null)
+        {
+            placed.StandUnder(root!);
+            _box?.QueueFree();
+        }
 
-        placed.StandUnder(root!);
-        _box?.QueueFree();
-        return CommitOutcome.Placed;
+        return PlacementRules.BoxOutcome(placed != null);
     }
 }

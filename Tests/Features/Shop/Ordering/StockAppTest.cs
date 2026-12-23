@@ -99,6 +99,22 @@ public class StockAppTest
         AssertThat(_f.App.CardGrid.ButtonText(2)).IsEqual("Add");
     }
 
+    // The checkout rules are in StockCheckoutRulesTest; this checks the app hands them its cart, balance and service.
+    [TestCase]
+    public void PressingCheckoutDeliversTheCartThroughTheServiceAndShowsTheOutcome()
+    {
+        _f.App.CardGrid.PressAdd(0);
+        _f.App.CardGrid.PressAdd(0);
+
+        _f.App.PressCheckout();
+
+        AssertThat(_f.Money.Balance).IsEqual(70);
+        AssertThat(string.Join(",", _f.Ordering.Calls)).IsEqual("cheap,cheap");
+        AssertThat(_f.App.CartPanel.MessageText).IsEqual("Ordered. Items are at the delivery point.");
+        AssertThat(_f.App.CartPanel.LineCount).IsEqual(0);
+        AssertThat(_f.App.BalanceText).IsEqual("Balance: 70");
+    }
+
     [TestCase]
     public static void TitleDefaultsToStock()
     {

@@ -1,6 +1,7 @@
 # World Generation Architecture
 
-This document describes the architecture for CardCleaner's procedural world generation system, built on a **Soft WFC** approach using probability-based tile selection with composable soft constraints (`IWfcConstraint`).
+This document describes the architecture for CardCleaner's procedural world generation system, built on a **Soft WFC**
+approach using probability-based tile selection with composable soft constraints (`IWfcConstraint`).
 
 ## Map pipeline
 
@@ -26,7 +27,8 @@ The map generator uses a **two-phase Wave Function Collapse** approach with dual
 2. **Foreground Layer (Phase 2)**: WFC generates auto-tile terrain with gap constraints
    - `AutoTileGapConstraint` enforces 1-tile gaps between different auto-tile types (8-way check)
    - Gap tiles (non-auto-tiles) separate auto-tile regions, eliminating bitmask conflicts
-   - Dual-grid rendering samples 4 data corners per visual tile; gap constraint ensures at most one auto-tile type per 2x2 window
+   - Dual-grid rendering samples 4 data corners per visual tile; gap constraint ensures at most one auto-tile type per
+     2x2 window
 
 3. **Merge**: Foreground takes precedence where present; background shows through gaps
 4. **Join**: With `EnableConnectivity` on (the default), the merged map's walkable ground is made one 4-connected
@@ -34,7 +36,11 @@ The map generator uses a **two-phase Wave Function Collapse** approach with dual
 
 **Key Files** (all in `Scripts/Features/Worldgen/Wfc/`):
 - `WfcMapGenerator.cs`: High-level generator that configures and runs WFC
-- Outside this folder, code holds `IWfcMapGenerator`, `IWfcTerrainSolver` or the factory interfaces `IWfcMapGeneratorFactory` and `IWfcTerrainSolver.IFactory`, never `WfcMapGenerator` or `WfcAdjacencyRules`; the production factory is the internal `WfcMapGenerator.Factory` (one class for both factory interfaces), found by the `[Service]` scan. `WfcMapGenerator` implements `IWfcTerrainSolver` itself (RuleTileIds snapshot, GenerateBackground, SolveGraphWithCatalog). `WfcSolveRunner` times the retrying solve and builds the `WfcGenerationResult`.
+- Outside this folder, code holds `IWfcMapGenerator`, `IWfcTerrainSolver` or the factory interfaces
+  `IWfcMapGeneratorFactory` and `IWfcTerrainSolver.IFactory`, never `WfcMapGenerator` or `WfcAdjacencyRules`; the
+  production factory is the internal `WfcMapGenerator.Factory` (one class for both factory interfaces), found by the
+  `[Service]` scan. `WfcMapGenerator` implements `IWfcTerrainSolver` itself (RuleTileIds snapshot, GenerateBackground,
+  SolveGraphWithCatalog). `WfcSolveRunner` times the retrying solve and builds the `WfcGenerationResult`.
 - `WfcSolver.cs`: Core WFC algorithm (cell selection, collapse, propagation)
 - `WfcPropagator.cs`: Constraint propagation using adjacency rules
 - `WfcTileSelector.cs`: Weighted tile selection with soft constraints
@@ -86,7 +92,8 @@ shares. A null sampler on the mesh path means fallback terrain.
 
 ### The Problem with Hard Constraints
 
-Traditional Wave Function Collapse (WFC) uses **hard socket rules**: tile X at position (0,0) completely bans tiles A, B, C from position (0,1). This approach has drawbacks:
+Traditional Wave Function Collapse (WFC) uses **hard socket rules**: tile X at position (0,0) completely bans tiles A,
+B, C from position (0,1). This approach has drawbacks:
 
 - **Constraint explosion**: Each tile needs explicit compatibility rules with every other tile
 - **Brittle failures**: One incompatible placement can make entire regions unsolvable
@@ -104,9 +111,15 @@ We use:     "Forest floor tiles have 0.2x weight in mountain biomes"
 
 **Key Principles:**
 
-1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
-2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in each constraint: biome affinity x spatial coherence x compactness x gap check (in a single-biome solve the biome pool weight feeds the entropy estimate, `ComputeWeights`; a multi-biome solve has no run biome, so no pool weights the entropy, and the grid map's ground phase turns each cell's passable list into weights with `BiomeGroundListConstraint`, see Biome Tile Lists)
-3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no change to the existing ones
+1. **Zero is the only ban** - A constraint bans a tile by returning 0 (`AutoTileGapConstraint` does on a conflict, and
+   `WfcConstraintModifierApplier` stops at the first 0); every other modifier only scales the weight
+2. **Multiplicative weights** - The solver's choice starts every candidate at a uniform base weight and multiplies in
+   each constraint: biome affinity x spatial coherence x compactness x gap check (in a single-biome solve the biome pool
+   weight feeds the entropy estimate, `ComputeWeights`; a multi-biome solve has no run biome, so no pool weights the
+   entropy, and the grid map's ground phase turns each cell's passable list into weights with
+   `BiomeGroundListConstraint`, see Biome Tile Lists)
+3. **Composable constraints** - A new rule is one more `IWfcConstraint`, registered in `WfcConstraintSet`, with no
+   change to the existing ones
 4. **Context-aware selection** - Same tile pool, different probabilities based on position and neighbors
 
 ### How It Works
@@ -130,7 +143,8 @@ SOFT WFC TILE SELECTION (one cell, each valid candidate tile)
      Tile A: 0.45, Tile B: 2.7, Tile C: 0.1 -> B most likely
 ```
 
-`WfcWeightedCandidateBuilder` builds the weighted candidates for a cell and `WfcConstraintModifierApplier` multiplies in the constraints (both in `Wfc/Selectors/`).
+`WfcWeightedCandidateBuilder` builds the weighted candidates for a cell and `WfcConstraintModifierApplier` multiplies in
+the constraints (both in `Wfc/Selectors/`).
 After that, `WfcTileBudget` (same folder) holds the combined weight of one group of tiles at what that group's
 baseline tiles weigh, when the selector has a `TileBudget`. The grid map's top layer is its only user, see "Biome Tile
 Lists".
@@ -354,7 +368,8 @@ every cell, unless the card sits within 0.1 of another biome's border (`CardGrad
 
 ### Two-Phase WFC with Dual-Layer Terrain
 
-The current system uses a **two-phase Wave Function Collapse** approach that separates background and foreground terrain, solving the dual-grid bitmask conflict problem through a gap constraint.
+The current system uses a **two-phase Wave Function Collapse** approach that separates background and foreground
+terrain, solving the dual-grid bitmask conflict problem through a gap constraint.
 
 ```
 TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
@@ -405,7 +420,8 @@ TWO-PHASE WFC GENERATION PIPELINE (GridMapGenerationPipeline.GenerateTerrain)
 
 **When the map is drawn (TerrainTransitionRenderer):**
 
-The dual grid is not part of generation. `TerrainTransitionRenderer.Render` runs when the finished map is shown, on its background and foreground layers (`TerrainTransitionRenderer.cs:37-48`):
+The dual grid is not part of generation. `TerrainTransitionRenderer.Render` runs when the finished map is shown, on its
+background and foreground layers (`TerrainTransitionRenderer.cs:37-48`):
 
 ```
   - DualGridOverlayBuilder builds one overlay per visual tile:
@@ -424,42 +440,42 @@ The dual grid is not part of generation. `TerrainTransitionRenderer.Render` runs
 The `AutoTileGapConstraint` is the key to eliminating dual-grid bitmask conflicts:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    GAP CONSTRAINT RULES                          │
-├─────────────────────────────────────────────────────────────────┤
-│  8-NEIGHBOR CHECK (cardinal + diagonal):                        │
-│                                                                 │
-│  • Auto-tile A adjacent to same Auto-tile A → ALLOWED           │
-│    (regions can grow)                                           │
-│                                                                 │
-│  • Auto-tile A adjacent to different Auto-tile B → BANNED       │
-│    (hard constraint, weight = 0.0)                              │
-│                                                                 │
-│  • Gap tile adjacent to any tile → ALLOWED                      │
-│    (gap tiles separate auto-tile regions)                       │
-├─────────────────────────────────────────────────────────────────┤
-│  WHY 8-WAY CHECK:                                                │
-│                                                                 │
-│  Dual-grid rendering samples 4 data corners for each visual     │
-│  tile. Diagonal adjacency would place two different auto-tiles  │
-│  in the same 2x2 visual window, causing bitmask conflicts.      │
-│                                                                 │
-│  Example of what the constraint prevents:                       │
-│                                                                 │
-│     Data Grid:          Visual Grid:                            │
-│     ┌───┬───┐           ┌─────┐                                 │
-│     │ A │ B │  →  X     │ ??? │  ← Both A and B contribute      │
-│     ├───┼───┤           └─────┘    to this visual tile          │
-│     │ B │ A │           CONFLICT: bitmask undefined             │
-│     └───┴───┘                                                   │
-│                                                                 │
-│  With gap constraint (G = gap tile):                            │
-│     ┌───┬───┐           ┌─────┐                                 │
-│     │ A │ G │  →        │  A  │  ← Only A present               │
-│     ├───┼───┤           └─────┘    bitmask well-defined         │
-│     │ G │ B │                                                   │
-│     └───┴───┘                                                   │
-└─────────────────────────────────────────────────────────────────┘
++-----------------------------------------------------------------+
+|                    GAP CONSTRAINT RULES                          |
++-----------------------------------------------------------------+
+|  8-NEIGHBOR CHECK (cardinal + diagonal):                        |
+|                                                                 |
+|  * Auto-tile A adjacent to same Auto-tile A -> ALLOWED          |
+|    (regions can grow)                                           |
+|                                                                 |
+|  * Auto-tile A adjacent to different Auto-tile B -> BANNED      |
+|    (hard constraint, weight = 0.0)                              |
+|                                                                 |
+|  * Gap tile adjacent to any tile -> ALLOWED                     |
+|    (gap tiles separate auto-tile regions)                       |
++-----------------------------------------------------------------+
+|  WHY 8-WAY CHECK:                                                |
+|                                                                 |
+|  Dual-grid rendering samples 4 data corners for each visual     |
+|  tile. Diagonal adjacency would place two different auto-tiles  |
+|  in the same 2x2 visual window, causing bitmask conflicts.      |
+|                                                                 |
+|  Example of what the constraint prevents:                       |
+|                                                                 |
+|     Data Grid:          Visual Grid:                            |
+|     +---+---+           +-----+                                 |
+|     | A | B |  -> X     | ??? | <- Both A and B contribute      |
+|     +---+---+           +-----+    to this visual tile          |
+|     | B | A |           CONFLICT: bitmask undefined             |
+|     +---+---+                                                   |
+|                                                                 |
+|  With gap constraint (G = gap tile):                            |
+|     +---+---+           +-----+                                 |
+|     | A | G |  ->       |  A  | <- Only A present               |
+|     +---+---+           +-----+    bitmask well-defined         |
+|     | G | B |                                                   |
+|     +---+---+                                                   |
++-----------------------------------------------------------------+
 ```
 
 ### Dual-Grid Auto-Tiling
@@ -498,14 +514,16 @@ The `SpatialCoherenceConstraint` encourages tiles to form contiguous regions rat
 
 Metrics logged after generation:
 ```
-[SpatialCoherence] 60 regions (avg 68.3, min 1, max 412 tiles); 78.5% of tiles (3215/4096) in regions >= 30 tiles, meets the 70% target
+[SpatialCoherence] 60 regions (avg 68.3, min 1, max 412 tiles); 78.5% of tiles (3215/4096) in regions >= 30 tiles,
+  meets the 70% target
 ```
 
 ---
 
 ## Implementation Phases
 
-Phases 3 to 5 (a tile weight pipeline, fixed structures and contextual tile variants) were removed on 2026-01-03 in commit `cdfc261a` ("remove unused structure and variant systems"); git history keeps their notes.
+Phases 3 to 5 (a tile weight pipeline, fixed structures and contextual tile variants) were removed on 2026-01-03 in
+commit `cdfc261a` ("remove unused structure and variant systems"); git history keeps their notes.
 
 ### Phase 1: Biome System ✅ COMPLETE
 
@@ -656,7 +674,8 @@ steer nothing and both layers are drawn as before.
   other modifiers, so the shares on a map differ from the list weights; tests check which tiles appear.
 - **Blocked list = obstacles, not drawn yet.** Nothing draws from `blockedTiles`, but the check still reads it, so its
   names are obstacles the catalog holds (mounds, bushes, rocks, hedges).
-- **The tile editor shows every weighted list name.** The editor loads only the `tiles` of tiles.json, so a list name from the
+- **The tile editor shows every weighted list name.** The editor loads only the `tiles` of tiles.json, so a list name
+  from the
   game's catalog has no tile there. `BiomeSection` still shows a row for it (name, weight, remove), so the list can be
   reweighted or trimmed and saving writes it back as read (`BiomePoolListRowsTest`). It shows no row for
   `foregroundTiles`; saving writes that list back unchanged. `TileEditorService.TilesPath` is the file it loads and
@@ -721,7 +740,8 @@ steer nothing and both layers are drawn as before.
   passability moves every seeded map, so record `GridMapGolden.txt` (`CARDCLEANER_RECORD_GRID_GOLDEN=1`) and the hashes
   in `WfcGridFingerprintTest`, `SeededMapPinTest` and `MeshTerrainFingerprintTest` again. `A2_Autotiles.tsx` leaves out
   every property equal to the loader's default (a missing `passability` means `passable`), because the same property
-  block repeated across the sheet's 18 Wang sets fails the quality gate as duplicate blocks; `OuterTerrain` `*` has no default and
+  block repeated across the sheet's 18 Wang sets fails the quality gate as duplicate blocks; `OuterTerrain` `*` has no
+  default and
   stays.
 
 #### Adding a ground to the Tiled catalog

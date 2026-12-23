@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CardCleaner.Tests.Architecture.DependencyGate;
 
@@ -19,6 +20,30 @@ internal static class NodeRoleRules
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// UI rule 1: naming a GodotSharp type that is not a value type (struct or enum) is engine API. A name that only
+    /// qualifies a nested type, such as Input in Input.MouseModeEnum, is judged by that nested type.
+    /// </summary>
+    internal static bool IsEngineApi(INamedTypeSymbol type, SyntaxNode name, SemanticModel model) =>
+        type.ContainingAssembly?.Name.StartsWith("GodotSharp", StringComparison.Ordinal) == true
+        && !type.IsValueType && !QualifiesNestedType(name, model);
+
+    // Input in Input.MouseModeEnum, also when written Godot.Input.MouseModeEnum.
+    private static bool QualifiesNestedType(SyntaxNode name, SemanticModel model)
+    {
+        var whole = name.Parent is QualifiedNameSyntax qualified && qualified.Right == name
+                    || name.Parent is MemberAccessExpressionSyntax access && access.Name == name
+            ? name.Parent
+            : name;
+        var member = whole.Parent switch
+        {
+            QualifiedNameSyntax left when left.Left == whole => left.Right,
+            MemberAccessExpressionSyntax left when left.Expression == whole => left.Name,
+            _ => null,
+        };
+        return member != null && model.GetSymbolInfo(member).Symbol is INamedTypeSymbol;
     }
 
     /// <summary>

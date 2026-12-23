@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardCleaner.Scripts.Core.Randomness;
@@ -40,9 +41,7 @@ public class CardGradientCoreTest
     {
         // A 15 by 15 map reads the 16 by 16 sample grid at its own points, so each place is one raw sample, which
         // is where the sampler's give-up showed. 100 seeds give 22,500 samples.
-        var samples = new List<CardSignature>();
-        for (ulong seed = 1; seed <= 100; seed++)
-            samples.AddRange(SignaturesOf(Desert, seed, new Vector2I(15, 15)));
+        var samples = HundredSeedSamples.Value;
 
         AssertThat(samples.Count(IsAllZero)).IsEqual(0);
         AssertThat(samples.Max(sample => sample.DistanceTo(Desert))).IsLess(OneCardRadius + Tolerance);
@@ -51,9 +50,7 @@ public class CardGradientCoreTest
     [TestCase]
     public static void TheSamplesFillTheBallAroundTheCardInsteadOfSittingOnItsEdgeOrItsCentre()
     {
-        var samples = new List<CardSignature>();
-        for (ulong seed = 1; seed <= 100; seed++)
-            samples.AddRange(SignaturesOf(Desert, seed, new Vector2I(15, 15)));
+        var samples = HundredSeedSamples.Value;
 
         var distances = samples.Select(sample => sample.DistanceTo(Desert)).ToList();
 
@@ -128,6 +125,13 @@ public class CardGradientCoreTest
         AssertThat(farthest).IsLess(rawRadius * bonus + Tolerance);
         AssertThat(farthest).IsGreater(0.5f * rawRadius * bonus);
     }
+
+    // Two cases read the raw samples of the same hundred one-card maps, so they are drawn once for the suite. Each
+    // seed is a map of its own, so they are built side by side.
+    private static readonly Lazy<CardSignature[]> HundredSeedSamples = new(() =>
+        Enumerable.Range(1, 100).AsParallel().AsOrdered()
+            .SelectMany(seed => SignaturesOf(Desert, (ulong)seed, new Vector2I(15, 15)))
+            .ToArray());
 
     private static List<CardSignature> SignaturesOf(CardSignature card, ulong seed, Vector2I mapSize) =>
         SignaturesOf(new[] { card }, seed, mapSize);

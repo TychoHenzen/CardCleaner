@@ -133,7 +133,7 @@ public class DeliveryFootprintExemptionTest
         marker.Track(item);
 
         var probe = NewProbe();
-        var placement = marker.FindPlacement(1, _ => Vector3.Zero, Cell, probe);
+        var placement = marker.FindPlacement(1, 1, Cell, probe);
         probe.Free();
         return placement!.Value.Lift;
     }

@@ -1,8 +1,7 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
-using CardCleaner.Scripts.Features.Shop.Checkout;
 using CardCleaner.Scripts.Features.Shop.Day;
 using CardCleaner.Scripts.Features.Shop.Progression;
 
@@ -10,8 +9,8 @@ namespace CardCleaner.Scripts.Features.Shop.Ordering;
 
 /// <summary>
 ///     The Stock app on the backoffice PC. It lists <see cref="Catalog" /> as cards, builds a cart from them and
-///     checks the cart out through <see cref="IOrderingService" />. The rules live in <see cref="OrderCart" /> and
-///     <see cref="CheckoutPlan" />, the views in <see cref="StockCardGrid" /> and <see cref="StockCartPanel" />;
+///     checks the cart out through <see cref="IOrderingService" />. The rules live in <see cref="IOrderCart" /> and
+///     <see cref="StockCheckoutRules" />, the views in <see cref="StockCardGrid" /> and <see cref="StockCartPanel" />;
 ///     this class wires them to the services and reports the outcome.
 /// </summary>
 public partial class StockApp : Control, IDependent
@@ -21,7 +20,7 @@ public partial class StockApp : Control, IDependent
     private const int TitleFontSize = 30;
     private const int HeadingFontSize = 22;
 
-    private readonly OrderCart _cart = new();
+    private readonly IOrderCart _cart = OrderCarts.Create();
     private readonly Dictionary<string, OrderItem> _items = new();
     private readonly StockCardGrid _cards = new();
     private readonly StockCartPanel _cartPanel;
@@ -164,48 +163,15 @@ public partial class StockApp : Control, IDependent
     private void Checkout()
     {
         var ordering = _ordering;
-        var money = _money;
-        if (ordering == null || money == null)
-        {
-            _cartPanel.ShowMessage("Ordering is unavailable right now.");
-            return;
-        }
-
-        var plan = CheckoutPlan.Evaluate(_cart, money.Balance, Level);
-        var message = plan.Refusal == CheckoutRefusal.None
-            ? DeliverCart(ordering)
-            : StockOutcomeText.Refusal(plan, NameOf(plan.LockedId));
+        Func<string, OrderStatus?>? orderOne = ordering == null ? null : id => OrderOne(ordering, id);
+        var message = StockCheckoutRules.Run(_cart, _money?.Balance, Level, orderOne);
         _cartPanel.ShowMessage(message);
         _cartPanel.Refresh();
         RefreshBalance();
     }
 
-    // The run is synchronous, so a second press finds the cart already empty. A delivered unit leaves the
-    // cart; the first unit that is not delivered stops the run and leaves the rest in the cart.
-    private string DeliverCart(IOrderingService ordering)
-    {
-        var pending = _cart.Lines.Select(line => (Id: line.Entry.Id, Quantity: line.Quantity)).ToList();
-        var total = pending.Sum(entry => entry.Quantity);
-        var delivered = 0;
-        foreach (var (id, quantity) in pending)
-        {
-            for (var unit = 0; unit < quantity; unit++)
-            {
-                var status = OrderOne(ordering, id);
-                if (status != OrderStatus.Success)
-                    return $"Delivered {delivered} of {total}. {StockOutcomeText.Reason(status)}";
-                _cart.RemoveOne(id);
-                delivered++;
-            }
-        }
-        return "Ordered. Items are at the delivery point.";
-    }
-
-    private OrderStatus OrderOne(IOrderingService ordering, string id) =>
-        _items.TryGetValue(id, out var item) ? ordering.Order(item, DeliveryPoint).Status : OrderStatus.InvalidItem;
-
-    private string NameOf(string? id) =>
-        _cart.Lines.FirstOrDefault(line => line.Entry.Id == id)?.Entry.Name ?? id ?? string.Empty;
+    private OrderStatus? OrderOne(IOrderingService ordering, string id) =>
+        _items.TryGetValue(id, out var item) ? ordering.Order(item, DeliveryPoint).Status : null;
 
     private void RefreshBalance()
     {
@@ -216,7 +182,7 @@ public partial class StockApp : Control, IDependent
     private void ShowBalance(int balance)
     {
         EnsureLayout();
-        _balanceLabel.Text = $"Balance: {balance}";
+        _balanceLabel.Text = OrderingSheet.Balance(balance);
     }
 
     /// <summary>The catalog half, for tests that read the real controls.</summary>
