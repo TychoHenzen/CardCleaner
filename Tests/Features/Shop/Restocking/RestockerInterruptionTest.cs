@@ -9,8 +9,9 @@ namespace CardCleaner.Tests.Features.Shop.Restocking;
 /// <summary>
 ///     What happens to a restocker's load when its work is cut short: dismissal while it carries a container, and a
 ///     shelf the walk cannot reach.
-///     A Daily suite, for the reason RestockerCarryTest gives. On pull requests, RestockerJobTest checks a blocked
-///     target, and ShopRestockerSaveSceneTest dismisses a restocker in the scene.
+///     A Daily suite, for the reason RestockerCarryTest gives. It pins the node's wiring to its plain classes: the
+///     StandDown call on dismissal, the hands' SetDown, and the Blocked event of a real walk. The unit tier
+///     (RestockerBrainTest, RestockerJobTest) checks the decisions over a scripted world.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]

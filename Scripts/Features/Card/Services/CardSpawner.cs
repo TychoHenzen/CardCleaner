@@ -60,9 +60,9 @@ public partial class CardSpawner : Node3D, ICardSpawner, IDependent
 
         _services.Get<IInputService>(input =>
         {
-            input.RegisterAction(this, "spawn_one", Key.Key1, () => QueueCards(1));
-            input.RegisterAction(this, "spawn_ten", Key.Key2, () => QueueCards(10));
-            input.RegisterAction(this, "spawn_hundred", Key.Key3, () => QueueCards(100));
+            input.RegisterAction(this, "spawn_one", Key.Key1, () => QueueCards(CardSpawnRules.KeyOneCount));
+            input.RegisterAction(this, "spawn_ten", Key.Key2, () => QueueCards(CardSpawnRules.KeyTwoCount));
+            input.RegisterAction(this, "spawn_hundred", Key.Key3, () => QueueCards(CardSpawnRules.KeyThreeCount));
             input.RegisterAction(this, "spawn_special", Key.Key4, () => SpawnSpecialCard());
             _inputService = input;
         });
@@ -74,20 +74,19 @@ public partial class CardSpawner : Node3D, ICardSpawner, IDependent
     /// </summary>
     public Node3D? SpawnSpecialCard()
     {
-        return _rng == null ? null : SpawnSpecificCard(SignatureRandom.CreateSpecial(_rng));
+        return _rng == null ? null : SpawnSpecificCard(CardSpawnRules.SpecialSignature(_rng));
     }
 
     private void QueueCards(int count)
     {
-        _spawnQueue += count;
-        ILog.Print($"Queued {count} card(s). {_spawnQueue} remaining.");
+        _spawnQueue = CardSpawnRules.Queue(_spawnQueue, count);
+        ILog.Print(CardSpawnRules.QueuedMessage(count, _spawnQueue));
     }
 
     public override void _Process(double delta)
     {
-        if (_spawnQueue <= 0) return;
-        _spawnQueue--;
-        SpawnSingleCard();
+        if (CardSpawnRules.TakeOne(_spawnQueue, out _spawnQueue))
+            SpawnSingleCard();
     }
 
     public override void _ExitTree()
@@ -104,10 +103,7 @@ public partial class CardSpawner : Node3D, ICardSpawner, IDependent
             return;
         }
 
-        // Calculate spawn transform with random offset
-        var offset = _spawningService.GetRandomOffset(OffsetRange);
-        var spawnTransform = GlobalTransform;
-        spawnTransform.Origin += offset;
+        var spawnTransform = CardSpawnRules.Shifted(GlobalTransform, _spawningService.GetRandomOffset(OffsetRange));
 
         // Use the spawning service to handle all the complex spawning logic
         _spawningService.SpawnRandomCard(spawnTransform, this);
@@ -122,11 +118,7 @@ public partial class CardSpawner : Node3D, ICardSpawner, IDependent
     {
         if (_spawningService == null) return null;
 
-        var spawnTransform = GlobalTransform;
-        if (position.HasValue)
-            spawnTransform.Origin = position.Value;
-
-        return _spawningService.SpawnCard(signature, spawnTransform, this);
+        return _spawningService.SpawnCard(signature, CardSpawnRules.At(GlobalTransform, position), this);
     }
 
     public Node3D GetNode()

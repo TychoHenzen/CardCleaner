@@ -8,22 +8,17 @@ namespace CardCleaner.Scripts.Features.Card.Components;
 /// </summary>
 public static class CardBlockLook
 {
-    private const string CardBackPath = "res://Assets/Graphics/Card back.png";
-    private const float BackLift = 0.0005f;
-    private static readonly Color CardEdgeColor = new(0.93f, 0.91f, 0.86f);
-    private static readonly Color PlainBackColor = new(0.16f, 0.2f, 0.36f);
-
     /// <summary>The cream of the cards' edges.</summary>
-    public static StandardMaterial3D EdgeMaterial() => new() { AlbedoColor = CardEdgeColor };
+    public static StandardMaterial3D EdgeMaterial() => new() { AlbedoColor = CardBlockPlan.EdgeColor };
 
     /// <summary>The card back, or a plain blue when the art is not there (a clone without the assets).</summary>
     public static StandardMaterial3D BackMaterial()
     {
         var material = new StandardMaterial3D();
-        if (ResourceLoader.Exists(CardBackPath))
-            material.AlbedoTexture = ResourceLoader.Load<Texture2D>(CardBackPath);
+        if (ResourceLoader.Exists(CardBlockPlan.CardBackPath))
+            material.AlbedoTexture = ResourceLoader.Load<Texture2D>(CardBlockPlan.CardBackPath);
         else
-            material.AlbedoColor = PlainBackColor;
+            material.AlbedoColor = CardBlockPlan.PlainBackColor;
         return material;
     }
 
@@ -41,9 +36,9 @@ public static class CardBlockLook
         });
         parent.AddChild(new MeshInstance3D
         {
-            Mesh = new PlaneMesh { Size = new Vector2(size.X, size.Z) },
+            Mesh = new PlaneMesh { Size = CardBlockPlan.BackSize(size) },
             MaterialOverride = back,
-            Transform = at.TranslatedLocal(Vector3.Up * (size.Y / 2f + BackLift)),
+            Transform = CardBlockPlan.BackPose(at, size),
         });
     }
 }

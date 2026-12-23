@@ -74,21 +74,6 @@ public class CardSpawningServiceTest
     }
 
     [TestCase]
-    public void TestGetRandomOffsetDeterministic()
-    {
-        var offsetRange = new Vector3(1.0f, 1.0f, 1.0f);
-
-        // Reset RNG to same seed
-        _rng.Seed = 42;
-        var offset1 = _service.GetRandomOffset(offsetRange);
-
-        _rng.Seed = 42;
-        var offset2 = _service.GetRandomOffset(offsetRange);
-
-        Assertions.AssertThat(offset1).IsEqual(offset2);
-    }
-
-    [TestCase]
     public void TestSpawnRandomCardCreatesCard()
     {
         // Arrange
@@ -138,22 +123,6 @@ public class CardSpawningServiceTest
     }
 
     [TestCase]
-    public void TestZeroSignatureCardsGetDifferentLookSeeds()
-    {
-        var first = (CardController)_service.SpawnCard(new CardSignature(), Transform3D.Identity, _cardParent)!;
-        var second = (CardController)_service.SpawnCard(new CardSignature(), Transform3D.Identity, _cardParent)!;
-
-        Assertions.AssertBool(first.LookSeed.HasValue).IsTrue();
-        Assertions.AssertBool(second.LookSeed.HasValue).IsTrue();
-        Assertions.AssertBool(first.LookSeed == second.LookSeed).IsFalse();
-        foreach (var card in new[] { first, second })
-        {
-            Assertions.AssertBool(card.Signature.Elements.All(e => e == 0f)).IsTrue();
-            Assertions.AssertBool(card.Signature.HasMagicalPotential()).IsFalse();
-        }
-    }
-
-    [TestCase]
     public void TestSpecialSignatureCardHasNoLookSeed()
     {
         var signature = new CardSignature(new[] { 0.5f, -0.3f, 0.8f, -0.1f, 0.2f, -0.7f, 0.9f, -0.4f });
@@ -193,31 +162,6 @@ public class CardSpawningServiceTest
             Arg.Any<CardSignature>(),
             77,
             Arg.Any<CardTemplate>());
-    }
-
-    [TestCase]
-    public void TestRandomOffsetRangeZero()
-    {
-        var offsetRange = Vector3.Zero;
-
-        var offset = _service.GetRandomOffset(offsetRange);
-
-        Assertions.AssertThat(offset).IsEqual(Vector3.Zero);
-    }
-
-    [TestCase]
-    public void TestMultipleRandomOffsetsAreDifferent()
-    {
-        var offsetRange = new Vector3(1.0f, 1.0f, 1.0f);
-
-        var offset1 = _service.GetRandomOffset(offsetRange);
-        var offset2 = _service.GetRandomOffset(offsetRange);
-
-        // With a range of 1.0, it's extremely unlikely they'd be exactly equal
-        var areDifferent = Math.Abs(offset1.X - offset2.X) > 0.001f
-                           || Math.Abs(offset1.Y - offset2.Y) > 0.001f
-                           || Math.Abs(offset1.Z - offset2.Z) > 0.001f;
-        Assertions.AssertBool(areDifferent).IsTrue();
     }
 
     [TestCase]

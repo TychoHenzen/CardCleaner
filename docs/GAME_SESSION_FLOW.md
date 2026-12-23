@@ -8,7 +8,8 @@ behind `ISessionDirector`, built by `SessionDirectors.Create`), which `GameSessi
 advancing, pacing, seeding and resetting a session, the generation tracker and the progress it reports. The director
 names no node. It asks for the game timer (`TimerWaitChanged`, `TimerStartRequested`, `TimerStopRequested`) and for
 deferred calls (`AdvanceRequested`, `GenerationAdvanceRequested`, `ResetForNextSessionRequested`) through events, and
-the node answers them: `SessionClock` is the `Timer` child that runs the timer and makes the deferred calls on its owner,
+the node answers them: `SessionClock` is the `Timer` child that runs the timer and makes the deferred calls on its
+owner,
 `GenerationProgressBinding` hosts each generation's `GodotProgress` node and returns it as a `ProgressHost`. The node
 calls `OnTimerTimeout`, `AdvanceSession`, `AdvanceForGeneration` and `ResetForNextSession` back, and `Close` when it is
 freed. `SessionDirectorStartTest`, `SessionDirectorGenerationTest`, `SessionDirectorFlowTest` and
@@ -37,6 +38,7 @@ The `GameSessionService` manages the game loop through states: `WaitingForCards`
 - **IVisibilityChecker**: Interface for line-of-sight calculations with configurable vision range (default 5)
 - **SimpleCombatSystem**: Turn-based combat using card signatures
 
-**Debug Visualization**: Overlay layer system allows non-destructive visualization of exploration data (current path, target tile, visited tiles).
+**Debug Visualization**: Overlay layer system allows non-destructive visualization of exploration data (current path,
+target tile, visited tiles).
 
 **Key Exploration Events**: `PathUpdated`, `VisitedCellsUpdated`, `PlayerMoved`, `EnemyEncountered`, `EnemySpotted`

@@ -18,7 +18,8 @@ public partial class WholesaleCosts : Node, IWholesaleCosts
 
     public int? WholesaleFor(CardContainerKind kind)
     {
-        var id = ProductIds.IdOf(kind);
-        return Wholesale?.Items.FirstOrDefault(item => item.Id == id)?.Price;
+        return Wholesale == null
+            ? null
+            : WholesalePrices.PriceOf(ProductIds.IdOf(kind), Wholesale.Items.Select(item => (item.Id, item.Price)));
     }
 }

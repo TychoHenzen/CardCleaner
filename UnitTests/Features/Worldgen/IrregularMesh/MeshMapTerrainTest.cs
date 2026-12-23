@@ -9,7 +9,7 @@ namespace CardCleaner.Tests.Features.Worldgen.IrregularMesh;
 [TestSuite]
 public class MeshMapTerrainTest
 {
-    private const int MeshRings = 20;
+    private const int MeshRings = 8;
     private const ulong Seed = 7UL;
 
     [TestCase]

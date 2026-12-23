@@ -10,7 +10,7 @@ namespace CardCleaner.Scripts.Features.Packs.Services;
 ///     with probability 1 in <see cref="SpecialCardOdds" />, so a box is not
 ///     guaranteed a special card. The random source is injected for tests.
 /// </summary>
-public class CardPackGenerator(IRandom rng)
+public class CardPackGenerator(IRandom rng) : ICardPackGenerator
 {
     /// <summary>
     /// A card is special with probability 1 in 200. About 92 percent of

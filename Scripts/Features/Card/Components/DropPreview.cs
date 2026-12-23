@@ -7,7 +7,6 @@ public partial class DropPreview : Node3D, IDropPreview
 {
     private MeshInstance3D _previewInstance = null!;
     private ImmediateMesh _previewMesh = null!;
-    private const float RayLength = 100f;
 
     // One query for every frame the preview updates, instead of a new finalizable wrapper each frame.
     private PhysicsRayQueryParameters3D? _ray;
@@ -20,7 +19,7 @@ public partial class DropPreview : Node3D, IDropPreview
             Mesh = _previewMesh,
             Visible = false,
             MaterialOverride = new StandardMaterial3D { DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always },
-            Name = "PreviewMesh"
+            Name = DropPreviewRay.MeshNode
         };
         AddChild(_previewInstance);
     }
@@ -35,13 +34,13 @@ public partial class DropPreview : Node3D, IDropPreview
     /// </summary>
     public void UpdatePreview(Vector3 origin, Vector3 direction)
     {
-        var to = origin + direction * RayLength;
+        var to = DropPreviewRay.End(origin, direction);
         _ray ??= new PhysicsRayQueryParameters3D { CollideWithBodies = true };
         _ray.From = origin;
         _ray.To = to;
         var result = GetWorld3D().DirectSpaceState.IntersectRay(_ray);
 
-        var hit = result.Count > 0 ? (Vector3)result["position"] : to;
+        var hit = DropPreviewRay.Stop(to, result.Count > 0 ? (Vector3)result["position"] : null);
 
         _previewMesh.ClearSurfaces();
         _previewMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);

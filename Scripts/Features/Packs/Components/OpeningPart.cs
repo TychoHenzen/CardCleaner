@@ -13,9 +13,6 @@ namespace CardCleaner.Scripts.Features.Packs.Components;
 /// </summary>
 public partial class OpeningPart : Node3D
 {
-    private const float SmallestScale = 0.01f;
-    private const float VanishFrom = 0.6f;
-
     private Transform3D _rest = Transform3D.Identity;
 
     [Export]
@@ -54,17 +51,7 @@ public partial class OpeningPart : Node3D
     }
 
     /// <summary>Poses the part at <paramref name="unseal" />, how far the container is open, from 0 to 1.</summary>
-    public void Pose(float unseal)
-    {
-        var span = Mathf.Max(EndAt - StartAt, 1e-4f);
-        var own = Mathf.Clamp((unseal - StartAt) / span, 0f, 1f);
-        var eased = OpeningTime.Ease(own);
-        var turn = Basis.FromEuler(OpenRotationDegrees * (Mathf.Pi / 180f) * eased);
-        var basis = _rest.Basis * turn;
-        if (VanishWhenOpen)
-            basis = basis.Scaled(Vector3.One * Mathf.Max(SmallestScale, 1f - OpeningTime.Ease(
-                (own - VanishFrom) / (1f - VanishFrom))));
-
-        Transform = new Transform3D(basis, _rest.Origin + _rest.Basis * (OpenOffset * eased));
-    }
+    public void Pose(float unseal) =>
+        Transform = OpeningPartPose.At(_rest,
+            new OpeningPartMotion(OpenRotationDegrees, OpenOffset, StartAt, EndAt, VanishWhenOpen), unseal);
 }

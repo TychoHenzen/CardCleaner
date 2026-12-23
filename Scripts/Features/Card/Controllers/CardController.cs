@@ -49,13 +49,13 @@ public partial class CardController : RigidBody3D, IInteractable, ISaveable
 
     // IInteractable implementation. The hand router reads this and the hand's room before it plans a pick-up, so a
     // card the hand would not take offers no click.
-    public bool CanInteract => !IsHeld;
+    public bool CanInteract => CardControllerRules.CanInteract(IsHeld);
     public Node3D InteractionBody => this;
 
     // Arm's reach, as for boxes and packs (CardContainer); a card across the room is not picked up.
-    public float InteractionRange => 4.5f;
+    public float InteractionRange => CardControllerRules.InteractionRange;
 
-    public string Prompt => "Pick up card";
+    public string Prompt => CardControllerRules.Prompt;
 
     // The hand router plans every click on a card (it claims this target).
     public void Interact()
@@ -64,48 +64,48 @@ public partial class CardController : RigidBody3D, IInteractable, ISaveable
 
     public void Highlight()
     {
-        var outline = GetNodeOrNull<Node3D>("OutlineBox");
+        var outline = GetNodeOrNull<Node3D>(CardControllerRules.OutlineNode);
         if (outline != null) outline.Visible = true;
     }
 
     public void ClearHighlight()
     {
-        var outline = GetNodeOrNull<Node3D>("OutlineBox");
+        var outline = GetNodeOrNull<Node3D>(CardControllerRules.OutlineNode);
         if (outline != null) outline.Visible = false;
     }
 
     // ISaveable implementation
-    public StringName UniqueID => $"card_{GetInstanceId()}";
+    public StringName UniqueID => CardControllerRules.UniqueId(GetInstanceId());
 
     public void Save(NodeSave save)
     {
-        save.SetOrAddProperty("signature", HasSignature ? Signature : (CardSignature?)null);
-        save.SetOrAddProperty("lookSeed", LookSeed);
-        save.SetOrAddProperty("position", GlobalPosition);
-        save.SetOrAddProperty("rotation", GlobalRotation);
+        save.SetOrAddProperty(CardControllerRules.SignatureKey, HasSignature ? Signature : (CardSignature?)null);
+        save.SetOrAddProperty(CardControllerRules.LookSeedKey, LookSeed);
+        save.SetOrAddProperty(CardControllerRules.PositionKey, GlobalPosition);
+        save.SetOrAddProperty(CardControllerRules.RotationKey, GlobalRotation);
     }
 
     public void Load(NodeSave save)
     {
-        if (save.TryGetProperty("signature", out CardSignature? signature) && signature.HasValue)
+        if (save.TryGetProperty(CardControllerRules.SignatureKey, out CardSignature? signature) && signature.HasValue)
             Signature = signature.Value;
         else
             ClearSignature();
 
-        LookSeed = save.TryGetProperty("lookSeed", out int? seed) ? seed : null;
+        LookSeed = save.TryGetProperty(CardControllerRules.LookSeedKey, out int? seed) ? seed : null;
 
-        if (save.TryGetProperty<Vector3>("position", out var pos))
+        if (save.TryGetProperty<Vector3>(CardControllerRules.PositionKey, out var pos))
             GlobalPosition = pos;
 
-        if (save.TryGetProperty<Vector3>("rotation", out var rot))
+        if (save.TryGetProperty<Vector3>(CardControllerRules.RotationKey, out var rot))
             GlobalRotation = rot;
     }
 
     public override void _Ready()
     {
         DiscoverComponents(this);
-        AddToGroup("Cards");
-        CollisionLayer = 2;
+        AddToGroup(CardControllerRules.Group);
+        CollisionLayer = CardControllerRules.CollisionLayer;
     }
 
     public void EmitPickupSignal()
@@ -119,23 +119,20 @@ public partial class CardController : RigidBody3D, IInteractable, ISaveable
         {
             // The face sets up its own parts (each finds its siblings through the face); the card only drives its
             // blacklight each physics frame.
-            if (child is CardFace face)
+            var part = CardControllerRules.PartOf(child is CardFace, child is ICardComponent,
+                child is IPhysicsComponent);
+            if (part == CardPart.Face)
             {
-                _physicsComponents.AddRange(face.PhysicsComponents);
+                _physicsComponents.AddRange(((CardFace)child).PhysicsComponents);
                 continue;
             }
 
-            if (child is ICardComponent comp)
+            if (part != CardPart.Other)
             {
+                var comp = (ICardComponent)child;
                 comp.Setup(this);
                 _components.Add(comp);
-
-                switch (child)
-                {
-                    case IPhysicsComponent physicsComp:
-                        _physicsComponents.Add(physicsComp);
-                        break;
-                }
+                if (part == CardPart.PhysicsComponent) _physicsComponents.Add((IPhysicsComponent)child);
             }
 
             // Recurse into children

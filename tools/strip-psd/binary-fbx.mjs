@@ -9,6 +9,21 @@ const WIDE_VERSION = 7500;
 const FOOTER_ID_LENGTH = 16;
 /** The footer's version, 120 zeros and closing magic, which are written back as they were. */
 const FOOTER_TAIL_LENGTH = 140;
+/** The 4 zeros that sit between the footer's padding and its tail. */
+const FOOTER_GAP_LENGTH = 4;
+/** The zeros that pad a footer reach the next 16-byte boundary, counting from the id's end plus this many bytes. */
+const FOOTER_LEADS = [0, FOOTER_GAP_LENGTH];
+
+/** The zeros that pad a footer starting `length` bytes in: up to the next boundary, and 16 when already on one. */
+const footerPadding = (length, lead) => 16 - ((length + lead) % 16);
+
+/** The lead whose padding the footer of a model uses, since tools that write FBX files do not agree on one. */
+function footerLead(bodyLength, footer) {
+  const padding = footer.length - FOOTER_ID_LENGTH - FOOTER_GAP_LENGTH - FOOTER_TAIL_LENGTH;
+  const lead = FOOTER_LEADS.find((each) => padding === footerPadding(bodyLength + FOOTER_ID_LENGTH, each));
+  if (lead === undefined) throw new Error('the footer is padded in a way this reader does not know');
+  return lead;
+}
 
 const wordSize = (version) => (version >= WIDE_VERSION ? 8 : 4);
 /** A record header is three numbers and the length of the name. An all-zero header ends a list of records. */
@@ -59,8 +74,10 @@ export function parse(bytes) {
     nodes.push(node);
     cursor = node.end;
   }
-  const footer = bytes.subarray(cursor + headerSize(version));
-  return { version, header: bytes.subarray(0, HEADER_LENGTH), nodes, footer };
+  const bodyLength = cursor + headerSize(version);
+  const footer = bytes.subarray(bodyLength);
+  const lead = footerLead(bodyLength, footer);
+  return { version, header: bytes.subarray(0, HEADER_LENGTH), nodes, footer, footerLead: lead };
 }
 
 /** The bytes of `nodes` when they start at byte `offset` of the file, since each record states where it ends. */
@@ -93,9 +110,11 @@ export function serialize(doc) {
   const list = listBytes(doc.nodes, doc.header.length, doc.version);
   const body = Buffer.concat([doc.header, list, Buffer.alloc(headerSize(doc.version))]);
   // The footer is an id, zeros up to a 16-byte boundary (16 of them when already on one), 4 more zeros and the tail.
+  // A model read from a file keeps the boundary its file counts to (`footerLead`); a new one counts from the id's end.
   const id = doc.footer.subarray(0, FOOTER_ID_LENGTH);
-  const padding = 16 - ((body.length + id.length) % 16);
-  return Buffer.concat([body, id, Buffer.alloc(padding + 4), doc.footer.subarray(-FOOTER_TAIL_LENGTH)]);
+  const padding = footerPadding(body.length + id.length, doc.footerLead ?? 0);
+  const zeros = Buffer.alloc(padding + FOOTER_GAP_LENGTH);
+  return Buffer.concat([body, id, zeros, doc.footer.subarray(-FOOTER_TAIL_LENGTH)]);
 }
 
 /** One reader for each property type the strip meets: a string, a 64-bit id and a 32-bit count. */

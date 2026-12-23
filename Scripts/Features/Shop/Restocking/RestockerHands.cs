@@ -35,10 +35,15 @@ internal sealed class RestockerHands
     /// <summary>Takes the container (freeing its seat). True when it is in the hands afterwards.</summary>
     public bool Take(CardContainer container)
     {
-        if (ReferenceEquals(Carried, container))
-            return true;
-        if (Carried != null || !GodotObject.IsInstanceValid(container) || container.IsOpened || container.IsHeld)
-            return false;
+        var alive = GodotObject.IsInstanceValid(container);
+        var verdict = HandsRule.Take(
+            ReferenceEquals(Carried, container),
+            Carried != null,
+            alive,
+            alive && container.IsOpened,
+            alive && container.IsHeld);
+        if (verdict != TakeVerdict.Take)
+            return verdict == TakeVerdict.AlreadyHeld;
 
         var seat = container.GetParent() as DeckSlot;
         Origin = seat?.GetParent() as ShelfLevel;
