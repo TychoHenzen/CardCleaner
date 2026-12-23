@@ -18,25 +18,18 @@ internal static class StoredItemBodies
     ///     The shape <paramref name="body" /> takes in a box, or null when a box does not keep it: anything but a card,
     ///     or a booster pack or booster box that is sealed, shut, whole and built from a scene file.
     /// </summary>
-    public static ItemShape? ShapeOf(RigidBody3D body)
-    {
-        return body switch
-        {
-            CardController => ItemShape.Card,
-            CardContainer { Kind: CardContainerKind.Booster } booster when IsWhole(booster) => ItemShape.Booster,
-            CardContainer { Kind: CardContainerKind.Pack } pack when IsWhole(pack) => ItemShape.Pack,
-            _ => null
-        };
-    }
+    public static ItemShape? ShapeOf(RigidBody3D body) =>
+        StoredItemRules.ShapeOf(body is CardController, (body as CardContainer)?.Kind,
+            body is CardContainer container && IsWhole(container));
 
     /// <summary>
     ///     Whether the transfer rule moves <paramref name="body" /> as a record: what <see cref="ShapeOf" /> accepts,
     ///     and a cardboard box, which no other box keeps.
     /// </summary>
     public static bool IsRecorded(RigidBody3D body) =>
-        ShapeOf(body) != null
-        || body is CardContainer { Kind: CardContainerKind.Box, IsOpened: false } box
-        && !string.IsNullOrEmpty(box.SceneFilePath);
+        StoredItemRules.IsRecorded(body is CardController, (body as CardContainer)?.Kind,
+            body is CardContainer whole && IsWhole(whole),
+            body is CardContainer { IsOpened: false } box && !string.IsNullOrEmpty(box.SceneFilePath));
 
     /// <summary>
     ///     The record for a body <see cref="IsRecorded" /> accepts. A container without a seed draws one now, so it
@@ -84,7 +77,7 @@ internal static class StoredItemBodies
     ///     ready. Null when it could not be built.
     /// </summary>
     public static RigidBody3D? Build(StoredItem item, Node3D parent, Transform3D at, ICardSpawningService? spawning,
-        CardPackGenerator? generator = null)
+        ICardPackGenerator? generator = null)
     {
         return item switch
         {
@@ -96,7 +89,8 @@ internal static class StoredItemBodies
     }
 
     private static bool IsWhole(CardContainer container) =>
-        !container.IsOpened && !container.IsLidOpen && !string.IsNullOrEmpty(container.SceneFilePath);
+        StoredItemRules.IsWhole(container.IsOpened, container.IsLidOpen,
+            !string.IsNullOrEmpty(container.SceneFilePath));
 
     /// <summary>
     ///     Spawns the card <paramref name="stored" /> describes under <paramref name="parent" /> at
@@ -116,7 +110,7 @@ internal static class StoredItemBodies
     }
 
     private static CardContainer? BuildBox(StoredBox stored, Node3D parent, Transform3D at,
-        ICardSpawningService? spawning, CardPackGenerator? generator)
+        ICardSpawningService? spawning, ICardPackGenerator? generator)
     {
         if (Instantiate(stored.ScenePath) is not { } box)
             return null;
@@ -134,7 +128,7 @@ internal static class StoredItemBodies
     }
 
     private static CardContainer? BuildContainer(StoredContainer stored, Node3D parent, Transform3D at,
-        ICardSpawningService? spawning, CardPackGenerator? generator)
+        ICardSpawningService? spawning, ICardPackGenerator? generator)
     {
         if (Instantiate(stored.ScenePath) is not { } container)
             return null;

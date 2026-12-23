@@ -1,89 +1,73 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using CardCleaner.Scripts.Core.Resources;
-using Godot;
 
 namespace CardCleaner.Scripts.Features.Card.Models;
 
 public partial class CardTemplate : PinnedResource
 {
-    public LayerData CardBase { get; } = new() { RenderOnFront = true, RenderOnBack = true };
-    public LayerData Border { get; } = new() { RenderOnFront = true, RenderOnBack = true };
-    public LayerData Corners { get; } = new() { RenderOnFront = true, RenderOnBack = true };
+    public LayerData CardBase { get; } = Layer(LayerKind.CardBase);
+    public LayerData Border { get; } = Layer(LayerKind.Border);
+    public LayerData Corners { get; } = Layer(LayerKind.Corners);
+    public LayerData Art { get; } = Layer(LayerKind.Art);
+    public LayerData Symbol { get; } = Layer(LayerKind.Symbol);
+    public LayerData ImageBackground { get; } = Layer(LayerKind.ImageBackground);
+    public LayerData Banner { get; } = Layer(LayerKind.Banner);
+    public LayerData DescriptionBox { get; } = Layer(LayerKind.DescriptionBox);
+    public LayerData EnergyContainer { get; } = Layer(LayerKind.EnergyContainer);
+    public LayerData EnergyFill1 { get; } = Layer(LayerKind.EnergyFill1);
+    public LayerData EnergyFill2 { get; } = Layer(LayerKind.EnergyFill2);
 
-    public LayerData Art { get; } =
-        new() { RenderOnFront = true, Region = new Rect2(0.1f, 0.1f, 0.8f, 0.35f) };
+    public LayerData[] GemSockets { get; } = GemLayers(LayerKind.GemSocket);
 
-    public LayerData Symbol { get; } = new()
-        { RenderOnBack = true, RenderOnFront = false, Region = new Rect2(0.2f, 0.2f, 0.6f, 0.6f) };
+    public LayerData[] Gems { get; } = GemLayers(LayerKind.Gem);
 
-    public LayerData ImageBackground { get; } =
-        new() { RenderOnFront = true, Region = new Rect2(0, 0, 1f, 0.5f) };
-
-    public LayerData Banner { get; } = new()
-        { RenderOnFront = true, Region = new Rect2(0.1f, 0.43f, 0.8f, 0.2f) };
-
-    public LayerData DescriptionBox { get; } = new()
-        { RenderOnFront = true, Region = new Rect2(0.015f, 0.43f, 1.01f, 0.59f) };
-
-    public LayerData EnergyContainer { get; } =
-        new() { RenderOnFront = true, Region = new Rect2(0.8f, 0, 0.2f, 0.15f) };
-
-    public LayerData EnergyFill1 { get; } =
-        new() { RenderOnFront = true, Region = new Rect2(0.8f, 0, 0.2f, 0.15f) };
-
-    public LayerData EnergyFill2 { get; } =
-        new() { RenderOnFront = true, Region = new Rect2(0.8f, 0, 0.2f, 0.15f) };
-
-    public LayerData[] GemSockets { get; } = CreateGemLayers();
-
-    public LayerData[] Gems { get; } = CreateGemLayers();
-
-    private static LayerData[] CreateGemLayers()
+    private static LayerData Layer(LayerKind kind, int index = 0)
     {
-        return new[]
+        var spec = CardLayerPlan.SpecOf(new LayerRef(kind, index));
+        return new LayerData
         {
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.9f, 0.25f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.9f, 0.4f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.9f, 0.55f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.9f, 0.7f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.0f, 0.25f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.0f, 0.4f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.0f, 0.55f, 0.1f, 0.075f) },
-            new LayerData { RenderOnFront = true, Region = new Rect2(0.0f, 0.7f, 0.1f, 0.075f) }
+            Region = spec.Region, RenderOnFront = spec.RenderOnFront, RenderOnBack = spec.RenderOnBack
         };
     }
+
+    private static LayerData[] GemLayers(LayerKind kind) =>
+        Enumerable.Range(0, CardLayerPlan.GemCount).Select(index => Layer(kind, index)).ToArray();
 
     /// <summary>
     ///     Shows or hides the signature along the card edges: the gem sockets and the gems themselves.
     ///     The layers keep their textures so the shader's layer arrays stay aligned; only their front flag changes.
     /// </summary>
-    public void SetSignatureEdgesVisible(bool visible)
-    {
-        foreach (var layer in GemSockets.Concat(Gems))
-            layer.RenderOnFront = visible;
-    }
+    public void SetSignatureEdgesVisible(bool visible) => SetFront(CardLayerPlan.EdgeKinds, visible);
 
     /// <summary>
     ///     Shows or hides the energy orb. The layers keep their textures so the shader's layer arrays stay aligned;
     ///     only their front flag changes.
     /// </summary>
-    public void SetEnergyOrbVisible(bool visible)
+    public void SetEnergyOrbVisible(bool visible) => SetFront(CardLayerPlan.OrbKinds, visible);
+
+    public LayerData[] GatherAllLayers() => CardLayerPlan.ShaderOrder.Select(Find).ToArray();
+
+    private void SetFront(IEnumerable<LayerKind> kinds, bool visible)
     {
-        EnergyContainer.RenderOnFront = visible;
-        EnergyFill1.RenderOnFront = visible;
-        EnergyFill2.RenderOnFront = visible;
+        foreach (var layer in CardLayerPlan.ShaderOrder.Where(layer => kinds.Contains(layer.Kind)).Select(Find))
+            layer.RenderOnFront = visible;
     }
 
-    public LayerData[] GatherAllLayers()
+    private LayerData Find(LayerRef layer) => layer.Kind switch
     {
-        return new[]
-            {
-                CardBase, Border, Corners, ImageBackground, DescriptionBox, Art, Banner, Symbol, EnergyFill1,
-                EnergyFill2, EnergyContainer
-            }
-            .Concat(GemSockets)
-            .Concat(Gems)
-            .Reverse()
-            .ToArray();
-    }
+        LayerKind.CardBase => CardBase,
+        LayerKind.Border => Border,
+        LayerKind.Corners => Corners,
+        LayerKind.ImageBackground => ImageBackground,
+        LayerKind.DescriptionBox => DescriptionBox,
+        LayerKind.Art => Art,
+        LayerKind.Banner => Banner,
+        LayerKind.Symbol => Symbol,
+        LayerKind.EnergyFill1 => EnergyFill1,
+        LayerKind.EnergyFill2 => EnergyFill2,
+        LayerKind.EnergyContainer => EnergyContainer,
+        LayerKind.GemSocket => GemSockets[layer.Index],
+        _ => Gems[layer.Index]
+    };
 }

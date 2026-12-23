@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Card.Components;
@@ -13,7 +14,8 @@ namespace CardCleaner.Tests.Scenes;
 ///     physics/jolt_physics_3d/simulation/penetration_slop, 0.02 m by default, and a card is only 5 mm thick, so the
 ///     setting must stay well below half that. And the card's <c>CardSleepEnforcer</c> froze it on the first physics
 ///     frame it moved slowly, which on landing is the frame the floor stops it, before Jolt has pushed it back out; a
-///     card spawned in the shop froze 9 mm deep.
+///     card spawned in the shop froze 9 mm deep. On the way
+///     down the card's <c>FlutterCard</c> moves it through the air.
 /// </summary>
 [TestSuite]
 [RequireGodotRuntime]
@@ -28,6 +30,12 @@ public class CardFloorRestTest
 
     // Far longer than the test runs, so the enforcer's own rest count never finishes.
     private const float UnreachableRestSeconds = 1000f;
+
+    // Long enough for one aerodynamic force to move a thrown card measurably.
+    private const int AirFrames = 20;
+
+    // Down and across the card's face normal (its local -X), so lift and both flutters have something to act on.
+    private static readonly Vector3 Throw = new(2f, -2f, 0f);
 
     [TestCase]
     public static async Task ADroppedCardRestsOnTopOfTheFloor()
@@ -83,6 +91,69 @@ public class CardFloorRestTest
         await SettleOrFreeze(card);
 
         AssertRestsOnTop(card);
+    }
+
+    [TestCase]
+    public static async Task DragSlowsAThrownCardWithoutTurningItsPath()
+    {
+        var card = await ThrowThroughAir(flutter => flutter.DragCoeff = 0.5f);
+
+        AssertThat(card.LinearVelocity.Length()).IsLess(Throw.Length() - 0.2f);
+        AssertThat(card.LinearVelocity.Normalized().IsEqualApprox(Throw.Normalized())).IsTrue();
+        AssertThat(card.AngularVelocity.Length()).IsLess(0.001f);
+    }
+
+    [TestCase]
+    public static async Task LiftBendsAThrownCardsPathTowardItsFaceWithoutChangingItsSpeed()
+    {
+        var card = await ThrowThroughAir(flutter => flutter.LiftCoeff = 0.2f);
+
+        // The face points straight ahead, so the path bends toward straight down: slower forward, faster down.
+        AssertThat(card.LinearVelocity.X).IsLess(Throw.X - 0.05f);
+        AssertThat(card.LinearVelocity.Y).IsLess(Throw.Y - 0.05f);
+        AssertThat(card.LinearVelocity.Length()).IsEqualApprox(Throw.Length(), 0.02f);
+        AssertThat(card.AngularVelocity.Length()).IsLess(0.001f);
+    }
+
+    [TestCase]
+    public static async Task TwistFlutterSpinsAThrownCardAboutItsFaceNormal()
+    {
+        var card = await ThrowThroughAir(flutter => flutter.FlutterTwist = 0.1f);
+
+        AssertThat(Mathf.Abs(card.AngularVelocity.X)).IsGreater(0.001f);
+        AssertThat(new Vector2(card.AngularVelocity.Y, card.AngularVelocity.Z).Length()).IsLess(0.001f);
+        AssertThat(card.LinearVelocity.IsEqualApprox(Throw)).IsTrue();
+    }
+
+    [TestCase]
+    public static async Task PitchFlutterSpinsAThrownCardAboutItsWingAxis()
+    {
+        var card = await ThrowThroughAir(flutter => flutter.FlutterPitch = 0.05f);
+
+        AssertThat(Mathf.Abs(card.AngularVelocity.Z)).IsGreater(0.001f);
+        AssertThat(new Vector2(card.AngularVelocity.X, card.AngularVelocity.Y).Length()).IsLess(0.001f);
+        AssertThat(card.LinearVelocity.IsEqualApprox(Throw)).IsTrue();
+    }
+
+    // A real card thrown with no spin through empty air, without gravity or damping, so only its Flutter node can
+    // change how it moves, and only through the one coefficient the case leaves on.
+    private static async Task<CardController> ThrowThroughAir(Action<FlutterCard> leaveOn)
+    {
+        using var clock = FastClock.Start();
+        var card = GD.Load<PackedScene>(CardScene).Instantiate<CardController>();
+        var flutter = card.GetNode<FlutterCard>("Flutter");
+        flutter.DragCoeff = flutter.LiftCoeff = flutter.FlutterTwist = flutter.FlutterPitch = 0f;
+        leaveOn(flutter);
+        card.GravityScale = 0f;
+        card.LinearDampMode = card.AngularDampMode = RigidBody3D.DampMode.Replace;
+        card.LinearDamp = card.AngularDamp = 0f;
+        card.LinearVelocity = Throw;
+        AddNode(card);
+
+        var first = Engine.GetPhysicsFrames();
+        AssertThat(await BoundedWait.Until(() => Engine.GetPhysicsFrames() - first >= AirFrames,
+            $"{AirFrames} physics frames")).IsNull();
+        return card;
     }
 
     private static void AddFloor()

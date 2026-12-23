@@ -3,7 +3,8 @@
 Read this when `DependencyGateTest` fails, when you re-record its baseline, or when you change the gate's code. Moved
 out of CLAUDE.md, which keeps only the rules most tasks need. Notes about this area belong here.
 
-`Tests/Architecture/DependencyGateTest.cs` (in the pull-request tier, so every pull request runs it) measures `Scripts/` as a
+`Tests/Architecture/DependencyGateTest.cs` (in the pull-request tier, so every pull request runs it) measures `Scripts/`
+as a
 layered architecture on every run. Its code is test code under `Tests/Architecture/DependencyGate/`: Roslyn extracts
 the class graph of every top-level type in `Scripts/` (nested types fold into their outer type; `addons/` except
 gdUnit4 is compiled alongside but not counted), plus one member-type reference per NodePath between two scripted
@@ -63,7 +64,9 @@ each such rise is named in the failure and printed as a `dependency gate:` line 
 switch set:
 
 ```bash
-CARDCLEANER_UPDATE_DEPENDENCY_BASELINE=1 <godot console exe> --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -c --ignoreHeadlessMode -rd reports/ci -a res://Tests/Architecture/DependencyGateTest.cs
+CARDCLEANER_UPDATE_DEPENDENCY_BASELINE=1 <godot console exe> --headless --path . \
+  -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -c --ignoreHeadlessMode -rd reports/ci \
+  -a res://Tests/Architecture/DependencyGateTest.cs
 ```
 
 The switch rewrites the file only when the deciding number went down (it still prints the accepted rises), refuses

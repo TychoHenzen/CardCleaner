@@ -57,6 +57,27 @@ public class CardShaderSceneTest
         Assertions.AssertBool(dimensions.IsEqualApprox(size)).IsTrue();
     }
 
+    [TestCase]
+    public static void SleepEnforcerNodeRunsTheEnforcerScript()
+    {
+        // Not added to the tree: the check needs only the instanced children, not the card's _Ready.
+        var card = Assertions.AutoFree(ResourceLoader.Load<PackedScene>(CardScenePath).Instantiate<Node3D>())!;
+
+        Assertions.AssertBool(card.GetNode("SleepEnforcer") is CardSleepEnforcer).IsTrue();
+    }
+
+    [TestCase]
+    public static void FlutterNodeRunsTheFlutterScriptWithItsDefaultCoefficients()
+    {
+        var card = Assertions.AutoFree(ResourceLoader.Load<PackedScene>(CardScenePath).Instantiate<Node3D>())!;
+
+        var flutter = card.GetNode<FlutterCard>("Flutter");
+
+        Assertions.AssertFloat(flutter.AirDensity).IsEqual(1.0f);
+        Assertions.AssertFloat(flutter.DragCoeff).IsEqual(0.5f);
+        Assertions.AssertFloat(flutter.LiftCoeff).IsEqual(0.2f);
+    }
+
     private static bool ContainsCsgShape(Node node)
     {
         foreach (var child in node.GetChildren())

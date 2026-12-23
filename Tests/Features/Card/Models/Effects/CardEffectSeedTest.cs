@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Features.Card.Models;
 using CardCleaner.Scripts.Features.Card.Models.Effects;
-using CardCleaner.Scripts.Features.Card.Services;
 using CardCleaner.Scripts.Core.Enumeration;
 using Godot;
 
@@ -67,7 +66,7 @@ public class CardEffectSeedTest
     {
         // Pinned so that a change to the hash or to the seed mixing, which moves every card's scratches, fails here.
         var signature = new CardSignature(elements);
-        AssertThat(SignatureCardHelper.ComputeSeed(signature)).IsEqual(expectedHash);
+        AssertThat(CardSignatureHash.Of(signature)).IsEqual(expectedHash);
         AssertThat(CardEffectSeed.For(signature)).IsEqual(expectedScratch);
     }
 

@@ -21,18 +21,18 @@ namespace CardCleaner.Scripts.Features.Hand.Components;
 /// </summary>
 public partial class Hand : Node3D, IHand, IDependent
 {
-    [Export] public uint CardCollisionLayerExport = HandLayout.CardCollisionLayer;
-    [Export] public float HoldDistance = HandLayout.HoldDistance;
-    [Export] public Vector3 FanCenter = HandLayout.FanCenter;
-    [Export] public float FanRadius = HandLayout.FanRadius;
-    [Export] public float FanSpreadDegrees = HandLayout.FanSpreadDegrees;
-    [Export] public int FanFillCount = HandLayout.FanFillCount;
-    [Export] public float FanGap = HandLayout.FanGap;
-    [Export] public float FrontRaise = HandLayout.FrontRaise;
-    [Export] public float PutDownDistance = HandLayout.PutDownDistance;
-    [Export] public Vector3 BoxHoldOffset = HandLayout.BoxHoldOffset;
+    [Export] public uint CardCollisionLayerExport = HandPoses.CardCollisionLayer;
+    [Export] public float HoldDistance = HandPoses.HoldDistance;
+    [Export] public Vector3 FanCenter = HandPoses.FanCenter;
+    [Export] public float FanRadius = HandPoses.FanRadius;
+    [Export] public float FanSpreadDegrees = HandPoses.FanSpreadDegrees;
+    [Export] public int FanFillCount = HandPoses.FanFillCount;
+    [Export] public float FanGap = HandPoses.FanGap;
+    [Export] public float FrontRaise = HandPoses.FrontRaise;
+    [Export] public float PutDownDistance = HandPoses.PutDownDistance;
+    [Export] public Vector3 BoxHoldOffset = HandPoses.BoxHoldOffset;
 
-    private readonly HandItems<Node3D> _items = new(HandPiles.IsExclusive);
+    private readonly HandItems<Node3D> _items;
     private readonly HeldBodies _bodies;
     private readonly HandContainerUse _containers;
 
@@ -47,6 +47,8 @@ public partial class Hand : Node3D, IHand, IDependent
     {
         _bodies = new HeldBodies(() => CardCollisionLayerExport);
         _containers = new HandContainerUse(this);
+        _items = new HandItems<Node3D>(body => HandRules.IsExclusive(HandPiles.Describe(body)),
+            () => _containers.Opening != null);
     }
 
     public override bool _PropertyCanRevert(StringName property) =>
@@ -59,14 +61,12 @@ public partial class Hand : Node3D, IHand, IDependent
     public int Count => Live().Count;
     public int FrontIndex => Live().FrontIndex;
     public Node3D? Front => Live().Front;
-    public int Room => IsOpening ? 0 : Live().Room;
+    public int Room => Live().FreeRoom;
     public IReadOnlyList<RigidBody3D> Cards => Live().Items.OfType<CardController>().Cast<RigidBody3D>().ToList();
-    public bool IsOpening => _containers.Opening != null;
+    public bool IsOpening => _items.IsBusy;
     public uint CardCollisionLayer => CardCollisionLayerExport;
 
-    private CardContainer? FrontContainer => Front as CardContainer;
-
-    public bool FrontBoosterFits => Live().RoomOnceFrontLeaves >= CardContainerLayout.ItemsPerContainer;
+    public bool FrontBoosterFits => Live().FrontFits(CardContainerLayout.ItemsPerContainer);
 
     public void Inject(IServiceResolver services) => _services = services;
 
@@ -96,14 +96,8 @@ public partial class Hand : Node3D, IHand, IDependent
     public void SetReferences(Node3D handAnchor) => _anchor = handAnchor;
 
     public bool CanTake(Node3D body) =>
-        !IsOpening && _anchor != null && GodotObject.IsInstanceValid(body) && !Live().Items.Contains(body)
-        && body switch
-        {
-            CardController => true,
-            CardContainer container => !container.IsOpened,
-            _ => HandPiles.PileCount(body) > 0
-        }
-        && _items.CanAdd(body);
+        _anchor != null && GodotObject.IsInstanceValid(body) && HandRules.Takes(HandPiles.Describe(body))
+        && Live().CanTake(body);
 
     public bool TryTake(Node3D body)
     {
@@ -121,7 +115,7 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public bool HandOver(Node3D body)
     {
-        if (IsOpening || !Live().Items.Contains(body) || SpawnerNode() is not { } world)
+        if (!Live().Gives(body) || SpawnerNode() is not { } world)
             return false;
 
         _items.Remove(body);
@@ -132,13 +126,14 @@ public partial class Hand : Node3D, IHand, IDependent
 
     // A look at the front item must not draw a container's seed, so Peek reads the record as it stands.
     public StoredItem? Peek() =>
-        !IsOpening && Front is RigidBody3D front && StoredItemBodies.IsRecorded(front)
+        Live().UsableFront is RigidBody3D front && StoredItemBodies.IsRecorded(front)
             ? StoredItemBodies.CurrentRecordOf(front)
             : null;
 
     public bool CanPut(StoredItem item) => RoomFor(item) > 0;
 
-    public int RoomFor(StoredItem item) => IsOpening || _anchor == null ? 0 : HandRoom.For(item, Count, Room);
+    public int RoomFor(StoredItem item) =>
+        _anchor == null ? 0 : HandRoom.For(item, Live().IsBusy, Count, Room);
 
     public bool Put(StoredItem item)
     {
@@ -159,7 +154,7 @@ public partial class Hand : Node3D, IHand, IDependent
     // The front body leaves as its record (a container without a seed draws one now) and is freed.
     public StoredItem? TakeLast()
     {
-        if (IsOpening || Front is not RigidBody3D front || !StoredItemBodies.IsRecorded(front))
+        if (Live().UsableFront is not RigidBody3D front || !StoredItemBodies.IsRecorded(front))
             return null;
 
         var record = StoredItemBodies.RecordOf(front);
@@ -171,7 +166,7 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public bool PutFrontDown()
     {
-        if (IsOpening || Front is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
+        if (Live().UsableFront is not RigidBody3D front || _anchor == null || SpawnerNode() is not { } world)
             return false;
 
         var at = HandPiles.PutDownPoint(_anchor, front, PutDownDistance);
@@ -183,7 +178,7 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public bool ThrowPile()
     {
-        if (IsOpening || Front is not CardBundle { Kind: CardBundleKind.Pile } pile || _anchor == null
+        if (Live().UsableFront is not CardBundle { Kind: CardBundleKind.Pile } pile || _anchor == null
             || SpawnerNode() is not { } world)
             return false;
 
@@ -198,14 +193,12 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public bool ReleaseCard(RigidBody3D card)
     {
-        if (IsOpening || card is not CardController || !Live().Items.Contains(card)
-            || SpawnerNode() is not { } world)
+        if (card is not CardController || !Live().Gives(card) || SpawnerNode() is not { } world)
             return false;
 
         _items.Remove(card);
-        // A card laid for a drop lies on a line along the view through its place in the stack, a hanging one on a line
-        // from the eye.
-        var from = _laidForDrop ? card.GlobalPosition + _anchor!.GlobalBasis.Z * HoldDistance : _anchor!.GlobalPosition;
+        var eye = _anchor!.GlobalTransform;
+        var from = HandPoses.ReleaseFrom(_laidForDrop, card.GlobalPosition, eye, HoldDistance);
         _bodies.Drop(card, world, SightStop.LetGo(_anchor, card, from, card.GlobalPosition));
         LayOutAgain();
         return true;
@@ -213,31 +206,27 @@ public partial class Hand : Node3D, IHand, IDependent
 
     public void Rotate(int places)
     {
-        if (IsOpening)
-            return;
-        Live().Rotate(places);
-        PositionItems();
+        if (Live().Turn(places))
+            PositionItems();
     }
 
     public bool SetFront(int index)
     {
-        if (index < 0 || index >= Live().Count)
+        if (!Live().SetFront(index))
             return false;
-        Live().Rotate(_items.Count - 1 - index);
         PositionItems();
         return true;
     }
 
-    public bool UseFront() => !IsOpening && FrontContainer is { } container && _containers.Use(container);
+    public bool UseFront() => Live().UsableFront is CardContainer container && _containers.Use(container);
 
     public bool PutOneDown() =>
-        !IsOpening && FrontContainer is { IsLidOpen: true, Storage: { Count: > 0 } storage }
-                   && _anchor is Camera3D eye && HeldBodies.PutDownSpot(eye) is { } spot
-                   && storage.TakeOnto(spot);
+        Live().UsableFront is CardContainer { IsLidOpen: true, Storage: { Count: > 0 } storage }
+        && _anchor is Camera3D eye && HeldBodies.PutDownSpot(eye) is { } spot && storage.TakeOnto(spot);
 
     public bool DiscardFront()
     {
-        if (IsOpening || Front is not { } front)
+        if (Live().UsableFront is not { } front)
             return false;
 
         _items.Remove(front);
@@ -252,11 +241,7 @@ public partial class Hand : Node3D, IHand, IDependent
         var items = Live().Items;
         var poses = FanPoses(items);
         for (var i = 0; i < items.Count; i++)
-            items[i].Transform = HandPiles.PileCount(items[i]) is { } count
-                ? HandLayout.PileHoldPose(count)
-                : HandPiles.IsExclusive(items[i])
-                    ? new Transform3D(Basis.Identity, BoxHoldOffset)
-                    : poses[i];
+            items[i].Transform = HandPoses.PoseOf(HandPiles.Describe(items[i]), poses[i], BoxHoldOffset);
     }
 
     // The fan adds no depth step of its own: each item's depth comes from the thickness of the items under it.
@@ -301,15 +286,12 @@ public partial class Hand : Node3D, IHand, IDependent
     // here, through HandItems so the front stays right, and the ones left close up.
     private HandItems<Node3D> Live()
     {
-        var gone = _items.Items.Where(body => !StillHeld(body)).ToList();
+        var gone = _items.Prune(StillHeld);
         if (gone.Count == 0)
             return _items;
 
         foreach (var body in gone)
-        {
-            _items.Remove(body);
             _bodies.Forget(body);
-        }
 
         LayOutAgain();
         return _items;

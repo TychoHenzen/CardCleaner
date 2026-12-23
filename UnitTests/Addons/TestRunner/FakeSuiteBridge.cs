@@ -13,8 +13,8 @@ internal sealed class FakeSuiteBridge
 {
     // Every silent attempt waits out the whole bound, so the bound is kept short. A busy machine can stall for longer
     // than that, so an attempt that must start under it sends its event before it returns (StartsAtOnce).
-    private static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(10);
     private readonly Attempt[] _attempts;
 
     public FakeSuiteBridge(params Attempt[] attempts) => _attempts = attempts;

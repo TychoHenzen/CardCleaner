@@ -21,16 +21,6 @@ public partial class CardPileGatherer : Node
     private const float DefaultGatherSeconds = 0.5f;
     private const float DefaultLinkDistance = 0.5f;
 
-    // A card resting this far below a pile's base or above its top still lies on it.
-    private const float JoinBelow = 0.1f;
-    private const float JoinAbove = 0.3f;
-
-    // Two piles merge once they overlap by this share of their summed radii.
-    private const float MergeShare = 0.75f;
-
-    // A new pile starts a hair above the floor the cards lay on, so it never starts inside it.
-    private const float StartLift = 0.005f;
-
     /// <summary>How often the loose cards are gathered.</summary>
     [Export] public float GatherSeconds = DefaultGatherSeconds;
 
@@ -51,108 +41,68 @@ public partial class CardPileGatherer : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        _sinceGather += delta;
-        if (_sinceGather < GatherSeconds)
-            return;
-
-        _sinceGather = 0;
-        Gather();
+        if (PileGathering.Due(ref _sinceGather, delta, GatherSeconds))
+            Gather();
     }
 
-    /// <summary>One pass: loose cards join the piles they lie on, form new piles, then touching piles merge.</summary>
+    /// <summary>
+    ///     One pass: loose cards join the piles they lie on, form new piles, then touching piles merge
+    ///     (<see cref="PileGathering" /> decides each).
+    /// </summary>
     public void Gather()
     {
         if (GetParent() is not { } scope)
             return;
 
         var piles = GetTree().GetNodesInGroup(CardBundle.GroupName).OfType<CardBundle>()
-            .Where(bundle => bundle.Kind == CardBundleKind.Pile && LooseCards.IsAlive(bundle) && !bundle.IsHeld
-                             && scope.IsAncestorOf(bundle))
+            .Where(bundle => PileGathering.Gathers(bundle.Kind, LooseCards.IsAlive(bundle), bundle.IsHeld,
+                scope.IsAncestorOf(bundle)))
             .ToList();
         var loose = GetTree().GetNodesInGroup("Cards").OfType<CardController>()
-            .Where(card => scope.IsAncestorOf(card) && IsLoose(card)).ToList();
+            .Where(card => scope.IsAncestorOf(card) && PileGathering.IsLoose(card.Freeze, LooseCards.IsFree(card)))
+            .ToList();
 
         JoinPiles(loose, piles);
         FormPiles(loose, piles);
         MergePiles(piles);
     }
 
-    // A free card that has come to rest (a card freezes once it lies still).
-    private static bool IsLoose(CardController card) => card.Freeze && LooseCards.IsFree(card);
-
-    // Each card that lies on or beside a pile goes into the nearest such pile; the joined cards leave the list.
+    // Each card that lies on or beside a pile goes into that pile; the joined cards leave the list.
     private void JoinPiles(List<CardController> loose, List<CardBundle> piles)
     {
-        if (piles.Count == 0)
-            return;
-
-        var joining = piles.ToDictionary(pile => pile, _ => new List<CardController>());
-        foreach (var card in loose)
-        {
-            if (piles.Where(pile => LiesOn(card.GlobalPosition, pile))
-                    .OrderBy(pile => Flat(card.GlobalPosition - pile.GlobalPosition).Length())
-                    .FirstOrDefault() is { } pile)
-                joining[pile].Add(card);
-        }
-
-        foreach (var (pile, cards) in joining.Where(entry => entry.Value.Count > 0))
+        var joins = PileGathering.Joining(loose.Select(card => card.GlobalPosition).ToList(), Spots(piles),
+            LinkDistance);
+        var joining = piles.Select((pile, index) =>
+            (Pile: pile, Cards: loose.Where((_, card) => joins[card] == index).ToList())).ToList();
+        foreach (var (pile, cards) in joining.Where(entry => entry.Cards.Count > 0))
         {
             pile.Add(LooseCards.TakeRecords(cards));
             loose.RemoveAll(cards.Contains);
         }
     }
 
-    private bool LiesOn(Vector3 point, CardBundle pile)
-    {
-        var reach = CardBundleRules.PileRadius(pile.Count) + LinkDistance / 2f;
-        var above = point.Y - pile.GlobalPosition.Y;
-        return Flat(point - pile.GlobalPosition).Length() <= reach
-               && above >= -JoinBelow && above <= CardBundleRules.PileHeight(pile.Count) + JoinAbove;
-    }
-
     private void FormPiles(List<CardController> loose, List<CardBundle> piles)
     {
-        if (loose.Count <= CardBundleRules.MostLooseCards)
-            return;
-
         var points = loose.Select(card => card.GlobalPosition).ToList();
-        foreach (var group in CardClusters.LargerThan(points, LinkDistance, CardBundleRules.MostLooseCards))
+        foreach (var forming in PileGathering.Forming(points, LinkDistance))
         {
-            var cards = group.Select(index => loose[index]).ToList();
+            var cards = forming.Cards.Select(index => loose[index]).ToList();
             if (cards[0].GetParent() is not Node3D parent)
                 continue;
 
-            var centre = cards.Aggregate(Vector3.Zero, (sum, card) => sum + card.GlobalPosition) / cards.Count;
-            var floor = cards.Min(card => card.GlobalPosition.Y) - CardBundleRules.CardSize.Y / 2f;
             var pile = CardBundle.Create(CardBundleKind.Pile, LooseCards.TakeRecords(cards));
             parent.AddChild(pile);
-            pile.GlobalPosition = new Vector3(centre.X, floor + StartLift, centre.Z);
+            pile.GlobalPosition = forming.At;
             piles.Add(pile);
         }
     }
 
-    // A later pile pours into an earlier one it runs into, so the pile that formed first keeps its place and its seed,
-    // and the later pile's cards are laid after its own, on top.
     private static void MergePiles(List<CardBundle> piles)
     {
-        for (var i = 0; i < piles.Count; i++)
-        for (var j = piles.Count - 1; j > i; j--)
-        {
-            if (!Touch(piles[i], piles[j]))
-                continue;
-
-            piles[i].Add(piles[j].Take(piles[j].Count));
-            piles.RemoveAt(j);
-        }
+        foreach (var merge in PileGathering.Merges(Spots(piles)))
+            piles[merge.Into].Add(piles[merge.From].Take(piles[merge.From].Count));
     }
 
-    private static bool Touch(CardBundle a, CardBundle b)
-    {
-        var reach = (CardBundleRules.PileRadius(a.Count) + CardBundleRules.PileRadius(b.Count)) * MergeShare;
-        var height = Mathf.Max(CardBundleRules.PileHeight(a.Count), CardBundleRules.PileHeight(b.Count));
-        return Flat(a.GlobalPosition - b.GlobalPosition).Length() <= reach
-               && Mathf.Abs(a.GlobalPosition.Y - b.GlobalPosition.Y) <= height;
-    }
-
-    private static Vector2 Flat(Vector3 offset) => new(offset.X, offset.Z);
+    private static List<PileSpot> Spots(List<CardBundle> piles) =>
+        piles.Select(pile => new PileSpot(pile.GlobalPosition, pile.Count)).ToList();
 }

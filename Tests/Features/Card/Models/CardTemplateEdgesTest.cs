@@ -75,4 +75,27 @@ public class CardTemplateEdgesTest
 
         AssertThat(template.GatherAllLayers().Length).IsEqual(27);
     }
+
+    [TestCase]
+    public static void TheShaderGetsTheTemplatesOwnLayersLastDrawnFirst()
+    {
+        var template = new CardTemplate();
+
+        var layers = template.GatherAllLayers();
+
+        AssertThat(layers[0]).IsSame(template.Gems[7]);
+        AssertThat(layers[^1]).IsSame(template.CardBase);
+        AssertThat(layers.Contains(template.Art)).IsTrue();
+    }
+
+    [TestCase]
+    public static void TheLayersTakeTheirRegionAndSidesFromTheLayerPlan()
+    {
+        var template = new CardTemplate();
+
+        AssertThat(template.Art.Region).IsEqual(CardLayerPlan.SpecOf(new LayerRef(LayerKind.Art)).Region);
+        AssertThat(template.Symbol.RenderOnFront).IsFalse();
+        AssertThat(template.Symbol.RenderOnBack).IsTrue();
+        AssertThat(template.Gems[3].Region).IsEqual(CardLayerPlan.SpecOf(new LayerRef(LayerKind.Gem, 3)).Region);
+    }
 }

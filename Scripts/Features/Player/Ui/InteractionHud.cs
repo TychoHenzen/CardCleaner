@@ -2,19 +2,19 @@ using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Pause.Models;
 using CardCleaner.Scripts.Features.Player.Controllers;
+using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Player.Ui;
 
 /// <summary>
 ///     The player's aim HUD: a crosshair in the middle of the screen, the click prompt of the object under it
-///     ("LMB Pick up card"), and a row of key hints at the bottom from <see cref="IControlHints" />. It hides while
-///     anything holds the cursor (a menu, the PC, the payment screen) and never takes mouse input.
+///     ("LMB Pick up card", or "Shift+LMB" for what only a Shift-click does), and a row of key hints at the bottom
+///     from <see cref="IControlHints" />. It hides while anything holds the cursor (a menu, the PC, the payment screen)
+///     and never takes mouse input.
 /// </summary>
 public partial class InteractionHud : Control, IDependent
 {
-    public const string ClickKey = "LMB";
-
     private const float DotRadius = 3f;
     private const float RingRadius = 9f;
     private const float RingWidth = 2f;
@@ -26,13 +26,14 @@ public partial class InteractionHud : Control, IDependent
     private static readonly Color RingColour = new(0.98f, 0.82f, 0.35f, 0.95f);
 
     private IServiceResolver? _services;
-    private IControlHints? _hints;
-    private ICursorOwner? _cursor;
     private HBoxContainer _prompt = null!;
+    private Label _promptKey = null!;
     private Label _promptText = null!;
     private HBoxContainer _hintRow = null!;
-    private bool _hasTarget;
     private bool _built;
+
+    /// <summary>What the HUD shows.</summary>
+    internal IAimHudPresenter Model { get; } = AimHudPresenters.Create();
 
     /// <summary>The player's interaction ray, whose target the prompt describes.</summary>
     [Export]
@@ -40,6 +41,9 @@ public partial class InteractionHud : Control, IDependent
 
     /// <summary>The prompt text shown now, or empty when nothing is aimed at.</summary>
     internal string PromptText => _prompt.Visible ? _promptText.Text : string.Empty;
+
+    /// <summary>The key shown beside the prompt now, or empty when nothing is aimed at.</summary>
+    internal string PromptKeyText => _prompt.Visible ? _promptKey.Text : string.Empty;
 
     /// <summary>The hints shown now, as "Key: action" lines.</summary>
     internal IReadOnlyList<string> HintLines
@@ -69,51 +73,39 @@ public partial class InteractionHud : Control, IDependent
             return;
         }
 
-        _services.Get<ICursorOwner>(cursor => _cursor = cursor);
-        _services.Get<IControlHints>(hints =>
-        {
-            _hints = hints;
-            _hints.Changed += ShowHints;
-            ShowHints();
-        });
+        Model.HintsChanged += ShowHints;
+        _services.Get<ICursorOwner>(Model.UseCursor);
+        _services.Get<IControlHints>(Model.UseHints);
     }
 
-    public override void _ExitTree()
-    {
-        if (_hints != null)
-            _hints.Changed -= ShowHints;
-    }
+    public override void _ExitTree() => Model.Detach();
 
-    public override void _EnterTree()
-    {
-        // A HUD that leaves and re-enters the tree must listen again.
-        if (_hints == null)
-            return;
-        _hints.Changed -= ShowHints;
-        _hints.Changed += ShowHints;
-        ShowHints();
-    }
+    // A HUD that leaves and re-enters the tree must listen again.
+    public override void _EnterTree() => Model.Attach();
 
     public override void _Process(double delta)
     {
-        // The cursor is claimed by whatever has the player's attention: a menu, the PC or the payment screen.
-        var shown = _cursor?.HasClaimOtherThan(this) != true;
+        var shown = Model.IsShownTo(this);
         if (Visible != shown)
             Visible = shown;
         if (!shown)
             return;
 
-        var target = Interaction?.Target;
-        // The interaction system's prompt, which the hand router decides for the items it claims.
+        ShowPrompt();
+        if (Model.Aim(Interaction?.Target != null))
+            QueueRedraw();
+    }
+
+    // The interaction system's prompt and its key, which the hand router decides for the items it claims.
+    private void ShowPrompt()
+    {
         var prompt = Interaction?.Prompt ?? string.Empty;
-        _prompt.Visible = prompt.Length > 0;
+        _prompt.Visible = AimHudSheet.ShowsPrompt(prompt);
         if (_promptText.Text != prompt)
             _promptText.Text = prompt;
-        if (_hasTarget != (target != null))
-        {
-            _hasTarget = target != null;
-            QueueRedraw();
-        }
+        var key = Interaction?.PromptKey ?? AimHudSheet.ClickKey;
+        if (_promptKey.Text != key)
+            _promptKey.Text = key;
     }
 
     public override void _Draw()
@@ -121,7 +113,7 @@ public partial class InteractionHud : Control, IDependent
         var centre = Size / 2f;
         DrawCircle(centre, DotRadius + 1.5f, ShadowColour);
         DrawCircle(centre, DotRadius, DotColour);
-        if (!_hasTarget)
+        if (!Model.HasTarget)
             return;
         DrawArc(centre, RingRadius, 0f, Mathf.Tau, 32, ShadowColour, RingWidth + 2f, true);
         DrawArc(centre, RingRadius, 0f, Mathf.Tau, 32, RingColour, RingWidth, true);
@@ -145,7 +137,9 @@ public partial class InteractionHud : Control, IDependent
         _prompt.GrowHorizontal = GrowDirection.Both;
         _prompt.OffsetTop = PromptOffset;
         _prompt.OffsetBottom = PromptOffset;
-        _prompt.AddChild(KeyChip(ClickKey));
+        var keyChip = KeyChip(AimHudSheet.ClickKey);
+        _promptKey = keyChip.GetChild<Label>(0);
+        _prompt.AddChild(keyChip);
         _promptText = ShadowedLabel(string.Empty);
         _prompt.AddChild(_promptText);
         AddChild(_prompt);
@@ -169,13 +163,11 @@ public partial class InteractionHud : Control, IDependent
             chip.QueueFree();
         }
 
-        if (_hints == null)
-            return;
-        foreach (var hint in _hints.Hints)
+        foreach (var hint in Model.Hints)
         {
             var item = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             item.AddThemeConstantOverride("separation", 8);
-            item.SetMeta(HintMeta, $"{hint.Key}: {hint.Action}");
+            item.SetMeta(HintMeta, AimHudSheet.HintLine(hint));
             item.AddChild(KeyChip(hint.Key));
             item.AddChild(ShadowedLabel(hint.Action));
             _hintRow.AddChild(item);

@@ -21,6 +21,80 @@ public class HandItemsTest
 
     private static string[] Cards(int count) => Enumerable.Range(0, count).Select(i => $"card{i}").ToArray();
 
+    // While a booster opens in the hand it takes, gives and uses nothing, and turning the stack does nothing; a save
+    // restore may still set the front.
+    [TestCase]
+    public static void ABusyHandTakesGivesUsesAndTurnsNothing()
+    {
+        var busy = false;
+        var hand = new HandItems<string>(_ => false, () => busy);
+        hand.Add("A");
+        hand.Add("B");
+        busy = true;
+
+        AssertBool(hand.CanTake("C")).IsFalse();
+        AssertBool(hand.Gives("A")).IsFalse();
+        AssertThat(hand.UsableFront).IsNull();
+        AssertThat(hand.FreeRoom).IsEqual(0);
+        AssertBool(hand.Turn(1)).IsFalse();
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "B" });
+        AssertBool(hand.SetFront(0)).IsTrue();
+        AssertThat(hand.Front).IsEqual("A");
+    }
+
+    [TestCase]
+    public static void AFreeHandTakesGivesAndTurns()
+    {
+        var hand = NewHand("A", "B");
+
+        AssertBool(hand.CanTake("C")).IsTrue();
+        AssertBool(hand.CanTake("A")).IsFalse();
+        AssertBool(hand.CanTake("box")).IsFalse();
+        AssertBool(hand.Gives("A")).IsTrue();
+        AssertBool(hand.Gives("C")).IsFalse();
+        AssertThat(hand.UsableFront).IsEqual("B");
+        AssertThat(hand.FreeRoom).IsEqual(HandItems<string>.MostPlaces - 2);
+        AssertBool(hand.Turn(1)).IsTrue();
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "A" });
+    }
+
+    [TestCase]
+    public static void SetFrontTurnsToThatItemAndRefusesAMissingOne()
+    {
+        var hand = NewHand("A", "B", "C");
+
+        AssertBool(hand.SetFront(0)).IsTrue();
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "C", "A" });
+        AssertBool(hand.SetFront(3)).IsFalse();
+        AssertBool(hand.SetFront(-1)).IsFalse();
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "B", "C", "A" });
+    }
+
+    // A body freed, opened or taken off the hand without it letting go leaves the order, and the rest close up.
+    [TestCase]
+    public static void PruneDropsWhatIsNoLongerHeldAndKeepsTheOrder()
+    {
+        var hand = NewHand("A", "B", "C", "D");
+
+        var gone = hand.Prune(item => item is "A" or "C");
+
+        AssertThat(gone.ToArray()).IsEqual(new[] { "B", "D" });
+        AssertThat(hand.Items.ToArray()).IsEqual(new[] { "A", "C" });
+        AssertThat(hand.Front).IsEqual("C");
+    }
+
+    // A booster's cards all go into the hand, so it opens only while they fit once the booster has left it.
+    [TestCase]
+    public static void AFrontBoosterOpensOnlyWhileItsCardsFitOnceItHasLeft()
+    {
+        const int cards = 8;
+        var hand = NewHand(Cards(HandItems<string>.MostPlaces - cards + 1));
+
+        AssertBool(hand.FrontFits(cards)).IsTrue();
+        AssertBool(hand.Add("one more")).IsTrue();
+        AssertBool(hand.FrontFits(cards)).IsFalse();
+    }
+
     [TestCase]
     public static void AnEmptyHandHasNoFrontAndItsWholeRoom()
     {

@@ -141,9 +141,9 @@ public class ShopLeaveSaveTest
         AssertBool(save.TryGetCollection("game_save_service", out var game)).IsTrue();
         AssertBool(game!.TryGetProperty<List<object>>("containers", out var containers)).IsTrue();
         AssertBool(game.TryGetProperty<List<object>>("bundles", out var bundles)).IsTrue();
-        var seeds = SavedContainers.Parse(containers!).Select(container => container.Seed).Order().ToArray();
+        var seeds = ContainerRecords.Parse(containers!).Select(container => container.Seed).Order().ToArray();
         AssertThat(seeds).IsEqual(new ulong?[] { BoosterSeed, BoosterBoxSeed });
-        var kinds = SavedBundles.Parse(bundles!).Select(bundle => bundle.Kind).Order().ToArray();
+        var kinds = BundleRecords.Parse(bundles!).Select(bundle => bundle.Kind).Order().ToArray();
         AssertThat(kinds).IsEqual(new[] { CardBundleKind.Deck, CardBundleKind.Pile });
     }
 

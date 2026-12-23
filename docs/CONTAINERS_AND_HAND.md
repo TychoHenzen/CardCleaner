@@ -51,11 +51,11 @@ or a cardboard box is taken only into an empty hand and is then its only item, c
 So is a pile (`CardBundle`, see `docs/FEATURES.md`): Shift and the right button on an aimed pile with an empty hand
 pick it up whole (`HandClickPlans.WholePile`), with every card, and with anything in the hand they do what the right
 button does without Shift. A carried pile hangs level and straight ahead, its near rim 0.5 m in front of the eye and
-its top 20 degrees below the middle of the view whatever its size (`HandLayout.PileHoldPose`), so the room stays in
+its top 20 degrees below the middle of the view whatever its size (`HandPoses.PileHoldPose`), so the room stays in
 sight above it; it takes in no loose card and joins no other pile (`CardBundle.IsHeld`), no click takes a card out of
 it or puts one in, and Q sets it down whole, level and turned to the player's heading, further out than other items
 when its rim would come within 0.8 m of the eye's line down, measured level so a view looking down never sets it on
-the player (`HandLayout.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop. The left button, on nothing
+the player (`HandPoses.PileSetDownPoint`). `ShopPileCarrySceneTest` covers it in the shop. The left button, on nothing
 usable, throws a carried pile (`IHand.ThrowPile`, planned by `HandClickPlans.ForNothing`, so a target the router has a
 plan for still wins the click): it leaves level, turned to the player's heading, from where it hangs, short of any wall
 or furniture on the line from the eye (`SightStop.LetGo`) and passing through the player until it is clear of them
@@ -84,13 +84,13 @@ leave out what the hand holds.
 **Setting down while looking down.** Q sets the front item down 1.5 m along the view. At the lowest pitch (80 degrees
 down) that point lies 0.26 m from the player's axis, inside their 0.5 m body, and an item set down there shoved the
 player 0.35 m. So `SightStop.SetDownAhead` moves the item out along the player's heading, level, until all of it lies
-0.05 m past the body (`HandLayout.SetDownPoint`: `PlayerRadius`, `PlayerClearance` and how far the item reaches back
+0.05 m past the body (`HandPoses.SetDownPoint`: `PlayerRadius`, `PlayerClearance` and how far the item reaches back
 towards the player). A cardboard box or a booster box, which the hand carries level, goes down level and turned to the
 heading, so it stands and its footprint is known; a card or a booster pack may land any way up, so it is measured as
 far round as its farthest corner. The point keeps its height and the item falls from there. With room to spare (a
 level look sets it 1.5 m ahead) nothing moves, and a pile keeps its own larger gap (`PileSetDownPoint`, which shares
 the move). X, an aimed drop and a strapped deck are not moved out. `ShopPutDownLookingDownSceneTest` covers it in the
-shop and `HandLayoutSetDownPointTest` the point.
+shop and `HandPosesTest` (unit tier) the point.
 
 **Letting go near a wall.** Q, X, an aimed card drop and a strapped deck (V) let their item go through
 `SightStop.LetGo`. It casts the line of sight from the eye to where the item was meant to go (for a card laid for a
@@ -123,8 +123,9 @@ exactly what the click does and a click that would move nothing offers no prompt
 level's `ShelfLevelTarget`, a loose card or container) has `CanInteract` false on its own. A `ShelfLevelTarget` covers a
 whole level on a product shelf and a storage rack, and one place on the card table (`Place`, a `PlaceStore`): there a
 plain click moves the card of that place only, and Shift takes by level from a stocked place
-(`HandClickPlans.ForShift`), except with an open cardboard box in front, where Shift changes nothing, so a place that
-already holds a card offers no put. A Shift take names the furniture by the name it is bought under: `HandClickPlans`
+(`HandClickRules.ShiftTakesLevel`), except with an open cardboard box in front, where Shift changes nothing, so a place
+that
+already holds a card offers no put. A Shift take names the furniture by the name it is bought under: `HandClickRules`
 maps a level's `ShelfKind` to a `StoreKind` (`CardTable`, `StorageRack`, and `ShelfLevel` for a product shelf), and
 `TransferPrompt` prints "Take 5 cards from the card table (5 in it)", "...from the storage rack..." or "...from the
 shelf..."; a put and a one-item pick-up name no furniture. `ItemTransfer.Apply` moves
@@ -159,8 +160,24 @@ needs an empty hand). The right button on a booster pack in front opens it (`Car
 the view, its strip tears off, the eight cards rise out one at a time into a fan (`CardFan`, the same pose math as the
 hand's fan), the empty wrapper shrinks away, and after a short look the cards slide into the hand's fan on top of the
 items already held, in the order they left the booster, so the last card out is the front. The cards come from the
-booster's seed (`CardGenerator().OpenBooster()`), spawned under the camera, frozen and with their `CardCollision` off,
+booster's seed (`PackGenerators.For`), spawned under the camera, frozen and with their `CardCollision` off,
 so they never touch the world. A booster opens only while the hand has room for its eight cards once the booster has
 left it (`IHand.FrontBoosterFits`). While it runs the hand is busy (`IHand.IsOpening`): it takes, gives and uses
 nothing, no click is routed, and no key chips show. A save finishes the reveal first
 (`SavedContainers.FinishOpenings`), so its cards are saved in the hand and no booster is stored.
+
+**Node and plain split (#597).** The six classes of `Scripts/Features/Packs/Components` that used to hold the rules keep
+only node work; the decisions live in plain code in `Packs/Models` (and `PackGenerators` in `Packs/Services`),
+tested in `UnitTests/Features/Packs`. `CartonStorage` holds an `ICartonStock` (`CartonStocks.Create`): what the box
+holds, fresh or packed, which bodies found no room, and taking an item out through a `give` callback (the store's
+`Put`, or building the body on the floor), answered with a `CartonTake` that lists the items to spill. The stock
+raises `Changed` and the node's `CartonView` redraws from `CartonViewPlan.Of`, a list of entries (a scene copy or
+a card block, each with its pose). `CartonRules` holds the aim, catch and spill rules, and `StoredItemRules` which
+bodies a box keeps. `CardContainer` asks `ContainerRules` (what may open, empty, take one), swings its flaps with an
+`IContainerLid` (`ContainerLids.Create`), draws and derives seeds through `ContainerSeeds.ForSave` and `ChildOf`,
+and rolls booster cards through an `ICardPackGenerator` that `PackGenerators.For` picks (the interface, not
+`CardPackGenerator`, so the gate sees no leaky seam from the UI). `BoosterReveal` asks an `IRevealTimeline`
+(`RevealTimelines.Create`, with `BoosterRevealPlan`) what each frame does (a `RevealStep`: cards to release,
+spreading or sliding, give, start the slide) and applies it to the nodes; `OpeningPart` poses itself through
+`OpeningPartPose.At`. `CartonStorageTest`, `CardContainerTest`, `BoosterRevealTest`, `ContainerLidTest` and the shop
+pack scene suites pin the wiring.
