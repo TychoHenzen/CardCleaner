@@ -28,6 +28,11 @@ The project uses a custom DI container with no static service state: an instance
   production never clears it, and only `TestServices.Reset` sets it back to null. Only that autoload composes and
   injects; any other instance logs an error
   and composes nothing.
+  What goes into which scope is not the node's: `CompositionFlows` (`Scripts/Composition/CompositionFlows.cs`) makes a
+  plain flow that the node connects to the tree, and the node hands it the engine services (`IAppScopeEngine`) and the
+  registration statics of each feature (`RandomServices`, `SafetyServices`, `TileServices`, `BiomeServices`,
+  `TransitionServices`). The flow names none of those features: when it did, the dependency gate clustered it with the
+  biome and tile classes and closed a module loop, so add a new data service as another static in the node's list.
 - **ILog** (`Scripts/Core/Interfaces/ILog.cs`) names no Godot type: `ILog.Print` / `Warning` / `Error` go to
   `ILog.Sink` (the `LoggingService` the root installs, which prints through `GD`) and fall back to `Console.Out` /
   `Console.Error` while no sink is installed. Domain code logs through `ILog`, never `GD`. The node export check is
@@ -346,6 +351,17 @@ The project uses a custom DI container with no static service state: an instance
   with the dependency gate's own extractor and UI rule as #585's baseline describes. It moved no gated number: the
   re-record switch wrote only the class lists (`CardFan` left the UI loop classes, and the `ShelfOfferIndex` pairs
   replaced `Customer -> ShelfOfferIndex` and `CustomerBriefing -> ShelfOfferIndex` among the UI up-edge pairs).
+- **Menu, automation, composition, belt and workshop (#603)** use the plain-model form with a port for what the engine
+  does. Automation: each command family is a plain set (`Scripts/Features/Automation/Commands`, for example
+  `MotionCommandSet`) that reads the tree through its port (`IMotionPort`), and the old class is the adapter that
+  implements it, so command names and replies did not change. Menu: `MainMenus` and `OptionsScreens` hold the screens'
+  decisions and `OptionsFile`, `DisplayRules`, `AudioRules` and `SaveSlotRows` the rest; `DisplayPlan` stays, because
+  it is only the value of engine enums handed to the display. Composition: see above. Belt and workshop:
+  `ConveyorDrive`, `CreditCardSeeding` and `WorkshopHallLayout.GridItems`. Their tests are in `UnitTests/`; the menu,
+  automation, pause, composition and shop workshop scene suites pin the wiring. The slice moved the engine-bound share
+  from 40.3% (11,729 of 29,082 lines) on master `5d7ca8a9` to 37.5% (11,061 of 29,486), counted with the dependency
+  gate's own extractor and UI rule as #585's baseline describes. It moved no gated number: the re-record switch wrote
+  only the class lists (`CartonView -> CardBlockLook` left the UI up-edge pairs).
 - **Tile catalog**: the map terrain phases take an `ITileCatalog` (`Scripts/Features/Deckbuilder/Tiles`), which extends
   `IWfcTileCatalog`. The only concrete implementation is `TileCatalogData`, an immutable snapshot of the tiles in
   registry insertion order and their variation groups. `MapPipeline`, `GridTerrainPhase` and `MeshTerrainPhase` are
@@ -385,6 +401,6 @@ Nodes reach services only through the `IServiceResolver` they are injected with 
 `Get<T>(callback)`); nothing in `Scripts/` looks a container up statically. Tests go through
 `Tests/TestUtilities/TestServices`, which reads the autoload's host: `Container`, `Resolver` (the resolver the root
 injects), `Reinitialize()` (composes the autoload again), `Reset()` (empties the container and the queue
-and clears `ILog.Sink`), `RegisterGameServiceClasses(container)` (the root's `[Service]` scan into a container),
+and clears `ILog.Sink`), `RegisterGameServiceClasses(container)` (the flow's `[Service]` scan into a container),
 `ExecutePendingCallbacks()` (runs the queued `Get<T>(callback)` lookups, as the root does after composing) and
 `Inject(node)` for a node built outside the tree. A unit test of the host itself builds one with `new ServiceHost()`.

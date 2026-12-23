@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using CardCleaner.Scripts.Features.Workshop.Components;
+using CardCleaner.Scripts.Features.Workshop.Models;
 using Godot;
 
 namespace CardCleaner.Tests.Features.Workshop.Components;
@@ -14,6 +15,7 @@ public class WorkshopGridTest
 {
     private const string GridScenePath = "res://Scenes/Workshop/WorkshopGrid.tscn";
     private const float Tolerance = 0.0001f;
+    private const float CellEdge = 0.2f;
 
     private WorkshopGrid _grid = null!;
     private Node3D _parent = null!;
@@ -26,6 +28,31 @@ public class WorkshopGridTest
         _parent.AddChild(_grid);
         AddNode(_parent);
         await ISceneRunner.SyncPhysicsFrame;
+    }
+
+    [TestCase]
+    public void GridCoordinatesMatchGridMapForBoundariesAndNegativeCells()
+    {
+        var coordinates = new GridCoordinates(new Vector3(CellEdge, CellEdge, CellEdge));
+        var gridMap = new GridMap { CellSize = new Vector3(CellEdge, CellEdge, CellEdge) };
+        try
+        {
+            for (var i = -60; i <= 60; i++)
+            {
+                var onBoundary = new Vector3(i * CellEdge, -i * CellEdge, i * CellEdge * 0.5f);
+                var inside = onBoundary + new Vector3(0.07f, -0.03f, 0.09f);
+
+                AssertThat(coordinates.LocalToCell(onBoundary)).IsEqual(gridMap.LocalToMap(onBoundary));
+                AssertThat(coordinates.LocalToCell(inside)).IsEqual(gridMap.LocalToMap(inside));
+            }
+
+            foreach (var cell in new[] { new Vector3I(30, -1, 4), new Vector3I(-9, 0, -12) })
+                AssertThat(coordinates.CellToLocal(cell).IsEqualApprox(gridMap.MapToLocal(cell))).IsTrue();
+        }
+        finally
+        {
+            gridMap.Free();
+        }
     }
 
     [TestCase]

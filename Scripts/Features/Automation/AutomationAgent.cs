@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Threading.Tasks;
 using CardCleaner.Scripts.Core.Interfaces;
 using Godot;
 
@@ -17,11 +14,8 @@ public partial class AutomationAgent : Node
 {
     private const string Loopback = "127.0.0.1";
 
-    private readonly List<Client> _clients = [];
-    private readonly Queue<(Client Client, string Line)> _pending = new();
-    private AutomationCommands? _commands;
+    private IAutomationInbox? _inbox;
     private TcpServer? _server;
-    private bool _running;
 
     public override void _Ready()
     {
@@ -32,7 +26,7 @@ public partial class AutomationAgent : Node
         }
 
         ProcessMode = ProcessModeEnum.Always;
-        _commands = new AutomationCommands(this);
+        _inbox = AutomationInboxes.Create(new AutomationCommands(this).Execute);
         _server = new TcpServer();
         var error = _server.Listen((ushort)port, Loopback);
         if (error != Error.Ok)
@@ -48,107 +42,31 @@ public partial class AutomationAgent : Node
     public override void _Process(double delta)
     {
         while (_server!.IsConnectionAvailable())
-            _clients.Add(new Client(_server.TakeConnection()));
-        foreach (var client in _clients)
-        {
-            foreach (var line in client.ReadLines())
-                _pending.Enqueue((client, line));
-        }
-
-        _clients.RemoveAll(c => c.Closed && !IsWaitedOn(c));
-        if (!_running && _pending.Count > 0)
-            _ = RunNext();
+            _inbox!.Add(new Link(_server.TakeConnection()));
+        _inbox!.Pump();
     }
 
     public override void _ExitTree() => _server?.Stop();
 
-    private bool IsWaitedOn(Client client)
+    /// <summary>One TCP connection as the inbox reads and answers it.</summary>
+    private sealed class Link(StreamPeerTcp peer) : IAutomationLink
     {
-        foreach (var (waiting, _) in _pending)
-        {
-            if (waiting == client)
-                return true;
-        }
-
-        return false;
-    }
-
-    private async Task RunNext()
-    {
-        _running = true;
-        try
-        {
-            while (_pending.Count > 0)
-            {
-                var (client, line) = _pending.Dequeue();
-                client.Send(await Reply(line));
-            }
-        }
-        finally
-        {
-            _running = false;
-        }
-    }
-
-    /// <summary>
-    ///     Runs one line. A failure of any kind becomes an error reply, so one bad command never stops the queue.
-    /// </summary>
-    private async Task<string> Reply(string line)
-    {
-        try
-        {
-            return await _commands!.Execute(AutomationProtocol.Parse(line));
-        }
-        catch (AutomationException e)
-        {
-            return AutomationProtocol.Failure(null, e.Message);
-        }
-        catch (Exception e)
-        {
-            ILog.Error($"automation: command failed: {e}");
-            return AutomationProtocol.Failure(null, $"{e.GetType().Name}: {e.Message}");
-        }
-    }
-
-    /// <summary>One connection: buffers bytes into lines and writes replies, one JSON object per line.</summary>
-    private sealed class Client(StreamPeerTcp peer)
-    {
-        private readonly StringBuilder _buffer = new();
-        private readonly Decoder _decoder = Encoding.UTF8.GetDecoder();
-
         public bool Closed => peer.GetStatus() is StreamPeerTcp.Status.None or StreamPeerTcp.Status.Error;
 
-        public IEnumerable<string> ReadLines()
+        public byte[] Receive()
         {
             peer.Poll();
             if (peer.GetStatus() != StreamPeerTcp.Status.Connected)
-                yield break;
+                return Array.Empty<byte>();
             var available = peer.GetAvailableBytes();
-            if (available > 0)
-            {
-                var bytes = peer.GetData(available)[1].AsByteArray();
-                var chars = new char[_decoder.GetCharCount(bytes, 0, bytes.Length)];
-                _decoder.GetChars(bytes, 0, bytes.Length, chars, 0);
-                _buffer.Append(chars);
-            }
-
-            var text = _buffer.ToString();
-            var end = text.LastIndexOf('\n');
-            if (end < 0)
-                yield break;
-            _buffer.Clear().Append(text[(end + 1)..]);
-            foreach (var line in text[..end].Split('\n'))
-            {
-                if (!string.IsNullOrWhiteSpace(line))
-                    yield return line.Trim();
-            }
+            return available > 0 ? peer.GetData(available)[1].AsByteArray() : Array.Empty<byte>();
         }
 
-        public void Send(string reply)
+        public void Send(byte[] bytes)
         {
             peer.Poll();
             if (peer.GetStatus() == StreamPeerTcp.Status.Connected)
-                peer.PutData(Encoding.UTF8.GetBytes(reply + "\n"));
+                peer.PutData(bytes);
         }
     }
 }

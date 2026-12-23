@@ -22,6 +22,17 @@ public class OptionsSlotIsolationTest
         "res://Scripts/Features/Menu/Services/OptionsStore.cs",
         "res://Scripts/Features/Menu/Services/DisplayPlan.cs",
         "res://Scripts/Features/Menu/Models/GameOptions.cs",
+        "res://Scripts/Features/Menu/Models/OptionsFile.cs",
+        "res://Scripts/Features/Menu/Models/OptionsScreenModel.cs",
+        "res://Scripts/Features/Menu/Models/AudioRules.cs",
+        "res://Scripts/Features/Menu/Models/DisplayRules.cs",
+        "res://Scripts/Features/Menu/Models/MouseOptions.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsDocument.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsStorage.cs",
+        "res://Scripts/Features/Menu/Models/IOptionsScreen.cs",
+        "res://Scripts/Features/Menu/Models/OptionsScreens.cs",
+        "res://Scripts/Features/Menu/Models/IAudioBuses.cs",
+        "res://Scripts/Features/Menu/Models/DisplayChoice.cs",
     };
 
     private static readonly string[] ForbiddenSaveNames = { "SaveSlots", "user://saves", "SaveSlotLayout" };
@@ -64,7 +75,7 @@ public class OptionsSlotIsolationTest
         try
         {
             applier.Apply(loaded, _window);
-            OptionsApplier.ApplyMouse(loaded, settings);
+            MouseOptions.Apply(loaded, settings);
         }
         finally
         {

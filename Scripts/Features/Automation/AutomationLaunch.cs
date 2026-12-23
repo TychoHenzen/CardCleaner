@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Globalization;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Automation;
@@ -10,35 +8,19 @@ namespace CardCleaner.Scripts.Features.Automation;
 /// </summary>
 public static class AutomationLaunch
 {
-    public const string PortArgument = "--automation-port=";
-
     /// <summary>
-    ///     The requested port, or null when the run is not automated. Only debug builds honour the argument.
+    ///     The requested port, or null when the run is not automated.
     /// </summary>
-    public static int? Port { get; } = OS.IsDebugBuild() ? ParsePort(OS.GetCmdlineUserArgs()) : null;
+    public static int? Port { get; } =
+        AutomationLaunchRules.RequestedPort(OS.IsDebugBuild(), OS.GetCmdlineUserArgs());
 
     public static bool Requested => Port != null;
 
     /// <summary>
-    ///     The mouse mode to hand the engine. Captured and confined modes clip and warp the system cursor, which is
-    ///     shared across desktops, so an automated run keeps the pointer visible and sends relative motion instead.
+    ///     The mouse mode to hand the engine, see <see cref="AutomationLaunchRules.KeepsPointerVisible" />.
     /// </summary>
     public static Input.MouseModeEnum SafeMouseMode(Input.MouseModeEnum wanted) =>
-        Requested && wanted != Input.MouseModeEnum.Hidden ? Input.MouseModeEnum.Visible : wanted;
-
-    public static int? ParsePort(IEnumerable<string> userArgs)
-    {
-        foreach (var arg in userArgs)
-        {
-            if (!arg.StartsWith(PortArgument, System.StringComparison.Ordinal))
-                continue;
-            var text = arg[PortArgument.Length..];
-            return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port)
-                   && port is > 0 and < 65536
-                ? port
-                : null;
-        }
-
-        return null;
-    }
+        AutomationLaunchRules.KeepsPointerVisible(Requested, wanted == Input.MouseModeEnum.Hidden)
+            ? Input.MouseModeEnum.Visible
+            : wanted;
 }

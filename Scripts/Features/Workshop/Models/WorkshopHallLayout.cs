@@ -106,6 +106,11 @@ public sealed class WorkshopHallLayout
     /// <summary>Cells (x, z) over a portal opening that carry a lintel and nothing below it.</summary>
     public IReadOnlySet<Vector2I> Lintels { get; }
 
+    /// <summary>The GridMap cell and mesh library item of every wall, then of every lintel.</summary>
+    public IEnumerable<(Vector3I Cell, int Item)> GridItems() =>
+        Walls.Select(cell => (new Vector3I(cell.X, WallLayer, cell.Y), WallItem))
+            .Concat(Lintels.Select(cell => (new Vector3I(cell.X, WallLayer, cell.Y), LintelItem)));
+
     /// <summary>The one layout the workshop ships with.</summary>
     public static WorkshopHallLayout Default { get; } = Build();
 
