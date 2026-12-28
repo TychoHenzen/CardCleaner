@@ -12,7 +12,7 @@ public static class VariantJson
 {
     public static JsonNode? ToJson(Variant value, int depth = 0)
     {
-        if (depth > AutomationJson.MaxDepth)
+        if (AutomationJson.ExceedsMaxDepth(depth))
             return value.ToString();
         return value.VariantType switch
         {

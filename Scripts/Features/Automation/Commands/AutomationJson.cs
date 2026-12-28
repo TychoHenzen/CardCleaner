@@ -10,6 +10,8 @@ public static class AutomationJson
     /// <summary>Values nested deeper than this are written as their text.</summary>
     public const int MaxDepth = 4;
 
+    public static bool ExceedsMaxDepth(int depth) => depth > MaxDepth;
+
     public static JsonArray Numbers(params double[] values)
     {
         var array = new JsonArray();

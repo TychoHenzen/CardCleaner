@@ -12,6 +12,13 @@ namespace CardCleaner.Tests.Features.Automation;
 public class ArgValuesTest
 {
     [TestCase]
+    public void JsonDepthCutoffStartsBeyondMaximumDepth()
+    {
+        AssertBool(AutomationJson.ExceedsMaxDepth(AutomationJson.MaxDepth)).IsFalse();
+        AssertBool(AutomationJson.ExceedsMaxDepth(AutomationJson.MaxDepth + 1)).IsTrue();
+    }
+
+    [TestCase]
     public void VectorsAreWrittenRoundedAndReadByTheTargetType()
     {
         var json = AutomationJson.Of(new Vector3(1, 2.500049f, -3));
