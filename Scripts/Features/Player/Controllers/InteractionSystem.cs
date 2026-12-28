@@ -1,4 +1,4 @@
-﻿using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
 using CardCleaner.Scripts.Features.Player.Models;
 using Godot;
@@ -15,9 +15,6 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
 {
     private const float DefaultRayLength = 100f;
     private const uint DefaultInteractableCollisionMask = 6; // Layer 2 (cards) + Layer 3 (buttons)
-
-    /// <summary>Seconds between target scans (20 Hz). A click only reaches what the last scan picked.</summary>
-    public const float RaycastInterval = 0.05f;
 
     private IInputService? _inputService;
     private IServiceResolver? _services;
@@ -37,7 +34,8 @@ public partial class InteractionSystem : Node3D, IDependent, IAimProbe<IInteract
     public IClickRouter? Router { get; set; }
 
     /// <summary>Which interactable is aimed at and what a click does, judged on this node's answers.</summary>
-    internal IAimModel<IInteractable> Model => _model ??= AimModels.Create<IInteractable>(this, RaycastInterval);
+    internal IAimModel<IInteractable> Model =>
+        _model ??= AimModels.Create<IInteractable>(this, InteractionTiming.RaycastInterval);
 
     /// <summary>The interactable a click would use now, or null.</summary>
     public IInteractable? Target => Model.Target;

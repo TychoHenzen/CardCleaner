@@ -39,8 +39,8 @@ public class AutomationShopSceneTest
         var reply = await _rig.Run("look", new JsonObject { ["yaw"] = 90, ["pitch"] = -20 });
 
         AutomationShopRig.AssertOk(reply);
-        var angles = ViewAim.Angles(_rig.Commands);
-        AssertFloat(Mathf.Abs(AutomationView.AngleDelta(angles.X, 90))).IsLessEqual(1.01f);
+        var angles = ViewMath.YawPitch(AutomationView.Forward(_rig.Tree.Root.GetCamera3D()));
+        AssertFloat(Mathf.Abs(ViewMath.AngleDelta(angles.X, 90))).IsLessEqual(1.01f);
         AssertFloat(angles.Y).IsEqualApprox(-20, 1.01f);
     }
 

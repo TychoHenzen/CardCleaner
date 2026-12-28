@@ -13,7 +13,7 @@ namespace CardCleaner.Scripts.Core.DependencyInjection;
 ///     earlier resolver reads the new one. Names no feature or composition
 ///     type.
 /// </summary>
-public sealed class ServiceHost : IServiceResolver
+public sealed class ServiceHost : IServiceHost
 {
     // Callbacks from Get<T>(callback), run once their service exists.
     private readonly Dictionary<Type, List<Action<object>>>
@@ -33,7 +33,7 @@ public sealed class ServiceHost : IServiceResolver
     ///     The current scene left the tree: its registrations go and the callbacks its nodes queued are dropped, so
     ///     none of them runs on a freed node when the next scene registers that service.
     /// </summary>
-    internal void LeaveScene()
+    public void LeaveScene()
     {
         Container.DropSceneScope();
         _pendingCallbacks.Clear();

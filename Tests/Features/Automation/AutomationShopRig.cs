@@ -96,7 +96,7 @@ public sealed class AutomationShopRig : IDisposable
 
     public void Dispose()
     {
-        Input.ParseInputEvent(new InputEventAction { Action = PathWalker.ForwardAction, Pressed = false });
+        Input.ParseInputEvent(new InputEventAction { Action = PathWalk.ForwardAction, Pressed = false });
         TestServices.Reset();
         Tree.CurrentScene = _previousScene;
         Tree.Root.RemoveChild(Shop);

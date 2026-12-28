@@ -1,4 +1,5 @@
 using CardCleaner.Scripts.Core.Interfaces;
+using CardCleaner.Scripts.Features.Menu.Models;
 using CardCleaner.Scripts.Features.Menu.Services;
 using Godot;
 
@@ -22,6 +23,6 @@ public partial class MouseOptionsStartup : Node, IDependent
     {
         var services = _services!;
         services.Get<OptionsStore>(store =>
-            services.Get<IGameSettings>(settings => OptionsApplier.ApplyMouse(store.Load(), settings)));
+            services.Get<IGameSettings>(settings => MouseOptions.Apply(store.Load(), settings)));
     }
 }

@@ -6,7 +6,7 @@ using Saveable;
 
 namespace CardCleaner.Scripts.Features.Player.Controllers;
 
-public partial class PlayerController : CharacterBody3D, ISaveable, IDependent
+public partial class PlayerController : CharacterBody3D, ISaveable, IDependent, IResetCounted
 {
     private PlayerPush? _push;
     private float _gravity;

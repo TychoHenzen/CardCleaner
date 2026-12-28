@@ -107,7 +107,7 @@ public class DependencyInjectionBoundaryTest
 
     private static class ProbeComposition
     {
-        public static void Rebuild() => CompositionRoot.RegisterGameServiceClasses(new ServiceContainer());
+        public static object Rebuild() => new CompositionRoot();
     }
 
     private static class ProbeAllowed

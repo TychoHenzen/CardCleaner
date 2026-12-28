@@ -1,26 +1,20 @@
 using System;
 using CardCleaner.Scripts.Core.DependencyInjection;
-using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Features.Menu.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Menu.Services;
 
 /// <summary>
-///     Pushes a <see cref="GameOptions" /> value into the engine. <see cref="Apply" /> sets the engine-global parts:
-///     the audio bus volumes directly, and the window mode, size and vsync as a <see cref="DisplayPlan" /> handed to
-///     a display sink (the engine calls by default). It works in any scene. <see cref="ApplyMouse" /> sets the
-///     mouse parts on the <see cref="IGameSettings" /> of the current scene, when that scene has one.
+///     Pushes the engine-global parts of a <see cref="GameOptions" /> value into the engine: the audio bus volumes
+///     (<see cref="AudioRules" />) directly, and the window mode, size and vsync as a <see cref="DisplayPlan" /> handed
+///     to a display sink (the engine calls by default). It works in any scene.
 /// </summary>
 // ASSUMPTION: registered under its own type (no interface), matching OptionsStore; the menu resolves it directly.
 // Medium risk: revisit if a contract is wanted.
 [Service(typeof(OptionsApplier))]
-public class OptionsApplier
+public class OptionsApplier : IAudioBuses
 {
-    private const string MasterBus = "Master";
-    private const string MusicBus = "Music";
-    private const string SfxBus = "SFX";
-
     private readonly Action<DisplayPlan, Window> _displaySink;
 
     // The container builds the public constructor, and it resolves every parameter from the container. A delegate
@@ -34,39 +28,26 @@ public class OptionsApplier
         _displaySink = displaySink;
     }
 
-    /// <summary>
-    ///     The engine-facing display state for <paramref name="options" />. Options are clamped first, so an
-    ///     out-of-range resolution index gives the nearest allowed size. Fullscreen has no size.
-    /// </summary>
+    /// <summary>The engine-facing display state of <see cref="DisplayRules.For" />.</summary>
     public static DisplayPlan DisplayFor(GameOptions options)
     {
-        var clean = options.Clamped();
-        var mode = clean.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed;
-        Vector2I? size = null;
-        if (!clean.Fullscreen)
-        {
-            var (width, height) = GameOptions.Resolutions[clean.ResolutionIndex];
-            size = new Vector2I(width, height);
-        }
-
-        var vsync = clean.Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled;
-        return new DisplayPlan(mode, size, vsync);
+        var choice = DisplayRules.For(options);
+        return new DisplayPlan(
+            choice.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed,
+            choice.Size,
+            choice.Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
     }
 
     public void Apply(GameOptions options, Window window)
     {
-        ApplyBusVolume(MasterBus, options.MasterVolume);
-        ApplyBusVolume(MusicBus, options.MusicVolume);
-        ApplyBusVolume(SfxBus, options.SfxVolume);
-
+        AudioRules.Apply(options, this);
         _displaySink(DisplayFor(options), window);
     }
 
-    public static void ApplyMouse(GameOptions options, IGameSettings settings)
-    {
-        settings.MouseSensitivity = options.MouseSensitivity;
-        settings.InvertY = options.InvertY;
-    }
+    int IAudioBuses.IndexOf(string name) => AudioServer.GetBusIndex(name);
+
+    void IAudioBuses.SetVolume(int index, float linear) =>
+        AudioServer.SetBusVolumeDb(index, Mathf.LinearToDb(linear));
 
     private static void ApplyToEngine(DisplayPlan plan, Window window)
     {
@@ -75,17 +56,5 @@ public class OptionsApplier
             window.Size = size;
 
         DisplayServer.WindowSetVsyncMode(plan.VSync);
-    }
-
-    private static void ApplyBusVolume(string busName, float volume)
-    {
-        var index = AudioServer.GetBusIndex(busName);
-        if (index < 0)
-        {
-            ILog.Warning($"Audio bus '{busName}' is missing from the bus layout; its volume was not applied");
-            return;
-        }
-
-        AudioServer.SetBusVolumeDb(index, Mathf.LinearToDb(volume));
     }
 }

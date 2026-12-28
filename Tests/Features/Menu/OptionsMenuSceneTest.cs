@@ -200,6 +200,21 @@ public class OptionsMenuSceneTest
         Assertions.AssertFloat(BusDb("SFX")).IsEqualApprox(-6.02f, 0.05f);
     }
 
+    // The store's engine part: every option goes through a real ConfigFile and comes back.
+    [TestCase]
+    public void The_store_writes_every_option_to_its_file_and_reads_it_back()
+    {
+        var options = new GameOptions
+        {
+            MouseSensitivity = 0.25f, InvertY = true, MasterVolume = 0.5f, MusicVolume = 0.75f, SfxVolume = 0.125f,
+            Fullscreen = true, ResolutionIndex = 2, Vsync = false,
+        };
+
+        new OptionsStore(_path).Save(options);
+
+        Assertions.AssertThat(new OptionsStore(_path).Load()).IsEqual(options);
+    }
+
     // In the game the app scope registers OptionsStore and OptionsApplier before any scene readies; a test that
     // empties the container first readies the screen without them.
     [TestCase]

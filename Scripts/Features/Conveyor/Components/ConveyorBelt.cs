@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CardCleaner.Scripts.Core.Interfaces;
 using CardCleaner.Scripts.Core.Utilities;
+using CardCleaner.Scripts.Features.Conveyor.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Conveyor.Components;
@@ -9,7 +10,6 @@ public partial class ConveyorBelt : Node3D
 {
     private readonly List<RigidBody3D> _onBelt = new();
 
-    private BoxShape3D? _areaBox;
     [Export] public Area3D? DetectionArea { get; set; }
     [Export] public Node3D? DestinationMarker { get; set; }
 
@@ -25,7 +25,7 @@ public partial class ConveyorBelt : Node3D
         // ExportCheck is true for a missing export. Both are checked so each missing one is reported.
         var areaMissing = NodeExports.ExportCheck(area, nameof(DetectionArea), this);
         var markerMissing = NodeExports.ExportCheck(DestinationMarker, nameof(DestinationMarker), this);
-        if (areaMissing || markerMissing || area == null || !TryCacheAreaBox(area))
+        if (areaMissing || markerMissing || area == null || !HasBoxShape(area))
             return;
 
         area.BodyEntered += OnBodyEntered;
@@ -43,11 +43,9 @@ public partial class ConveyorBelt : Node3D
             DriveCard(card, marker);
     }
 
-    private bool TryCacheAreaBox(Area3D area)
+    private static bool HasBoxShape(Area3D area)
     {
-        var collision = area.GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
-        _areaBox = collision?.Shape as BoxShape3D;
-        if (_areaBox != null)
+        if (area.GetNodeOrNull<CollisionShape3D>("CollisionShape3D")?.Shape is BoxShape3D)
             return true;
 
         ILog.Error("DetectionArea needs a BoxShape3D child.");
@@ -71,11 +69,6 @@ public partial class ConveyorBelt : Node3D
         if (card.Sleeping)
             card.SetSleeping(false);
 
-        // Destination + offset, ignoring vertical component
-        var dir = marker.GlobalPosition - card.GlobalPosition;
-        dir.Y += 0.1f;
-
-        // Drive the card straight toward the marker
-        card.LinearVelocity = dir.Normalized() * Speed;
+        card.LinearVelocity = ConveyorDrive.Velocity(card.GlobalPosition, marker.GlobalPosition, Speed);
     }
 }

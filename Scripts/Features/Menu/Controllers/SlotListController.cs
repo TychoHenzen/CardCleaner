@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using CardCleaner.Scripts.Features.Menu.Models;
 using CardCleaner.Scripts.Features.SaveSlots.Models;
 using Godot;
 
 namespace CardCleaner.Scripts.Features.Menu.Controllers;
 
 /// <summary>
-///     Lists the save slots as rows of name, saved time, a Load button and a Delete button. A slot that cannot be
-///     read is tagged Unreadable and its Load button is disabled; its Delete button stays enabled. The menu handles
-///     both requests.
+///     Draws the rows of <see cref="SaveSlotRows" />, each with a label, a Load button and a Delete button. The menu
+///     handles both requests.
 /// </summary>
 public partial class SlotListController : VBoxContainer
 {
@@ -26,39 +25,30 @@ public partial class SlotListController : VBoxContainer
             child.Free();
         }
 
-        for (var index = 0; index < slots.Count; index++)
-            AddChild(BuildRow(slots[index], index));
+        foreach (var row in SaveSlotRows.For(slots))
+            AddChild(BuildRow(row));
     }
 
-    private HBoxContainer BuildRow(SaveSlotInfo info, int index)
+    private HBoxContainer BuildRow(SaveSlotRow slot)
     {
-        var row = new HBoxContainer { Name = $"Row{index}" };
+        var row = new HBoxContainer { Name = slot.Name };
 
         var label = new Label
         {
             Name = "Label",
-            Text = Describe(info),
+            Text = slot.Text,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
 
-        var load = new Button { Name = "Load", Text = "Load", Disabled = !info.IsReadable };
-        load.Pressed += () => LoadRequested?.Invoke(info);
+        var load = new Button { Name = "Load", Text = "Load", Disabled = !slot.CanLoad };
+        load.Pressed += () => LoadRequested?.Invoke(slot.Slot);
 
         var delete = new Button { Name = "Delete", Text = "Delete" };
-        delete.Pressed += () => DeleteRequested?.Invoke(info);
+        delete.Pressed += () => DeleteRequested?.Invoke(slot.Slot);
 
         row.AddChild(label);
         row.AddChild(load);
         row.AddChild(delete);
         return row;
-    }
-
-    private static string Describe(SaveSlotInfo info)
-    {
-        var saved = info.SavedAtUtc is { } utc
-            ? utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-            : "unknown";
-        var tag = info.IsReadable ? string.Empty : "  Unreadable";
-        return $"{info.Name.Value}  {saved}{tag}";
     }
 }
